@@ -61,40 +61,44 @@ public class AuraCatalogEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Get_todaysRealState_everyAuraHasNoUpkeepAuthoredYet()
+    public async Task Get_returnsAuthoredContent_fields_and_scope_not_a_StoreCostOverride()
     {
-        // aura-skill T18c: confirmed by `grep -rn PerTick data/` finding zero hits -- no aura has a
-        // real, shipped upkeep cost anywhere yet. This asserts the endpoint reports that honestly
-        // (an empty array) rather than fabricating a number.
+        // AE-2B.1: /api/auras reads the authored aura-content.v1.json rows.
         var resp = await _http.GetAsync("/api/auras");
         var body = await resp.Content.ReadFromJsonAsync<CatalogDto>();
         Assert.NotNull(body);
-        Assert.NotEmpty(body!.Items);
-        Assert.All(body.Items, i => Assert.Empty(i.Upkeep));
+        var might = Assert.Single(body!.Items, i => i.AuraId == "Might");
+        Assert.Equal("Might", might.AptitudeId);
+        Assert.Equal("Might Aura", might.DisplayName);
+        Assert.Equal("combat.power.omni", might.GrantChannels.Single());
+        Assert.Equal("ally", might.Scope.Relation);
+        Assert.Equal(1000, might.Scaling.PerScoreMilli);
+        var upkeep = Assert.Single(might.Upkeep);
+        Assert.Equal("qi", upkeep.ResourceId);
+        Assert.Equal(1, upkeep.AmountMin);
+        Assert.Equal(1, upkeep.AmountMax);
+        Assert.Equal("PerTick", upkeep.When);
+
+        var focus = Assert.Single(body.Items, i => i.AuraId == "Focus");
+        Assert.True(focus.IsReversed);
+        Assert.Equal("self", focus.Scope.Relation);
+        Assert.Empty(focus.GrantChannels);
+        Assert.Empty(focus.ContestChannels);
     }
 
     [Fact]
-    public async Task Get_onceABalancePassAuthorsARealCost_reportsItWithNoCodeChange()
+    public async Task Get_authored_upkeep_survives_store_cost_side_data_and_is_the_same_for_all_twelve()
     {
-        // `RpgStore.ListCosts` has no foreign-key requirement on a real ActionRow -- an aura id is a
-        // legal cost key today even though auras are never authored as ActionRows (T16's own
-        // deliberate separation). Proves the read path is real, not a stub that would need editing
-        // once content actually exists.
+        // Legacy rpg_action_cost rows are not the authored aura definition; content data is.
         var upsert = _store.UpsertCost(new ActionCostRow("Might", "stamina", ValueSpec.Of(5), ActionCostTiming.PerTick));
         Assert.True(upsert.IsOk, upsert.ToString());
-
         var resp = await _http.GetAsync("/api/auras");
         var body = await resp.Content.ReadFromJsonAsync<CatalogDto>();
-        var might = Assert.Single(body!.Items, i => i.AuraId == "Might");
-        var cost = Assert.Single(might.Upkeep);
-        Assert.Equal("stamina", cost.ResourceId);
-        Assert.Equal(5, cost.AmountMin);
-        Assert.Equal(5, cost.AmountMax);
-        Assert.Equal("PerTick", cost.When);
-
-        // A sibling aura with no authored cost stays honestly empty.
-        var fortitude = Assert.Single(body.Items, i => i.AuraId == "Fortitude");
-        Assert.Empty(fortitude.Upkeep);
+        Assert.NotNull(body);
+        Assert.Equal(12, body!.Items.Count);
+        Assert.All(body.Items, i => Assert.Equal("qi", Assert.Single(i.Upkeep).ResourceId));
+        var might = Assert.Single(body.Items, i => i.AuraId == "Might");
+        Assert.Equal(1, Assert.Single(might.Upkeep).AmountMin);
     }
 
     sealed class CatalogDto
@@ -106,8 +110,22 @@ public class AuraCatalogEndpointsTests : IAsyncLifetime
     {
         public string AuraId { get; set; } = "";
         public string AptitudeId { get; set; } = "";
+        public string DisplayName { get; set; } = "";
+        public string Icon { get; set; } = "";
+        public string Reading { get; set; } = "";
+        public string AttributeId { get; set; } = "";
+        public string ContainerId { get; set; } = "";
+        public string Slot { get; set; } = "";
+        public int MaxActive { get; set; }
+        public ScopeDto Scope { get; set; } = new();
+        public List<string> GrantChannels { get; set; } = new();
+        public List<string> ContestChannels { get; set; } = new();
+        public bool IsReversed { get; set; }
+        public ScalingDto Scaling { get; set; } = new();
         public List<UpkeepDto> Upkeep { get; set; } = new();
     }
+    sealed class ScopeDto { public string Relation { get; set; } = ""; public string Where { get; set; } = ""; public string Host { get; set; } = ""; public string Who { get; set; } = ""; }
+    sealed class ScalingDto { public string AttributeId { get; set; } = ""; public int PerScoreMilli { get; set; } }
 
     sealed class UpkeepDto
     {

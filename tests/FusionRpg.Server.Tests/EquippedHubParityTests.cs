@@ -3,6 +3,7 @@ using FusionRpg.Core.Actions.Eligibility;
 using FusionRpg.Core.Actions.Rungs;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Battle;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Items;
@@ -58,6 +59,8 @@ public class EquippedHubParityTests : IDisposable
             FusionRpg.Core.Actions.ActionTimingTuningLoader.Parse(Read("action-timing.v1.json")));
         FusionRpg.Core.Stats.Derived.StatsTuningHub.Configure(
             FusionRpg.Core.Stats.Derived.StatsTuningLoader.Parse(Read("stats.v1.json")));
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(Read("character-attributes.v1.json")));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(Read("character-xp.v1.json")));
 
         _store = RpgStore.InMemory();
         _store.Init();

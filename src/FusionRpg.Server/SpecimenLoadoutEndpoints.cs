@@ -1,4 +1,5 @@
 using FusionRpg.Core.Actions;
+using FusionRpg.Core.Aura;
 using FusionRpg.Core.Actions.Loadout;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Data;
@@ -58,10 +59,12 @@ public static class SpecimenLoadoutEndpoints
                 .Select(c => c.ActionId)
                 .ToHashSet(StringComparer.Ordinal);
 
+            // Q2 / AE-2B.2: an actor's 5-slot loadout also accepts authored aura ids (the sole
+            // equip gate for actor-owned auras); the same catalog IsKnown rule ActionLoadoutService uses.
             var result = store.SetLoadout(
                 EntityScope(instanceId),
                 body.ActionIds,
-                isHeld: held.Contains,
+                isHeld: id => held.Contains(id) || AuraContentCatalog.IsKnown(id),
                 isMidRun: () => false);
 
             if (!result.Ok)

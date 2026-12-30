@@ -79,39 +79,39 @@ public class WorldTurnHubInputsForTests : IDisposable
     }
 
     [Fact]
-    public void A_unique_specimen_with_a_levelled_species_composes_commander_and_its_own_allocation_only()
+    public void A_unique_specimen_carries_canonical_absolute_attributes_not_commander_or_species_share()
     {
         var player = _store.CreatePlayer("Owner");
         var actor = _store.CreateUniqueActor(player.Id, "plant", typeId: 0);
 
-        // The species itself carries a real, nonzero CreatureType-scope allocation -- exactly the
-        // fallback map C1 says a unique must never receive.
+        // Legacy share allocations (species/unique/commander) must NOT reach the unified path; the
+        // canonical absolute-attribute state does.
         _store.SaveAllocation(AllocationScope.CreatureType,
             SpeciesAllocation.ScopeKey(player.Id, EmpireId.Dave, "peashooter"),
             AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", 500));
-
-        // The specimen's OWN allocation, which SHOULD reach the compose.
         _store.SaveAllocation(AllocationScope.UniqueCreature, actor.InstanceId,
             AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 40));
-
-        // The human commander's allocation, which SHOULD also reach the compose (the member fights
-        // for the human empire).
         _store.SaveAllocation(AllocationScope.Commander, $"player:{player.Id}",
             AptitudeAllocation.Single(AllocationScope.Commander, "Onslaught", 10));
+
+        var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
+        var state = _store.EnsureUniqueActorAttributes(actor.InstanceId, rules)!;
+        var allocated = _store.AllocateUniqueActorAttribute(actor.InstanceId, "Might", 2, state.Revision, rules);
+        Assert.True(allocated.Accepted, allocated.Message);
 
         var member = new WorldEntityMember
         {
             SpeciesId = "peashooter", Level = 4, Hp = 100, InstanceId = actor.InstanceId,
         };
-
         var hub = Invoke(member, player.Id);
 
         Assert.NotNull(hub);
-        // The falsifier: today's code composes commander + species + specimen, so this reads 500
-        // against unfixed code and must read 0 once the selector decides the unique gets no species term.
-        Assert.Equal(0, hub!.Aptitude.TotalForScope(AllocationScope.CreatureType));
-        Assert.Equal(40, hub.Aptitude.PointsAt(AllocationScope.UniqueCreature, "Vigor"));
-        Assert.Equal(10, hub.Aptitude.PointsAt(AllocationScope.Commander, "Onslaught"));
+        Assert.Null(hub!.Aptitude);
+        Assert.NotNull(hub.CharacterAttributes);
+        Assert.Equal(3, hub.CharacterAttributes!.Score("Might"));
+        Assert.Equal(1, hub.CharacterAttributes.Score("Vigor"));
+        Assert.NotNull(hub.CharacterRules);
+        Assert.Equal(rules.HitSlope, hub.CharacterRules!.HitSlope);
     }
 
     [Fact]
@@ -126,16 +126,14 @@ public class WorldTurnHubInputsForTests : IDisposable
     }
 
     [Fact]
-    public void A_specimen_with_no_empire_id_stamped_yet_falls_back_to_the_human_empire()
+    public void A_specimen_with_no_empire_id_stamped_yet_still_gets_absolute_attributes()
     {
-        // CreateUniqueActor is a bare test seam (unlike the real MintCreatureUnlocked/CreateUniqueActor
-        // production path, it stamps no empire_id) -- SpecimenOwnerEmpireUnlocked reads null for it, and
-        // the provider's own fallback (HumanEmpireOf) is what this fact pins: a pre-R3-legacy row (or a
-        // bare test row) still reads as the human empire, never silently dropping the commander term. A
-        // REAL Zomboss-minted specimen's stamped empire_id is proven end to end by save-identity's own
-        // AiEmpireSpecimenTests, not restated here.
+        // Ownership stamping does not change the absolute-attribute contract for a world member.
         var player = _store.CreatePlayer("Owner");
         var actor = _store.CreateUniqueActor(player.Id, "zombie", typeId: 0);
+        var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
+        var state = _store.EnsureUniqueActorAttributes(actor.InstanceId, rules)!;
+        Assert.True(_store.AllocateUniqueActorAttribute(actor.InstanceId, "Vigor", 2, state.Revision, rules).Accepted);
 
         _store.SaveAllocation(AllocationScope.UniqueCreature, actor.InstanceId,
             AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 25));
@@ -146,12 +144,13 @@ public class WorldTurnHubInputsForTests : IDisposable
         {
             SpeciesId = "conezombie", Level = 1, Hp = 100, InstanceId = actor.InstanceId,
         };
-
         var hub = Invoke(member, player.Id);
 
         Assert.NotNull(hub);
-        Assert.Equal(999, hub!.Aptitude.PointsAt(AllocationScope.Commander, "Onslaught"));
-        Assert.Equal(25, hub.Aptitude.PointsAt(AllocationScope.UniqueCreature, "Vigor"));
+        Assert.Null(hub!.Aptitude);
+        Assert.NotNull(hub.CharacterAttributes);
+        Assert.Equal(3, hub.CharacterAttributes!.Score("Vigor"));
+        Assert.Equal(1, hub.CharacterAttributes.Score("Onslaught")); // share 999 ignored
     }
 
     // ---- species-progression step 6.2 (SP6.7) -- BattleHubInputs.SpeciesLayers -----------------
@@ -257,12 +256,10 @@ public class WorldTurnHubInputsForTests : IDisposable
     // ---- ai-empire-species EP4.18 (R23) — the empire-keyed commander pool on the siege seam --------
 
     [Fact]
-    public void A_zomboss_owned_siege_member_carries_his_own_empires_commander_pool()
+    public void A_zomboss_owned_siege_member_reads_absolute_attributes_not_commander_pools()
     {
-        // Test 11's SIEGE leg. Before EP4.18 the commander term was gated to the human empire (the
-        // selector), so a Zomboss-owned member composed no commander term at all; now it carries HIS
-        // empire's pool, through the ONE empire-keyed read at this store's configured host Theta (EP4.16)
-        // — and never the human's.
+        // Ownership (R23) never reopens the retired share path for a unified character: a
+        // Zomboss-owned member composes its canonical absolute attributes, never commander pools.
         AptitudePresetTuningHub.Configure(AptitudePresetTuningLoader.Parse(
             File.ReadAllText(LatestTuningPath("aptitude-presets"))));
         var player = _store.CreatePlayer("Owner");
@@ -270,7 +267,6 @@ public class WorldTurnHubInputsForTests : IDisposable
         StampZombossOwned(actor.InstanceId);
         _store.SaveAllocation(AllocationScope.UniqueCreature, actor.InstanceId,
             AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 25));
-        // The HUMAN's pool, distinctive: it must not appear on this member.
         _store.SaveAllocation(AllocationScope.Commander, $"player:{player.Id}",
             AptitudeAllocation.Single(AllocationScope.Commander, "Onslaught", 40));
         _store.ConfigureActorTheta((_, empire) => empire == EmpireId.Zomboss ? 100 : 0);
@@ -281,31 +277,18 @@ public class WorldTurnHubInputsForTests : IDisposable
         };
         var hub = Invoke(member, player.Id);
 
-        var expectedPool = _store.CommanderPoolFor(new FusionRpg.Core.Saves.EmpireRef(
-            new FusionRpg.Core.Saves.SaveId(player.Id), EmpireId.Zomboss)).Allocation;
         Assert.NotNull(hub);
-        Assert.True(expectedPool.TotalForScope(AllocationScope.Commander) > 0,
-            "a non-zero Theta must price a real Zomboss pool, or this proves nothing");
-        Assert.Equal(
-            expectedPool.Entries.Select(e => (e.Scope, e.AptitudeId, e.Points)),
-            hub!.Aptitude.Entries.Where(e => e.Scope == AllocationScope.Commander)
-                .Select(e => (e.Scope, e.AptitudeId, e.Points)));
-        // Never the human's pool: the member's Commander scope differs from the human allocation the
-        // fixture seeded (whose own total is a single 40-point Onslaught).
-        var humanPool = _store.LoadAllocation(AllocationScope.Commander, $"player:{player.Id}");
-        Assert.NotEqual(
-            humanPool.Entries.Select(e => (e.Scope, e.AptitudeId, e.Points)),
-            hub.Aptitude.Entries.Where(e => e.Scope == AllocationScope.Commander)
-                .Select(e => (e.Scope, e.AptitudeId, e.Points)));
-        Assert.Equal(25, hub.Aptitude.PointsAt(AllocationScope.UniqueCreature, "Vigor")); // its own, still
+        Assert.Null(hub!.Aptitude);
+        Assert.NotNull(hub.CharacterAttributes);
+        Assert.Equal(1, hub.CharacterAttributes!.Score("Might"));
+        Assert.Equal(12, hub.CharacterAttributes.UnspentPoints);
     }
 
     [Fact]
     public void A_zomboss_owned_siege_member_with_no_theta_or_a_zero_budget_is_byte_identical_to_before_r23()
     {
-        // Test 14's classification, at the seam: with no host Theta wired (every existing fixture and
-        // tool), or with a zero budget (a never-credited commander), the pool read is empty and this
-        // compose is byte-identical to the pre-R23 `Empty` — so no pin can move for those saves.
+        // No host Theta / zero budget no longer changes anything: the member composes absolute
+        // attributes either way (legacy commander pool is not read).
         AptitudePresetTuningHub.Configure(AptitudePresetTuningLoader.Parse(
             File.ReadAllText(LatestTuningPath("aptitude-presets"))));
         var player = _store.CreatePlayer("Owner");
@@ -320,16 +303,16 @@ public class WorldTurnHubInputsForTests : IDisposable
             SpeciesId = "conezombie", Level = 1, Hp = 100, InstanceId = actor.InstanceId,
         };
 
-        var unwired = Invoke(member, player.Id);           // no ConfigureActorTheta at all
-        _store.ConfigureActorTheta((_, _) => 0);           // wired, but a zero budget
+        var unwired = Invoke(member, player.Id);
+        _store.ConfigureActorTheta((_, _) => 0);
         var zeroBudget = Invoke(member, player.Id);
 
         Assert.NotNull(unwired);
         Assert.NotNull(zeroBudget);
-        Assert.Equal(
-            unwired!.Aptitude.Entries.Select(e => (e.Scope, e.AptitudeId, e.Points)),
-            zeroBudget!.Aptitude.Entries.Select(e => (e.Scope, e.AptitudeId, e.Points)));
-        Assert.Equal(0, unwired.Aptitude.TotalForScope(AllocationScope.Commander));
-        Assert.Equal(25, unwired.Aptitude.PointsAt(AllocationScope.UniqueCreature, "Vigor"));
+        Assert.Null(unwired!.Aptitude);
+        Assert.Null(zeroBudget!.Aptitude);
+        Assert.Equal(unwired.CharacterAttributes!.Scores, zeroBudget.CharacterAttributes!.Scores);
+        Assert.Equal(1, unwired.CharacterAttributes.Score("Might"));
     }
 }
+

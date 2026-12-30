@@ -81,11 +81,14 @@ public class CommanderPoolTransportGuardTests
         Assert.Contains("_resolveCommanderAllocation(empire)", source, StringComparison.Ordinal);
         Assert.DoesNotContain("_resolveCommanderAllocation(ctx.PlayerId)", source, StringComparison.Ordinal);
 
-        Assert.Contains("CommanderPoolForUnlocked(db, ownerRef)", Source("src/FusionRpg.Data/Sqlite/RpgStore.WorldTurns.cs"),
+        // Q1 (owner decision 2026-12-30, W2A): the unified unique actor's sheet, web squad and
+        // world-turn battle read absolute attributes (CharacterAttributes / CharacterRules) and no
+        // longer consume the legacy commander aptitude-share pool. Keep them retired by construction.
+        Assert.DoesNotContain("CommanderPoolFor", Source("src/FusionRpg.Data/Sqlite/RpgStore.WorldTurns.cs"),
             StringComparison.Ordinal);
-        Assert.Contains("store.CommanderPoolFor(", Source("src/FusionRpg.Server/UniqueActorHubCompose.cs"),
+        Assert.DoesNotContain("CommanderPoolFor", Source("src/FusionRpg.Server/UniqueActorHubCompose.cs"),
             StringComparison.Ordinal);
-        Assert.Contains("_store.CommanderPoolFor(", Source("src/FusionRpg.Server/WebMatchService.cs"),
+        Assert.DoesNotContain("CommanderPoolFor", Source("src/FusionRpg.Server/WebMatchService.cs"),
             StringComparison.Ordinal);
     }
 

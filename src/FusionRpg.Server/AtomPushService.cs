@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Battle;
@@ -141,12 +143,46 @@ public sealed class AtomPushService
     /// silently zeroed every aura too. See <see cref="AuraMagnitude.ReferenceChannelValue"/> for what
     /// the value is (a structural reference, not yet live per-commander scaling — named there).</para>
     /// </summary>
+    /// <summary>Clone one aura externalRef atom for a single actor owner: qualifies the ref id with
+    /// the owner and gives it an owner-specific AtomId/IcdKey so AtomCompiler emits a per-owner def
+    /// (P1 CP2B: one baked value per def cannot serve a multi-owner lawn union).</summary>
+    static bool TryQualifyAuraAtom(AtomRow row, string actorInstanceId, out AtomRow clone)
+    {
+        clone = row;
+        try
+        {
+            var root = JsonNode.Parse(row.ParamsJson) as JsonObject;
+            if (root is null) return false;
+            if (root["amount"] is not JsonObject amountObj) return false;
+            if (amountObj["externalRef"] is not JsonValue refValue
+                || !refValue.TryGetValue<string>(out var refId)
+                || !refId.StartsWith(AuraMagnitudePrefix, StringComparison.Ordinal))
+                return false;
+            if (refId.Contains("|owner=", StringComparison.Ordinal)) return false;
+            amountObj["externalRef"] = refId + "|owner=" + actorInstanceId;
+            var ownerToken = actorInstanceId.Replace(':', '_').Replace('/', '_').Replace('|', '_');
+            clone = row with
+            {
+                AtomId = row.AtomId + ".owner-" + ownerToken,
+                IcdKey = row.EffectiveIcdKey() + ".owner-" + ownerToken,
+                ParamsJson = root.ToJsonString(),
+            };
+            return true;
+        }
+        catch (JsonException) { return false; }
+    }
+
     Func<string, long> BuildExternalRefs(IReadOnlyList<OwnerScope> owners)
     {
         return refId =>
         {
-            if (TryAuraMagnitudeRef(refId, out var auraId, out var channel))
-                return AuraChannelReferenceValue(auraId, channel);
+            if (TryAuraMagnitudeRef(refId, out var auraId, out var channel, out var qualifiedActorId))
+            {
+                var actorOwner = owners.FirstOrDefault(o =>
+                    o.Kind == OwnerKind.UniqueActor && !string.IsNullOrWhiteSpace(o.Key));
+                return AuraChannelReferenceValue(
+                    _store, qualifiedActorId ?? actorOwner.Key, auraId, channel);
+            }
 
             var playerOwner = owners.FirstOrDefault(o => o.Kind == OwnerKind.Player);
             if (playerOwner == default || !long.TryParse(playerOwner.Key, out var playerId))
@@ -181,12 +217,20 @@ public sealed class AtomPushService
 
     const string AuraMagnitudePrefix = "aura.magnitude.";
 
-    static bool TryAuraMagnitudeRef(string refId, out string auraId, out string channel)
+    static bool TryAuraMagnitudeRef(
+        string refId, out string auraId, out string channel, out string? qualifiedActorId)
     {
-        auraId = ""; channel = "";
+        auraId = ""; channel = ""; qualifiedActorId = null;
         if (!refId.StartsWith(AuraMagnitudePrefix, StringComparison.Ordinal)) return false;
 
         var rest = refId[AuraMagnitudePrefix.Length..];
+        const string ownerSuffix = "|owner=";
+        var sep = rest.IndexOf(ownerSuffix, StringComparison.Ordinal);
+        if (sep >= 0)
+        {
+            qualifiedActorId = rest[(sep + ownerSuffix.Length)..];
+            rest = rest[..sep];
+        }
         var dot = rest.IndexOf('.', StringComparison.Ordinal);
         if (dot <= 0 || dot >= rest.Length - 1) return false;
 
@@ -203,11 +247,12 @@ public sealed class AtomPushService
     /// setup producer needs the SAME aura→channel value the atom push already resolves, so it calls
     /// this rather than growing a second aura resolver (the task's own "never a new aura resolver"
     /// rule). The body is unchanged and duplicated nowhere.</para></summary>
-    internal static long AuraChannelReferenceValue(string auraId, string channel)
+    internal static long AuraChannelReferenceValue(
+        RpgStore store, string? actorInstanceId, string auraId, string channel)
     {
         if (!AuraContentCatalog.IsKnown(auraId)) return 0; // an id no catalog row names -- inert, not an error
-
-        var channels = AuraContentCatalog.Resolve(auraId).GrantChannels;
+        var row = AuraContentCatalog.Resolve(auraId);
+        var channels = row.GrantChannels;
         var index = -1;
         for (var i = 0; i < channels.Count; i++)
         {
@@ -217,9 +262,24 @@ public sealed class AtomPushService
         }
         if (index < 0) return 0; // channel not declared for this aura -- inert, not an error
 
-        return AuraMagnitude.ReferenceChannelValue(
-            index, channels.Count, PowerTuningHub.Tuning.Curve.PinValue,
-            AuraTuningHub.Tuning, AptitudeTuningHub.Tuning);
+        // Q2 / AE-2B.3 + B.4: lawn delivery uses the same actor-owned absolute attributes/level as
+        // sheet and battle (never a fixed base-score reference). Without an actor owner there is no
+        // aura carrier; keep the base reference for legacy direct-content inspection only.
+        if (!string.IsNullOrWhiteSpace(actorInstanceId))
+        {
+            var actor = store.GetUniqueActor(actorInstanceId);
+            if (actor is not null)
+            {
+                var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
+                var attrs = store.GetUniqueActorAttributes(actorInstanceId)
+                    ?? FusionRpg.Core.Characters.CharacterAttributeSheetEngine.Create(
+                        actorInstanceId, (int)Math.Max(1, actor.Level), rules);
+                return AuraMagnitude.ChannelValueForAura(
+                    row, index, (int)Math.Max(1, actor.Level), attrs, AuraTuningHub.Tuning);
+            }
+        }
+        return AuraMagnitude.ChannelValue(
+            index, channels.Count, AuraContentCatalog.RungForLevel(1), 1, row.Scaling, AuraTuningHub.Tuning);
     }
 
     /// <summary>
@@ -338,20 +398,30 @@ public sealed class AtomPushService
                     !resolution.AtomsByBinding.TryGetValue(binding.BindingId, out var rows))
                     continue;
 
-                acceptedBindings.Add((binding, rows));
-
-                // Off the BINDING's own scope, never the requested owner's: a resolution can surface a
-                // binding at a scope the caller did not name (match-wide rows), and stamping the
+                // Off the BINDING's own scope, never the requested owner's: a resolution can surface
+                // a binding at a scope the caller did not name (match-wide rows), and stamping the
                 // requested owner onto one of those would scope a shared effect to whoever asked first.
                 var ownerKey = UniqueOwnerBinder.OwnerKeyForDurableGrant(binding.Scope);
 
+                var acceptedRows = new List<AtomRow>(rows.Count);
                 foreach (var row in rows)
                 {
-                    distinct[row.AtomId] = row;
-                    if (!ownersByAtom.TryGetValue(row.AtomId, out var keys))
-                        ownersByAtom[row.AtomId] = keys = new SortedSet<string>(StringComparer.Ordinal);
+                    // CP2B P1-2: aura externalRef value depends on the carrier actor's absolute
+                    // attributes/level; clone/qualify per owner so AtomCompiler emits one def/value per actor.
+                    var distinctRow = row;
+                    if (binding.Scope.Kind == OwnerKind.UniqueActor
+                        && !string.IsNullOrWhiteSpace(binding.Scope.Key)
+                        && TryQualifyAuraAtom(row, binding.Scope.Key!, out var qualified))
+                        distinctRow = qualified;
+
+                    distinct[distinctRow.AtomId] = distinctRow;
+                    if (!ownersByAtom.TryGetValue(distinctRow.AtomId, out var keys))
+                        ownersByAtom[distinctRow.AtomId] =
+                            keys = new SortedSet<string>(StringComparer.Ordinal);
                     keys.Add(ownerKey);
+                    acceptedRows.Add(distinctRow);
                 }
+                acceptedBindings.Add((binding, acceptedRows));
             }
         }
 

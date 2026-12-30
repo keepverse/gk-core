@@ -286,7 +286,9 @@ def r1_server_targets(root: Path) -> list[dict]:
     for name, required in (
         ("AuraDerivedEndpoints.cs", (
             Required(r"UniqueActorHubCompose",
-                     "player /derived|/sheet must route through UniqueActorHubCompose (ActorHub)"),
+                     "player /derived must route through UniqueActorHubCompose (ActorHub)"),
+            Required(r"ActorSheetProjection",
+                     "player /sheet must route through ActorSheetProjection (one read projection)"),
             Required(r"composeKind", "/derived must ship composeKind (FlatReplace honesty)"),
         )),
         ("UniqueActorHubCompose.cs", (
@@ -294,10 +296,14 @@ def r1_server_targets(root: Path) -> list[dict]:
                 options=(Required(r"ActorHubBootstrap\.CreateDefault", ""),
                          Required(r"new ActorHub", "")),
                 message="must construct ActorHub as sole compose gate"),
-            Required(r"ResolveDerivedWithContributions",
-                     "sheet/derived must call ResolveDerivedWithContributions (GG-49)"),
             Required(r"EquippedBoundAtoms",
                      "must fan in equip via EquippedBoundAtoms (shared with battle)"),
+        )),
+        ("ActorSheetProjection.cs", (
+            Required(r"UniqueActorHubCompose\.Build",
+                     "projection must call the one compose gate UniqueActorHubCompose.Build"),
+            Required(r"ResolveDerivedWithContributions",
+                     "sheet/derived must call ResolveDerivedWithContributions (GG-49)"),
         )),
     ):
         path = root / "src" / "FusionRpg.Server" / name
@@ -434,6 +440,211 @@ def r9_debug_emit_contributions(root: Path) -> list[dict]:
     return []
 
 
+def r10_unified_actor_absolute_only(root: Path) -> list[dict]:
+    """Q1 (2026-12-30): unified-character compose paths read the twelve absolute attributes, never
+    aptitude share/Theta. Covers the sheet compose (UniqueActorHubCompose), the web squad builder
+    (WebMatchService BuildSquad) and the world-turn district assault provider (RpgStore.WorldTurns)."""
+    out: list[dict] = []
+    server = root / "src" / "FusionRpg.Server"
+    uahc = server / "UniqueActorHubCompose.cs"
+    if not uahc.is_file():
+        out.append(missing("unified-actor-sheet-compose", "FusionRpg.Server/UniqueActorHubCompose.cs"))
+    else:
+        code = code_of(read(uahc))
+        if not re.search(r"new\s+AbsoluteAttributesSubsystem\s*\(", code, FLAGS):
+            out.append(finding_at(
+                root, "unified-actor-absolute-attributes", uahc,
+                f"{rel(root, uahc)}: unified actor sheet must register AbsoluteAttributesSubsystem (Q1)"))
+        if re.search(r"aptitudeTuning\s*:\s*(?!null\b)\S", code, FLAGS):
+            out.append(finding_at(
+                root, "unified-actor-aptitude-share", uahc,
+                f"{rel(root, uahc)}: unified actor sheet must not wire aptitude share/Theta via aptitudeTuning (Q1)"))
+        if re.search(r"aptitudeAllocation\s*:\s*(?!null\b)\S", code, FLAGS):
+            out.append(finding_at(
+                root, "unified-actor-aptitude-share", uahc,
+                f"{rel(root, uahc)}: unified actor sheet must not wire aptitude share/Theta via aptitudeAllocation (Q1)"))
+        if re.search(r"ResolveAptitudeAllocation\(store", code, FLAGS):
+            out.append(finding_at(
+                root, "unified-actor-aptitude-share", uahc,
+                f"{rel(root, uahc)}: unified actor sheet must not read aptitude share via ResolveAptitudeAllocation (Q1)"))
+
+    web = server / "WebMatchService.cs"
+    if not web.is_file():
+        out.append(missing("unified-actor-squad-builder", "FusionRpg.Server/WebMatchService.cs"))
+    else:
+        code = code_of(read(web))
+        if "CharacterAttributes = characterAttributes" not in code or "CharacterRules = characterRules" not in code:
+            out.append(finding_at(
+                root, "unified-actor-absolute-attributes", web,
+                f"{rel(root, web)}: BuildSquad must supply CharacterAttributes/CharacterRules to BattleHubCompose (Q1)"))
+        if re.search(r"Aptitude\s*=\s*actorCommander", code, FLAGS):
+            out.append(finding_at(
+                root, "unified-actor-aptitude-share", web,
+                f"{rel(root, web)}: BuildSquad must not supply aptitude share/P(Theta) for a unified character (Q1)"))
+
+    bhc = root / "src" / "FusionRpg.Core" / "Battle" / "BattleHubCompose.cs"
+    if bhc.is_file():
+        code = code_of(read(bhc))
+        if not re.search(r"new\s+AbsoluteAttributesSubsystem\s*\(", code, FLAGS):
+            out.append(finding_at(
+                root, "unified-actor-absolute-attributes", bhc,
+                f"{rel(root, bhc)}: BattleHubCompose must support AbsoluteAttributesSubsystem for unified actors (Q1)"))
+
+    wt = root / "src" / "FusionRpg.Data" / "Sqlite" / "RpgStore.WorldTurns.cs"
+    if wt.is_file():
+        code = code_of(read(wt))
+        i = code.find("WorldTurnHubInputsForUnlocked(")
+        if i >= 0:
+            region = code[i:i + 4000]
+            if "CharacterAttributes = state" not in region or "CharacterRules = rules" not in region:
+                out.append(finding_at(
+                    root, "unified-actor-absolute-attributes", wt,
+                    f"{rel(root, wt)}: WorldTurnHubInputsForUnlocked must supply CharacterAttributes/CharacterRules (Q1)"))
+            if re.search(r"Aptitude\s*=\s*commander\s*\+\s*specimen", region, FLAGS):
+                out.append(finding_at(
+                    root, "unified-actor-aptitude-share", wt,
+                    f"{rel(root, wt)}: district-assault member must not compose from aptitude share (Q1)"))
+    return out
+
+
+
+def r11_aura_actor_owned(root: Path) -> list[dict]:
+    """Q2 (owner decision 2026-12-30): auras are data-driven actor-owned toggle/passive skills.
+    Guards: no player-scope aura cache/route; no aptitude-share/P(Theta) in the aura magnitude;
+    no C# aura content array; actor-only loadout gate; no retired ActiveCommanderAura path."""
+    out: list[dict] = []
+    server = root / "src" / "FusionRpg.Server"
+    core = root / "src" / "FusionRpg.Core"
+
+    def check(path: Path, rule: str, required: str | None, forbidden: list[tuple[str, str]]):
+        if not path.is_file():
+            out.append(missing(rule, rel(root, path)))
+            return
+        code = code_of(read(path))
+        if required is not None and not re.search(required, code, FLAGS):
+            out.append(finding_at(root, rule, path,
+                f"{rel(root, path)}: missing required actor-owned aura pattern {required}"))
+        for pattern, why in forbidden:
+            if re.search(pattern, code, FLAGS):
+                out.append(finding_at(root, rule, path,
+                    f"{rel(root, path)}: {why}"))
+
+    check(server / "AuraRuntimeEndpoints.cs", "aura-actor-owned",
+          r"MapGroup\(\"/api/actors/\{instanceId\}/auras\"\)",
+          [(r"OwnerKind\.Player", "aura runtime must not use player-scope owner"),
+           (r"ConcurrentDictionary", "aura runtime must not use a process-local cache"),
+           (r"api/aura-runtime", "legacy player-scope aura route must be gone")])
+    check(core / "Aura" / "AuraMagnitude.cs", "aura-actor-owned", None,
+          [(r"\bshare\b", "aura magnitude must not read aptitude share"),
+           (r"\bpTheta\b", "aura magnitude must not multiply P(Theta)"),
+           (r"AptitudeReadFunctions", "aura magnitude must not reuse aptitude share magnitude")])
+    check(server / "AuraBindingProducer.cs", "aura-actor-owned", None,
+          [(r"OwnerKind\.Player", "aura binding producer must be actor-scoped")])
+    check(core / "Aura" / "AuraContentCatalog.cs", "aura-actor-owned", None,
+          [(r"new\s+AuraContentRow\s*\(", "aura content must be authored data, not a C# array")])
+    check(server / "Gates" / "ActionLoadoutService.cs", "aura-actor-owned", None,
+          [(r"AuraContentCatalog", "player loadout must not carry the legacy aura special-case")])
+
+    # No retired parallel battle aura delivery path in production source.
+    for dirpath, _, filenames in __import__("os").walk(root / "src"):
+        for name in filenames:
+            if not name.endswith(".cs"):
+                continue
+            path = Path(dirpath) / name
+            if re.search(r"ActiveCommanderAura", code_of(read(path)), FLAGS):
+                out.append(finding_at(root, "aura-actor-owned", path,
+                    f"{rel(root, path)}: retired ActiveCommanderAura parallel delivery path"))
+    return out
+
+
+def r12_studio_sheet_retired(root: Path) -> list[dict]:
+    """AE-5.2/5.5 — the legacy Studio actor sheet is deleted after canonical promotion.
+    No Studio-only sheet symbols/routes/persistence files, no content/sheet pack files, and the
+    split world+bag loader must not read content/sheet."""
+    out: list[dict] = []
+    work = root / "src"
+    forbidden_files = [
+        "FusionRpg.Core/StudioSheet/StudioNamedActorSheet.cs",
+        "FusionRpg.Core/StudioSheet/StudioSheetEngine.cs",
+        "FusionRpg.Core/StudioSheet/StudioSheetIds.cs",
+        "FusionRpg.Core/StudioSheet/StudioSheetContest.cs",
+        "FusionRpg.Core/StudioSheet/StudioSheetTuning.cs",
+        "FusionRpg.Core/StudioSheet/StudioSheetTuningLoader.cs",
+        "FusionRpg.Core/Stats/Derived/Subsystems/StudioNamedActorSubsystem.cs",
+        "FusionRpg.Contracts/StudioSheetDtos.cs",
+        "FusionRpg.Data/Sqlite/RpgStore.StudioSheets.cs",
+        "FusionRpg.Server/StudioSheetEndpoints.cs",
+        "FusionRpg.Server/StudioSheetLocaleLoader.cs",
+        "FusionRpg.Server/StudioNamedActorHubCompose.cs",
+    ]
+    for relpath in forbidden_files:
+        path = work / relpath
+        if path.exists():
+            out.append(finding_at(root, "studio-sheet-retired", path,
+                f"{relpath}: retired Studio actor sheet file must be deleted"))
+    for path in sorted(work.rglob("*.cs")):
+        code = code_of(read(path))
+        for pattern, why in [
+            (r"StudioNamedActorSheet|StudioSheetEngine|StudioNamedActorSubsystem|StudioNamedActorHubCompose|StudioSheetDtos|StudioSheetEndpoints|StudioSheetLocaleLoader|StudioSheetLocale", "retired Studio actor sheet symbol"),
+            (r"StudioSheetTuningHub|StudioSheetIds|StudioSheetContest", "retired Studio-only sheet rules symbol"),
+            (r"api/studio/sessions/[^\"\n]*sheets", "retired Studio sheet HTTP route"),
+        ]:
+            if re.search(pattern, code, FLAGS):
+                out.append(finding_at(root, "studio-sheet-retired", path,
+                    f"{rel(root, path)}: {why} ({pattern})"))
+    for path in [root / "data" / "tuning" / "studio-sheet.v1.json",
+                 root.parent / "gk-data" / "packs" / "keepverse" / "content" / "sheet"]:
+        if path.exists():
+            out.append(finding_at(root, "studio-sheet-retired", path,
+                f"{path}: retired Studio sheet number/content file must be deleted"))
+    # Legacy rpg_studio_sheets may only be SELECT/DELETE in the one-off migration file; no CREATE or
+    # write may reappear in any production source.
+    for path in sorted(work.rglob("*.cs")):
+        raw = read(path)
+        relpath = rel(root, path).replace("\\", "/")
+        if re.search(r"rpg_studio_sheets", raw, FLAGS):
+            is_migration = relpath.endswith("src/FusionRpg.Data/Sqlite/RpgStore.StudioSheetMigration.cs") or relpath.endswith("FusionRpg.Data/Sqlite/RpgStore.StudioSheetMigration.cs") or relpath.endswith("FusionRpg.Data.Tests/StudioSheetLegacyMigrationTests.cs")
+            banned = r"(?i)(CREATE\s+TABLE[^;]*rpg_studio_sheets|INSERT\s+INTO\s+rpg_studio_sheets|UPDATE\s+rpg_studio_sheets)"
+            if re.search(banned, raw, FLAGS):
+                out.append(finding_at(root, "studio-sheet-retired", path,
+                    f"{rel(root, path)}: legacy rpg_studio_sheets must not be created or written"))
+            elif not is_migration:
+                out.append(finding_at(root, "studio-sheet-retired", path,
+                    f"{rel(root, path)}: legacy rpg_studio_sheets may only be read/deleted by the one-off migration"))
+    loader = work / "FusionRpg.Core" / "StudioSheet" / "StudioKeepversePackLoader.cs"
+    if loader.is_file():
+        code = code_of(read(loader))
+        if re.search(r"content.{0,12}sheet|attributes\.v1\.json|pc-preset\.v1\.json|xp-newbie|hp-rule", code, FLAGS):
+            out.append(finding_at(root, "studio-sheet-retired", loader,
+                f"{rel(root, loader)}: world+bag pack loader must not read retired content/sheet files"))
+        for required in ("content", "world", "fill.v1.json"):
+            if required not in read(loader):
+                out.append(finding_at(root, "studio-sheet-retired", loader,
+                    f"{rel(root, loader)}: split world loader is missing {required}"))
+    return out
+
+
+def r13_content_bindings(root: Path) -> list[dict]:
+    """AE-6.1/6.4 — content-binding coverage gate: every required content kind declares producer ->
+    binding record -> actor path -> sheet surface -> runtime consumer with existing source/evidence
+    paths, and the twelve absolute attributes match canonical tuning (one vocabulary)."""
+    registry = root / "data" / "tuning" / "content-binding-registry.v1.json"
+    canonical = root / "data" / "tuning" / "character-attributes.v1.json"
+    real_tree = (root / "src" / "FusionRpg.Data" / "Sqlite" / "RpgStore.cs").exists()
+    if not real_tree and not registry.exists() and not canonical.exists():
+        return []
+    out: list[dict] = []
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from lib.content_bindings import validate as validate_content_bindings
+        errors = validate_content_bindings(root)
+    except Exception as exc:  # pragma: no cover - guard refuses loudly on broken tooling
+        return [finding_at(root, "content-binding", registry, f"content-binding gate failed to run: {exc}")]
+    for error in errors:
+        out.append(finding_at(root, "content-binding", registry, f"content-binding: {error}"))
+    return out
+
+
 RULES = (
     ("server-hub-entry", r1_server_targets),
     ("parallel-composer", r2_no_parallel_composer),
@@ -444,6 +655,10 @@ RULES = (
     ("program-equip-source-ids", r7_program_equip),
     ("status-derived-source-id", r8_status_derived_source_id),
     ("debug-emit-contributions", r9_debug_emit_contributions),
+    ("unified-actor-absolute-only", r10_unified_actor_absolute_only),
+    ("aura-actor-owned", r11_aura_actor_owned),
+    ("studio-sheet-retired", r12_studio_sheet_retired),
+    ("content-binding", r13_content_bindings),
 )
 
 

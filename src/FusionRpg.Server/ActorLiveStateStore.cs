@@ -6,7 +6,7 @@ namespace FusionRpg.Server;
 /// <summary>
 /// Hot-session snapshot for one UniqueActor: live statuses + shield layers (drain order).
 /// Filled by Injector via <c>POST /api/internal/actors/{id}/live-state</c>; read by
-/// <see cref="UniqueActorHubCompose.ProjectSheet"/>. Cold actors have no bag entry.
+/// <see cref="ActorSheetProjection.ProjectSheet"/>. Cold actors have no bag entry.
 /// </summary>
 public sealed class ActorLiveState
 {

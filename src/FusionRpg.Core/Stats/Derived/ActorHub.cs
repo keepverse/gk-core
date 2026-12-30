@@ -149,12 +149,13 @@ public static class ActorHubBootstrap
         Func<StatContext, Subsystems.StarLoyaltyContribution>? starLoyalty = null,
         Func<StatContext, IReadOnlyList<Items.Consumables.DraughtMod>>? draughts = null,
         Func<StatContext, IReadOnlyDictionary<string, int>>? expeditionInjuries = null,
-        Func<StatContext, IReadOnlyList<Creatures.Layers.ProjectedLayerRow>>? speciesLayers = null)
+        Func<StatContext, IReadOnlyList<Creatures.Layers.ProjectedLayerRow>>? speciesLayers = null,
+        bool resourceBaselineIncludesHp = true)
     {
         var sys = stats ?? StatSystemBootstrap.CreateDefault();
         var hub = new ActorHub(sys);
         if (seedResourceBaseline)
-            hub.Register(new Subsystems.ResourceBaselineSubsystem(powerIndex));
+            hub.Register(new Subsystems.ResourceBaselineSubsystem(powerIndex, includeHp: resourceBaselineIncludesHp));
         hub.Register(new Subsystems.RpgProgressionSubsystem(powerIndex));
         // channelmods-hub: same per-context delegate seam as aptitude/bound atoms. Opt-in, so bare
         // CreateDefault callers are unaffected; a contributor returning IsEmpty contributes nothing.

@@ -3,12 +3,13 @@ using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Eligibility;
 using FusionRpg.Core.Actions.Rungs;
 using FusionRpg.Core.Actions.Unlock;
+using FusionRpg.Core.Battle;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Core.Stats.Derived;
-using FusionRpg.Core.World;
 using FusionRpg.Data;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
@@ -18,12 +19,11 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Server.Tests;
 
 /// <summary>
-/// `species-progression` SP1.4/SP1.5 (`layer-source-selector`, four-path parity) — for one specimen,
-/// the aptitude input the lawn (a Bound ctx, `SpeciesAllocationSource.Resolve`, SP1.3), the web squad
-/// (`WebMatchService.BuildSquad`), the sheet (`UniqueActorHubCompose.ResolveAptitudeAllocation`) and
-/// the world-turn provider (`RpgStore.WorldTurnHubInputsForUnlocked`, SP1.2) must all be equal by
-/// scope and points — for both a plant-side and a zombie-side human-owned unique. Bootstrap mirrors
-/// `EquippedHubParityTests`'/`ProjectStandingTests`' own established shape.
+/// Owner Q1 (2026-12-30; Studio ADR-0048/0049): the unified character's numbers are the twelve
+/// absolute attributes. The web squad builder (`WebMatchService.BuildSquad`) and the sheet
+/// (`ActorSheetProjection.ProjectSheet`) read the SAME canonical attribute state, never aptitude
+/// share/`P(Θ)`; side and owner empire do not change that. The old four-path aptitude-share parity
+/// for unique actors is superseded (share is legacy spawn data for non-character paths only).
 /// </summary>
 public class ProgressionLayerParityTests : IDisposable
 {
@@ -59,6 +59,8 @@ public class ProgressionLayerParityTests : IDisposable
             FusionRpg.Core.Actions.ActionTimingTuningLoader.Parse(Read("action-timing.v1.json")));
         FusionRpg.Core.Stats.Derived.StatsTuningHub.Configure(
             FusionRpg.Core.Stats.Derived.StatsTuningLoader.Parse(Read("stats.v1.json")));
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(Read("character-attributes.v1.json")));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(Read("character-xp.v1.json")));
 
         _store = RpgStore.InMemory();
         _store.Init();
@@ -78,10 +80,7 @@ public class ProgressionLayerParityTests : IDisposable
         return File.ReadAllText(file);
     }
 
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
-    }
+    static string FindRepoRoot() => KeepverseRoots.Core();
 
     public void Dispose() => _store.Dispose();
 
@@ -108,98 +107,73 @@ public class ProgressionLayerParityTests : IDisposable
         return (playerId, specimen.Actor.InstanceId);
     }
 
-    AptitudeAllocation LawnPath(long playerId, string instanceId, StatSide side)
+    static void AssertNoAptitudeShareSources(ActorSheetDto sheet)
     {
-        var ptr = "ptr-" + instanceId;
-        var source = new SpeciesAllocationSource(
-            resolveSpeciesId: (_, _) => throw new InvalidOperationException("must not be called for a Bound ctx"),
-            resolveSpeciesAllocation: (_, _) => throw new InvalidOperationException("must not be called for a Bound ctx"),
-            // EP4.18 (R23): the production delegate is EMPIRE-keyed now, so this fixture is too — for a
-            // human-owned specimen it reads exactly the row the old human-keyed form read.
-            resolveCommanderAllocation: empire => _store.CommanderPoolFor(
-                new FusionRpg.Core.Saves.EmpireRef(new FusionRpg.Core.Saves.SaveId(playerId), empire)).Allocation,
-            reportUnconfigured: _ => Assert.Fail("must not report for a Bound ctx"),
-            resolveBoundInstanceId: entityKey => entityKey == ptr ? instanceId : null,
-            resolveUniqueAllocation: id => _store.LoadAllocation(AllocationScope.UniqueCreature, id),
-            resolveSpecimenOwnerEmpire: entityKey =>
-                entityKey == ptr ? _store.SpecimenOwnerEmpire(instanceId)?.Empire : null);
-        var ctx = new StatContext { Side = side, TypeId = 0, EntityKey = ptr, PlayerId = playerId };
-        return source.Resolve(ctx);
+        foreach (var channel in sheet.Derived)
+            Assert.DoesNotContain(channel.Contributions,
+                c => c.SourceId.StartsWith("aptitude.", StringComparison.Ordinal));
     }
 
-    AptitudeAllocation WebSquadPath(long playerId, string instanceId)
+    static void AssertSquadAndSheetShareAbsoluteState(
+        RpgStore store, WebMatchService service, long playerId, string instanceId)
     {
-        var (ok, reason, squad, _) = _service.BuildSquad(playerId, new[] { instanceId });
+        var rules = CharacterAttributeRulesHub.Rules;
+        var state = store.EnsureUniqueActorAttributes(instanceId, rules)!;
+
+        var (ok, reason, squad, _) = service.BuildSquad(playerId, new[] { instanceId });
         Assert.True(ok, reason);
         var entry = Assert.Single(squad!);
-        return entry.HubInputs!.Aptitude;
-    }
+        Assert.NotNull(entry.HubInputs);
+        Assert.Null(entry.HubInputs!.Aptitude);
+        Assert.NotNull(entry.HubInputs.CharacterAttributes);
+        Assert.NotNull(entry.HubInputs.CharacterRules);
+        Assert.Equal(state.Scores, entry.HubInputs.CharacterAttributes!.Scores);
+        Assert.Equal(rules.HitSlope, entry.HubInputs.CharacterRules!.HitSlope);
+        Assert.Equal(rules.MaxHp(state.Score("Vigor")), entry.MaxHp);
+        Assert.Equal(state.Score("Might"), entry.Atk);
+        Assert.Equal(state.Score("Fortitude"), entry.Defense);
 
-    AptitudeAllocation SheetPath(string instanceId, long playerId) =>
-        UniqueActorHubCompose.ResolveAptitudeAllocation(_store, instanceId, playerId);
-
-    /// <summary>SP1.5's fourth leg — `WorldTurnHubInputsFor`, the locked public form of the SAME
-    /// extraction `RpgStore.WorldTurns.cs`'s real `CommitWorldTurn` delegate calls, not a
-    /// re-implementation.</summary>
-    AptitudeAllocation WorldTurnPath(long playerId, string instanceId, string speciesId)
-    {
-        var member = new WorldEntityMember { SpeciesId = speciesId, Level = 1, Hp = 100, InstanceId = instanceId };
-        var hub = _store.WorldTurnHubInputsFor(member, playerId);
-        Assert.NotNull(hub);
-        return hub!.Aptitude;
+        var sheet = ActorSheetProjection.ProjectSheet(store, store.GetUniqueActor(instanceId)!);
+        AssertNoAptitudeShareSources(sheet);
+        var power = sheet.Derived.Single(c => c.ChannelId == DerivedStatChannels.CombatPowerOmni);
+        Assert.Equal(state.Score("Might"), power.Value);
+        Assert.Contains(power.Contributions, c => c.SourceId == "attribute:Might");
+        Assert.Equal(rules.MaxHp(state.Score("Vigor")),
+            sheet.Derived.Single(c => c.ChannelId == DerivedStatChannels.ResourceMax("hp")).Value);
     }
 
     [Fact]
-    public void Plant_side_human_owned_unique_gets_equal_aptitude_across_all_four_paths()
+    public void Plant_unique_squad_and_sheet_read_the_same_absolute_attributes()
     {
         var (playerId, instanceId) = Mint(PlantSpecies, "plant");
-        _store.SaveAllocation(AllocationScope.Commander, AptitudeEndpoints.ScopeKey(playerId),
-            AptitudeAllocation.Single(AllocationScope.Commander, "Might", 40));
-        _store.SaveAllocation(AllocationScope.UniqueCreature, instanceId,
-            AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 25));
+        var current = _store.EnsureUniqueActorAttributes(instanceId, CharacterAttributeRulesHub.Rules)!;
+        var allocated = _store.AllocateUniqueActorAttribute(
+            instanceId, "Might", 3, current.Revision, CharacterAttributeRulesHub.Rules);
+        Assert.True(allocated.Accepted, allocated.Message);
 
-        var lawn = LawnPath(playerId, instanceId, StatSide.Plant);
-        var webSquad = WebSquadPath(playerId, instanceId);
-        var sheet = SheetPath(instanceId, playerId);
-        var worldTurn = WorldTurnPath(playerId, instanceId, PlantSpecies.SpeciesId);
-
-        Assert.Equal(lawn.Entries, webSquad.Entries);
-        Assert.Equal(lawn.Entries, sheet.Entries);
-        Assert.Equal(lawn.Entries, worldTurn.Entries);
-        Assert.Equal(40, lawn.PointsAt(AllocationScope.Commander, "Might"));
-        Assert.Equal(25, lawn.PointsAt(AllocationScope.UniqueCreature, "Vigor"));
+        AssertSquadAndSheetShareAbsoluteState(_store, _service, playerId, instanceId);
+        // Allocated Might 4 must be what both paths actually read.
+        Assert.Equal(4, _store.GetUniqueActorAttributes(instanceId)!.Score("Might"));
     }
 
     [Fact]
-    public void Zombie_side_human_owned_unique_gets_equal_aptitude_across_all_four_paths()
+    public void Zombie_unique_squad_and_sheet_read_the_same_absolute_attributes()
     {
         var (playerId, instanceId) = Mint(ZombieSpecies, "zombie");
-        _store.SaveAllocation(AllocationScope.Commander, AptitudeEndpoints.ScopeKey(playerId),
-            AptitudeAllocation.Single(AllocationScope.Commander, "Might", 40));
-        _store.SaveAllocation(AllocationScope.UniqueCreature, instanceId,
-            AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 25));
+        var current = _store.EnsureUniqueActorAttributes(instanceId, CharacterAttributeRulesHub.Rules)!;
+        var allocated = _store.AllocateUniqueActorAttribute(
+            instanceId, "Vigor", 2, current.Revision, CharacterAttributeRulesHub.Rules);
+        Assert.True(allocated.Accepted, allocated.Message);
 
-        var lawn = LawnPath(playerId, instanceId, StatSide.Zombie);
-        var webSquad = WebSquadPath(playerId, instanceId);
-        var sheet = SheetPath(instanceId, playerId);
-        var worldTurn = WorldTurnPath(playerId, instanceId, ZombieSpecies.SpeciesId);
-
-        Assert.Equal(lawn.Entries, webSquad.Entries);
-        Assert.Equal(lawn.Entries, sheet.Entries);
-        Assert.Equal(lawn.Entries, worldTurn.Entries);
-        // The named behaviour change (SP1.2/SP1.3/SP1.4): a zombie-side, human-owned unique STILL
-        // carries the human commander term on every path -- ownership decides, never the board side.
-        Assert.Equal(40, lawn.PointsAt(AllocationScope.Commander, "Might"));
-        Assert.Equal(25, lawn.PointsAt(AllocationScope.UniqueCreature, "Vigor"));
+        AssertSquadAndSheetShareAbsoluteState(_store, _service, playerId, instanceId);
+        Assert.Equal(26, _store.GetUniqueActorAttributes(instanceId)!.HpMax); // 20 + 2×3
     }
 
     [Fact]
-    public void A_zomboss_owned_unique_carries_his_pool_on_all_four_paths_and_never_the_players()
+    public void Zomboss_owned_unique_uses_absolute_attributes_and_never_aptitude_pools()
     {
-        // ai-empire-species EP4.18 (R23, R4 mirrored) — test 11's remaining legs, on the SAME parity
-        // fixture SP1.4/SP1.5 built: the lawn seam (`SpeciesAllocationSource`), the web squad, the sheet
-        // and the world-turn provider must agree, and for a ZOMBOSS-owned specimen they must agree on HIS
-        // empire's pool rather than the human player's.
+        // R23 ownership does not reopen the retired share path: even a Zomboss-owned specimen's
+        // squad + sheet read its absolute attributes, never the human's or Zomboss's aptitude pool.
         AptitudePresetTuningHub.Configure(AptitudePresetTuningLoader.Parse(
             File.ReadAllText(Path.Combine(FindRepoRoot(), "data", "tuning", "aptitude-presets.v2.json"))));
         var (playerId, instanceId) = Mint(ZombieSpecies, "zomboss-owned");
@@ -212,32 +186,17 @@ public class ProgressionLayerParityTests : IDisposable
             Assert.Equal(1, cmd.ExecuteNonQuery());
         }
 
-        // The HUMAN's pool, distinctive, plus his own specimen allocation.
         _store.SaveAllocation(AllocationScope.Commander, AptitudeEndpoints.ScopeKey(playerId),
             AptitudeAllocation.Single(AllocationScope.Commander, "Onslaught", 40));
         _store.SaveAllocation(AllocationScope.UniqueCreature, instanceId,
             AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 25));
-        // The host's one empire-keyed Theta read (EP4.16's ActorIndexFor, wired at the composition root).
         _store.ConfigureActorTheta((_, empire) =>
             empire == FusionRpg.Core.Commanders.EmpireId.Zomboss ? 100 : 0);
-
         var expectedPool = _store.CommanderPoolFor(new FusionRpg.Core.Saves.EmpireRef(
             new FusionRpg.Core.Saves.SaveId(playerId), FusionRpg.Core.Commanders.EmpireId.Zomboss)).Allocation;
         Assert.True(expectedPool.TotalForScope(AllocationScope.Commander) > 0,
             "a non-zero Theta must price a real Zomboss pool, or this proves nothing");
 
-        var lawn = LawnPath(playerId, instanceId, StatSide.Zombie);
-        var webSquad = WebSquadPath(playerId, instanceId);
-        var sheet = SheetPath(instanceId, playerId);
-        var worldTurn = WorldTurnPath(playerId, instanceId, ZombieSpecies.SpeciesId);
-
-        Assert.Equal(lawn.Entries, webSquad.Entries);
-        Assert.Equal(lawn.Entries, sheet.Entries);
-        Assert.Equal(lawn.Entries, worldTurn.Entries);
-        Assert.Equal(
-            expectedPool.Entries.Select(e => (e.Scope, e.AptitudeId, e.Points)),
-            lawn.Entries.Where(e => e.Scope == AllocationScope.Commander)
-                .Select(e => (e.Scope, e.AptitudeId, e.Points)));
-        Assert.Equal(25, lawn.PointsAt(AllocationScope.UniqueCreature, "Vigor"));
+        AssertSquadAndSheetShareAbsoluteState(_store, _service, playerId, instanceId);
     }
 }

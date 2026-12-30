@@ -1,9 +1,13 @@
 using System.Net;
+using System.Text.Json;
 using System.Net.Http.Json;
 using FusionRpg.Core.ActorSurface;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Items;
 using FusionRpg.Core.Power;
+using FusionRpg.Core.Characters;
+using FusionRpg.Core.Commanders;
+using FusionRpg.Core.Saves;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Core.Progression;
 using FusionRpg.Core.Stats.Derived;
@@ -40,6 +44,9 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
             PowerTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "power-scale.v2.json"))));
         AptitudeTuningHub.Configure(
             AptitudeTuningLoader.Parse(File.ReadAllText(LatestAptitudesPath())));
+
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-attributes.v1.json"))));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-xp.v1.json"))));
         FusionRpg.Core.Progression.ProgressionTuningHub.Configure(
             FusionRpg.Core.Progression.ProgressionTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "progression.v3.json"))));
         FusionRpg.Core.Creatures.Contracts.ContractPolicy.Configure(
@@ -78,6 +85,52 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         _http.Dispose();
         await _app.StopAsync();
         _testStore.Dispose();
+    }
+
+    [Fact]
+    public async Task Actor_ref_normalizer_resolves_commander_and_studio_bindings_and_route_requires_normalized_id()
+    {
+        var actor = _store.CreateUniqueActor(_playerId, "plant", typeId: 5);
+        var empire = new EmpireRef(new SaveId(_playerId), _store.HumanEmpireOf(_playerId));
+        Assert.True(_store.GrantCommanderRole(empire, actor.InstanceId).Ok);
+
+        // AC-2.7.1: the commander role-holder reference normalises to the actor's sheet.
+        var commanderRef = UniqueCommanderSource.UniquePrefix + actor.InstanceId;
+        var commander = ActorRefs.Normalize(_store, commanderRef);
+        Assert.True(commander.Ok, commander.Message);
+        Assert.Equal(actor.InstanceId, commander.InstanceId);
+        var commanderSheet = await _http.GetAsync($"/api/actors/{commander.InstanceId}/sheet");
+        Assert.Equal(HttpStatusCode.OK, commanderSheet.StatusCode);
+
+        // AC-2.7.2: raw non-normalised refs are refused by name, never parsed/redirected silently.
+        var rawCommander = await _http.GetAsync($"/api/actors/{commanderRef}/sheet");
+        Assert.Equal(HttpStatusCode.BadRequest, rawCommander.StatusCode);
+        using (var doc = JsonDocument.Parse(await rawCommander.Content.ReadAsStringAsync()))
+            Assert.Equal(ActorRefs.ErrNotNormalized, doc.RootElement.GetProperty("error").GetString());
+
+        // Studio session ref resolves only through the Keepverse-owned binding table.
+        Assert.True(_store.BindStudioSessionActor("studio-sess-ae27", actor.InstanceId));
+        var studio = ActorRefs.Normalize(_store, "studio:studio-sess-ae27");
+        Assert.True(studio.Ok, studio.Message);
+        Assert.Equal(actor.InstanceId, studio.InstanceId);
+        var studioSheet = await _http.GetAsync($"/api/actors/{studio.InstanceId}/sheet");
+        Assert.Equal(HttpStatusCode.OK, studioSheet.StatusCode);
+
+        var unbound = ActorRefs.Normalize(_store, "studio:not-bound");
+        Assert.False(unbound.Ok);
+        Assert.Equal(ActorRefs.ErrSessionNotBound, unbound.ErrorCode);
+
+        var unknownScheme = ActorRefs.Normalize(_store, "bogus:actor");
+        Assert.False(unknownScheme.Ok);
+        Assert.Equal(ActorRefs.ErrInvalidScheme, unknownScheme.ErrorCode);
+
+        var missingActor = ActorRefs.Normalize(_store, UniqueCommanderSource.UniquePrefix + "missing");
+        Assert.False(missingActor.Ok);
+        Assert.Equal(ActorRefs.ErrActorNotFound, missingActor.ErrorCode);
+
+        // Unknown plain instance stays the existing 404 contract.
+        var unknown = await _http.GetAsync("/api/actors/not-a-real-instance/sheet");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
     }
 
     [Fact]
@@ -130,19 +183,24 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
 
         var before = await (await _http.GetAsync($"/api/actors/{actor.InstanceId}/derived"))
             .Content.ReadFromJsonAsync<DerivedResponseDto>();
-        // AptitudeResolver.Resolve: "an aptitude with zero share contributes nothing -- not a
-        // zero-valued modifier" (AptitudeResolver.cs:20-22), so an empty allocation names no source.
-        Assert.DoesNotContain(before!.Channels, c => c.Contributions.Any(x => x.SourceId.StartsWith("aptitude.", StringComparison.Ordinal)));
+        // Q1 absolute-attribute model: the base Might score (1) already contributes on the unified
+        // path, and allocating points raises that same attributed source on a real channel.
+        var beforeMight = before!.Channels.Single(c => c.ChannelId == FusionRpg.Core.Stats.Derived.DerivedStatChannels.CombatPowerOmni)
+            .Contributions.Single(x => x.SourceId == "attribute:Might").Value;
+        Assert.Equal(1, beforeMight);
 
-        _store.SaveAllocation(AllocationScope.Commander, AptitudeEndpoints.ScopeKey(_playerId),
-            AptitudeAllocation.Single(AllocationScope.Commander, "Might", 50));
+        var current = _store.GetUniqueActorAttributes(actor.InstanceId)!;
+        var allocated = _store.AllocateUniqueActorAttribute(
+            actor.InstanceId, "Might", 3, current.Revision, FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules);
+        Assert.True(allocated.Accepted, allocated.Message);
 
         var after = await (await _http.GetAsync($"/api/actors/{actor.InstanceId}/derived"))
             .Content.ReadFromJsonAsync<DerivedResponseDto>();
         Assert.NotNull(after);
-        // GG-49, non-vacuously: a real allocation now names a real source (AptitudeResolver.cs:61 --
-        // SourceId is "aptitude.{edge.Source}", e.g. "aptitude.Might") on a real channel.
-        Assert.Contains(after!.Channels, c => c.Contributions.Any(x => x.SourceId == "aptitude.Might"));
+        // GG-49, non-vacuously: the allocation raises the attributed source on the real channel.
+        var afterMight = after!.Channels.Single(c => c.ChannelId == FusionRpg.Core.Stats.Derived.DerivedStatChannels.CombatPowerOmni)
+            .Contributions.Single(x => x.SourceId == "attribute:Might").Value;
+        Assert.Equal(4, afterMight);
     }
 
     [Fact]
@@ -157,8 +215,6 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
             ActorSheetSurfaceCatalogLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "actor-sheet.v1.json"))));
 
         var actor = _store.CreateUniqueActor(_playerId, "plant", typeId: 3);
-        _store.SaveAllocation(AllocationScope.Commander, AptitudeEndpoints.ScopeKey(_playerId),
-            AptitudeAllocation.Single(AllocationScope.Commander, "Might", 40));
 
         var resp = await _http.GetAsync($"/api/actors/{actor.InstanceId}/sheet");
         if (!resp.IsSuccessStatusCode) throw new Exception(await resp.Content.ReadAsStringAsync());
@@ -170,7 +226,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         Assert.Equal(actor.Xp, sheet.Xp);
         Assert.Equal(actor.Phase, sheet.Phase);
         Assert.Equal("Plant", sheet.RoleLabel);
-        Assert.Equal(RpgXpCurve.XpToNext(RpgActorKinds.Specimen, actor.Level), sheet.XpToNext);
+        Assert.Equal(FusionRpg.Core.Characters.CharacterXpTuningHub.Tuning.XpToNext((int)actor.Level), sheet.XpToNext);
         Assert.NotNull(sheet.LiveStatuses);
         Assert.Empty(sheet.LiveStatuses!);
         Assert.NotNull(sheet.ResourcePools);
@@ -182,12 +238,22 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
             Assert.True(pool.Current is >= 0, $"pool {id} Current must be set");
             Assert.True(pool.Current <= pool.Max, $"pool {id} Current must be <= Max");
         });
-        // Hub SSOT: resource.max.* channels appear on the derived sheet from ResourceBaselineSubsystem.
+        // Hub SSOT: resource.max.* channels appear on the derived sheet. `hp` is owned by the
+        // absolute-attribute contributor (Vigor → 20 + 2×Vigor); the other pools keep the
+        // ResourceBaselineSubsystem seed.
         Assert.All(FusionRpg.Core.Stats.Derived.DerivedStatChannels.ResourceIds, id =>
         {
             var ch = Assert.Single(sheet.Derived, c => c.ChannelId == $"resource.max.{id}");
             Assert.True(ch.Value > 0, $"derived resource.max.{id} must be Hub-seeded");
-            Assert.Contains(ch.Contributions, x => x.SourceId == "rpg.resource.base");
+            if (id == "hp")
+            {
+                Assert.Contains(ch.Contributions, x => x.SourceId == "attribute:Vigor");
+                Assert.Equal(22, ch.Value);
+            }
+            else
+            {
+                Assert.Contains(ch.Contributions, x => x.SourceId == "rpg.resource.base");
+            }
         });
         Assert.NotNull(sheet.Standing);
         Assert.Null(sheet.ShieldSummary);
@@ -221,7 +287,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         Assert.Equal("Power", firePower.DisplayName);
 
         Assert.Contains(sheet.Derived, c =>
-            c.Contributions.Any(x => x.SourceId == "aptitude.Might" && (x.Label?.StartsWith("Aptitude", StringComparison.Ordinal) ?? false)));
+            c.Contributions.Any(x => x.SourceId == "attribute:Might" && (x.Label?.Contains("Attribute", StringComparison.Ordinal) ?? false)));
 
         Assert.NotNull(sheet.Primary);
         // Primary bag is always projected; when contributions exist they use primary: grammar.
@@ -345,10 +411,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         var actor = _store.CreateUniqueActor(_playerId, "plant", typeId: 9);
         BindStatDerivedEquip(actor.InstanceId, channel, amount, role, itemRef);
 
-        // Multi-source FlatSum: aptitude Might also writes combat.power.omni.
-        _store.SaveAllocation(AllocationScope.Commander, AptitudeEndpoints.ScopeKey(_playerId),
-            AptitudeAllocation.Single(AllocationScope.Commander, "Might", 50));
-
+        // Multi-source FlatSum: the base absolute Might score also writes combat.power.omni.
         var expectedSource = ContributionSourceIds.Equip(role, itemRef);
 
         var sheetResp = await _http.GetAsync($"/api/actors/{actor.InstanceId}/sheet");
@@ -359,7 +422,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         Assert.Equal("FlatSum", sheetCh.ComposeKind);
         var equipSheet = Assert.Single(sheetCh.Contributions, c => c.SourceId == expectedSource);
         Assert.Contains("Equip", equipSheet.Label, StringComparison.Ordinal);
-        Assert.Contains(sheetCh.Contributions, c => c.SourceId == "aptitude.Might");
+        Assert.Contains(sheetCh.Contributions, c => c.SourceId == "attribute:Might");
         Assert.True(sheetCh.Contributions.Count >= 2);
         // FlatSum: contribution flats account for the composed channel value.
         Assert.Equal(sheetCh.Value, sheetCh.Contributions.Sum(c => c.Value), 3);
@@ -371,7 +434,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         var derCh = Assert.Single(derived!.Channels, c => c.ChannelId == channel);
         Assert.Equal("FlatSum", derCh.ComposeKind);
         Assert.Contains(derCh.Contributions, c => c.SourceId == expectedSource && c.Label != null && c.Label.Contains("Equip", StringComparison.Ordinal));
-        Assert.Contains(derCh.Contributions, c => c.SourceId == "aptitude.Might");
+        Assert.Contains(derCh.Contributions, c => c.SourceId == "attribute:Might");
         Assert.Equal(derCh.Value, derCh.Contributions.Sum(c => c.Value), 3);
     }
 
@@ -398,7 +461,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
             _store.GetContainer("item.hub-equip-attrib")!,
             _ => Array.Empty<string>(),
             rollSeed: 11, thetaContent: 20, tuning, owner,
-            slot: roleSlot, priority: 0, source: "test",
+            slot: roleSlot, priority: 0, source: AtomBindingSources.EquipAssign,
             out var producedInstanceId, out _);
         Assert.True(produce.IsOk, produce.ToString());
         Assert.NotNull(producedInstanceId);

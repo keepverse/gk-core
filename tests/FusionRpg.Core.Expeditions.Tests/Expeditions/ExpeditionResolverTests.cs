@@ -286,8 +286,14 @@ public class ExpeditionResolverTests
     // without touching the shard-by-rung mechanism T31 already re-blessed.
     const string ScoutHash = "E341747659ABA50D4E5D6F5247D899138E211EFC2E0D2518E9AB99B8E674F877";
     const string ForageHash = "F924C6E2C7D8686C26A0A2E3143BDD46FCF90CAC7369659FD8C3AAFB9FE0F7FD";
-    const string HuntHash = "060949307199AF0A9EBDFAB1701BD53BF1B73F525C78A7701E8A69426B917956";
-    const string WarpathHash = "1B9FA8DA0413D7ACD5C701A9D9AEF9F36318FF264C4E09A3F382C5893BCF409E";
+    // Re-blessed 2026-12-30 (W2A absolute-attribute model, Q1): RulesetVersion 6 changes the
+    // shared hit/crit probabilities (accuracy 220 + 11*theta + Precision, dodge 11*theta + Agility,
+    // crit rate/resist slope 11) for battles resolved through BattleHub. scout/forage rolls never
+    // reach a different branch; hunt/warpath do, so only those two hashes move. Verified the
+    // resolver is deterministic (Same_inputs_resolve_identically still passes) and the cause is the
+    // intentional ruleset bump, not a content change.
+    const string HuntHash = "230D2279F7E17AD1DC98EF0968F64A52DF5C107CFC9ABA315CD8340A69F8C66E";
+    const string WarpathHash = "C75C047AC1DA8B6C5056EF62C2723A52A9AD19FE5545FB504D1D56972FDA6F63";
 
     [Fact]
     public void Tier_goldens_are_locked()

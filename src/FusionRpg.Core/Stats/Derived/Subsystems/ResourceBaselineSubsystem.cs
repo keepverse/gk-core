@@ -16,13 +16,17 @@ public sealed class ResourceBaselineSubsystem : IActorStatSubsystem
 {
     readonly IPowerIndexProvider _powerIndex;
     readonly BattleResourceTuning? _tuning;
+    readonly bool _includeHp;
 
     /// <param name="tuning">Explicit battle-resources tuning; null reads the one
     /// <see cref="BattleRuleset.ConfigureResources"/> installed (every production caller).</param>
-    public ResourceBaselineSubsystem(IPowerIndexProvider? powerIndex = null, BattleResourceTuning? tuning = null)
+    /// <param name="includeHp">When false, the hp pool is supplied by another subsystem (the
+    /// absolute-attribute contributor on the unified actor path) and this baseline skips hp max/regen.</param>
+    public ResourceBaselineSubsystem(IPowerIndexProvider? powerIndex = null, BattleResourceTuning? tuning = null, bool includeHp = true)
     {
         _powerIndex = powerIndex ?? new StubPowerIndexProvider();
         _tuning = tuning;
+        _includeHp = includeHp;
     }
 
     public string SubsystemId => ContributionSourceIds.ResourceBaseline;
@@ -36,6 +40,7 @@ public sealed class ResourceBaselineSubsystem : IActorStatSubsystem
 
         foreach (var id in DerivedStatChannels.ResourceIds)
         {
+            if (id == "hp" && !_includeHp) continue;
             mods.Add(new DerivedModifier(
                 DerivedStatChannels.ResourceMax(id),
                 DerivedModifierOp.Flat,

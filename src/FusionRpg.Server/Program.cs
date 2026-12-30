@@ -363,6 +363,10 @@ FusionRpg.Core.Creatures.SummoningTuningHub.Configure(
 FusionRpg.Core.Aura.AuraTuningHub.Configure(
     FusionRpg.Core.Aura.AuraTuningLoader.Parse(
         File.ReadAllText(Path.Combine(tuningDir, "aura.v1.json"))));
+// Q2 / AE-2B.1: canonical aura definitions are authored data, not a C# static array.
+FusionRpg.Core.Aura.AuraContentCatalog.Configure(
+    FusionRpg.Core.Aura.AuraContentLoader.Parse(
+        File.ReadAllText(Path.Combine(tuningDir, "aura-content.v1.json"))));
 // ⛔ ai.v2.json -> ai.v3.json RE-LANDED 2026-09-22 (lane sgc-4). EP5.2 (`2114445b6`, "publish ai.v3 with the
 // buildScorer block and switch every reader in the same commit") made this switch, and the cross-lane merge
 // resolution `8b81e395d` ("Merge branch 'features/mega-merge' into cmdc/cai4") silently reverted it to ai.v2
@@ -401,6 +405,27 @@ FusionRpg.Core.Stats.Aptitudes.AptitudePresetTuningHub.Configure(
 FusionRpg.Core.BuildPresets.BuildPresetTuningHub.Configure(
     FusionRpg.Core.BuildPresets.BuildPresetTuningLoader.Parse(
         File.ReadAllText(Path.Combine(tuningDir, "build-preset.v1.json"))));
+var characterAttributesText = File.ReadAllText(Path.Combine(tuningDir, "character-attributes.v1.json"));
+var characterAttributeRules = FusionRpg.Core.Characters.CharacterAttributeRulesLoader.Parse(characterAttributesText);
+FusionRpg.Core.Characters.CharacterAttributeRulesHub.Configure(characterAttributeRules);
+FusionRpg.Core.Characters.CharacterAttributeDefinitionsHub.Configure(
+    FusionRpg.Core.Characters.CharacterAttributeDefinitionsHub.Parse(characterAttributesText));
+FusionRpg.Core.Characters.CharacterXpTuningHub.Configure(
+    FusionRpg.Core.Characters.CharacterXpTuningLoader.Parse(
+        File.ReadAllText(Path.Combine(tuningDir, "character-xp.v1.json"))));
+FusionRpg.Core.Characters.CharacterPresetHub.Configure(
+    FusionRpg.Core.Characters.CharacterPresetLoader.Parse(
+        File.ReadAllText(Path.Combine(tuningDir, "character-presets.v1.json")), characterAttributeRules));
+try
+{
+    var studioPackRoot = FusionRpg.Core.StudioSheet.StudioKeepversePackLoader.ResolvePackRoot();
+    FusionRpg.Core.StudioSheet.StudioKeepversePackHub.Configure(
+        FusionRpg.Core.StudioSheet.StudioKeepversePackLoader.Load(studioPackRoot));
+}
+catch (FusionRpg.Core.StudioSheet.StudioKeepversePackMissingException ex)
+{
+    FusionRpg.Core.StudioSheet.StudioKeepversePackHub.RefuseMissing(ex.Message);
+}
 // Server-side only (spec-action-catalog.md, T30): actions are battle-mode and the injector never
 // sees one, so the rung ladder has no reason to load there.
 FusionRpg.Core.Actions.Rungs.RungPolicy.Configure(
@@ -721,6 +746,16 @@ FusionRpg.Server.Narrative.LeadNamesBoot.Configure(Path.Combine(
     AppContext.BaseDirectory, "data", "seed", "narrative", "_registry", "names.en.v1.json"));
 
 store.Init();
+// AE-5.4: one-off legacy Studio sheet → unified actor migration (no-op once the legacy table is
+// empty/absent; dry-run report available via MigrateLegacyStudioSheets(true)).
+var studioSheetMigration = store.MigrateLegacyStudioSheets(dryRun: false);
+if (studioSheetMigration.LegacyTablePresent || studioSheetMigration.Errors.Count > 0)
+    Console.WriteLine($"studio-sheet migration: rows={studioSheetMigration.LegacyRows} migrated={studioSheetMigration.Migrated} unbound={studioSheetMigration.MigratedUnbound} skipped={studioSheetMigration.SkippedAlreadyBound} removed={studioSheetMigration.RemovedLegacyRows} remappedBags={studioSheetMigration.RemappedBags} errors={studioSheetMigration.Errors.Count}");
+foreach (var migrationError in studioSheetMigration.Errors)
+    Console.WriteLine($"studio-sheet migration error: {migrationError}");
+// Q2 / AE-2B.2: auras are actor-owned; withdraw any legacy player-scope aura bindings left by the
+// retired /api/aura-runtime/{playerId} path. Idempotent.
+_ = store.WithdrawLegacyPlayerAuraBindings();
 // commander-identity SE4.3: the authored commander registry, read by the host (Core never touches a
 // path). The callers that answer for a save supply the player's name (CommanderEndpoints.ProjectList),
 // so the directory itself needs no store lookup.
@@ -1461,6 +1496,9 @@ app.MapSpecimenLoadout();
 // until this real call was added.
 app.MapUnlockDiscard();
 app.MapAuraDerived();
+app.MapCharacterCreation();
+app.MapStudioWorldBag();
+app.MapStudioSessionActor();
 app.MapDerivedSurface();
 // The actor-surface fan-in read the FE has requested since it landed and no host had ever mapped —
 // decisions.md's "Actor-surface catalogs" row named it and marked it "still open". Unmapped it was

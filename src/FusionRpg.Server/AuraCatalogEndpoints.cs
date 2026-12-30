@@ -21,7 +21,7 @@ public static class AuraCatalogEndpoints
 {
     public static void MapAuraCatalog(this WebApplication app)
     {
-        app.MapGet("/api/auras", (RpgStore store) =>
+        app.MapGet("/api/auras", () =>
             Results.Ok(new
             {
                 items = AuraContentCatalog.All
@@ -29,13 +29,33 @@ public static class AuraCatalogEndpoints
                     {
                         auraId = a.AuraId,
                         aptitudeId = a.AptitudeId,
-                        upkeep = store.ListCosts(a.AuraId)
-                            .Select(c => new
+                        displayName = a.DisplayName,
+                        icon = a.Icon,
+                        reading = a.Reading,
+                        attributeId = a.AttributeId,
+                        containerId = a.ContainerId,
+                        slot = a.Slot,
+                        maxActive = a.MaxActive,
+                        exclusiveGroup = a.ExclusiveGroup,
+                        scope = new
+                        {
+                            where = a.Scope.Where,
+                            host = a.Scope.Host,
+                            who = a.Scope.Who,
+                            relation = a.Scope.Relation
+                        },
+                        grantChannels = a.GrantChannels,
+                        contestChannels = a.ContestChannels,
+                        isReversed = a.IsReversed,
+                        scaling = new { attributeId = a.Scaling.AttributeId, perScoreMilli = a.Scaling.PerScoreMilli },
+                        // Q2 / AE-2B.1: /api/auras reads the authored aura definitions, never a C# row.
+                        upkeep = a.Upkeep
+                            .Select(u => new
                             {
-                                resourceId = c.ResourceId,
-                                amountMin = c.AmountSpec.Min,
-                                amountMax = c.AmountSpec.Max,
-                                when = c.When.ToString()
+                                resourceId = u.ResourceId,
+                                amountMin = u.AmountMin,
+                                amountMax = u.AmountMax,
+                                when = u.When
                             })
                             .ToList()
                     })

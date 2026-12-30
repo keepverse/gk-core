@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "profileId": "keepverse",
+  "defaultWorldName": "Keepverse March",
+  "defaultDangerTier": "low",
+  "fallbackMapRef": "Maps/All for One",
+  "mapRefs": ["Maps/All for One"],
+  "biomes": [
+    { "id": "forest", "defaultDangerTier": "low", "mapRef": "Maps/All for One" },
+    { "id": "hills", "defaultDangerTier": "moderate", "mapRef": "Maps/All for One" },
+    { "id": "marsh", "defaultDangerTier": "moderate", "mapRef": "Maps/All for One" }
+  ]
+}

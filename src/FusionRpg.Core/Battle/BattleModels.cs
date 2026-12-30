@@ -298,8 +298,12 @@ public static class BattleRuleset
     /// channels, three adopted op-divergences on status.resist.{dot,cc,contagion} capped at 0.95 vs
     /// the old uncapped raw sums) -- this bump is the single, approved (Ask-first table) marker for
     /// that engine-shape change, not a magnitude retune. Any golden whose hash embeds RulesetVersion
-    /// moves by construction and is re-blessed once alongside this bump, never per-golden thereafter.</summary>
-    public const int RulesetVersion = 5;
+    /// moves by construction and is re-blessed once alongside this bump, never per-golden thereafter.
+    /// v6 (owner Q1, 2026-12-30; Studio ADR-0048/0049): rate baselines move to slope 11 — accuracy
+    /// `220 + 11·contestLevel`, dodge `11·contestLevel`, critRate `11·contestLevel`, critResist
+    /// `11·contestLevel + 250` (same-level hit ~90%, crit ~7.6%; +5 contest gap hit 94.0/83.9). One
+    /// approved engine-shape change; every golden/traces re-blessed once alongside it.</summary>
+    public const int RulesetVersion = 6;
 
     static BattleTuning? _tuning;
 
@@ -367,25 +371,21 @@ public static class BattleRuleset
         (_hpLadder ??= new FusionRpg.Core.Power.PowerLadder(FusionRpg.Core.Power.PowerTuningHub.Tuning)).Value(theta);
 
     /// <summary>
-    /// Accuracy-family baselines in RESOLVER-scale points (sigmoid scale 100). Derived from
-    /// the owner's rate targets, locked by BattleRateTests:
-    ///   parity hit: σ((220+26Θ−26Θ)/100) = σ(2.2) ≈ 0.900   (target 0.90 ± 0.02)
-    ///   parity crit: σ((10Θ−(10Θ+250))/100) = σ(−2.5) ≈ 0.076 (target 0.05–0.10)
-    ///   +5-index attacker: σ(3.5) ≈ 0.971 hit (target ≥ 0.97), σ(−2.0) ≈ 0.119 crit.
-    /// Crit magnitude needs no baseline: delta 0 → ×1.5, the old CritMultBase.
-    ///
-    /// <para>battle-rates (T2.2, spec-battle-rates.md): a rename, not a formula change — these four
-    /// read Θ <b>directly</b> (PS-3: contests read Θ, magnitudes read P(Θ)), never through
-    /// <see cref="FusionRpg.Core.Power.PowerLadder"/>/<see cref="FusionRpg.Core.Power.ChannelLadder"/>.
-    /// Under B&gt;0 both accuracy and dodge would grow quadratically, and so would their difference —
-    /// the only thing the sigmoid sees — turning a fixed one-index gap into a dial-dependent blowout.
-    /// <see cref="BaseHp"/>/<see cref="BaseAtk"/>/<see cref="BaseDefense"/> above are the only three
-    /// that may touch the ladder.</para>
+    /// Accuracy-family baselines in RESOLVER-scale points (sigmoid scale 100), re-locked by owner
+    /// decision Q1 (2026-12-30; Studio ADR-0048/0049): **slope 11**, parity 220, crit-resist parity 250.
+    ///   parity hit: σ((220+11·contestLevel−11·contestLevel)/100) = σ(2.2) ≈ 0.900
+    ///   parity crit: σ((11·L−(11·L+250))/100) = σ(−2.5) ≈ 0.076
+    ///   +5 contest gap: σ((220+55)/100) ≈ 0.940 / low side σ(1.65) ≈ 0.839
+    /// These four read the linear index directly (never through P(Θ)/PowerLadder); slope 11 is the
+    /// owner-locked competition rate, replacing the old slope 26 / crit 10.
     /// </summary>
-    public static int BaseAccuracy(int theta) => 220 + 26 * theta;
-    public static int BaseDodge(int theta) => 26 * theta;
-    public static int BaseCritRate(int theta) => 10 * theta;
-    public static int BaseCritResist(int theta) => 10 * theta + 250;
+    public const int AccuracyParity = 220;
+    public const int RateSlope = 11;
+    public const int CritResistParity = 250;
+    public static int BaseAccuracy(int theta) => AccuracyParity + RateSlope * theta;
+    public static int BaseDodge(int theta) => RateSlope * theta;
+    public static int BaseCritRate(int theta) => RateSlope * theta;
+    public static int BaseCritResist(int theta) => RateSlope * theta + CritResistParity;
 
     static BattleResourceTuning? _resourceTuning;
 
@@ -509,13 +509,6 @@ public sealed record BattleSetup
     public IReadOnlyList<BattleActorSetup> Wave { get; init; } = Array.Empty<BattleActorSetup>();
     public string WaveId { get; init; } = "";
 
-    /// <summary>aura-skill T12 (Gate B): commander auras active for this battle. Empty for every
-    /// existing caller (no behavior change) — populated once a real caller (T13+) resolves an active
-    /// aura's magnitude via `AuraMagnitude.Compute` and hands the FINAL value here. This record owns
-    /// delivery only, never the magnitude math (T10's own job, already proven independently) — keeping
-    /// the two concerns composable rather than re-deriving Θ/tuning inside the battle resolver.</summary>
-    public IReadOnlyList<ActiveCommanderAura> ActiveAuras { get; init; } = Array.Empty<ActiveCommanderAura>();
-
     /// <summary>species-build-todo.md T4.5, spec-zomboss-adaptive.md's own determinism rule: the
     /// pattern is part of the SETUP, resolved before the battle runs — never rolled during resolution,
     /// or a battle would stop being reproducible from its own `(setup, seed)`. Null for every existing
@@ -574,8 +567,6 @@ public sealed record ReinforcementBatch
 /// <summary>aura-skill T12: one commander aura's already-resolved delivery — "an aura is on" made
 /// concrete as "this channel gets this value, for every actor on this side." <paramref name="Value"/>
 /// is the T10 magnitude (`AuraMagnitude.Compute`'s output), computed by the caller before the battle
-/// resolver ever sees it — this record's own job is delivery, not computation.</summary>
-public sealed record ActiveCommanderAura(string CommanderSide, string TargetChannel, long Value, string SourceId);
 
 public enum BattleOutcome
 {

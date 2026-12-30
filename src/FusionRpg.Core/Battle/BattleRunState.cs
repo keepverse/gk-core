@@ -611,21 +611,6 @@ public static partial class BattleEngine
                 }
             }
 
-            // aura-skill T12 (Gate B): "an aura is on" becomes "a channel has a value," via the T4
-            // recompose seam. Delivered once, at construction — a live mid-match toggle is T13's own
-            // job, not this one's. Friendly = same Setup.Side as the aura's own CommanderSide; battle's
-            // squad/wave partition already IS the own-side/enemy-side split (no oracle needed here —
-            // T21a's MechanicalOwnSideOracle answers a different, live-lawn question).
-            foreach (var aura in setup.ActiveAuras)
-            {
-                foreach (var a in Actors)
-                {
-                    if (a.Setup.Side != aura.CommanderSide) continue;
-                    DerivedLedger.Add(a.Setup.Key, aura.TargetChannel, aura.SourceId, aura.Value);
-                    RecomposeDerived(a.Setup.Key);
-                }
-            }
-
             // A17 (spec-action-selection-adoption.md §2): compile each actor's loadout ONCE, here —
             // never per decision, matching HeldActionsOf's own documented contract that the AI relies
             // on for its "Reads scales with targets, not actions" acceptance bar. Null or empty

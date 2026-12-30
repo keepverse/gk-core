@@ -189,6 +189,33 @@ public sealed class ActorSurfaceEndpointsTests : IAsyncLifetime
     /// answered <c>200 text/html</c> on a deployed Server, which satisfies a status-code-only check.
     /// </summary>
     [Fact]
+    public async Task Served_families_and_versionStamp_match_the_booted_derived_v3_catalog()
+    {
+        var dto = await GetDtoAsync("/api/catalogs/actor-surface");
+        using var derived = JsonDocument.Parse(ReadTuning("derived-stat-catalog.v3.json"));
+        var entries = derived.RootElement.GetProperty("entries").EnumerateArray().ToList();
+
+        Assert.Equal(
+            entries.Select(e => e.GetProperty("family").GetString()).ToList(),
+            dto.Families.Select(f => f.Family).ToList());
+        Assert.DoesNotContain(dto.Families, f => f.Family == "progression.bonus.atk");
+
+        int Version(string file)
+        {
+            using var doc = JsonDocument.Parse(ReadTuning(file));
+            return doc.RootElement.GetProperty("version").GetInt32();
+        }
+        var expectedStamp =
+            $"aptitude:{Version("aptitude-catalog.v1.json")}" +
+            $"|derived:{derived.RootElement.GetProperty("version").GetInt32()}" +
+            $"|status:{Version("status-catalog.v1.json")}" +
+            $"|resource:{Version("resource-catalog.v1.json")}" +
+            $"|element:{Version(ServerElementCatalogFileName())}" +
+            $"|sheet:{Version("actor-sheet.v1.json")}";
+        Assert.Equal(expectedStamp, dto.VersionStamp);
+    }
+
+    [Fact]
     public async Task Get_answers_json_not_the_spa_fallback()
     {
         var resp = await _http.GetAsync("/api/catalogs/actor-surface");

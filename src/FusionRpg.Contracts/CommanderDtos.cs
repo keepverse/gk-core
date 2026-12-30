@@ -18,6 +18,9 @@ public sealed class CommanderListRowDto
     [JsonPropertyName("locationStub")] public string? LocationStub { get; set; }
     [JsonPropertyName("legionStub")] public string? LegionStub { get; set; }
     [JsonPropertyName("equipment")] public CommanderEquipmentDto? Equipment { get; set; }
+    /// <summary>Q3 / AE-2.7 + AE-3.4: the resolved UniqueActor instanceId for a role-holding
+    /// commander (ActorRefs.Normalize); null for authored non-actor commander rows.</summary>
+    [JsonPropertyName("actorInstanceId")] public string? ActorInstanceId { get; set; }
 }
 
 public sealed class CommanderEquipmentDto

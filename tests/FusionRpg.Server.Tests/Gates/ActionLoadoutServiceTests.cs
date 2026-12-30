@@ -84,14 +84,18 @@ public class ActionLoadoutServiceTests : IDisposable
     }
 
     [Fact]
-    public void Preview_and_Set_both_admit_a_real_aura_id_that_is_never_an_ActionRow()
+    public void Preview_and_Set_refuse_player_scope_aura_id_now_that_auras_are_actor_owned()
     {
-        // aura-skill T18c regression, same fixture LoadoutEndpointsTests.cs uses: "Might" is a real,
-        // shipped AuraContentCatalog id that store.GetAction alone would never find.
+        // Q2 / AE-2B.5: the player-scope loadout no longer carries the old coarse aura special-case;
+        // a real authored aura id is not an ActionRow there. Actor loadout (SpecimenLoadoutEndpoints)
+        // is the owning equip gate for actor-owned auras.
         var ids = new[] { "Might" };
 
-        Assert.True(_service.Preview(PlayerId, ids).Ok);
-        Assert.True(_service.Set(PlayerId, ids).Ok);
+        var preview = _service.Preview(PlayerId, ids);
+        var set = _service.Set(PlayerId, ids);
+        Assert.False(preview.Ok);
+        Assert.False(set.Ok);
+        Assert.Equal(LoadoutRejectionReason.ActionNotHeld, set.Reason);
     }
 
     [Fact]

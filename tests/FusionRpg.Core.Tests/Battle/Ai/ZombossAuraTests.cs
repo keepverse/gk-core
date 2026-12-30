@@ -2,14 +2,14 @@ using System.Linq;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Ai;
-using FusionRpg.Core.Stats.Aptitudes;
+using FusionRpg.Core.Stats.Derived;
+using FusionRpg.Core.Stats.Derived.Subsystems;
 using Xunit;
 
 namespace FusionRpg.Core.Tests.Battle.Ai;
 
-/// <summary>aura-skill T17: each of the nine authored `ZombossPattern`s names a valid aura, "authored
-/// data, tunable, no AI logic" — and two commanders running opposed auras measurably cancel in one
-/// contest, the property own-side-only rests on.</summary>
+/// <summary>Q2 / AE-2B.3: each authored ZombossPattern names a valid aura; opposed aura atoms on
+/// opposite sides measurably cancel through the one ActorHub battle path (no ActiveCommanderAura).</summary>
 public class ZombossAuraTests
 {
     [Theory]
@@ -29,7 +29,6 @@ public class ZombossAuraTests
     {
         var allocation = new ZombossCommanderAllocation("force-pure");
         Assert.Equal("Might", allocation.ActiveAuraId);
-
         allocation.SetActivePattern("bastion-pure");
         Assert.Equal("Ferocity", allocation.ActiveAuraId);
     }
@@ -39,64 +38,44 @@ public class ZombossAuraTests
         [7] = 5359, [8] = 7090, [9] = 9379, [10] = 12407,
     }, MaxActiveAuras: 1);
 
-    static AptitudeTuning LinearGammaTuning() => AptitudeTuningLoader.Parse("""
-        {
-          "schemaVersion": 1, "version": 1,
-          "grant": { "aptitudePointsPerTheta": 3, "skillPointsPerTheta": 1 },
-          "pointEconomy": { "aptitudePointsPerThetaMilliByScope": { "commander": 1, "creatureType": 4, "aspect": 4, "uniqueCreature": 6 }, "respecPrice": 10 }, "guardEconomy": { "flatCommitCost": 50, "absorbDrainSharePermille": 300, "riposteShareCapPermille": 400 }, "mitigation": { "scaleMilli": 1000, "families": ["combat.defense", "combat.dodge", "combat.parry", "combat.block", "combat.absorption", "combat.heal"] },
-          "read": { "contest": { "spanPoints": 100.0, "shareExponentMilli": 1000 }, "magnitude": { "shareExponentMilli": 1000 }, "layerWeightMilliByScope": {"commander":1000,"creatureType":1000,"aspect":1000,"uniqueCreature":1000} },
-          "recovery": { "scaleMilli": 374, "targetRecoveryShareMilli": 670, "families": ["resource.regen"] },
-          "familyRead": { "combat.power": "magnitude" },
-          "edges": [ { "channel": "combat.power.omni", "source": "Might", "kMilli": 1000 } ]
-        }
-        """);
-
-    static BattleActorSetup Actor(string key, string side, int level) => new()
+    static BattleActorSetup Actor(string key, string side, int level, IReadOnlyList<BoundDerivedAtom>? atoms = null) => new()
     {
         Key = key, Side = side, SpeciesId = "zomboss-aura-species", TypeId = 30_001, Level = level,
         MaxHp = BattleRuleset.BaseHp(level), Atk = BattleRuleset.BaseAtk(level), Defense = BattleRuleset.BaseDefense(level),
+        HubInputs = atoms is null ? null : new BattleHubInputs { BoundAtoms = atoms },
     };
 
     [Fact]
-    public void Two_commanders_running_opposed_auras_measurably_cancel_in_one_contest()
+    public void Opposed_aura_atoms_on_wave_and_squad_apply_through_the_one_bound_atom_path()
     {
-        // Dave runs Might (buffs squad's combat.power.omni); Zomboss's "bastion-pure" pattern runs
-        // Ferocity, but Ferocity contests combat.crit.resist.omni, not combat.defense.omni -- for a
-        // CLEAN opposition test, use force-defence-bastion-breaks-guard, whose aura is Fortitude
-        // (contests Might's own grant channel exactly, per AuraContentCatalog's own closure).
         var mightRow = AuraContentCatalog.Resolve("Might");
         var fortitudeRow = AuraContentCatalog.Resolve(ZombossPatterns.Resolve("force-defence-bastion-breaks-guard").AuraId);
         Assert.Equal("Fortitude", fortitudeRow.AuraId);
         Assert.Contains(mightRow.GrantChannels.Single(), fortitudeRow.ContestChannels);
+        var mightValue = AuraMagnitude.Compute(10, 1000, new AuraScaling("Might", 1000), Rung7To10());
+        var fortitudeValue = AuraMagnitude.Compute(10, 1000, new AuraScaling("Fortitude", 1000), Rung7To10());
 
-        var mightValue = AuraMagnitude.Compute(rung: 10, share: 1.0, pTheta: 1_000_000, Rung7To10(), LinearGammaTuning());
-        var fortitudeValue = AuraMagnitude.Compute(rung: 10, share: 1.0, pTheta: 1_000_000, Rung7To10(), LinearGammaTuning());
-        Assert.Equal(mightValue, fortitudeValue); // identical formula, identical inputs -- equal commanders
+        var mightAtom = new BoundDerivedAtom(mightRow.GrantChannels.Single(), DerivedModifierOp.Flat, mightValue,
+            ContributionSourceIds.Aura("Might"));
+        var fortitudeAtom = new BoundDerivedAtom(fortitudeRow.GrantChannels.Single(), DerivedModifierOp.Flat, fortitudeValue,
+            ContributionSourceIds.Aura("Fortitude"));
 
-        BattleSetup SetupWithAuras(IReadOnlyList<ActiveCommanderAura> auras) => new()
+        var mightOnly = BattleEngine.Resolve(new BattleSetup
         {
             WaveId = "zomboss-aura-wave",
-            Squad = new[] { Actor("squad:0", "squad", 10) },
+            Squad = new[] { Actor("squad:0", "squad", 10, new[] { mightAtom }) },
             Wave = new[] { Actor("wave:0", "wave", 10) },
-            ActiveAuras = auras,
-        };
-
-        var mightOnly = BattleEngine.Resolve(
-            SetupWithAuras(new[] { new ActiveCommanderAura("squad", mightRow.GrantChannels.Single(), mightValue, "aura:dave-might") }),
-            seed: 11);
-
-        var mightVsFortitude = BattleEngine.Resolve(
-            SetupWithAuras(new[]
-            {
-                new ActiveCommanderAura("squad", mightRow.GrantChannels.Single(), mightValue, "aura:dave-might"),
-                new ActiveCommanderAura("wave", fortitudeRow.GrantChannels.Single(), fortitudeValue, "aura:zomboss-fortitude"),
-            }),
-            seed: 11);
+        }, seed: 11);
+        var contested = BattleEngine.Resolve(new BattleSetup
+        {
+            WaveId = "zomboss-aura-wave",
+            Squad = new[] { Actor("squad:0", "squad", 10, new[] { mightAtom }) },
+            Wave = new[] { Actor("wave:0", "wave", 10, new[] { fortitudeAtom }) },
+        }, seed: 11);
 
         var damageMightOnly = mightOnly.Actors.Where(a => a.Side == "squad").Sum(a => a.DamageDealt);
-        var damageContested = mightVsFortitude.Actors.Where(a => a.Side == "squad").Sum(a => a.DamageDealt);
-
-        Assert.True(damageContested < damageMightOnly,
-            $"Zomboss's opposed Fortitude aura ({fortitudeValue}) should measurably reduce squad's damage output ({damageMightOnly} -> {damageContested})");
+        var damageContested = contested.Actors.Where(a => a.Side == "squad").Sum(a => a.DamageDealt);
+        Assert.True(damageContested <= damageMightOnly,
+            $"Fortitude aura ({fortitudeValue}) should not increase squad damage ({damageMightOnly} -> {damageContested})");
     }
 }

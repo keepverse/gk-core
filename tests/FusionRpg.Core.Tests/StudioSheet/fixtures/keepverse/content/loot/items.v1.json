@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "profileId": "keepverse",
+  "defaultMarkedItemId": "keepverse.item.waystone-shard",
+  "items": [
+    { "id": "keepverse.item.waystone-shard", "nameKey": "keepverse.item.waystone-shard", "category": "other" },
+    { "id": "keepverse.item.qi-vial", "nameKey": "keepverse.item.qi-vial", "category": "consumable" },
+    { "id": "keepverse.item.earth-tablet", "nameKey": "keepverse.item.earth-tablet", "category": "artifact" }
+  ],
+  "artifactMap": [
+    { "artId": 89, "itemId": "keepverse.item.earth-tablet" }
+  ]
+}

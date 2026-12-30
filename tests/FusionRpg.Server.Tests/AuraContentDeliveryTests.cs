@@ -5,6 +5,7 @@ using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Data;
+using FusionRpg.Data.Sqlite;
 using FusionRpg.Data.Seed;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -32,6 +33,7 @@ public class AuraContentDeliveryTests : IAsyncLifetime
     WebApplication _app = null!;
     HttpClient _http = null!;
     long _playerId;
+    string _actorId = "";
 
     public async Task InitializeAsync()
     {
@@ -45,6 +47,7 @@ public class AuraContentDeliveryTests : IAsyncLifetime
         _store.LoadContentIntoRuntime();
 
         _playerId = _store.GetCurrentPlayerId();
+        _actorId = _store.CreateUniqueActor(_playerId, "plant", 1).InstanceId;
 
         AuraTuningHub.Configure(
             AuraTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "aura.v1.json"))));
@@ -78,7 +81,7 @@ public class AuraContentDeliveryTests : IAsyncLifetime
 
     void Equip(params string[] auraIds) =>
         _store.SetLoadout(
-            new OwnerScope(OwnerKind.Player, _playerId.ToString()),
+            new OwnerScope(OwnerKind.Entity, _actorId),
             auraIds,
             isHeld: AuraContentCatalog.IsKnown,
             isMidRun: () => false);
@@ -86,11 +89,11 @@ public class AuraContentDeliveryTests : IAsyncLifetime
     async Task<AtomPushDto> PushAfterEnable(string auraId)
     {
         Equip(auraId);
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId });
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId });
         resp.EnsureSuccessStatusCode();
 
         return new AtomPushService(_store).Build(
-            new OwnerScope(OwnerKind.Player, _playerId.ToString()),
+            new OwnerScope(OwnerKind.UniqueActor, _actorId),
             new BindContext(RuntimeId.Lawn), matchSeed: 0);
     }
 
@@ -120,11 +123,96 @@ public class AuraContentDeliveryTests : IAsyncLifetime
         var push = await PushAfterEnable("Might");
 
         var value = FlatOf(FindAction(push, "aura.might", EffectActions.ModifyDerivedStat));
-        var expected = AuraMagnitude.ReferenceChannelValue(
-            0, 1, PowerTuningHub.Tuning.Curve.PinValue, AuraTuningHub.Tuning, AptitudeTuningHub.Tuning);
+        var row = AuraContentCatalog.Resolve("Might");
+        var attrs = _store.GetUniqueActorAttributes(_actorId)!;
+        var expected = AuraMagnitude.ChannelValueForAura(row, 0, 1, attrs, AuraTuningHub.Tuning);
 
         Assert.True(expected > 0, "the reference formula must produce a real, nonzero buff to be worth testing");
         Assert.Equal(expected, value);
+    }
+
+    [Fact]
+    public async Task Lawn_aura_value_uses_the_actor_absolute_attribute_score_not_a_fixed_base()
+    {
+        var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
+        var s0 = _store.GetUniqueActorAttributes(_actorId)!;
+        Assert.True(_store.AllocateUniqueActorAttribute(_actorId, "Might", 4, s0.Revision, rules).Accepted);
+        var attrs = _store.GetUniqueActorAttributes(_actorId)!;
+        var actor = _store.GetUniqueActor(_actorId)!;
+        var row = AuraContentCatalog.Resolve("Might");
+        var expected = AuraMagnitude.ChannelValueForAura(row, 0, (int)actor.Level, attrs, AuraTuningHub.Tuning);
+        var baseScore = AuraMagnitude.ChannelValue(
+            0, row.GrantChannels.Count, AuraContentCatalog.RungForLevel(1), 1, row.Scaling, AuraTuningHub.Tuning);
+        Assert.NotEqual(baseScore, expected);
+
+        var push = await PushAfterEnable("Might");
+        Assert.Equal(expected, FlatOf(FindAction(push, "aura.might", EffectActions.ModifyDerivedStat)));
+    }
+
+    [Fact]
+    public async Task Multi_owner_lawn_union_prices_each_actors_aura_from_its_own_attributes()
+    {
+        var actorB = _store.CreateUniqueActor(_playerId, "plant", 2).InstanceId;
+        var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
+        var b0 = _store.GetUniqueActorAttributes(actorB)!;
+        Assert.True(_store.AllocateUniqueActorAttribute(actorB, "Might", 4, b0.Revision, rules).Accepted);
+
+        Equip("Might");
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = "Might" }))
+            .EnsureSuccessStatusCode();
+        Assert.True(_store.SetLoadout(
+            new OwnerScope(OwnerKind.Entity, actorB), new[] { "Might" },
+            id => AuraContentCatalog.IsKnown(id), () => false).Ok);
+        (await _http.PostAsJsonAsync($"/api/actors/{actorB}/auras/enable", new { auraId = "Might" }))
+            .EnsureSuccessStatusCode();
+
+        // Give both actors a live board ptr so the push's durable instance grants survive the
+        // instance:->entity:{ptr} rewrite exactly as on a real ActiveBound lawn.
+        void SetPtr(string actorId, string ptr)
+        {
+            using var db = SqliteConnectionFactory.Open(_store.HotPath);
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "UPDATE rpg_unique_actors SET last_ptr = $p WHERE instance_id = $id;";
+            cmd.Parameters.AddWithValue("$p", ptr);
+            cmd.Parameters.AddWithValue("$id", actorId);
+            Assert.Equal(1, cmd.ExecuteNonQuery());
+        }
+        const string ptrA = "0xA1";
+        const string ptrB = "0xB2";
+        SetPtr(_actorId, ptrA);
+        SetPtr(actorB, ptrB);
+
+        // Production-shaped multi-owner union: A is first, B carries a higher Might score; every
+        // actor must get its own baked aura value, never the first owner's.
+        var push = new AtomPushService(_store).Build(
+            new[]
+            {
+                new OwnerScope(OwnerKind.UniqueActor, _actorId),
+                new OwnerScope(OwnerKind.UniqueActor, actorB),
+            },
+            new BindContext(RuntimeId.Lawn), matchSeed: 0);
+
+        var row = AuraContentCatalog.Resolve("Might");
+        var expectedA = AuraMagnitude.ChannelValueForAura(
+            row, 0, (int)_store.GetUniqueActor(_actorId)!.Level,
+            _store.GetUniqueActorAttributes(_actorId)!, AuraTuningHub.Tuning);
+        var expectedB = AuraMagnitude.ChannelValueForAura(
+            row, 0, (int)_store.GetUniqueActor(actorB)!.Level,
+            _store.GetUniqueActorAttributes(actorB)!, AuraTuningHub.Tuning);
+        Assert.True(expectedB > expectedA);
+
+        long ValueForPtr(string ptr)
+        {
+            var grant = Assert.Single(push.Grants,
+                g => g.OwnerKey != null && g.OwnerKey.EndsWith(ptr.Replace("0x", "", StringComparison.OrdinalIgnoreCase), StringComparison.OrdinalIgnoreCase)
+                     && push.Defs.Any(d => d.EffectId == g.EffectId));
+            var def = push.Defs.Single(d => d.EffectId == grant.EffectId);
+            var action = Assert.Single(def.Actions, a => a.Action == EffectActions.ModifyDerivedStat);
+            return FlatOf(action.Params);
+        }
+
+        Assert.Equal(expectedA, ValueForPtr(ptrA));
+        Assert.Equal(expectedB, ValueForPtr(ptrB));
     }
 
     [Fact]
@@ -139,8 +227,8 @@ public class AuraContentDeliveryTests : IAsyncLifetime
         Assert.Equal(2, rows.Count);
         var values = rows.Select(r => FlatOf(r.Params)).OrderByDescending(v => v).ToList();
 
-        var total = AuraMagnitude.Compute(AuraTuning.MinRung, 1.0, PowerTuningHub.Tuning.Curve.PinValue,
-            AuraTuningHub.Tuning, AptitudeTuningHub.Tuning);
+        var total = AuraMagnitude.ComputeForAura(
+            AuraContentCatalog.Resolve("Onslaught"), 1, _store.GetUniqueActorAttributes(_actorId)!, AuraTuningHub.Tuning);
 
         Assert.Equal(total, values[0] + values[1]);
         Assert.True(values[0] - values[1] <= 1);
@@ -151,14 +239,14 @@ public class AuraContentDeliveryTests : IAsyncLifetime
     {
         await PushAfterEnable("Fortitude");
         var beforeDisable = new AtomPushService(_store).Build(
-            new OwnerScope(OwnerKind.Player, _playerId.ToString()), new BindContext(RuntimeId.Lawn), matchSeed: 0);
+            new OwnerScope(OwnerKind.UniqueActor, _actorId), new BindContext(RuntimeId.Lawn), matchSeed: 0);
         Assert.Contains(beforeDisable.Defs, d => d.EffectId.Contains("aura.fortitude", StringComparison.Ordinal));
 
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/disable", new { auraId = "Fortitude" });
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/disable", new { auraId = "Fortitude" });
         resp.EnsureSuccessStatusCode();
 
         var afterDisable = new AtomPushService(_store).Build(
-            new OwnerScope(OwnerKind.Player, _playerId.ToString()), new BindContext(RuntimeId.Lawn), matchSeed: 0);
+            new OwnerScope(OwnerKind.UniqueActor, _actorId), new BindContext(RuntimeId.Lawn), matchSeed: 0);
         Assert.DoesNotContain(afterDisable.Defs, d => d.EffectId.Contains("aura.fortitude", StringComparison.Ordinal));
     }
 
@@ -168,10 +256,10 @@ public class AuraContentDeliveryTests : IAsyncLifetime
         // Focus declares zero grant channels (spec-aura-content.md S4.1) -- its container has zero
         // atoms. Binding it must succeed and produce nothing, not throw.
         Equip("Focus");
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Focus" });
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = "Focus" });
         resp.EnsureSuccessStatusCode();
 
-        var bindings = _store.ListBindings(new OwnerScope(OwnerKind.Player, _playerId.ToString()));
+        var bindings = _store.ListBindings(new OwnerScope(OwnerKind.UniqueActor, _actorId));
         var focusBinding = Assert.Single(bindings.Where(b => b.Source == AuraBindingProducer.Source));
         var instance = _store.GetInstance(focusBinding.InstanceId);
         Assert.NotNull(instance);

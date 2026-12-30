@@ -5,6 +5,7 @@ using System.Text.Json;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Effects;
 using FusionRpg.Core.Power;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Data;
 using FusionRpg.Data.Abstractions;
@@ -44,6 +45,9 @@ public class ActorSheetHotLiveStateTests : IAsyncLifetime
             PowerTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "power-scale.v2.json"))));
         AptitudeTuningHub.Configure(
             AptitudeTuningLoader.Parse(File.ReadAllText(LatestAptitudesPath())));
+
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-attributes.v1.json"))));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-xp.v1.json"))));
         FusionRpg.Core.Progression.ProgressionTuningHub.Configure(
             FusionRpg.Core.Progression.ProgressionTuningLoader.Parse(
                 File.ReadAllText(Path.Combine(RepoTuningDir(), "progression.v3.json"))));
@@ -100,7 +104,7 @@ public class ActorSheetHotLiveStateTests : IAsyncLifetime
     public void ProjectSheet_cold_empty_store_yields_empty_live_fields()
     {
         var actor = _store.CreateUniqueActor(_playerId, "plant", typeId: 3);
-        var sheet = UniqueActorHubCompose.ProjectSheet(_store, actor, _live);
+        var sheet = ActorSheetProjection.ProjectSheet(_store, actor, _live);
 
         Assert.Empty(sheet.LiveStatuses);
         Assert.Null(sheet.ShieldSummary);
@@ -146,7 +150,7 @@ public class ActorSheetHotLiveStateTests : IAsyncLifetime
             ShieldLayers = layers
         });
 
-        var sheet = UniqueActorHubCompose.ProjectSheet(_store, actor, _live);
+        var sheet = ActorSheetProjection.ProjectSheet(_store, actor, _live);
 
         Assert.Equal(2, sheet.LiveStatuses.Count);
         Assert.Equal("burn", sheet.LiveStatuses[0].StatusId);

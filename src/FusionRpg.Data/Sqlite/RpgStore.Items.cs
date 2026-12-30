@@ -895,7 +895,14 @@ public sealed partial class RpgStore
             .Where(b => string.Equals(b.RefKind, FusionRpg.Core.Items.EquipRefKinds.Rolled, StringComparison.Ordinal))
             .ToDictionary(b => b.RefId, b => b.Role, StringComparer.Ordinal);
 
-        var existing = ListBindings(scope);
+        // A1/AE-2.1: this projection owns ONLY its own runtime-equip rows. Trait, species-magnitude,
+        // actor-title and legacy unique-equip bindings share the same UniqueActor scope (and the
+        // Player scope for the commander) but belong to other reconcilers; withdrawing them here
+        // silently erased deployed traits on the first BuildSquad materialize.
+        var existing = ListBindings(scope)
+            .Where(b => string.Equals(b.Source, FusionRpg.Core.Effects.Atoms.AtomBindingSources.EquipAssign,
+                StringComparison.Ordinal))
+            .ToList();
 
         foreach (var binding in existing)
             if (!desired.ContainsKey(binding.InstanceId))
@@ -911,7 +918,7 @@ public sealed partial class RpgStore
                 OwnerKind = scope.Kind,
                 OwnerKey = scope.Key,
                 Slot = FusionRpg.Core.Items.ItemRoles.Id(role),
-                Source = "equip-assign",
+                Source = FusionRpg.Core.Effects.Atoms.AtomBindingSources.EquipAssign,
             }, boundUtc: boundUtc);
         }
     }

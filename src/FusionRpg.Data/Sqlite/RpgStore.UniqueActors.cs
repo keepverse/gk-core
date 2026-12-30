@@ -5,6 +5,7 @@ using FusionRpg.Core.Actions.Eligibility;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Effects.Atoms;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Match;
 using FusionRpg.Core.Progression;
 using FusionRpg.Core.Saves;
@@ -56,6 +57,7 @@ public sealed partial class RpgStore
                 cmd.Parameters.AddWithValue("$now", now);
                 cmd.ExecuteNonQuery();
             }
+            TrySeedUniqueActorAttributesUnlocked(db, id, level: 1);
             return ReadUniqueActorUnlocked(db, id)!;
         }
     }
@@ -185,7 +187,7 @@ public sealed partial class RpgStore
             cmd.CommandText = """
                 SELECT instance_id, player_id, side, type_id, phase, level, xp,
                        match_key, last_ptr, deploy_correlation_id, revision, created_utc, updated_utc,
-                       empire_id
+                       empire_id, display_name
                 FROM rpg_unique_actors
                 WHERE player_id = $pid AND empire_id = $emp AND COALESCE(debug_seeded, 0) = 0
                 ORDER BY created_utc ASC;
@@ -1350,7 +1352,7 @@ public sealed partial class RpgStore
         cmd.CommandText = """
             SELECT instance_id, player_id, side, type_id, phase, level, xp,
                    match_key, last_ptr, deploy_correlation_id, revision, created_utc, updated_utc,
-                   empire_id
+                   empire_id, display_name
             FROM rpg_unique_actors WHERE deploy_correlation_id = $corr LIMIT 1;
             """;
         cmd.Parameters.AddWithValue("$corr", corr);
@@ -1365,7 +1367,7 @@ public sealed partial class RpgStore
         cmd.CommandText = """
             SELECT instance_id, player_id, side, type_id, phase, level, xp,
                    match_key, last_ptr, deploy_correlation_id, revision, created_utc, updated_utc,
-                   empire_id
+                   empire_id, display_name
             FROM rpg_unique_actors WHERE instance_id = $id;
             """;
         cmd.Parameters.AddWithValue("$id", instanceId);
@@ -1380,6 +1382,7 @@ public sealed partial class RpgStore
         // reason: a SELECT that forgets the column throws here (GetOrdinal) rather than quietly
         // reporting a specimen with no owner.
         var empire = r.GetOrdinal("empire_id");
+        var displayOrdinal = r.GetOrdinal("display_name");
         return new UniqueActorDto
         {
             InstanceId = r.GetString(0),
@@ -1395,7 +1398,8 @@ public sealed partial class RpgStore
             Revision = r.GetInt64(10),
             CreatedAt = r.GetString(11),
             UpdatedAt = r.GetString(12),
-            EmpireId = r.IsDBNull(empire) ? null : r.GetString(empire)
+            EmpireId = r.IsDBNull(empire) ? null : r.GetString(empire),
+            DisplayName = r.IsDBNull(displayOrdinal) ? null : r.GetString(displayOrdinal)
         };
     }
 
@@ -1833,13 +1837,13 @@ public sealed partial class RpgStore
 
     /// <summary>Source tag on every binding this reconciliation owns — lets it find (and never touch)
     /// bindings any other system placed on the same <see cref="OwnerKind.UniqueActor"/> owner.</summary>
-    const string UniqueEquipAtomSource = "unique-equip";
+    const string UniqueEquipAtomSource = FusionRpg.Core.Effects.Atoms.AtomBindingSources.UniqueEquip;
 
     /// <summary>creature-lawn-deploy T1.2's own source tag — a distinct name from
     /// <see cref="UniqueEquipAtomSource"/> even though both bind through the same
     /// <see cref="OwnerKind.UniqueActor"/> owner, so the two reconcilers can never withdraw or
     /// mis-match each other's bindings on the same specimen.</summary>
-    const string CreatureTraitAtomSource = "creature-trait";
+    const string CreatureTraitAtomSource = FusionRpg.Core.Effects.Atoms.AtomBindingSources.CreatureTrait;
 
     /// <summary>Same flat, unscaled pin <see cref="UniqueEquipAtomPinTheta"/> uses, named separately
     /// on purpose: a trait's own gameplay effect (e.g. `trait.critical-hunter`'s crit-chance bonus) is
@@ -1917,7 +1921,7 @@ public sealed partial class RpgStore
     /// <see cref="CreatureTraitAtomSource"/>/<see cref="UniqueEquipAtomSource"/> so all three reconcilers
     /// can share the same <see cref="OwnerKind.UniqueActor"/> owner without ever withdrawing or
     /// mis-matching each other's bindings on the same specimen.</summary>
-    const string CreatureMagnitudeAtomSource = "creature-magnitude";
+    const string CreatureMagnitudeAtomSource = FusionRpg.Core.Effects.Atoms.AtomBindingSources.CreatureMagnitude;
 
     /// <summary>Species-magnitude content is pre-computed (`SpeciesExpander`/`AptitudeReadFunctions`
     /// already folded the specimen's species-level `PTheta` into each channel's own flat value at
@@ -2217,16 +2221,22 @@ public sealed partial class RpgStore
         if (string.Equals(row.Phase, UniqueActorPhases.Retired, StringComparison.Ordinal))
             return (false, "phase.retired", row, 0);
 
-        long xp;
-        checked { xp = row.Xp + delta; }
-        var level = row.Level < 1 ? 1 : row.Level;
-        // XpToNext is >= 1 by construction (RpgXpCurve clamps), so this always terminates.
-        for (var need = RpgXpCurve.XpToNext(RpgActorKinds.Specimen, level); xp >= need;
-             need = RpgXpCurve.XpToNext(RpgActorKinds.Specimen, level))
-        {
-            xp -= need;
-            level++;
-        }
+        // Q1 (2026-12-30): the one real level-up path uses the canonical absolute-attribute
+        // newbie curve and grants PointsPerLevel attribute points in the same transaction — no
+        // parallel RpgXpCurve leveling for a unified character.
+        var rules = CharacterAttributeRulesHub.Rules;
+        var xpTuning = CharacterXpTuningHub.Tuning;
+        var level = (int)Math.Max(1, row.Level);
+        if (delta > int.MaxValue) return (false, "bad_delta", row, 0);
+        var attrState = ReadUniqueActorAttributesUnlocked(db, instanceId, tx)
+            ?? SeedUniqueActorAttributesUnlocked(db, instanceId, level, rules, tx);
+        var grant = CharacterAttributeSheetEngine.GrantXp(
+            attrState, level, (int)row.Xp, (int)delta, expectedRevision: null, rules, xpTuning);
+        if (!grant.Accepted || grant.State is null)
+            return (false, grant.Code, row, 0);
+        WriteUniqueActorAttributesUnlocked(db, grant.State, tx);
+        var newLevel = grant.Level;
+        var newXp = grant.Xp;
 
         var now = ServerClock.UtcNowDateTime.ToString("o");
         using var cmd = db.CreateCommand();
@@ -2239,15 +2249,15 @@ public sealed partial class RpgStore
               updated_utc = $now
             WHERE instance_id = $id;
             """;
-        cmd.Parameters.AddWithValue("$xp", xp);
-        cmd.Parameters.AddWithValue("$lvl", level);
+        cmd.Parameters.AddWithValue("$xp", newXp);
+        cmd.Parameters.AddWithValue("$lvl", newLevel);
         cmd.Parameters.AddWithValue("$now", now);
         cmd.Parameters.AddWithValue("$id", instanceId);
         cmd.ExecuteNonQuery();
         // A21 (spec-action-instance-and-grant.md §4): trailing, additive field -- the same
         // "zero call-site rewrite needed" shape CompiledAction.Category/ActionCostRow.AllowLethal
         // already established. row.Level is the BEFORE value (read above, before this UPDATE).
-        return (true, "", ReadUniqueActorUnlocked(db, instanceId, tx), (int)(level - row.Level));
+        return (true, "", ReadUniqueActorUnlocked(db, instanceId, tx), (int)(newLevel - row.Level));
     }
 
     /// <summary>Standard FNV-1a 64-bit (public-domain hash, not app logic) -- mirrors

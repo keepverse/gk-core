@@ -282,9 +282,9 @@ public class PowerTuningTests
         // Literals below are the code formulas evaluated, pinned with their derivation so a
         // formula change fails loudly here instead of silently repricing the corpus.
         var v3 = LoadV3();
-        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseAccuracy(20), v3.ChannelsOrEmpty["combat.accuracy.{variant}"].PinValue); // 220+26*20
-        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseDodge(20), v3.ChannelsOrEmpty["combat.dodge.{variant}"].PinValue); // 26*20
-        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseCritRate(20), v3.ChannelsOrEmpty["combat.crit.rate.{variant}"].PinValue); // 10*20
-        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseCritResist(20), v3.ChannelsOrEmpty["combat.crit.resist.{variant}"].PinValue); // 10*20+250
+        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseAccuracy(20), v3.ChannelsOrEmpty["combat.accuracy.{variant}"].PinValue); // 220+11*20 = 440
+        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseDodge(20), v3.ChannelsOrEmpty["combat.dodge.{variant}"].PinValue); // 11*20 = 220
+        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseCritRate(20), v3.ChannelsOrEmpty["combat.crit.rate.{variant}"].PinValue); // 11*20 = 220
+        Assert.Equal(FusionRpg.Core.Battle.BattleRuleset.BaseCritResist(20), v3.ChannelsOrEmpty["combat.crit.resist.{variant}"].PinValue); // 11*20+250 = 470
     }
 }

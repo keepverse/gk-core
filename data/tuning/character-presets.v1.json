@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "profileId": "keepverse",
+  "version": 1,
+  "presets": [
+    {
+      "presetId": "pc-default",
+      "default": true,
+      "displayName": "Adventurer",
+      "kind": "pc",
+      "speciesId": null,
+      "startingLevel": 1,
+      "startingXp": 0,
+      "attributeAllocation": {},
+      "startingEquipment": [],
+      "startingActions": []
+    },
+    {
+      "presetId": "pc-veteran",
+      "default": false,
+      "displayName": "Veteran",
+      "kind": "pc",
+      "speciesId": null,
+      "startingLevel": 2,
+      "startingXp": 0,
+      "attributeAllocation": {
+        "Might": 2,
+        "Vigor": 1
+      },
+      "startingEquipment": [
+        {
+          "containerId": "item.fx-passive-atk-flat",
+          "role": "armament-primary"
+        }
+      ],
+      "startingActions": []
+    },
+    {
+      "presetId": "npc-default",
+      "default": false,
+      "displayName": "NPC",
+      "kind": "npc",
+      "speciesId": null,
+      "startingLevel": 1,
+      "startingXp": 0,
+      "attributeAllocation": {},
+      "startingEquipment": [],
+      "startingActions": []
+    }
+  ]
+}

@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FusionRpg.Core.Aura;
+using FusionRpg.Core.Commanders;
 using FusionRpg.Core.Effects.Atoms;
+using FusionRpg.Core.Saves;
 using FusionRpg.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -13,9 +16,9 @@ using FusionRpg.Core.Workspace;
 
 namespace FusionRpg.Server.Tests;
 
-/// <summary>aura-skill T18c: GET/POST /api/aura-runtime against a REAL in-process host, proving the
-/// session-scoped enable/disable surface end to end -- real equip gate (via the real loadout, not a
-/// mock), real FIFO eviction at the real shipped `maxActiveAuras`, real typed refusal.</summary>
+/// <summary>Q2 / AE-2B.2: actor-owned aura gate and durable state over HTTP. No player-scope RAM
+/// cache; the actor's 5-slot loadout equips auras, the per-actor store persists active ids + revision,
+/// FIFO eviction follows activation order, and actor B is never touched by actor A's toggle.</summary>
 public class AuraRuntimeEndpointsTests : IAsyncLifetime
 {
     DataTestStore _testStore = null!;
@@ -26,16 +29,9 @@ public class AuraRuntimeEndpointsTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        // The runtime cache is a bare static dictionary keyed by playerId (matching this codebase's
-        // own PatronRuntimeState pattern for single-player, process-local session state) -- every
-        // test's fresh SQLite file restarts its own autoincrement id sequence, so without a reset a
-        // later test's "player 1" would inherit an earlier test's still-active aura.
-        AuraRuntimeEndpoints.ResetForTests();
-
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;
         _playerId = _store.GetCurrentPlayerId();
-
         AuraTuningHub.Configure(
             AuraTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "aura.v1.json"))));
 
@@ -44,10 +40,6 @@ public class AuraRuntimeEndpointsTests : IAsyncLifetime
         var builder = WebApplication.CreateBuilder();
         builder.Logging.ClearProviders();
         builder.Services.AddSingleton(_store);
-        // BP3: enable/disable now calls AuraBindingProducer, which pushes via
-        // UniqueActorService.PushAtomUnionAsync -- both need registering. AddSignalR() alone is enough
-        // for IHubContext<RpgHub> to resolve; RpgHub itself is never constructed unless a client
-        // connects, so its own (larger) dependency set is not needed here.
         builder.Services.AddSignalR();
         builder.Services.AddSingleton<InjectorCommandInbox>();
         builder.Services.AddSingleton<UniqueActorService>();
@@ -55,8 +47,8 @@ public class AuraRuntimeEndpointsTests : IAsyncLifetime
         _app = builder.Build();
         _app.UseDeveloperExceptionPage();
         _app.MapAuraRuntime();
+        _app.MapSpecimenLoadout();
         await _app.StartAsync();
-
         _http = new HttpClient { BaseAddress = new Uri(baseUrl) };
     }
 
@@ -67,147 +59,202 @@ public class AuraRuntimeEndpointsTests : IAsyncLifetime
         _testStore.Dispose();
     }
 
-    void Equip(params string[] auraIds) =>
-        _store.SetLoadout(
-            new OwnerScope(OwnerKind.Player, _playerId.ToString()),
-            auraIds,
+    string CreateActor(string side = "plant", int typeId = 1) =>
+        _store.CreateUniqueActor(_playerId, side, typeId).InstanceId;
+
+    void Equip(string actorId, params string[] ids)
+    {
+        var result = _store.SetLoadout(
+            new OwnerScope(OwnerKind.Entity, actorId),
+            ids,
             isHeld: id => AuraContentCatalog.IsKnown(id),
             isMidRun: () => false);
-
-    [Fact]
-    public async Task Get_unknownPlayer_returns404()
-    {
-        var resp = await _http.GetAsync("/api/aura-runtime/999999");
-        Assert.Equal(HttpStatusCode.NotFound, resp.StatusCode);
+        Assert.True(result.Ok, result.Reason?.ToString());
     }
 
     [Fact]
-    public async Task Get_freshPlayer_returnsEmptyStateWithTheRealShippedCap()
+    public async Task Get_unknownActor_returns404_and_legacyPlayerRoute_isGone()
     {
-        var resp = await _http.GetAsync($"/api/aura-runtime/{_playerId}");
+        var unknown = await _http.GetAsync("/api/actors/not-a-real-actor/auras");
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+
+        var legacy = await _http.GetAsync($"/api/aura-runtime/{_playerId}");
+        Assert.Equal(HttpStatusCode.NotFound, legacy.StatusCode);
+    }
+
+    [Fact]
+    public async Task Get_freshActor_returnsEmptyStateWithAuthoredUpkeepAndRevisionZero()
+    {
+        var actorId = CreateActor();
+        var resp = await _http.GetAsync($"/api/actors/{actorId}/auras");
         resp.EnsureSuccessStatusCode();
-        var body = await resp.Content.ReadFromJsonAsync<RuntimeStateDto>();
-        Assert.NotNull(body);
-        Assert.Empty(body!.ActiveAuraIds);
-        Assert.Empty(body.EquippedAuraIds);
-        Assert.Equal(AuraTuningHub.Tuning.MaxActiveAuras, body.MaxActiveAuras);
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        Assert.Equal(actorId, root.GetProperty("instanceId").GetString());
+        Assert.Empty(root.GetProperty("activeAuraIds").EnumerateArray());
+        Assert.Empty(root.GetProperty("equippedAuraIds").EnumerateArray());
+        Assert.Equal(AuraTuningHub.Tuning.MaxActiveAuras, root.GetProperty("maxActiveAuras").GetInt32());
+        Assert.Equal(0, root.GetProperty("revision").GetInt64());
+        Assert.Equal("qi", root.GetProperty("upkeepByAura").GetProperty("Might")[0].GetProperty("resourceId").GetString());
     }
 
     [Fact]
-    public async Task Enable_unknownAuraId_returns400()
+    public async Task Enable_unknownAura_returns400()
     {
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "not-a-real-aura" });
+        var actorId = CreateActor();
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "not-a-real-aura" });
         Assert.Equal(HttpStatusCode.BadRequest, resp.StatusCode);
     }
 
     [Fact]
-    public async Task Enable_aRealAuraThatIsNotEquipped_refusesWithNotEquipped()
+    public async Task Enable_notEquipped_refusesWithNotEquipped()
     {
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" });
+        var actorId = CreateActor();
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" });
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         var body = await resp.Content.ReadFromJsonAsync<Dictionary<string, object>>();
         Assert.Equal("NotEquipped", body!["reason"].ToString());
     }
 
     [Fact]
-    public async Task Enable_anEquippedAura_succeedsAndAppearsActive()
+    public async Task Actor_A_toggle_persists_and_never_affects_actor_B()
     {
-        Equip("Might");
+        var a = CreateActor();
+        var b = CreateActor("zombie", 2);
+        Equip(a, "Might");
 
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" });
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{a}/auras/enable", new { auraId = "Might" });
         resp.EnsureSuccessStatusCode();
-        var body = await resp.Content.ReadFromJsonAsync<EnableResultDto>();
-        Assert.Equal("Might", body!.EnabledAuraId);
-        Assert.Null(body.EvictedAuraId);
-        Assert.Contains("Might", body.ActiveAuraIds);
+        using (var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync()))
+            Assert.Equal(1, doc.RootElement.GetProperty("revision").GetInt64());
 
-        var get = await (await _http.GetAsync($"/api/aura-runtime/{_playerId}")).Content.ReadFromJsonAsync<RuntimeStateDto>();
-        Assert.Contains("Might", get!.ActiveAuraIds);
-        Assert.Contains("Might", get.EquippedAuraIds);
+        var stateA = _store.GetUniqueActorAuraState(a)!;
+        Assert.Equal(new[] { "Might" }, stateA.ActiveAuraIds);
+        Assert.Equal(1, stateA.Revision);
+        var stateB = _store.GetUniqueActorAuraState(b)!;
+        Assert.Empty(stateB.ActiveAuraIds);
+        Assert.Equal(0, stateB.Revision);
+
+        var getA = await _http.GetAsync($"/api/actors/{a}/auras");
+        getA.EnsureSuccessStatusCode();
+        using var docA = JsonDocument.Parse(await getA.Content.ReadAsStringAsync());
+        Assert.Equal("Might", docA.RootElement.GetProperty("activeAuraIds")[0].GetString());
+        Assert.Contains("Might", docA.RootElement.GetProperty("equippedAuraIds").EnumerateArray().Select(e => e.GetString()));
+
+        var getB = await _http.GetAsync($"/api/actors/{b}/auras");
+        getB.EnsureSuccessStatusCode();
+        using var docB = JsonDocument.Parse(await getB.Content.ReadAsStringAsync());
+        Assert.Empty(docB.RootElement.GetProperty("activeAuraIds").EnumerateArray());
     }
 
     [Fact]
-    public async Task Enable_atTheRealShippedCap_evictsTheOldestAndNamesIt()
+    public async Task Enable_atCap_evictsOldest_andPersistsFifoOrder()
     {
-        // aura.v1.json ships maxActiveAuras=1 -- the second enable must evict the first, by name.
         Assert.Equal(1, AuraTuningHub.Tuning.MaxActiveAuras);
-        Equip("Might", "Fortitude");
+        var actorId = CreateActor();
+        Equip(actorId, "Might", "Fortitude");
 
-        var first = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" });
-        first.EnsureSuccessStatusCode();
-
-        var second = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Fortitude" });
+        (await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" }))
+            .EnsureSuccessStatusCode();
+        var second = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Fortitude" });
         second.EnsureSuccessStatusCode();
-        var body = await second.Content.ReadFromJsonAsync<EnableResultDto>();
-        Assert.Equal("Fortitude", body!.EnabledAuraId);
-        Assert.Equal("Might", body.EvictedAuraId); // named, not silently dropped (GG-55)
-        Assert.DoesNotContain("Might", body.ActiveAuraIds);
-        Assert.Contains("Fortitude", body.ActiveAuraIds);
+        using (var doc = JsonDocument.Parse(await second.Content.ReadAsStringAsync()))
+        {
+            Assert.Equal("Fortitude", doc.RootElement.GetProperty("enabledAuraId").GetString());
+            Assert.Equal("Might", doc.RootElement.GetProperty("evictedAuraId").GetString());
+            Assert.Equal("Fortitude", doc.RootElement.GetProperty("activeAuraIds")[0].GetString());
+            Assert.Equal(2, doc.RootElement.GetProperty("revision").GetInt64());
+        }
+        Assert.Equal(new[] { "Fortitude" }, _store.GetUniqueActorAuraState(actorId)!.ActiveAuraIds);
     }
 
     [Fact]
-    public async Task Enable_alreadyActive_refusesWithAlreadyActive()
+    public async Task Enable_alreadyActive_refusesWithAlreadyActive_andStaleRevisionRefused()
     {
-        Equip("Might");
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" })).EnsureSuccessStatusCode();
+        var actorId = CreateActor();
+        Equip(actorId, "Might", "Fortitude");
+        (await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" }))
+            .EnsureSuccessStatusCode();
 
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" });
-        Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
-        var body = await resp.Content.ReadFromJsonAsync<Dictionary<string, object>>();
-        Assert.Equal("AlreadyActive", body!["reason"].ToString());
+        var again = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" });
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        using (var doc = JsonDocument.Parse(await again.Content.ReadAsStringAsync()))
+            Assert.Equal("AlreadyActive", doc.RootElement.GetProperty("reason").GetString());
+
+        var stale = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/disable",
+            new { auraId = "Might", expectedRevision = 0 });
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using (var doc = JsonDocument.Parse(await stale.Content.ReadAsStringAsync()))
+            Assert.Equal("stale_revision", doc.RootElement.GetProperty("reason").GetString());
+        Assert.Equal(new[] { "Might" }, _store.GetUniqueActorAuraState(actorId)!.ActiveAuraIds);
     }
 
     [Fact]
-    public async Task Disable_anActiveAura_removesItAndReflectsInGet()
+    public async Task Disable_removesActive_andNeverActive_isSafeNoOp()
     {
-        Equip("Might");
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" })).EnsureSuccessStatusCode();
+        var actorId = CreateActor();
+        Equip(actorId, "Might");
+        (await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" }))
+            .EnsureSuccessStatusCode();
 
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/disable", new { auraId = "Might" });
+        var off = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/disable", new { auraId = "Might" });
+        off.EnsureSuccessStatusCode();
+        using (var doc = JsonDocument.Parse(await off.Content.ReadAsStringAsync()))
+        {
+            Assert.True(doc.RootElement.GetProperty("wasActive").GetBoolean());
+            Assert.Empty(doc.RootElement.GetProperty("activeAuraIds").EnumerateArray());
+        }
+
+        var noop = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/disable", new { auraId = "Might" });
+        noop.EnsureSuccessStatusCode();
+        using var docNoop = JsonDocument.Parse(await noop.Content.ReadAsStringAsync());
+        Assert.False(docNoop.RootElement.GetProperty("wasActive").GetBoolean());
+    }
+
+    [Fact]
+    public async Task RoleHolder_commanderRef_normalizesToActor_auraGate_acceptsOnlyNormalizedId()
+    {
+        var actorId = CreateActor();
+        var empire = new EmpireRef(new SaveId(_playerId), _store.HumanEmpireOf(_playerId));
+        Assert.True(_store.GrantCommanderRole(empire, actorId).Ok);
+        Equip(actorId, "Might");
+
+        var commanderRef = UniqueCommanderSource.UniquePrefix + actorId;
+        var resolved = ActorRefs.Normalize(_store, commanderRef);
+        Assert.True(resolved.Ok, resolved.Message);
+        Assert.Equal(actorId, resolved.InstanceId);
+
+        var raw = await _http.PostAsJsonAsync($"/api/actors/{Uri.EscapeDataString(commanderRef)}/auras/enable",
+            new { auraId = "Might" });
+        Assert.Equal(HttpStatusCode.BadRequest, raw.StatusCode);
+        using (var doc = JsonDocument.Parse(await raw.Content.ReadAsStringAsync()))
+            Assert.Equal(ActorRefs.ErrNotNormalized, doc.RootElement.GetProperty("error").GetString());
+
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{resolved.InstanceId}/auras/enable", new { auraId = "Might" });
         resp.EnsureSuccessStatusCode();
-        var body = await resp.Content.ReadFromJsonAsync<DisableResultDto>();
-        Assert.True(body!.WasActive);
-        Assert.DoesNotContain("Might", body.ActiveAuraIds);
-
-        var get = await (await _http.GetAsync($"/api/aura-runtime/{_playerId}")).Content.ReadFromJsonAsync<RuntimeStateDto>();
-        Assert.Empty(get!.ActiveAuraIds);
-        // Equipped-but-inactive: still equipped, just not active (spec-aura-surface.md §2.1).
-        Assert.Contains("Might", get.EquippedAuraIds);
+        Assert.Equal(new[] { "Might" }, _store.GetUniqueActorAuraState(actorId)!.ActiveAuraIds);
     }
 
     [Fact]
-    public async Task Disable_anAuraThatWasNeverActive_isASafeNoOp()
+    public async Task Actor_loadout_endpoint_accepts_aura_ids_as_equipped_skill_slots()
     {
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/disable", new { auraId = "Might" });
+        // Through the real actor loadout HTTP gate: aura ids occupy the same 5-slot loadout.
+        var actorId = CreateActor();
+        var post = await _http.PostAsJsonAsync($"/api/actors/{actorId}/loadout",
+            new { actionIds = new[] { "Might", "Fortitude" } });
+        post.EnsureSuccessStatusCode();
+        var resp = await _http.GetAsync($"/api/actors/{actorId}/auras");
         resp.EnsureSuccessStatusCode();
-        var body = await resp.Content.ReadFromJsonAsync<DisableResultDto>();
-        Assert.False(body!.WasActive);
-    }
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        Assert.Equal(2, doc.RootElement.GetProperty("equippedAuraIds").GetArrayLength());
+        Assert.Contains("Might", doc.RootElement.GetProperty("equippedAuraIds").EnumerateArray().Select(e => e.GetString()));
 
-    sealed class RuntimeStateDto
-    {
-        public long PlayerId { get; set; }
-        public List<string> ActiveAuraIds { get; set; } = new();
-        public List<string> EquippedAuraIds { get; set; } = new();
-        public int MaxActiveAuras { get; set; }
-    }
-
-    sealed class EnableResultDto
-    {
-        public string EnabledAuraId { get; set; } = "";
-        public string? EvictedAuraId { get; set; }
-        public List<string> ActiveAuraIds { get; set; } = new();
-    }
-
-    sealed class DisableResultDto
-    {
-        public string DisabledAuraId { get; set; } = "";
-        public bool WasActive { get; set; }
-        public List<string> ActiveAuraIds { get; set; } = new();
+        var enable = await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" });
+        enable.EnsureSuccessStatusCode();
+        Assert.Equal(new[] { "Might" }, _store.GetUniqueActorAuraState(actorId)!.ActiveAuraIds);
     }
 
     static string RepoTuningDir() => Path.Combine(KeepverseRoots.Core(), "data", "tuning");
-
     static int GetFreeTcpPort()
     {
         var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
@@ -215,10 +262,5 @@ public class AuraRuntimeEndpointsTests : IAsyncLifetime
         var port = ((System.Net.IPEndPoint)l.LocalEndpoint).Port;
         l.Stop();
         return port;
-    }
-
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
     }
 }

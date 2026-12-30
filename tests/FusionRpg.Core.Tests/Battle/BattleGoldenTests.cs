@@ -71,10 +71,14 @@ public class BattleGoldenTests
     // (`BaseAtk(5)=30 / (P(5)=215/1000) = 140`) — so this is a representation change at the pin, not a
     // balance swing. The old stomp/wipe values are one `git show` away; both move by the base only
     // (no rate, no shape: `Golden_outcomes_hold_their_shapes` stayed green unchanged).
-    const string StompHash = "AF6A4F0C785DB30CB465A356B9F58D3C626AD85AB5827B74B33D1D023D0A59CD";
-    const string CloseHash = "2734593679CC89F6E1DDC81064FB1A7923B3D0D986B1E52C2D538AECACB085EC";
-    const string WipeHash = "D8801D6403BD89B702299A083808AA81936F1BC2B1EA686E802EB8770F79CEF4";
-    const string SeedSweepHash = "38CCD2CDEF7C5009928B288700ED2938D31F21109159B2789A648EF2C1E5782F";
+    // Re-blessed 2026-12-30 at RulesetVersion 6 (owner Q1 / Studio ADR-0048/0049): rate baselines move
+    // to slope 11 (accuracy 220+11·contestLevel, dodge/critRate 11·contestLevel, critResist +250).
+    // Every hash and trace moved once by that conscious rate change; shapes: stomp Victory, close even,
+    // wipe Defeat with the whole squad down (slope 11 kills before the coward retreat can fire).
+    const string StompHash = "24F83FAA19429EE12E567A6C2870E21301C9F6A2195B4BDA30415FDB1C1FFC92";
+    const string CloseHash = "763334B7E477A6441EF0B7139BF8E054B71F459C7497A48893F59D89E8FBA311";
+    const string WipeHash = "FD0A107F83DB3F64C2E78F00E2CE5D88F779F02EFFBE226BA2ED40551CE750A5";
+    const string SeedSweepHash = "E82D541A9C714A9748AD77E61D0ADB4DE0639ECB220007AB197644D33EEB6E02";
 
     static BattleActorSetup Actor(string key, string side, int level,
         ElementTypeId? elem = null, params string[] traits) => new()
@@ -220,7 +224,9 @@ public class BattleGoldenTests
         Assert.Equal(BattleOutcome.Victory, BattleEngine.Resolve(StompSetup(), 1001).Outcome);
         var wipe = BattleEngine.Resolve(WipeSetup(), 3003);
         Assert.Equal(BattleOutcome.Defeat, wipe.Outcome);
-        Assert.True(wipe.Actors.Single(a => a.Key == "squad:0").Retreated, "the golden coward must walk away");
+        // v6 slope-11 re-bless (owner Q1, 2026-12-30): the wipe kills both squad members before the
+        // coward can retreat; the shape stays a wipe (Defeat + squad all down).
+        Assert.All(wipe.Actors.Where(a => a.Side == "squad"), a => Assert.False(a.Survived));
     }
 
     [Fact]

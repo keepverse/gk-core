@@ -6,6 +6,7 @@ using FusionRpg.Core.Actions.Loadout;
 using FusionRpg.Core.Actions.Rungs;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Battle;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Battle.Board;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Aura;
@@ -130,10 +131,6 @@ public sealed class WebMatchService
             WaveId = waveId,
             Squad = squad!,
             Wave = WaveCatalog.Get(waveId).Enemies,
-            // W7 (battle-derived-wire T4): the player's real active commander auras. `ActiveAuras`
-            // lives on the battle-level `BattleSetup`, which `BuildSquad` returns only the squad half
-            // of, so the producer sits here where the setup is assembled.
-            ActiveAuras = ActiveAurasFor(playerId),
         };
         var seed = BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
         var matchKey = "web-" + Guid.NewGuid().ToString("N");
@@ -640,30 +637,14 @@ public sealed class WebMatchService
             return (true, "", Enumerable.Range(0, 2).Select(i => Synthetic(i)).ToList(), none);
         }
 
-        // ai-empire-species EP4.18 (R23): one commander pool PER OWNER EMPIRE, memoised so a squad of N
-        // still does one read per DISTINCT empire rather than N (the batching this load already existed
-        // for) -- and never the human's pool applied to another empire's specimen. The one empire-keyed
-        // read is `CommanderPoolFor` (EP4.17 + this store's configured host Theta).
-        var commanderPools = new Dictionary<string, FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation>(StringComparer.Ordinal);
-        FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation CommanderPoolForEmpire(FusionRpg.Core.Commanders.EmpireId empire)
-        {
-            if (!commanderPools.TryGetValue(empire.Value, out var pool))
-            {
-                pool = _store.CommanderPoolFor(new FusionRpg.Core.Saves.EmpireRef(
-                    new FusionRpg.Core.Saves.SaveId(playerId), empire)).Allocation;
-                commanderPools[empire.Value] = pool;
-            }
-            return pool;
-        }
-        // species-progression SP1.4 (layer-source-selector, three-path parity): every squad member
-        // here already comes from THIS player's own roster (ListCreatureRoster(playerId) above), so
-        // it is usually human-owned in practice -- this asks the SAME selector the lawn (SP1.3) and
-        // the sheet (SP1.4) ask anyway, making that invariant structural rather than assumed. The pool
-        // itself is memoised per owner empire (above); only the per-actor DECISION to apply it is
-        // selector-driven, so this adds no per-actor I/O.
+        // Owner Q1 (2026-12-30, Studio ADR-0048/0049): a unified character in battle composes from its
+        // twelve absolute attributes + slope-11 contest rules, never aptitude share/P(Θ). The squad
+        // builder hands the canonical attribute state/rules to BattleHubCompose; the old commander/
+        // species share pool path is retired for squad actors.
         var humanEmpire = _store.HumanEmpireOf(playerId);
 
         var squad = new List<BattleActorSetup>(picked.Count);
+        var squadIds = picked.Select(p => p.Profile.InstanceId).ToList();
         for (var i = 0; i < picked.Count; i++)
         {
             var s = picked[i];
@@ -677,12 +658,9 @@ public sealed class WebMatchService
             _store.MaterializeRolledEquipRuntime(s.Profile.InstanceId, level);
 
             var ownerEmpire = _store.SpecimenOwnerEmpire(s.Profile.InstanceId)?.Empire ?? humanEmpire;
-            var layers = FusionRpg.Core.Stats.Aptitudes.ProgressionLayerSelector.Select(
-                FusionRpg.Core.Creatures.CreatureProgressionSource.UniqueSpecimen(
-                    s.Profile.InstanceId, occurrenceId: "web-squad"),
-                ownerEmpire, humanEmpire);
-            var actorCommander = layers.CarriesCommander
-                ? CommanderPoolForEmpire(ownerEmpire) : FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation.Empty;
+            var characterRules = CharacterAttributeRulesHub.Rules;
+            var characterAttributes = _store.EnsureUniqueActorAttributes(s.Profile.InstanceId, characterRules)
+                ?? CharacterAttributeSheetEngine.Create(s.Profile.InstanceId, level, characterRules);
 
             squad.Add(new BattleActorSetup
             {
@@ -700,20 +678,22 @@ public sealed class WebMatchService
                 ElementPrimary = species.ElementPrimary,
                 ElementSecondary = species.ElementSecondary,
                 TraitIds = s.Profile.TraitIds,
-                MaxHp = BattleRuleset.BaseHp(level),
-                Atk = BattleRuleset.BaseAtk(level),
-                Defense = BattleRuleset.BaseDefense(level),
+                MaxHp = Math.Max(1, characterRules.MaxHp(characterAttributes.Score("Vigor"))),
+                Atk = characterAttributes.Score("Might"),
+                Defense = characterAttributes.Score("Fortitude"),
                 // battle-hub-fuse T5: producers reach battle as Hub inputs (resolved through the
                 // Hub twins), not pre-folded ChannelMods. The DEBT-tagged ChannelMods adapters stay
                 // for tests until T6 deletes them with the composer.
                 HubInputs = new BattleHubInputs
                 {
-                    // EP1.14 (spec-default-build.md) -- the real combat-math input: a levelled
-                    // specimen the player never built now fights with its species' default
-                    // distribution instead of Empty (R-S1: "same stats as a general unit").
-                    Aptitude = actorCommander + _store.EffectiveUniqueAllocation(
-                        s.Profile.InstanceId, FusionRpg.Core.Stats.Aptitudes.AptitudeTuningHub.Tuning).Allocation,
-                    BoundAtoms = EquippedBoundAtoms.DerivedFromStore(_store, s.Profile.InstanceId),
+                    CharacterAttributes = characterAttributes,
+                    CharacterRules = characterRules,
+                    // Q2 / AE-2B.3: own active auras come from EquippedBoundAtoms.DerivedFromStore;
+                    // same-side Ally auras of teammates are appended through the same Core reader/source.
+                    BoundAtoms = EquippedBoundAtoms.DerivedFromStore(_store, s.Profile.InstanceId)
+                        .Concat(ActorAuraContributions.SideWideAllyAtomsFor(
+                            _store, s.Profile.InstanceId, squadIds))
+                        .ToList(),
                     StarLoyalty = new FusionRpg.Core.Stats.Derived.Subsystems.StarLoyaltyContribution(
                         s.Profile.Star,
                         contracts.TryGetValue(s.Profile.InstanceId, out var c) ? c.Loyalty : 0,
@@ -725,7 +705,7 @@ public sealed class WebMatchService
                         new FusionRpg.Core.Saves.EmpireRef(new FusionRpg.Core.Saves.SaveId(playerId), ownerEmpire),
                         species.SpeciesId) is { Count: > 0 } webSquadSpeciesLayers ? webSquadSpeciesLayers : null,
                 },
-                EquippedActionIds = EquippedActionIdsFor(s.Profile.InstanceId, _store),
+                EquippedActionIds = ActorActionLoadout.EquippedActionIdsFor(s.Profile.InstanceId, _store),
             });
         }
 
@@ -752,29 +732,6 @@ public sealed class WebMatchService
     /// and `BattleRunState`'s delivery loop applies each row only to actors whose `Setup.Side` matches
     /// it. A player with no active aura gets an EMPTY list, byte-identical to every prior battle.</para>
     /// </summary>
-    internal IReadOnlyList<ActiveCommanderAura> ActiveAurasFor(long playerId)
-    {
-        var active = AuraRuntimeEndpoints.ActiveRuntime(playerId, _store).ActiveAuraIds;
-        if (active.Count == 0) return Array.Empty<ActiveCommanderAura>();
-
-        var rows = new List<ActiveCommanderAura>();
-        foreach (var auraId in active)
-        {
-            if (!AuraContentCatalog.IsKnown(auraId)) continue;
-            var row = AuraContentCatalog.Resolve(auraId);
-            for (var i = 0; i < row.GrantChannels.Count; i++)
-            {
-                var channel = row.GrantChannels[i];
-                rows.Add(new ActiveCommanderAura(
-                    CommanderSide: "squad",
-                    TargetChannel: channel,
-                    Value: AtomPushService.AuraChannelReferenceValue(auraId, channel),
-                    SourceId: "aura:" + auraId));
-            }
-        }
-        return rows;
-    }
-
     /// <summary>
     /// T22 (action-todo.md): "the auto-equipped set appears in the battle report." A real loadout row
     /// wins if the specimen has one; otherwise it is auto-equipped live from whatever skills the
@@ -797,29 +754,6 @@ public sealed class WebMatchService
     /// (`RpgStore.UniqueActors.cs`'s `TryRollActionUnlocks`) is fixed in the same pass; read and write
     /// must always agree.</para>
     /// </summary>
-    static IReadOnlyList<string> EquippedActionIdsFor(string instanceId, RpgStore store)
-    {
-        // Two grant sources, two lifetimes, both real. UniqueActor carries the durable unlock-ladder
-        // grant (action-grant-owner-kind-durability, fixed 2026-09-07 — a specimen's hard-earned grant
-        // must survive a session boundary). Entity carries an ITEM's granted action
-        // (EquippedGrantProjection.GrantFor, module 19) — the opposite lifetime is deliberate:
-        // unequipping the item must make the action disappear, and the boot sweep's
-        // ClearSessionScopedBindings() already clears every `entity:` binding on a session boundary.
-        // Reading only one scope silently drops the other grant source, so both are read and merged.
-        var unlockLadderGrants = new OwnerScope(OwnerKind.UniqueActor, instanceId);
-        var entityScope = new OwnerScope(OwnerKind.Entity, instanceId);
-
-        var candidates = store.ListGrants(unlockLadderGrants)
-            .Concat(store.ListGrants(entityScope))
-            .Select(g => store.GetAction(g.ActionId))
-            .Where(a => a is { Kind: ActionKind.Skill })
-            .Select(a => new AutoEquipCandidate(a!.ActionId, a.Rung))
-            .Distinct()
-            .ToList();
-
-        return store.GetLoadoutOrAutoEquip(entityScope, candidates);
-    }
-
     static BattleActorSetup Synthetic(int i) => new()
     {
         Key = $"squad:{i}",

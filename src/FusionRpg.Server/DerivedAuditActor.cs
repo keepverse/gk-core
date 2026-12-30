@@ -71,7 +71,7 @@ public static class DerivedAuditActor
             throw new InvalidOperationException("derived surface catalogs not configured on this host");
         }
 
-        var sheet = UniqueActorHubCompose.ProjectSheet(store, actor);
+        var sheet = ActorSheetProjection.ProjectSheet(store, actor);
         var treeAtoms = TreeBoundAtoms.ForPlayer(
             store,
             new Power.ServerPowerIndexProvider(store, PowerTuningHub.Tuning),
@@ -173,7 +173,9 @@ public static class DerivedAuditActor
             owner,
             slot: role,
             priority: 0,
-            source: "derived-audit",
+            // AE-2.1: debug equip seed uses the canonical equip binding source so the attribution
+            // reader labels it equip:, never an unreviewed debug tag.
+            source: FusionRpg.Core.Effects.Atoms.AtomBindingSources.UniqueEquip,
             out _,
             out _);
         if (!produce.IsOk)

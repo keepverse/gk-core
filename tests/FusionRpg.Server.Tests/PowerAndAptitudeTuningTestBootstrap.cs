@@ -62,6 +62,18 @@ internal static class PowerAndAptitudeTuningTestBootstrap
         // policies too. Configure them once from the current shipped tuning files so test order
         // cannot turn a missing dependency into a misleading HTTP 500 response.
         var tuningDir = Path.Combine(FindRepoRoot(), "data", "tuning");
+        // Q2 / AE-2B.1: authored aura catalog (12 aptitude auras) is data, not a C# array.
+        AuraContentCatalog.Configure(AuraContentLoader.Parse(
+            File.ReadAllText(Path.Combine(tuningDir, "aura-content.v1.json"))));
+        FusionRpg.Core.Characters.CharacterAttributeRulesHub.Configure(
+            FusionRpg.Core.Characters.CharacterAttributeRulesLoader.Parse(
+                File.ReadAllText(Path.Combine(tuningDir, "character-attributes.v1.json"))));
+        FusionRpg.Core.Characters.CharacterXpTuningHub.Configure(
+            FusionRpg.Core.Characters.CharacterXpTuningLoader.Parse(
+                File.ReadAllText(Path.Combine(tuningDir, "character-xp.v1.json"))));
+        FusionRpg.Core.Progression.ProgressionTuningHub.Configure(
+            FusionRpg.Core.Progression.ProgressionTuningLoader.Parse(
+                File.ReadAllText(Path.Combine(tuningDir, "progression.v3.json"))));
         // Creature minting now auto-binds a contract and therefore reads ContractPolicy before the
         // atom-push fixture reaches its subject. Keep this assembly-wide prerequisite here so test
         // order cannot decide whether a server test has a configured contract capacity.

@@ -181,6 +181,9 @@ public sealed partial class RpgStore : IRpgDb, IDisposable
             // A pre-existing debug row keeps 0 until the debug seed next runs (its upsert re-stamps),
             // which is the honest limit of a marker: the store cannot classify a row it did not write.
             EnsureColumn(db, "rpg_unique_actors", "debug_seeded", "INTEGER NOT NULL DEFAULT 0");
+            // AE-4.1: display metadata for unified characters (PC/NPC and creatures).
+            EnsureColumn(db, "rpg_unique_actors", "display_name", "TEXT");
+            EnsureCharacterCreationSchemaUnlocked(db);
             // species-progression SP0.1: the layer-1b ledger, born keyed (save_id, empire_id) so
             // save-identity's migration owes it nothing.
             EnsureSpeciesModSchemaUnlocked(db);
@@ -999,6 +1002,15 @@ public sealed partial class RpgStore : IRpgDb, IDisposable
         // rpg_aptitude_allocation — class-system P6.2, spec-point-economy.md. Inputs only, one row
         // per (scope, scopeKey, aptitude) with a nonzero spend.
         EnsureAptitudeAllocationSchemaUnlocked(db);
+        // rpg_unique_actor_attributes — canonical twelve absolute scores/points/HP for a unified actor (Q1).
+        EnsureUniqueActorAttributeSchemaUnlocked(db);
+        // rpg_unique_actor_auras — durable actor-owned active aura state (Q2 / AE-2B.2).
+        EnsureUniqueActorAuraSchemaUnlocked(db);
+        // rpg_studio_session_actor — Studio session ↔ unified actor binding (Q3 / AE-2.7).
+        EnsureStudioSessionActorSchemaUnlocked(db);
+        // rpg_studio_worlds / rpg_studio_bags — Studio session world fill and PC bag.
+        EnsureStudioWorldSchemaUnlocked(db);
+        EnsureStudioBagSchemaUnlocked(db);
         // rpg_tree_node_state — passive-tree B5, spec-tree-state.md §1.1. Inputs only, one row per
         // (scope, scopeKey, node) owned; soul_level = 0 is a real, persisted state.
         EnsureTreeNodeStateSchemaUnlocked(db);
@@ -1175,6 +1187,9 @@ public sealed partial class RpgStore : IRpgDb, IDisposable
                              "DELETE FROM rpg_unique_lawn_xp_receipts;",
                              "DELETE FROM rpg_unique_lawn_sessions;",
                              "DELETE FROM rpg_aptitude_allocation;",
+                             "DELETE FROM rpg_studio_session_actor;",
+                             "DELETE FROM rpg_studio_worlds;",
+                             "DELETE FROM rpg_studio_bags;",
                              "DELETE FROM rpg_tree_node_state;",
                              "DELETE FROM rpg_tree_respec_count;",
                              "DELETE FROM rpg_tree_catalog_atom;",

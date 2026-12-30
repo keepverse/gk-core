@@ -6,6 +6,7 @@ using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Saves;
 using FusionRpg.Core.Stats;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Core.Stats.Derived;
 using FusionRpg.Data;
@@ -37,6 +38,8 @@ public class SpeciesLayerPathTests : IDisposable
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;
         AptitudeTuningHub.Configure(AptitudeTuningLoader.Parse(File.ReadAllText(LatestAptitudesPath())));
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-attributes.v1.json"))));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-xp.v1.json"))));
         PowerTuningHub.Configure(PowerTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "power-scale.v2.json"))));
         FusionRpg.Core.Progression.ProgressionTuningHub.Configure(
             FusionRpg.Core.Progression.ProgressionTuningLoader.Parse(

@@ -1,107 +1,109 @@
+using System.Linq;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Battle;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Effects.Atoms;
-using FusionRpg.Core.Power;
-using FusionRpg.Core.Stats.Aptitudes;
+using FusionRpg.Core.Stats.Derived;
+using FusionRpg.Core.Stats.Derived.Subsystems;
 using FusionRpg.Data;
 using FusionRpg.Data.Tests;
-using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace FusionRpg.Server.Tests;
 
-/// <summary>
-/// W7 (battle-derived-wire T4): the web-match setup producer is the FIRST production writer of
-/// `BattleSetup.ActiveAuras`. Before this, the field was assigned only in tests, so
-/// `BattleDerivedModifierLedger`'s recompose ran every round against an empty ledger and no commander
-/// aura ever reached a real battle.
-///
-/// <para>The active SET comes from the same process-local `AuraRuntime` the aura endpoints use; the
-/// per-channel VALUE is the shipped `AtomPushService.AuraChannelReferenceValue`. Delivery to exactly
-/// the matching-side actors is proven independently in Core
-/// (`gk-core/tests/FusionRpg.Core.Tests/Battle/AuraDeliveryTests.cs` — `Wave_side_aura_does_not_touch_squad`),
-/// so this file proves the producer, not the delivery filter.</para>
-/// </summary>
+/// <summary>Q2 / AE-2B.3: active aura delivery is the one ActorHub bound-atom path — source
+/// <c>aura:{id}</c>, same value on sheet and battle, side-wide Ally propagation for teammates in a
+/// squad — with the old ActiveCommanderAura/BattleDerivedModifierLedger aura loop retired.</summary>
 public class WebMatchAuraDeliveryTests : IDisposable
 {
     readonly DataTestStore _testStore;
     readonly RpgStore _store;
-    readonly WebMatchService _service;
 
     public WebMatchAuraDeliveryTests()
     {
-        // The runtime cache is a bare static dictionary keyed by playerId; every test's fresh SQLite
-        // file restarts its autoincrement, so a later test's "player 1" would inherit an earlier
-        // test's still-active aura. This assembly disables test parallelization for exactly this.
-        AuraRuntimeEndpoints.ResetForTests();
-
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;
-
-        var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSignalR();
-        var provider = services.BuildServiceProvider();
-        var hub = provider.GetRequiredService<IHubContext<RpgHub>>();
-        _service = new WebMatchService(_store, hub);
     }
 
     public void Dispose() => _testStore.Dispose();
 
-    /// <summary>Equip an aura into the player's real loadout — the runtime's own `isEquipped` gate
-    /// refuses an aura the player has not equipped (the same gate the HTTP enable endpoint relies on).</summary>
-    void EquipAura(long playerId, string auraId)
+    string CreateActor(string side = "plant", int typeId = 1) =>
+        _store.CreateUniqueActor(_store.GetCurrentPlayerId(), side, typeId).InstanceId;
+
+    [Fact]
+    public void Actor_with_no_active_aura_has_no_aura_atoms()
     {
-        var result = _store.SetLoadout(
-            new OwnerScope(OwnerKind.Player, playerId.ToString()),
-            new[] { auraId }, _ => true, () => false);
-        Assert.True(result.Ok, result.Reason?.ToString());
+        var actorId = CreateActor();
+        Assert.Empty(ActorAuraContributions.BoundAtomsFor(_store, actorId));
     }
 
     [Fact]
-    public void A_player_with_no_active_aura_produces_an_empty_list()
+    public void Active_aura_projects_aura_source_and_same_value_on_sheet_and_battle()
     {
-        var playerId = _store.CreatePlayer("aura-delivery-none").Id;
+        var actorId = CreateActor();
+        var actor = _store.GetUniqueActor(actorId)!;
+        var row = AuraContentCatalog.Resolve("Might");
+        var before = ActorSheetProjection.ProjectSheet(_store, actor);
+        var beforeOmni = before.Derived.Single(c => c.ChannelId == DerivedStatChannels.CombatPowerOmni).Value;
+        var beforeOffense = before.Standing.Offense;
 
-        Assert.Empty(_service.ActiveAurasFor(playerId));
+        Assert.True(_store.SaveUniqueActorAuraState(actorId, new[] { "Might" }).Ok);
+        var attributes = _store.GetUniqueActorAttributes(actorId)!;
+        var expected = AuraMagnitude.ComputeForAura(row, (int)actor.Level, attributes, AuraTuningHub.Tuning);
+        Assert.True(expected > 0);
+
+        var atoms = ActorAuraContributions.BoundAtomsFor(_store, actorId);
+        var atom = Assert.Single(atoms);
+        Assert.Equal(DerivedStatChannels.CombatPowerOmni, atom.Channel);
+        Assert.Equal(ContributionSourceIds.Aura("Might"), atom.SourceId);
+        Assert.Equal("aura:Might", atom.SourceId);
+        Assert.Equal(expected, atom.Amount);
+
+        var after = ActorSheetProjection.ProjectSheet(_store, actor);
+        var afterOmni = after.Derived.Single(c => c.ChannelId == DerivedStatChannels.CombatPowerOmni);
+        var contrib = Assert.Single(afterOmni.Contributions, c => c.SourceId == "aura:Might");
+        Assert.Equal("Aura · Might", contrib.Label);
+        Assert.Equal(expected, contrib.Value);
+        Assert.True(afterOmni.Value > beforeOmni);
+        Assert.True(after.Standing.Offense > beforeOffense);
+
+        // Same bound atoms in the battle compose change the battle number by the same value.
+        var bareSetup = new BattleActorSetup
+        {
+            Key = "squad:0", Side = "squad", SpeciesId = "aura-test", TypeId = 1, Level = (int)actor.Level,
+            MaxHp = 100, Atk = 20, Defense = 5,
+        };
+        var buffedSetup = bareSetup with
+        {
+            HubInputs = new BattleHubInputs
+            {
+                BoundAtoms = EquippedBoundAtoms.DerivedFromStore(_store, actorId),
+            },
+        };
+        var bare = BattleHubCompose.Compose(bareSetup);
+        var buffed = BattleHubCompose.Compose(buffedSetup);
+        Assert.Equal(bare.Get(DerivedStatChannels.CombatPowerOmni, 0) + expected,
+            buffed.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
     }
 
     [Fact]
-    public void An_active_aura_projects_its_grant_channel_with_the_shipped_reference_value()
+    public void SideWide_Ally_aura_reaches_teammate_atoms_but_never_its_own_duplicate()
     {
-        var playerId = _store.CreatePlayer("aura-delivery-might").Id;
-        EquipAura(playerId, "Might");
-        Assert.True(AuraRuntimeEndpoints.ActiveRuntime(playerId, _store).Enable("Might").Enabled);
+        var a = CreateActor();
+        var b = CreateActor("zombie", 2);
+        Assert.True(_store.SaveUniqueActorAuraState(a, new[] { "Might" }).Ok);
+        Assert.True(_store.SaveUniqueActorAuraState(b, new[] { "Fortitude" }).Ok);
 
-        var rows = _service.ActiveAurasFor(playerId);
+        // B (teammate) gets A's Ally aura; A gets B's; own aura arrives through DerivedFromStore.
+        var allyForB = ActorAuraContributions.SideWideAllyAtomsFor(_store, b, new[] { a, b });
+        Assert.Contains(allyForB, x => x.SourceId == "aura:Might");
+        Assert.DoesNotContain(allyForB, x => x.SourceId == "aura:Fortitude");
 
-        var might = AuraContentCatalog.Resolve("Might");
-        var row = Assert.Single(rows);
-        Assert.Equal("squad", row.CommanderSide);
-        Assert.Equal(might.GrantChannels.Single(), row.TargetChannel);
-        Assert.Equal("aura:Might", row.SourceId);
-        Assert.Equal(
-            AuraMagnitude.ReferenceChannelValue(
-                0, might.GrantChannels.Count,
-                PowerTuningHub.Tuning.Curve.PinValue, AuraTuningHub.Tuning, AptitudeTuningHub.Tuning),
-            row.Value);
-        Assert.True(row.Value > 0, "an active aura must contribute a positive reference value");
-    }
+        var allyForA = ActorAuraContributions.SideWideAllyAtomsFor(_store, a, new[] { a, b });
+        Assert.Contains(allyForA, x => x.SourceId == "aura:Fortitude");
+        Assert.DoesNotContain(allyForA, x => x.SourceId == "aura:Might");
 
-    [Fact]
-    public void The_active_set_is_read_fresh_so_the_order_of_enable_and_read_does_not_matter()
-    {
-        var playerId = _store.CreatePlayer("aura-delivery-order").Id;
-        EquipAura(playerId, "Fortitude");
-
-        // Read before enable: empty. Enable, read again: populated. Never a cached snapshot taken at
-        // construction -- the same call path answers both orders.
-        Assert.Empty(_service.ActiveAurasFor(playerId));
-        Assert.True(AuraRuntimeEndpoints.ActiveRuntime(playerId, _store).Enable("Fortitude").Enabled);
-        Assert.Single(_service.ActiveAurasFor(playerId));
-
-        Assert.True(AuraRuntimeEndpoints.ActiveRuntime(playerId, _store).Disable("Fortitude"));
-        Assert.Empty(_service.ActiveAurasFor(playerId));
+        // Outside the same-side squad list, no propagation.
+        Assert.Empty(ActorAuraContributions.SideWideAllyAtomsFor(_store, a, new[] { a }));
     }
 }

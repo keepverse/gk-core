@@ -44,6 +44,11 @@ internal static class ContractTuningTestBootstrap
     [ModuleInitializer]
     public static void Init()
     {
+        // Q2 / AE-2B.1: authored aura catalog (data, no C# content rows).
+        FusionRpg.Core.Aura.AuraContentCatalog.Configure(
+            FusionRpg.Core.Aura.AuraContentLoader.Parse(
+                File.ReadAllText(Path.Combine(CoreRoot(), "data", "tuning", "aura-content.v1.json"))));
+
         ContractPolicy.Configure(DefaultContracts);
         LoamPolicy.Configure(DefaultLoam);
         WorldTuningHub.Configure(DefaultWorld);

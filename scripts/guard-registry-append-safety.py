@@ -326,13 +326,26 @@ dict whose validator demands a numeric line, and loosening that validator to all
 the LINE form's own refusal - so the two axes stay apart and each validator is strict about its own
 shape.
 
-THE ADJUDICATION IS REPORTED, NOT ASSUMED, AND `unaudited` IS AN HONEST ANSWER. `corroborated` means
-the citing sentence names the row the cited line is in, which this tool checked. `unaudited` means it
-names no row of that registry at all, so NO machine cross-check was possible and the record rests on
-the reviewer's reading. That second case is common and is not a defect - a document may cite a line
-purely for its content - but it is never presented as machine-checked, and `--json` carries the same
-distinction. The 15 re-pointed citations of the current repair are recorded in full above the
-`unverified` discussion for exactly this reason.
+THE ADJUDICATION IS REPORTED, NOT ASSUMED, AND IT IS EARNED. There are exactly two stored verdicts and
+neither is a default. `corroborated` means the PROSE around the citation names the row the citation
+resolves to, which this tool checked - and it says "around the citation" because the citation itself is
+deleted before any name is matched. `uncorroborated` means that, outside the citation, nothing in the
+citing sentence establishes which row is meant: no name to match, or several claims whose names are not
+attributable to this one. That is not a defect and it is not presented as a pass - the record rests on
+the reviewer's reading, and every print that mentions it says so in those words.
+
+WHY THE CITATION IS DELETED FIRST, AND IT IS THE WHOLE DEFECT. A key citation spells the row it names
+inside the sentence the cross-check scans - `verification-boundaries.v1.json#seedsmith-tests` contains
+`seedsmith-tests` by construction, in the one place the sentence is guaranteed to mention it - so
+matching the citation's own key against the citation made `corroborated` TRUE FOR EVERY KEY CITATION,
+unconditionally, corroborating nothing. It was worse than a word with no information: a MIS-POINTED key
+citation matched itself just as perfectly as a correct one, so the cross-check could not fail on the
+defect it exists to catch, and the printed explanation claimed the record had been machine-checked when
+no independent check had occurred. `adjudicate` now matches against `citation_blind_window`; the honest
+question - does the prose still name the row once the citation is taken out? - is answerable, and it can
+say no. `--re-adjudicate` re-derived every existing record's verdict under the tightened rule and
+records which branch produced it in `adjudicationBasis`, and it refuses rather than defaulting on a
+record whose citing document is gone.
 """
 from __future__ import annotations
 
@@ -1142,14 +1155,18 @@ def adopt_rows(core: pathlib.Path, keys_by_registry: "dict[str, list[str]]") -> 
 #
 # THE SENTENCE CROSS-CHECK IS WHAT MAKES "REVIEWED" A CLAIM AND NOT A LABEL, AND ITS LIMIT IS
 # STATED BECAUSE IT IS REAL. `--accept` reads the citing sentence - the cited line's markdown
-# paragraph, or the single line in a code file - and asks whether it names a row of this registry.
-# If it names one and that is not the row at the cited line, the sentence and the line DISAGREE and
-# the flag refuses: accepting would bless exactly the defect S5 is blind to. If the sentence names
-# the row at the cited line, the record is `corroborated`. If the sentence names no row of this
-# registry at all, no cross-check is possible and the record is `unaudited` - accepted, but printed
-# and reported as resting on the reviewer's own reading rather than on a machine check. It is NOT
-# presented as safe in that case, because it is not: a document that cites a line by number and
-# never says which row it means is exactly the case where only a human can adjudicate.
+# paragraph, or the single line in a code file - and asks whether the PROSE in it names a row of this
+# registry. The citation is deleted from that text FIRST (`citation_blind_window`), because in the key
+# form the citation is itself the one guaranteed mention of the row it names and a cross-check that read
+# it would be reading the citation to confirm the citation. On what is left: if the prose names the row
+# the citation resolves to, the record is `corroborated`; if it names a DIFFERENT row of the same
+# registry, the sentence and the citation DISAGREE and the flag refuses, because accepting would bless
+# exactly the defect S5 is blind to; if it names nothing that establishes the row, no cross-check was
+# possible and the record is `uncorroborated` - accepted, but printed and reported as resting on the
+# reviewer's own reading rather than on a machine check. It is NOT presented as safe in that case,
+# because it is not: a document that cites a row purely for its content is exactly the case where only
+# a human can adjudicate. Which of the three a record carries is stated in `adjudicationBasis`, and
+# every print of an adjudication states what was actually checked rather than a category of checking.
 # ---------------------------------------------------------------------------------------------
 
 #: The minimum length of a string before it can be treated as naming a row. Below it, ordinary prose
@@ -1167,7 +1184,65 @@ _BLOCK_START = re.compile(r"^\s*(?:#{1,6}\s|[-*+]\s|\d+[.)]\s|```|~~~)")
 #: The closed vocabulary of adjudications a review record may carry. A record whose value is not one
 #: of these refuses rather than falling back to a default, because "unknown" and "unchecked" are
 #: different facts and a reader must not have to guess which one a record is.
-ADJUDICATIONS = ("corroborated", "unaudited")
+#:
+#: TWO WORDS, AND NEITHER IS A DEFAULT. `corroborated` is the ONLY verdict that asserts a machine
+#: result, and it is earned by `adjudicate` matching the row's identity in text that is NOT the
+#: citation. `uncorroborated` is the honest remainder and it names one fact: outside the citation
+#: itself, nothing in the citing sentence establishes which row is meant - either there was no name to
+#: match, or there were several citations whose names are not attributable to this one. It is not a
+#: softer `corroborated` and it is never presented as one; it means the record rests on the reviewer's
+#: reading and the tool established nothing. The earlier word for this was `unaudited`, which said the
+#: same thing but was reachable as the answer for a KEY citation whose own spelling guaranteed it - see
+#: `citation_blind_window` for the tautology that made that possible.
+ADJUDICATIONS = ("corroborated", "uncorroborated")
+
+#: WHY a record carries the verdict it carries, as a machine-derived phrase stored ON the record. This
+#: is a CLOSED vocabulary too, and it is the per-record reason the migration and every later reader
+#: need: a verdict word on its own says what happened, and this says which of the three branches of
+#: `adjudicate` produced it. It is never free text and never a default - an unadjudicable record is
+#: refused by `--re-adjudicate` rather than stamped with a placeholder.
+BASIS_CORROBORATED = "the prose outside the citation names this row"
+BASIS_COORDINATED = ("a coordinated sentence: more than one citation of the registry in the window, so "
+                     "no row name is attributable to this one")
+BASIS_NO_ROW_NAME = "the prose outside the citation names no row of this registry"
+BASIS_NO_ROW_TOKEN = "the citation resolves to no row identity, so there was nothing to name"
+BASIS_NO_LONGER_CITED = ("no document cites this citation any more, so there is no citing sentence left "
+                         "to check")
+BASIS_DENIES = "the prose outside the citation names a DIFFERENT row of this registry"
+ADJUDICATION_BASES = (BASIS_CORROBORATED, BASIS_COORDINATED, BASIS_NO_ROW_NAME,
+                      BASIS_NO_ROW_TOKEN, BASIS_NO_LONGER_CITED, BASIS_DENIES)
+
+#: WHAT WAS ACTUALLY CHECKED, printed beside every adjudication, as one sentence per (verdict, form).
+#:
+#: Every entry here is TRUE OF THE MACHINE CHECK AND OF NOTHING MORE, and the table is keyed by FORM as
+#: well as by verdict because the two forms have genuinely different evidence and one sentence cannot
+#: honestly cover both. This is the print that used to lie. The key form's `corroborated` line read
+#: "the citing sentence spells this row key; machine-checked", and no independent check had occurred:
+#: the citation spells the row, the tool read the citation, and the word `machine-checked` was the
+#: whole content of the claim. A reader told a record was machine-checked when nothing was checked is
+#: worse off than a reader told nothing, which is why the `corroborated` sentences below name what text
+#: was scanned - "outside the citation" - rather than asserting a category of verification.
+#:
+#: The key is a closed pair, so a new verdict cannot be added without stating what was checked for it.
+ADJUDICATION_EXPLANATION = {
+    ("corroborated", FORM_LINE):
+        "(the PROSE around the citation - not the citation itself - names the row this line sits in, "
+        "and this tool checked that: a machine result)",
+    ("corroborated", FORM_KEY):
+        "(the PROSE around the citation - not the citation itself, which spells the key by "
+        "construction - names the row this key resolves to, and this tool checked that: a machine "
+        "result)",
+    ("uncorroborated", FORM_LINE):
+        "(NO machine cross-check was possible: outside the citation, nothing in this sentence "
+        "establishes which row is meant - either there was no row name to match, or the sentence "
+        "makes several claims whose names are not attributable to this one - so the record rests on "
+        "the reviewer, not on the tool)",
+    ("uncorroborated", FORM_KEY):
+        "(NO machine cross-check was possible: outside the citation itself, nothing in this sentence "
+        "establishes which row is meant - either there was no row name to match, or the sentence "
+        "makes several claims whose names are not attributable to this one - so the record rests on "
+        "the reviewer, not on the tool)",
+}
 
 
 def row_identity_values(doc: object) -> "set[str]":
@@ -1287,9 +1362,127 @@ def sentence_registry_keys(window: str) -> "set[str]":
     return keys
 
 
-def adjudicate(window: str, token: str, names: "set[str]", cited_key: str = "") -> str:
-    """How the citing sentence stands to the row at the cited line: `corroborated`, `denies`, or
-    `unaudited`. The three answers are kept apart because only two of them are machine evidence.
+def citation_blind_window(window: str, registry: str) -> str:
+    """The window with THIS registry's own citations deleted - the text a cross-check is allowed to read.
+
+    WHY THIS FUNCTION EXISTS, AND IT IS THE WHOLE FIX. A KEY citation spells the row it names INSIDE the
+    sentence the cross-check scans: `verification-boundaries.v1.json#seedsmith-tests` contains the string
+    `seedsmith-tests` by construction, in the one place the sentence is guaranteed to mention it. So the
+    old first test - "does the window contain this row's identity?" - was TRUE FOR EVERY KEY CITATION,
+    unconditionally, and `corroborated` was a word that carried no information at all. It was worse than
+    information-free: a MIS-POINTED key citation corroborated itself just as perfectly as a correct one,
+    so the cross-check could not fail on exactly the defect it was written to catch. The guard's own
+    docstring used to present this as a strength - "a key citation SPELLs the row it means in the
+    sentence, so `corroborated` is the normal answer" - which is the same statement as the tautology.
+
+    Deleting the citation is what makes the question answerable. The honest question is not "does the
+    sentence contain the row's name" but "AFTER the citation is taken out, does the PROSE still name the
+    row the citation resolved to?" - and that is checkable, it can fail, and a failure means something.
+
+    Only THIS registry's citations are removed. Another registry's citation is different text and can
+    legitimately carry a name, so removing it would throw away evidence rather than the tautology. Each
+    match is replaced with a SPACE rather than deleted, so two words either side of a removed citation
+    cannot fuse into a token that was never written.
+    """
+    if not registry:
+        return window
+    return CITATION.sub(lambda m: " " if m.group("basename") == registry else m.group(0), window)
+
+
+def row_node_at(doc: object, pair: "tuple[str, str]") -> "tuple[object, str]":
+    """`(node, map key)` of the element the row `pair` ENDS in, or `(None, "")` if the path is dead.
+
+    THE SAME TRAVERSAL AS `row_token`, and deliberately so: this exists only to learn which row the
+    cited line sits in so that row's OWN identities can be excluded from a denial, and a second
+    traversal with a second idea of "the row" would make the two disagree. So the list case `continue`s
+    exactly as `row_token` does - `alpha .. paths` ends in the `paths` LIST, and the row is `alpha` -
+    and the returned map key is the one that named the deepest element reached without an index.
+    """
+    segs = [s for s in pair[1].split("/") if s and s != ROOT_CONTAINER]
+    node: object = doc
+    best: object = None
+    key = ""
+    for seg in segs:
+        indexed = re.fullmatch(r"\[(\d+)\]", seg)
+        try:
+            if indexed:
+                if not isinstance(node, list) or int(indexed.group(1)) >= len(node):
+                    return None, ""
+                node = node[int(indexed.group(1))]
+            else:
+                if not isinstance(node, dict) or seg not in node:
+                    return None, ""
+                node = node[seg]
+        except (TypeError, ValueError):
+            return None, ""
+        if isinstance(node, list):
+            continue
+        if isinstance(node, dict):
+            best = node
+            key = "" if indexed is not None else seg
+    if best is None:
+        return None, ""
+    return best, key
+
+
+def row_identity_names(node: object, key: str = "") -> "set[str]":
+    """Every string ONE row uses to name itself: its map key, plus its declared identity fields.
+
+    This is the exclusion set `adjudicate` needs before it may call prose a DENIAL, and the reason is
+    measured on the corpus rather than argued. `row_identity_values` is deliberately registry-wide and
+    includes `verificationId`, `project`, `script`, `guard`, `name` and `test` - so a sentence that
+    names a cited row by its OWN `verificationId` while the machine-readable window never spells its
+    key was being read as naming a DIFFERENT row. `docs/architecture/test-verification-boundary/
+    spec-seam-coverage.md` is the live case: the window around `#lawn-attrition-tuning` ends on a
+    sentence boundary mid-claim, leaving "`lawn-attrition-tuning`" on the far side of the cut and only
+    `core.lawn-attrition-ladder` - that row's own `verificationId` - inside it. Without this exclusion
+    the tightened rule would have answered "denies" and REFUSED a correct citation, which is the same
+    class of false refusal the coordination gate above exists to prevent.
+
+    A row's own identities are excluded from the denial test and NOT added to the corroboration test:
+    naming a row by its `project` really does corroborate nothing, because `server` is the project of a
+    great many rows.
+    """
+    out: set[str] = set()
+    if isinstance(key, str) and len(key) >= IDENTITY_VALUE_MIN:
+        out.add(key)
+    if isinstance(node, dict):
+        for field in IDENTITY_FIELDS:
+            declared = node.get(field)
+            if isinstance(declared, str) and len(declared) >= IDENTITY_VALUE_MIN:
+                out.add(declared)
+    return out
+
+
+def key_row_identity_names(doc: object, key_text: str, flat: bool = False) -> "set[str]":
+    """`row_identity_names` for the row a resolved `#key` names, or an empty set if it names none."""
+    for match in row_key_index(doc, flat).get(key_text, []):
+        return row_identity_names(match["node"], key_text)
+    return set()
+
+
+def adjudicate(window: str, token: str, names: "set[str]", cited_key: str = "",
+               own_names: "set[str] | None" = None) -> "tuple[str, str]":
+    """`(verdict, basis)`: how the citing sentence stands to the row the citation RESOLVES TO.
+
+    THREE ANSWERS, AND THE MIDDLE ONE IS THE REPAIR. `adjudicate` returns `denies`, `corroborated` or
+    `uncorroborated` together with the closed-vocabulary `basis` that says which branch produced it.
+
+    THE CITATION IS REMOVED BEFORE ANY NAME IS MATCHED. This is the defect this rewrite exists for, and
+    it is stated here in the guard's own words rather than in a changelog. A key citation spells the row
+    it names inside the sentence being scanned, so the old first test - "does the window contain this
+    row's identity?" - matched the citation's own key for EVERY key citation, unconditionally, and
+    `corroborated` therefore carried no information. `citation_blind_window` deletes this registry's
+    citations first, so the only text left that can corroborate the row is PROSE a human wrote around
+    the citation. A record is `corroborated` when that prose names the row; it is `uncorroborated` when
+    only the citation named it. The mis-pointed key citation - the defect the flag is for - now has
+    somewhere to land.
+
+    THE LINE FORM IS NOT WEAKENED BY THIS, and the reason is structural rather than lucky: a line
+    citation is `<registry>:<line>` and carries no row identity in its text at all, so deleting it
+    removes no name and the line form's answers are unchanged. What changed is that both forms now ask
+    the same question and are answered with the same two words, so `uncorroborated` means one fact
+    rather than two.
 
     A token is matched on word-ish boundaries (`A-Za-z0-9_` excluded from the boundary set) rather
     than as a bare substring, so `seedsmith-tests` is not "found" inside `seedsmith-tests-extra` -
@@ -1308,30 +1501,34 @@ def adjudicate(window: str, token: str, names: "set[str]", cited_key: str = "") 
     perfect sentence scope would find no name to match.
 
     So the refusal is gated on what a lexical scan can actually establish: the sentence must carry
-    EXACTLY ONE citation of this registry, must name at least one row identity of it, and must not
-    name the row at the cited line. With two or more citations in one sentence the row names are not
-    attributable to this one by any means this tool has, so the answer is `unaudited` and the
-    reviewer's reading carries it. That is a NARROWER refusal than the naive one and it is the
-    narrowest one that is sound.
+    EXACTLY ONE citation of this registry, must name at least one row identity of it that is not one of
+    the resolved row's own identities, and must not name the resolved row. With two or more citations in
+    one sentence the row names are not attributable to this one by any means this tool has, so the
+    answer is `uncorroborated` and the reviewer's reading carries it. That is a NARROWER refusal than the
+    naive one and it is the narrowest one that is sound.
+
+    THE COORDINATION COUNT IS TAKEN FROM THE FULL WINDOW, NOT THE BLIND ONE, and that is not an
+    oversight: whether a sentence makes several coordinated claims is a fact about the sentence, and a
+    citation that has been deleted from the text is still a claim the sentence makes.
     """
     if not token:
-        return "unaudited"
+        return "uncorroborated", BASIS_NO_ROW_TOKEN
     value = token.split("=", 1)[1] if "=" in token else token
     pattern = re.compile(r"(?<![A-Za-z0-9_])" + re.escape(value) + r"(?![A-Za-z0-9_])")
-
-    def named_in(text: str) -> bool:
-        return any(re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", text)
-                   for name in names)
-
-    if pattern.search(window):
-        return "corroborated"
+    prose = citation_blind_window(window, registry_of(cited_key) if cited_key else "")
+    if pattern.search(prose):
+        return "corroborated", BASIS_CORROBORATED
     keys = sentence_registry_keys(window)
     if cited_key and len(keys) != 1:
         # A coordinated sentence: its row names belong to claims this scan cannot separate.
-        return "unaudited"
-    if named_in(window):
-        return "denies"
-    return "unaudited"
+        return "uncorroborated", BASIS_COORDINATED
+    own = own_names or set()
+    for name in names:
+        if name in own:
+            continue
+        if re.search(r"(?<![A-Za-z0-9_])" + re.escape(name) + r"(?![A-Za-z0-9_])", prose):
+            return "denies", BASIS_DENIES
+    return "uncorroborated", BASIS_NO_ROW_NAME
 
 
 def parse_accept_key(raw: str) -> str:
@@ -1484,6 +1681,18 @@ def validate_reviewed_keys(stored: dict, geo_by_name: dict) -> dict:
                 f"the baseline's `reviewedKeys` record for {key} carries adjudication "
                 f"{entry.get('adjudication')!r}, which is not one of {list(ADJUDICATIONS)}. 'unknown' "
                 f"and 'unchecked' are different facts and a reader must not have to guess which.")
+        if entry.get("adjudicationBasis") not in ADJUDICATION_BASES:
+            raise CannotRun(
+                f"the baseline's `reviewedKeys` record for {key} carries adjudicationBasis "
+                f"{entry.get('adjudicationBasis')!r}, which is not one of {list(ADJUDICATION_BASES)}. "
+                f"A verdict with no stated basis is a verdict word with nothing behind it, which is "
+                f"the shape this record exists to avoid.")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("adjudicatedOn", ""))):
+            raise CannotRun(
+                f"the baseline's `reviewedKeys` record for {key} has no usable `adjudicatedOn`. A "
+                f"verdict re-derived from a citing document that has since moved says nothing about "
+                f"which version of the document was read, and re-deriving a verdict is exactly where "
+                f"that matters.")
         for field in ("contentFingerprint", "rowFingerprint"):
             if not re.fullmatch(r"[0-9a-f]{16}", str(entry.get(field, ""))):
                 raise CannotRun(
@@ -1507,6 +1716,17 @@ def _validate_review_entry(key: str, entry: object) -> None:
             f"the baseline's `reviewed` record for {key} carries adjudication "
             f"{entry.get('adjudication')!r}, which is not one of {list(ADJUDICATIONS)}. 'unknown' "
             f"and 'unchecked' are different facts and a reader must not have to guess which.")
+    if entry.get("adjudicationBasis") not in ADJUDICATION_BASES:
+        raise CannotRun(
+            f"the baseline's `reviewed` record for {key} carries adjudicationBasis "
+            f"{entry.get('adjudicationBasis')!r}, which is not one of {list(ADJUDICATION_BASES)}. A "
+            f"verdict with no stated basis is a verdict word with nothing behind it, which is the "
+            f"shape this record exists to avoid.")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(entry.get("adjudicatedOn", ""))):
+        raise CannotRun(
+            f"the baseline's `reviewed` record for {key} has no usable `adjudicatedOn`. A verdict "
+            f"re-derived from a citing document that has since moved says nothing about which version "
+            f"of the document was read, and re-deriving a verdict is exactly where that matters.")
     if not str(entry.get("why", "")).strip():
         raise CannotRun(
             f"the baseline's `reviewed` record for {key} states no reason. A review with no stated "
@@ -1592,7 +1812,8 @@ def _review_line(key: str, name: str, citations: dict, current: dict, current_ro
         raise CannotRun(
             f"--accept {key}: this key is already in the `reviewed` axis. Re-reviewing it would "
             f"silently re-date its provenance, and a review is dated precisely so it cannot be.")
-    verdict = adjudicate(window, token, row_identity_values(docs[name]), cited_key=key)
+    verdict, basis = adjudicate(window, token, row_identity_values(docs[name]), cited_key=key,
+                                own_names=row_identity_names(*row_node_at(docs[name], pair)))
     if verdict == "denies":
         raise CannotRun(
             f"--accept {key}: the citing sentence names a DIFFERENT row of {name}. "
@@ -1605,7 +1826,9 @@ def _review_line(key: str, name: str, citations: dict, current: dict, current_ro
         "citedFrom": f"{where[0]}:{where[1]}",
         "rowLabel": row_label(pair), "rowToken": token,
         "rowFingerprint": current_row_fp[key], "contentFingerprint": current[key],
-        "adjudication": verdict, "recordedOn": datetime.date.today().isoformat(), "why": why.strip(),
+        "adjudication": verdict, "adjudicatedOn": datetime.date.today().isoformat(),
+        "adjudicationBasis": basis,
+        "recordedOn": datetime.date.today().isoformat(), "why": why.strip(),
     }
 
 
@@ -1619,11 +1842,18 @@ def _review_key(key: str, name: str, keys: "dict[str, dict]", stored: dict, docs
     line form refuses, checked here against the row the key resolves to rather than against the row a
     line happens to sit in.
 
-    THE ADJUDICATION IS THE SAME CROSS-CHECK AND IT IS STRONGER HERE. A line citation has to be
-    re-derived by a reader to know what it meant; a key citation SPELLS the row it means in the
-    sentence, so `corroborated` is the normal answer and `unaudited` now means something sharper - the
-    sentence carries the citation but names no OTHER row of this registry, so there was nothing to
-    contradict. `denies` is still the refusal.
+    THE ADJUDICATION IS THE SAME CROSS-CHECK, AND IT IS STRONGER HERE - BUT NOT BY SPELLING ITSELF. A
+    line citation has to be re-derived by a reader to know what it meant; a key citation STATES the row
+    it means, which is exactly what makes the form immune to a row moving. It used to follow from that
+    that a key citation "SPELLs the row it means in the sentence, so `corroborated` is the normal
+    answer" - which is true, and IS the defect: a citation spelling the row is a citation vouching for
+    the citation, so the answer was settled before a word of prose was read, and a MIS-POINTED key
+    citation vouched for itself exactly as well as a correct one did. The cross-check now runs on
+    `citation_blind_window`, so this form asks the same question as the line form and can get the same
+    three answers: `corroborated` when the prose AROUND the citation names the row the key resolved to,
+    `denies` (the refusal) when that prose names a different row, and `uncorroborated` when the citation
+    is the only thing in the sentence that names anything - the common, honest case for a document that
+    cites a row purely for its content.
     """
     flat = is_flat(name)
     resolution = keys.get(key) or resolve_key(docs[name], row_key_of(key), flat)
@@ -1654,8 +1884,9 @@ def _review_key(key: str, name: str, keys: "dict[str, dict]", stored: dict, docs
         raise CannotRun(
             f"--accept {key}: this key is already in the `reviewedKeys` axis. Re-reviewing it would "
             f"silently re-date its provenance, and a review is dated precisely so it cannot be.")
-    verdict = adjudicate(window, resolution["token"], row_identity_values(docs[name]),
-                         cited_key=key)
+    verdict, basis = adjudicate(window, resolution["token"], row_identity_values(docs[name]),
+                                cited_key=key,
+                                own_names=key_row_identity_names(docs[name], resolution["keyText"], flat))
     if verdict == "denies":
         raise CannotRun(
             f"--accept {key}: the citing sentence names a DIFFERENT row of {name}. "
@@ -1669,8 +1900,143 @@ def _review_key(key: str, name: str, keys: "dict[str, dict]", stored: dict, docs
         "rowToken": resolution["token"],
         "rowFingerprint": resolution["rowFingerprint"],
         "contentFingerprint": resolution["contentFingerprint"],
-        "adjudication": verdict, "recordedOn": datetime.date.today().isoformat(), "why": why.strip(),
+        "adjudication": verdict, "adjudicatedOn": datetime.date.today().isoformat(),
+        "adjudicationBasis": basis,
+        "recordedOn": datetime.date.today().isoformat(), "why": why.strip(),
     }
+
+
+# ---------------------------------------------------------------------------------------------
+# `--re-adjudicate`: re-derive the VERDICT of records that already exist, and nothing else
+#
+# WHY THIS FLAG EXISTS AND WHY IT IS NOT A RE-BASELINE. Tightening the cross-check left 23 `reviewedKeys`
+# records carrying a `corroborated` they had not earned, and the guard refuses to re-date a review, so
+# there was no honest way to reach the new verdicts: `--accept` refuses a key that is already in the
+# axis, and the three blanket operations either cannot write it (`--adopt-rows`) or must not (`--update`).
+# The alternative was hand-editing the baseline, which is the one move this guard exists to distrust -
+# a silent write into a gate's own state.
+#
+# WHAT IT MAY TOUCH, AND THE INVARIANTS THAT MAKE IT SAFE TO RUN BLANKET. It writes `adjudication`,
+# `adjudicatedOn` and `adjudicationBasis`, and NOTHING else: not `recordedOn` (a review keeps the date a
+# human read it), not `why`, not `citedFrom`, not `rowToken`, not either fingerprint, not the row axis,
+# not the content axis, and not the SET of records. It cannot create a review, cannot drop one, cannot
+# re-point one, and cannot widen what a review covers. It refuses - rather than defaulting - when a
+# record cannot be re-derived at all (citing document gone, cited line past its end, key no longer
+# resolving), and it refuses when the tightened rule answers `denies`, because a contradiction between a
+# sentence and the row it points at is a document repair, not a verdict a tool may choose on a human's
+# behalf. Every one of those refusals NAMES the record.
+#
+# WHY IT IS NOT FOLDED INTO `--update` OR `--adopt-rows`: those re-derive an axis from the working tree
+# or from history and say so in their own provenance. This re-derives one derived FIELD of records a
+# human already created, from the document each record names, and every record it touches prints its
+# old verdict, its new verdict and the branch that produced the new one.
+# ---------------------------------------------------------------------------------------------
+
+#: The fields a review record must already carry for its verdict to be re-derivable. `adjudication` and
+#: the two fields written alongside it are DELIBERATELY ABSENT: re-deriving them is the whole job, and
+#: requiring them would make this flag unusable on exactly the records that need it.
+READ_ONLY_REVIEW_FIELDS = ("registry", "citedFrom", "rowToken", "recordedOn", "why")
+
+
+def _re_adjudicate_one(axis: str, key: str, entry: dict, ws: pathlib.Path, docs: dict,
+                        citations: dict, current_rows: dict) -> "tuple[str, str] | str":
+    """`(verdict, basis)` for one existing record, or a string naming why it cannot be derived."""
+    for field in READ_ONLY_REVIEW_FIELDS:
+        if not str(entry.get(field, "")).strip():
+            return f"its `{axis}` record states no {field}"
+    name = str(entry.get("registry", ""))
+    if name not in docs:
+        return f"its `registry` names {name!r}, which is not a registry this guard checks"
+    if key not in citations:
+        # Not a refusal, and not a default: the citation was re-spelled or removed on purpose, which
+        # the gate already reports as a note, so there is no sentence left that makes the claim this
+        # record reviewed. Its verdict therefore has to be the one that asserts nothing - and the
+        # BASIS says why, so this state is countable rather than invisible.
+        return "uncorroborated", BASIS_NO_LONGER_CITED
+    cited = str(entry.get("citedFrom", ""))
+    rel, _, line = cited.rpartition(":")
+    path = ws / rel
+    if not rel or not line.isdigit():
+        return f"its `citedFrom` is {cited!r}, which is not a `<document>:<line>` coordinate"
+    if not path.is_file():
+        return f"its citing document {rel} is gone, so the sentence it recorded cannot be re-read"
+    line_no = int(line)
+    text = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+    if not 1 <= line_no <= len(text):
+        return (f"its `citedFrom` points at {rel}:{line_no}, past the end of a {len(text)}-line "
+                f"document, so no citing sentence resolves")
+    token = str(entry.get("rowToken", ""))
+    window = citation_window(path, line_no)
+    if citation_form(key) == FORM_KEY:
+        flat = is_flat(name)
+        resolution = resolve_key(docs[name], str(entry.get("rowKey") or row_key_of(key)), flat)
+        if resolution.get("status") != "resolved":
+            return (f"its row key no longer resolves ({resolution.get('status')}), so there is no row "
+                    f"to adjudicate a sentence against")
+        token = resolution["token"]
+        own = key_row_identity_names(docs[name], resolution["keyText"], flat)
+    else:
+        pair = current_rows.get(key)
+        if pair is None:
+            return "its cited line has no resolvable row in the registry today"
+        own = row_identity_names(*row_node_at(docs[name], pair))
+    if not token:
+        return "the row it names declares no identity, so no name could ever be matched"
+    return adjudicate(window, token, row_identity_values(docs[name]), cited_key=key, own_names=own)
+
+
+def re_adjudicate(stored: dict, ws: pathlib.Path, docs: dict, citations: dict,
+                  current_rows: dict) -> list:
+    """Re-derive every existing review record's verdict in place, or refuse and write NOTHING.
+
+    All-or-nothing, like `--accept`, and for the same reason: a half-migrated axis is a state no reader
+    can interpret, and a reader who sees fifteen migrated records and eight untouched ones cannot tell
+    which eight were left because they were already correct or because the run died. So every record is
+    derived first, every un-derivable one is collected and NAMED, and the single write happens after all
+    of that has passed.
+    """
+    plans: list = []
+    broken: list = []
+    for axis in ("reviewed", "reviewedKeys"):
+        records = stored.get(axis) or {}
+        if not isinstance(records, dict):
+            raise CannotRun(f"the baseline's `{axis}` axis is not an object.")
+        for key in sorted(records):
+            entry = records[key]
+            if not isinstance(entry, dict):
+                broken.append((key, f"its `{axis}` record is not an object"))
+                continue
+            derived = _re_adjudicate_one(axis, key, entry, ws, docs, citations, current_rows)
+            if isinstance(derived, str):
+                broken.append((key, derived))
+            elif derived[0] == "denies":
+                broken.append((key, f"{BASIS_DENIES} - re-point the document at the row it names"))
+            else:
+                plans.append((axis, key, entry, entry.get("adjudication"), derived))
+    if broken:
+        for key, why in broken:
+            print(f"  {key}: {why}", file=sys.stderr)
+        raise CannotRun(
+            f"--re-adjudicate cannot re-derive {len(broken)} existing review record(s), listed above by "
+            f"name. Nothing was written. A record whose citing document is gone, whose line no longer "
+            f"resolves, or whose sentence now contradicts its row needs a HUMAN: read it and re-record "
+            f"it, or leave the record as it stands. Stamping a verdict this tool could not earn would "
+            f"put an unearned word on the axis for good.")
+    today = datetime.date.today().isoformat()
+    for axis, key, entry, before, (verdict, basis) in plans:
+        entry["adjudication"] = verdict
+        entry["adjudicatedOn"] = today
+        entry["adjudicationBasis"] = basis
+        print(f"  {key}")
+        print(f"      axis              : {axis}")
+        print(f"      row identity      : {entry.get('rowToken')}")
+        print(f"      citing document   : {entry.get('citedFrom')}")
+        print(f"      verdict           : {before!r} -> {verdict!r}")
+        print(f"      basis             : {basis}")
+        print(f"      adjudicated on    : {today}  (the REVIEW itself stays dated "
+              f"{entry.get('recordedOn')}; this is when the verdict was re-derived, not when the "
+              f"sentence was read)")
+    return plans
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2115,6 +2481,14 @@ def main(argv: "list[str] | None" = None) -> int:
                         help="the reason every --accept in this run is recorded with. REQUIRED with "
                              "--accept: a review that states no cause is indistinguishable from a "
                              "suppression.")
+    parser.add_argument("--re-adjudicate", action="store_true",
+                        help="re-derive the VERDICT of every EXISTING review record from the document "
+                             "each record names, under the current cross-check, and write the earned "
+                             "verdict plus the branch that produced it. It cannot create, drop, "
+                             "re-point or re-date a review, and it never touches a fingerprint, the "
+                             "reason or the row axis. It refuses, naming the record, when a citing "
+                             "document is gone, a line no longer resolves, or the tightened rule finds "
+                             "the sentence contradicting the row - those need a human.")
     parser.add_argument("--json", action="store_true", help="print the machine-readable verdict")
     parser.add_argument("--root", default="", help="workspace root (default: the resolved workspace root)")
     args = parser.parse_args(argv)
@@ -2136,6 +2510,17 @@ def main(argv: "list[str] | None" = None) -> int:
     if args.accept_why and not args.accept:
         print("REFUSING: --accept-why was given with no --accept. A reason is recorded with a review, "
               "never on its own; if you meant to re-baseline, that is --update or --adopt-rows.",
+              file=sys.stderr)
+        return 2
+    if args.re_adjudicate and (args.update or args.adopt_rows or args.accept):
+        others = " or ".join(n for n, on in (("--update", args.update),
+                                             ("--adopt-rows", args.adopt_rows),
+                                             ("--accept", bool(args.accept))) if on)
+        print(f"REFUSING: --re-adjudicate cannot run with {others}. Re-adjudicating re-derives ONE "
+              f"field of records a human already recorded, from the document each record names. The "
+              f"other flags re-derive whole axes from the working tree or from history, or record a new "
+              f"review; running them together would file a re-derived verdict inside a blanket "
+              f"re-baseline, and the record would then claim a provenance it does not have.",
               file=sys.stderr)
         return 2
 
@@ -2265,6 +2650,42 @@ def main(argv: "list[str] | None" = None) -> int:
               f"guard checks. A stale provenance entry describes a file nothing reads.", file=sys.stderr)
         return 2
 
+    # ---- --re-adjudicate: BEFORE the reviewed-axis validation, and that ordering is load-bearing -----
+    # It has to run first, because the vocabulary it exists to migrate is exactly what
+    # `validate_reviewed_keys` rejects: a record carrying a verdict the current cross-check would no
+    # longer produce is the thing being repaired, so validating it first would refuse the repair. It
+    # does its own shape checks - every field except the three it writes - so nothing malformed is
+    # carried across a migration, and it refuses on any record it cannot re-derive rather than
+    # stamping a placeholder. `--accept` below is the only thing that can CREATE a review.
+    if args.re_adjudicate:
+        try:
+            plans = re_adjudicate(stored, ws, result["docs"], citations, current_rows)
+        except CannotRun as exc:
+            print(f"REFUSING REGISTRY-APPEND-SAFETY: {exc}", file=sys.stderr)
+            print("  Nothing was written. A partially re-adjudicated axis is a state no reader can "
+                  "interpret.", file=sys.stderr)
+            return 2
+        BASELINE.write_text(json.dumps(stored, indent=1, sort_keys=True) + "\n",
+                            encoding="utf-8", newline="")
+        moved = [p for p in plans if p[3] != p[4][0]]
+        stale_plan = [p for p in plans if p[4][1] == BASIS_NO_LONGER_CITED]
+        print(f"re-adjudicated {len(plans)} existing review record(s) -> {BASELINE.name}")
+        print(f"  {len(moved)} of them CHANGED verdict; the other {len(plans) - len(moved)} already "
+              f"carried the verdict this cross-check earns.")
+        print(f"  {len(stale_plan)} record(s) are `uncorroborated` because NO DOCUMENT CITES THAT "
+              f"CITATION ANY MORE - it was re-spelled in the KEY form or removed on purpose, which the "
+              f"gate already reports as a note, so there is no citing sentence left to check. Those are "
+              f"listed above by name with their own basis, not defaulted quietly: "
+              f"{', '.join(p[1] for p in stale_plan) if stale_plan else '(none)'}")
+        for field in ("recordedOn", "why", "citedFrom", "rowToken", "rowFingerprint",
+                      "contentFingerprint"):
+            print(f"  `{field}` carried across UNCHANGED on every record: a re-derived verdict says "
+                  f"what THIS tool checked, and must not rewrite what a human recorded or which row "
+                  f"the review pinned")
+        print(f"  no record was created, dropped or re-pointed, and neither fingerprint axis was "
+              f"touched - this flag cannot bless a citation, only correct the word on one")
+        return 0
+
     # ---- the reviewed axes: third provenance, validated like the other two ----------------------
     try:
         reviewed = validate_reviewed(stored, geo_by_name)
@@ -2318,8 +2739,9 @@ def main(argv: "list[str] | None" = None) -> int:
             print(f"      row identity    : {rec['rowToken']}  (row {rec['rowLabel']})")
             print(f"      content print   : {rec['contentFingerprint']}")
             print(f"      row fingerprint : {rec['rowFingerprint']}")
-            print(f"      adjudication    : {rec['adjudication']}"
-                  f"{'  (the citing sentence names this row; machine-checked)' if rec['adjudication'] == 'corroborated' else '  (the citing sentence names NO row of this registry, so NO machine cross-check was possible - this record rests on the reviewer, not on the tool)'}")
+            print(f"      adjudication    : {rec['adjudication']}  "
+                  f"{ADJUDICATION_EXPLANATION[(rec['adjudication'], FORM_LINE)]}")
+            print(f"      why it is that   : {rec['adjudicationBasis']}")
             print(f"      recorded on     : {rec['recordedOn']}")
             print(f"      why             : {rec['why']}")
         for key in sorted(audited_keys):
@@ -2334,8 +2756,9 @@ def main(argv: "list[str] | None" = None) -> int:
                   f"(the row's entire content, not one line of it)")
             print(f"      row fingerprint : {rec['rowFingerprint']}  "
                   f"(namespace + kind + key; NO line number and NO array index)")
-            print(f"      adjudication    : {rec['adjudication']}"
-                  f"{'  (the citing sentence spells this row key; machine-checked)' if rec['adjudication'] == 'corroborated' else '  (the citing sentence names NO OTHER row of this registry, so there was nothing to contradict - the key itself is in the sentence)'}")
+            print(f"      adjudication    : {rec['adjudication']}  "
+                  f"{ADJUDICATION_EXPLANATION[(rec['adjudication'], FORM_KEY)]}")
+            print(f"      why it is that   : {rec['adjudicationBasis']}")
             print(f"      recorded on     : {rec['recordedOn']}")
             print(f"      why             : {rec['why']}")
         print("  A review speaks for nothing BEFORE the date above. It pins the row and the content "
@@ -2437,9 +2860,10 @@ def main(argv: "list[str] | None" = None) -> int:
         rec = reviewed.get(key)
         if key in baseline or key in rows_baseline or rec is None:
             return ""
-        if rec.get("adjudication") == "unaudited":
-            return (f" (compared against a REVIEW recorded {rec.get('recordedOn')} with NO machine "
-                    f"cross-check, not against the registry's first commit)")
+        if rec.get("adjudication") == "uncorroborated":
+            return (f" (compared against a REVIEW recorded {rec.get('recordedOn')} whose verdict was "
+                    f"NOT machine-checked - nothing outside the citation established the row - not "
+                    f"against the registry's first commit)")
         return (f" (compared against a REVIEW recorded {rec.get('recordedOn')}, not against the "
                 f"registry's first commit)")
 
@@ -2616,19 +3040,29 @@ def main(argv: "list[str] | None" = None) -> int:
                   f"the registries' first commits. Each speaks only from its recorded date forward.")
             for key in sorted(reviewed):
                 rec = reviewed[key]
-                print(f"    {key:<48} {rec['rowToken']:<38} {rec['adjudication']:<12} "
+                print(f"    {key:<48} {rec['rowToken']:<38} {rec['adjudication']:<15} "
                       f"{rec['recordedOn']}  cited from {rec['citedFrom']}")
                 print(f"        why: {rec['why']}")
+                print(f"        verdict basis: {rec['adjudicationBasis']}  "
+                      f"(re-derived {rec['adjudicatedOn']}; the review itself is dated "
+                      f"{rec['recordedOn']})")
         if reviewed_keys:
             print(f"\n  REVIEWED KEY CITATIONS ({len(reviewed_keys)}): recorded by --accept. No "
-                  f"blanket operation can write this axis - neither --update nor --adopt-rows.")
+                  f"blanket operation can CREATE one - neither --update nor --adopt-rows -- and "
+                  f"`--re-adjudicate` cannot add, drop or re-point one either; it can only correct the "
+                  f"verdict word on a record a human already wrote.")
             for key in sorted(reviewed_keys):
                 rec = reviewed_keys[key]
                 print(f"    {key:<52} {rec['container']}/{rec['kind']} {rec['rowToken']:<30} "
-                      f"{rec['adjudication']:<12} {rec['recordedOn']}  cited from {rec['citedFrom']}")
+                      f"{rec['adjudication']:<15} {rec['recordedOn']}  cited from {rec['citedFrom']}")
                 print(f"        whole-row print: {rec['contentFingerprint']}   "
                       f"row print: {rec['rowFingerprint']}   (no line, no index)")
                 print(f"        why: {rec['why']}")
+                print(f"        verdict basis: {rec['adjudicationBasis']}  "
+                      f"(re-derived {rec['adjudicatedOn']}; the review itself is dated "
+                      f"{rec['recordedOn']})")
+                print(f"        what was checked: "
+                      f"{ADJUDICATION_EXPLANATION[(rec['adjudication'], FORM_KEY)]}")
         if gone:
             print(f"\n  baseline entries no longer cited anywhere ({len(gone)}): {', '.join(gone)}")
         if reviewed_gone:
@@ -2701,31 +3135,45 @@ def main(argv: "list[str] | None" = None) -> int:
     # certified citation and a recorded present. A review is the weakest provenance here and hiding
     # it behind a green would be the exact claim the guard refuses to make elsewhere.
     if reviewed:
-        unaudited = sorted(k for k, r in reviewed.items() if r.get("adjudication") == "unaudited")
+        unchecked = sorted(k for k, r in reviewed.items() if r.get("adjudication") == "uncorroborated")
         print(f"  (REVIEWED) {len(reviewed)} LINE citation(s) are compared against a dated --accept "
               f"review, NOT against each registry's first commit: a green run over them means no drift "
               f"SINCE the review, and nothing at all about the period before it.")
         for key in sorted(reviewed):
             rec = reviewed[key]
-            print(f"    {key:<48} {rec['rowToken']:<36} {rec['adjudication']:<12} "
+            print(f"    {key:<48} {rec['rowToken']:<36} {rec['adjudication']:<15} "
                   f"{rec['recordedOn']}  cited from {rec['citedFrom']}")
-        if unaudited:
-            print(f"    {len(unaudited)} of these had NO machine cross-check (their citing sentence "
-                  f"names no row of the registry), so they rest on a human reading: "
-                  f"{', '.join(unaudited)}")
+            print(f"        verdict basis: {rec['adjudicationBasis']}  "
+                  f"(re-derived {rec['adjudicatedOn']}; the review itself is dated "
+                  f"{rec['recordedOn']})")
+            print(f"        what was checked: "
+                  f"{ADJUDICATION_EXPLANATION[(rec['adjudication'], FORM_LINE)]}")
+        if unchecked:
+            print(f"    {len(unchecked)} of these had NO machine cross-check at all - outside the "
+                  f"citation, nothing in the citing sentence established the row - so they rest on a "
+                  f"human reading: {', '.join(unchecked)}")
 
     # The KEY axis's provenance is printed on EVERY run, green included, and so is the fact that no
     # blanket operation can write it. "Compared against what, and since when" is the whole difference
     # between a certified citation and a recorded present, and a key citation that could be blessed by
     # --update would be the line form wearing a new spelling.
     if reviewed_keys:
+        unchecked_keys = sorted(k for k, r in reviewed_keys.items()
+                                if r.get("adjudication") == "uncorroborated")
         print(f"  (REVIEWED KEYS) {len(reviewed_keys)} KEY citation(s) are compared against a dated "
               f"--accept review of ONE NAMED ROW. --update and --adopt-rows STRUCTURALLY CANNOT write "
               f"this axis, so no re-baselining operation can bless a key citation.")
+        print(f"    {len(reviewed_keys) - len(unchecked_keys)} of them were corroborated by the PROSE "
+              f"around the citation; the other {len(unchecked_keys)} named nothing outside the "
+              f"citation itself and rest on the reviewer's reading. A key citation spelling its own row "
+              f"proves nothing about that row, so the second number is the honest one and it is printed "
+              f"on every run.")
         for key in sorted(reviewed_keys):
             rec = reviewed_keys[key]
             print(f"    {key:<52} {rec['container']}/{rec['kind']:<6} {rec['rowToken']:<28} "
-                  f"{rec['recordedOn']}  cited from {rec['citedFrom']}")
+                  f"{rec['adjudication']:<15} {rec['recordedOn']}  cited from {rec['citedFrom']}")
+            print(f"        what was checked: "
+                  f"{ADJUDICATION_EXPLANATION[(rec['adjudication'], FORM_KEY)]}")
     elif by_form[FORM_KEY]:
         print(f"  (REVIEWED KEYS) none recorded, while {by_form[FORM_KEY]} KEY citation(s) exist - "
               f"each one is reported as S8-KEY-NOT-REVIEWED above.")

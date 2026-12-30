@@ -3,6 +3,7 @@ using FusionRpg.Core.Actions.Eligibility;
 using FusionRpg.Core.Actions.Rungs;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Battle;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Items;
@@ -66,6 +67,10 @@ public class RolledItemEquipRuntimeTests : IDisposable
             FusionRpg.Core.Actions.ActionTimingTuningLoader.Parse(Read("action-timing.v1.json")));
         FusionRpg.Core.Stats.Derived.StatsTuningHub.Configure(
             FusionRpg.Core.Stats.Derived.StatsTuningLoader.Parse(Read("stats.v1.json")));
+        FusionRpg.Core.Characters.CharacterAttributeRulesHub.Configure(
+            FusionRpg.Core.Characters.CharacterAttributeRulesLoader.Parse(Read("character-attributes.v1.json")));
+        FusionRpg.Core.Characters.CharacterXpTuningHub.Configure(
+            FusionRpg.Core.Characters.CharacterXpTuningLoader.Parse(Read("character-xp.v1.json")));
 
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;

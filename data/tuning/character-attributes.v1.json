@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "baseScore": 1,
+  "creationPoints": 12,
+  "pointsPerLevel": 3,
+  "hpBase": 20,
+  "hpPerVigor": 2,
+  "newbieLevelCap": 20,
+  "hitSlope": 11,
+  "accuracyParity": 220,
+  "critResistParity": 250,
+  "attributes": [
+    {
+      "id": "Might",
+      "posture": "Force",
+      "labelKey": "keepverse.attribute.Might"
+    },
+    {
+      "id": "Fortitude",
+      "posture": "Force",
+      "labelKey": "keepverse.attribute.Fortitude"
+    },
+    {
+      "id": "Vigor",
+      "posture": "Force",
+      "labelKey": "keepverse.attribute.Vigor"
+    },
+    {
+      "id": "Onslaught",
+      "posture": "Force",
+      "labelKey": "keepverse.attribute.Onslaught"
+    },
+    {
+      "id": "Agility",
+      "posture": "Finesse",
+      "labelKey": "keepverse.attribute.Agility"
+    },
+    {
+      "id": "Composure",
+      "posture": "Finesse",
+      "labelKey": "keepverse.attribute.Composure"
+    },
+    {
+      "id": "Pierce",
+      "posture": "Finesse",
+      "labelKey": "keepverse.attribute.Pierce"
+    },
+    {
+      "id": "Focus",
+      "posture": "Finesse",
+      "labelKey": "keepverse.attribute.Focus"
+    },
+    {
+      "id": "Bulwark",
+      "posture": "Bastion",
+      "labelKey": "keepverse.attribute.Bulwark"
+    },
+    {
+      "id": "Retribution",
+      "posture": "Bastion",
+      "labelKey": "keepverse.attribute.Retribution"
+    },
+    {
+      "id": "Precision",
+      "posture": "Bastion",
+      "labelKey": "keepverse.attribute.Precision"
+    },
+    {
+      "id": "Ferocity",
+      "posture": "Bastion",
+      "labelKey": "keepverse.attribute.Ferocity"
+    }
+  ]
+}

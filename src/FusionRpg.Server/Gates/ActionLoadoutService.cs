@@ -1,6 +1,5 @@
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Loadout;
-using FusionRpg.Core.Aura;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Data;
 
@@ -32,11 +31,9 @@ public sealed class ActionLoadoutService
 
     ActionKind KindOf(string actionId) => _store.GetAction(actionId)?.Kind ?? ActionKind.Skill;
 
-    // aura-skill T18c: an aura id is never an ActionRow (AuraContentCatalog is a deliberately
-    // separate authoring catalog, T16) but it DOES occupy the same 5-slot loadout
-    // (spec-aura-action-shape.md:21) -- without this OR, no real aura could ever legally be
-    // equipped, which would make AuraRuntime's `_isEquipped` unfalsifiable.
-    bool IsHeld(string id) => _store.GetAction(id) is not null || AuraContentCatalog.IsKnown(id);
+    // Q2 / AE-2B.5: the player-scope loadout admits real actions only; auras are actor-owned and
+    // equip through the actor loadout gate (SpecimenLoadoutEndpoints), never this coarse OR.
+    bool IsHeld(string id) => _store.GetAction(id) is not null;
 
     // aura-skill T21b: no production "is this player currently mid-run" signal exists at the
     // Server layer yet (LoadoutEndpoints.cs's own doc comment) -- wired to `() => false` here for

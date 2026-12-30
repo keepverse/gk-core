@@ -33,14 +33,14 @@ public class AuraBindingProducerTests : IAsyncLifetime
     WebApplication _app = null!;
     HttpClient _http = null!;
     long _playerId;
+    string _actorId = "";
 
     public async Task InitializeAsync()
     {
-        AuraRuntimeEndpoints.ResetForTests();
-
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;
         _playerId = _store.GetCurrentPlayerId();
+        _actorId = _store.CreateUniqueActor(_playerId, "plant", 1).InstanceId;
 
         AuraTuningHub.Configure(
             AuraTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "aura.v1.json"))));
@@ -50,7 +50,7 @@ public class AuraBindingProducerTests : IAsyncLifetime
         SeedAuraContainer(AuraId, ChannelId, amount: 123);
 
         _store.SetLoadout(
-            new OwnerScope(OwnerKind.Player, _playerId.ToString()),
+            new OwnerScope(OwnerKind.Entity, _actorId),
             new[] { AuraId },
             isHeld: id => AuraContentCatalog.IsKnown(id),
             isMidRun: () => false);
@@ -109,15 +109,15 @@ public class AuraBindingProducerTests : IAsyncLifetime
         Assert.True(containerResult.IsOk, containerResult.ToString());
     }
 
-    OwnerScope PlayerScope() => new(OwnerKind.Player, _playerId.ToString());
+    OwnerScope ActorScope() => new(OwnerKind.UniqueActor, _actorId);
 
     [Fact]
     public async Task Enabling_an_equipped_aura_writes_exactly_one_instance_and_binding()
     {
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = AuraId });
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = AuraId });
         resp.EnsureSuccessStatusCode();
 
-        var bindings = _store.ListBindings(PlayerScope());
+        var bindings = _store.ListBindings(ActorScope());
         var mine = bindings.Where(b => b.Source == AuraBindingProducer.Source).ToList();
         Assert.Single(mine);
 
@@ -129,11 +129,11 @@ public class AuraBindingProducerTests : IAsyncLifetime
     [Fact]
     public async Task The_bound_atom_resolves_through_the_real_lawn_chain_A5_had_to_fake()
     {
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = AuraId }))
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = AuraId }))
             .EnsureSuccessStatusCode();
 
         // The exact chain the spec's own S1 diagram names: ResolveBindings -> the atoms behind it.
-        var resolution = _store.ResolveBindings(PlayerScope(), new BindContext(RuntimeId.Lawn));
+        var resolution = _store.ResolveBindings(ActorScope(), new BindContext(RuntimeId.Lawn));
         Assert.Empty(resolution.Refused);
         var binding = Assert.Single(resolution.Bindings);
         var atoms = resolution.AtomsByBinding![binding.BindingId];
@@ -144,9 +144,9 @@ public class AuraBindingProducerTests : IAsyncLifetime
     [Fact]
     public async Task Enabling_the_same_aura_twice_writes_no_second_row_and_bumps_no_revision()
     {
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = AuraId }))
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = AuraId }))
             .EnsureSuccessStatusCode();
-        var before = Assert.Single(_store.ListBindings(PlayerScope()).Where(b => b.Source == AuraBindingProducer.Source));
+        var before = Assert.Single(_store.ListBindings(ActorScope()).Where(b => b.Source == AuraBindingProducer.Source));
 
         // A second /enable is refused by the runtime itself (AlreadyActive) before Sync ever sees a
         // change -- proving idempotence means proving the FIRST reconcile alone produced no second
@@ -154,9 +154,9 @@ public class AuraBindingProducerTests : IAsyncLifetime
         // also prove AuraBindingPlan's own idempotence at the producer layer, not only the endpoint's.
         var uniqueActors = new UniqueActorService(_store, new InjectorCommandInbox(),
             _app.Services.GetRequiredService<Microsoft.AspNetCore.SignalR.IHubContext<RpgHub>>());
-        await new AuraBindingProducer(_store, uniqueActors).SyncAsync(_playerId, new[] { AuraId });
+        await new AuraBindingProducer(_store, uniqueActors).SyncAsync(_actorId, new[] { AuraId });
 
-        var after = Assert.Single(_store.ListBindings(PlayerScope()).Where(b => b.Source == AuraBindingProducer.Source));
+        var after = Assert.Single(_store.ListBindings(ActorScope()).Where(b => b.Source == AuraBindingProducer.Source));
         Assert.Equal(before.BindingId, after.BindingId);
         Assert.Equal(before.Revision, after.Revision);
     }
@@ -164,14 +164,14 @@ public class AuraBindingProducerTests : IAsyncLifetime
     [Fact]
     public async Task Disabling_withdraws_the_binding_and_no_hand_made_row_remains()
     {
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = AuraId }))
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = AuraId }))
             .EnsureSuccessStatusCode();
-        Assert.NotEmpty(_store.ListBindings(PlayerScope()));
+        Assert.NotEmpty(_store.ListBindings(ActorScope()));
 
-        var resp = await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/disable", new { auraId = AuraId });
+        var resp = await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/disable", new { auraId = AuraId });
         resp.EnsureSuccessStatusCode();
 
-        Assert.Empty(_store.ListBindings(PlayerScope()).Where(b => b.Source == AuraBindingProducer.Source));
+        Assert.Empty(_store.ListBindings(ActorScope()).Where(b => b.Source == AuraBindingProducer.Source));
     }
 
     [Fact]
@@ -183,16 +183,16 @@ public class AuraBindingProducerTests : IAsyncLifetime
         var otherResult = _store.ProduceAndBind(
             _store.GetContainer(AuraContentCatalog.ContainerId("Fortitude"))!,
             domainMembers: static _ => Array.Empty<string>(), rollSeed: 0, thetaContent: 20,
-            tuning: PowerTuningHub.Tuning, owner: PlayerScope(), slot: null, priority: 0,
+            tuning: PowerTuningHub.Tuning, owner: ActorScope(), slot: null, priority: 0,
             source: "some-other-feature", out _, out var otherBindingId);
         Assert.True(otherResult.IsOk);
 
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = AuraId }))
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = AuraId }))
             .EnsureSuccessStatusCode();
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/disable", new { auraId = AuraId }))
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/disable", new { auraId = AuraId }))
             .EnsureSuccessStatusCode();
 
-        var remaining = _store.ListBindings(PlayerScope());
+        var remaining = _store.ListBindings(ActorScope());
         Assert.Single(remaining);
         Assert.Equal(otherBindingId, remaining[0].BindingId);
     }
@@ -203,13 +203,13 @@ public class AuraBindingProducerTests : IAsyncLifetime
         // Falsifier: if AuraBindingProducer never called Bind at all, the aura would never reach a
         // resolved actor -- prove that IS what would happen, so this test provably depends on the
         // producer's real write rather than on fixture rows already being present.
-        var resolutionBeforeEnable = _store.ResolveBindings(PlayerScope(), new BindContext(RuntimeId.Lawn));
+        var resolutionBeforeEnable = _store.ResolveBindings(ActorScope(), new BindContext(RuntimeId.Lawn));
         Assert.Empty(resolutionBeforeEnable.Bindings);
 
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = AuraId }))
+        (await _http.PostAsJsonAsync($"/api/actors/{_actorId}/auras/enable", new { auraId = AuraId }))
             .EnsureSuccessStatusCode();
 
-        var resolutionAfterEnable = _store.ResolveBindings(PlayerScope(), new BindContext(RuntimeId.Lawn));
+        var resolutionAfterEnable = _store.ResolveBindings(ActorScope(), new BindContext(RuntimeId.Lawn));
         Assert.NotEmpty(resolutionAfterEnable.Bindings);
     }
 

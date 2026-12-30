@@ -151,7 +151,7 @@ public class RungSemanticsTests
         var expected = new[]
         {
             "src/FusionRpg.Core/Aura/AuraTuning.cs",
-            "src/FusionRpg.Core/Aura/AuraMagnitude.cs",
+            "src/FusionRpg.Core/Aura/AuraContentLoader.cs",
         };
         Assert.Equal(expected.OrderBy(x => x, StringComparer.Ordinal), hits.OrderBy(x => x, StringComparer.Ordinal));
     }

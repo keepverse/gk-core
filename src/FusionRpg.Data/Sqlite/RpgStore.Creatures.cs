@@ -107,6 +107,7 @@ public sealed partial class RpgStore
             cmd.Parameters.AddWithValue("$now", now);
             cmd.ExecuteNonQuery();
         }
+        TrySeedUniqueActorAttributesUnlocked(db, id, level: 1);
 
         using (var cmd = db.CreateCommand())
         {
@@ -227,7 +228,7 @@ public sealed partial class RpgStore
                        p.species_id, p.rarity, p.variant, p.element_primary, p.element_secondary,
                        p.traits_json, p.origin, p.nickname, p.locked, p.created_utc, p.revision,
                        p.star, p.promoted,
-                       a.empire_id
+                       a.empire_id, a.display_name
                 FROM rpg_unique_actors a
                 JOIN rpg_creature_profiles p ON p.instance_id = a.instance_id
                 WHERE a.player_id = $pid AND a.phase != 'Retired'

@@ -84,6 +84,23 @@ public static class ContributionSourceIds
             ? Aptitude(share)
             : $"aptitude.{AllocationScopeText.ToText(scope)}.{NullToUnknown(share)}";
 
+
+    /// <summary>One absolute-attribute contribution on the unified actor sheet path (Q1).</summary>
+    public static string Attribute(string attributeId) => $"attribute:{NullToUnknown(attributeId)}";
+
+    /// <summary>A creature trait contribution (Q4, AE-2.1/AE-2.2) — matches the battle trait label
+    /// <c>trait:{traitId}</c> emitted by <c>BattleTraitSubsystem</c>.</summary>
+    public static string Trait(string traitId) => $"trait:{NullToUnknown(traitId)}";
+
+    /// <summary>A species-magnitude binding contribution (creature-lawn-deploy T1.5), attributed to
+    /// the species that authored it rather than to an equipment slot.</summary>
+    public static string SpeciesMagnitude(string speciesId) =>
+        $"species-magnitude:{ValidateSpeciesId(speciesId)}";
+
+    /// <summary>One active aura contribution (Q2 / AE-2B.3): GG-49 label <c>aura:{id}</c> shared by
+    /// sheet and battle.</summary>
+    public static string Aura(string auraId) => $"aura:{NullToUnknown(auraId)}";
+
     public static string Status(string instanceId) => $"status:{NullToUnknown(instanceId)}";
 
     public static string Grant(string effectOrGrantId) => $"grant:{NullToUnknown(effectOrGrantId)}";
@@ -184,6 +201,19 @@ public static class ContributionSourceIds
 
         if (sourceId.StartsWith("tree.", StringComparison.Ordinal))
             return $"Tree · {sourceId["tree.".Length..].Replace('.', '/')}";
+
+
+        if (sourceId.StartsWith("attribute:", StringComparison.Ordinal))
+            return $"Attribute · {sourceId["attribute:".Length..]}";
+
+        if (sourceId.StartsWith("trait:", StringComparison.Ordinal))
+            return $"Trait · {sourceId["trait:".Length..]}";
+
+        if (sourceId.StartsWith("species-magnitude:", StringComparison.Ordinal))
+            return $"Species magnitude · {sourceId["species-magnitude:".Length..]}";
+
+        if (sourceId.StartsWith("aura:", StringComparison.Ordinal))
+            return $"Aura · {sourceId["aura:".Length..]}";
 
         if (sourceId.StartsWith("status:", StringComparison.Ordinal))
             return $"Status · {sourceId["status:".Length..]}";

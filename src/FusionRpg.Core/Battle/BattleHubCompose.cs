@@ -75,6 +75,9 @@ public static class BattleHubCompose
         // version registered its subsystem, so the ONLY set difference is what CreateDefault adds
         // unconditionally: RpgProgressionSubsystem, which writes `progression.power` and
         // `progression.realm` and no combat channel at all.
+        var absoluteState = inputs?.CharacterAttributes;
+        var absoluteRules = inputs?.CharacterRules;
+        var absolute = absoluteState is not null && absoluteRules is not null;
         var hub = ActorHubBootstrap.CreateDefault(
             StatSystemBootstrap.CreateDefault(),
             powerIndex: powerIndex,
@@ -94,10 +97,17 @@ public static class BattleHubCompose
             // every other Hub contribution above -- registers SpeciesLayerSubsystem only when the
             // builder actually supplied rows, Theta from the SAME FixedPowerIndexProvider(theta)
             // every other subsystem here already reads.
-            speciesLayers: inputs?.SpeciesLayers is { } speciesLayers ? _ => speciesLayers : null);
+            speciesLayers: inputs?.SpeciesLayers is { } speciesLayers ? _ => speciesLayers : null,
+            resourceBaselineIncludesHp: !absolute);
 
-        // Battle's own four, contributed on top of the shared set.
-        hub.Register(new BattleBaselineSubsystem(_ => (theta, setup.Defense)));
+        // Battle's own four, contributed on top of the shared set. Q1 absolute model: when the
+        // setup carries absolute attribute state + rules, the absolute subsystem owns defense and the
+        // slope-11 accuracy/dodge/crit contests, so the θ rate/defense baseline is not registered
+        // (no share/Θ double count).
+        if (absolute)
+            hub.Register(new AbsoluteAttributesSubsystem(_ => absoluteState, _ => setup.Level, absoluteRules!));
+        else
+            hub.Register(new BattleBaselineSubsystem(_ => (theta, setup.Defense)));
         hub.Register(new BattleAffinitySubsystem(_ =>
             (setup.Atk, setup.Defense, setup.ElementPrimary, setup.ElementSecondary)));
         hub.Register(new BattleTraitSubsystem(traits ?? Traits, _ => setup.TraitIds));

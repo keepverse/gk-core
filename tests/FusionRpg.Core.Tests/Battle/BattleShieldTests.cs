@@ -176,7 +176,7 @@ public class BattleShieldTests
     {
         var report = Run(Actor("squad:0", "squad"), Actor("wave:0", "wave"));
         // battle-hub-fuse (2026-09-13): RulesetVersion 4 -> 5.
-        Assert.Equal(5, report.RulesetVersion);
+        Assert.Equal(6, report.RulesetVersion);
         Assert.Equal(BattleEnvironment.Stamp, report.EnvironmentStamp);
         Assert.False(string.IsNullOrWhiteSpace(report.EnvironmentStamp));
     }

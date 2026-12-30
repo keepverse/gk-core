@@ -15,13 +15,15 @@ public class ActorThetaSeamTests
     // arbitrary baseline and varying contentTheta = actorTheta + gap exercises exactly what §7 tabulates.
     const int ActorBaseline = 20;
 
+    // Q1 (2026-12-30, ADR-0048) slope-11 contest table: at gap +5 content hits 94.0% vs actor 83.9%,
+    // crit 12.5%/4.5%; gap +20 is a 50/50 hit for the actor. Parity rows stay 0.900 / 0.076.
     [Theory]
     [InlineData(0, 0.900, 0.900, 0.076, 0.076)]
-    [InlineData(5, 0.711, 0.971, 0.047, 0.119)]
-    [InlineData(10, 0.401, 0.992, 0.029, 0.182)]
-    [InlineData(15, 0.155, 0.998, 0.018, 0.269)]
-    [InlineData(20, 0.047, 0.999, 0.011, 0.378)]
-    [InlineData(35, 0.001, 1.000, 0.002, 0.731)]
+    [InlineData(5, 0.839, 0.940, 0.045, 0.125)]
+    [InlineData(10, 0.750, 0.964, 0.027, 0.198)]
+    [InlineData(15, 0.634, 0.979, 0.016, 0.299)]
+    [InlineData(20, 0.500, 0.988, 0.009, 0.426)]
+    [InlineData(35, 0.161, 0.998, 0.002, 0.794)]
     public void The_contest_table_reproduces_section_7_to_within_0_001(
         int gap, double expectedOurHit, double expectedTheirHit, double expectedOurCrit, double expectedTheirCrit)
     {

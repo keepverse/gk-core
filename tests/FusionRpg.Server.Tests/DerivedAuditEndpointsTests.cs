@@ -5,6 +5,7 @@ using FusionRpg.Core.ActorSurface;
 using FusionRpg.Core.Effects;
 using FusionRpg.Core.PassiveTree.State;
 using FusionRpg.Core.Power;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Core.Stats.Derived;
 using FusionRpg.Data;
@@ -39,6 +40,9 @@ public class DerivedAuditEndpointsTests : IAsyncLifetime
             PowerTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "power-scale.v2.json"))));
         AptitudeTuningHub.Configure(
             AptitudeTuningLoader.Parse(File.ReadAllText(LatestAptitudesPath())));
+
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-attributes.v1.json"))));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "character-xp.v1.json"))));
         PassiveTreeTuningHub.Configure(
             PassiveTreeTuningLoader.Parse(File.ReadAllText(Path.Combine(RepoTuningDir(), "passive-tree.v1.json"))));
         FusionRpg.Core.Progression.ProgressionTuningHub.Configure(
@@ -112,8 +116,8 @@ public class DerivedAuditEndpointsTests : IAsyncLifetime
         Assert.True(sheet!.Derived.Count >= 200);
 
         var power = Assert.Single(sheet.Derived, c => c.ChannelId == DerivedStatChannels.CombatPowerOmni);
-        Assert.True(power.Contributions.Count >= 2, "expected aptitude + equip (or tree) on combat.power.omni");
-        Assert.Contains(power.Contributions, c => c.SourceId.StartsWith("aptitude.", StringComparison.Ordinal));
+        Assert.True(power.Contributions.Count >= 2, "expected absolute attribute + equip (or tree) on combat.power.omni");
+        Assert.Contains(power.Contributions, c => c.SourceId.StartsWith("attribute:", StringComparison.Ordinal));
         Assert.Contains(power.Contributions, c => c.SourceId.StartsWith("equip:", StringComparison.Ordinal));
 
         var covResp = await _http.GetAsync($"/api/debug/derived-audit-coverage?instanceId={seed.InstanceId}");

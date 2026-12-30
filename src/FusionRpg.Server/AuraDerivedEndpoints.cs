@@ -19,7 +19,12 @@ public static class AuraDerivedEndpoints
 
         g.MapGet("/{instanceId}/derived", (string instanceId, RpgStore store) =>
         {
-            var actor = store.GetUniqueActor(instanceId);
+            var resolved = ActorRefs.RequireNormalized(store, instanceId);
+            if (!resolved.Ok)
+                return resolved.ErrorCode == ActorRefs.ErrActorNotFound
+                    ? Results.NotFound(new { error = resolved.ErrorCode, detail = resolved.Message })
+                    : Results.BadRequest(new { error = resolved.ErrorCode, detail = resolved.Message });
+            var actor = store.GetUniqueActor(resolved.InstanceId!);
             if (actor == null) return Results.NotFound();
 
             var (hub, ctx) = UniqueActorHubCompose.Build(store, actor);
@@ -55,9 +60,14 @@ public static class AuraDerivedEndpoints
         g.MapGet("/{instanceId}/sheet", (
             string instanceId, RpgStore store, IActorLiveStateStore liveState) =>
         {
-            var actor = store.GetUniqueActor(instanceId);
+            var resolved = ActorRefs.RequireNormalized(store, instanceId);
+            if (!resolved.Ok)
+                return resolved.ErrorCode == ActorRefs.ErrActorNotFound
+                    ? Results.NotFound(new { error = resolved.ErrorCode, detail = resolved.Message })
+                    : Results.BadRequest(new { error = resolved.ErrorCode, detail = resolved.Message });
+            var actor = store.GetUniqueActor(resolved.InstanceId!);
             if (actor == null) return Results.NotFound();
-            return Results.Ok(UniqueActorHubCompose.ProjectSheet(store, actor, liveState));
+            return Results.Ok(ActorSheetProjection.ProjectSheet(store, actor, liveState));
         });
 
         // CG-A5b: SignalR event name for FE invalidate is "ActorLiveStateChanged" (payload: { instanceId }).

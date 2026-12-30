@@ -22,10 +22,13 @@ public sealed class AuraRuntime
     /// 5-slot loadout" — injected rather than a hard `LoadoutSet` dependency, so equipped/active stay
     /// the independent scarcities the spec names (a commander may carry five auras and run one)
     /// without this type needing to know how loadouts are stored.</summary>
-    public AuraRuntime(int maxActiveAuras, Func<string, bool> isEquipped)
+    public AuraRuntime(int maxActiveAuras, Func<string, bool> isEquipped, IEnumerable<string>? initialActive = null)
     {
         _active = new AuraActiveSet(maxActiveAuras);
         _isEquipped = isEquipped ?? throw new ArgumentNullException(nameof(isEquipped));
+        if (initialActive is not null)
+            foreach (var auraId in initialActive.Distinct(StringComparer.Ordinal))
+                _active.Activate(auraId);
     }
 
     public IReadOnlyList<string> ActiveAuraIds => _active.Active;

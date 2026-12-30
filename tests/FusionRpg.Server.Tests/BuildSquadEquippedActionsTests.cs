@@ -6,6 +6,7 @@ using FusionRpg.Core.Actions.Rungs;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Data;
@@ -80,6 +81,8 @@ public class BuildSquadEquippedActionsTests : IDisposable
         // own RealBattle test configuring the same tunable for the same reason.
         FusionRpg.Core.Stats.Derived.StatsTuningHub.Configure(
             FusionRpg.Core.Stats.Derived.StatsTuningLoader.Parse(Read("stats.v1.json")));
+        CharacterAttributeRulesHub.Configure(CharacterAttributeRulesLoader.Parse(Read("character-attributes.v1.json")));
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(Read("character-xp.v1.json")));
 
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;

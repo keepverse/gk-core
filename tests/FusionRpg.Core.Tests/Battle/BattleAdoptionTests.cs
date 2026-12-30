@@ -46,23 +46,24 @@ public class BattleRateTests
         Assert.InRange(CritAtParity(level), 0.05, 0.10);
 
     [Fact]
-    public void Overleveled_attacker_hits_at_least_ninety_seven_percent()
+    public void Overleveled_attacker_hits_ninety_four_percent_at_plus_five()
     {
-        // Growth target: +5 levels of accuracy over the defender's dodge.
+        // Owner Q1 slope 11 checkpoint (ADR-0048): +5 contest levels → σ(275/100) ≈ 0.940.
         var p = CombatProbability.Sigmoid(
             BattleRuleset.BaseAccuracy(10) - BattleRuleset.BaseDodge(5),
             CombatProbabilityPolicy.AccuracyScale);
-        Assert.True(p >= 0.97, $"expected ≥0.97, got {p:F4}");
+        Assert.InRange(p, 0.93, 0.95);
     }
 
     [Fact]
     public void Underleveled_attacker_still_lands_most_hits()
     {
-        // −5 levels: σ(2.2 − 1.3) = σ(0.9) ≈ 0.71 — outleveled but not helpless.
+        // Owner Q1 slope 11 checkpoint: −5 contest levels → σ(165/100) ≈ 0.839 — outleveled but
+        // still lands most hits.
         var p = CombatProbability.Sigmoid(
             BattleRuleset.BaseAccuracy(5) - BattleRuleset.BaseDodge(10),
             CombatProbabilityPolicy.AccuracyScale);
-        Assert.InRange(p, 0.60, 0.80);
+        Assert.InRange(p, 0.82, 0.86);
     }
 
     [Fact]
@@ -169,7 +170,7 @@ public class BattleResolverParityTests
         // The self-arming ban test (CombatSsotContractTests) now runs its armed branch —
         // this is the local assertion that arming actually happened.
         // battle-hub-fuse (2026-09-13): RulesetVersion 4 -> 5.
-        Assert.Equal(5, BattleRuleset.RulesetVersion);
+        Assert.Equal(6, BattleRuleset.RulesetVersion);
     }
 }
 

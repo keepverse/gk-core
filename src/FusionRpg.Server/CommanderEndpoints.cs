@@ -80,12 +80,6 @@ public static class CommanderEndpoints
     internal static CommanderListResponse ProjectList(RpgStore store, long playerId)
     {
         var defaultId = store.GetDefaultLawnCommanderId(playerId);
-        var runtime = AuraRuntimeEndpoints.ResolveRuntimeForEndpoints(playerId, store);
-        var equipped = (store.GetLoadout(AuraRuntimeEndpoints.DaveOwnerScope(playerId)) ?? Array.Empty<string>())
-            .Where(AuraContentCatalog.IsKnown)
-            .ToList();
-        var active = equipped.Where(id => runtime.ActiveAuraIds.Contains(id)).ToList();
-        var firstActive = active.Count > 0 ? active[0] : null;
 
         var rows = new List<CommanderListRowDto>();
         var commanderEquipment = store.ListPlayerItemAssignments(
@@ -115,10 +109,20 @@ public static class CommanderEndpoints
             var stableId = commander.StableId;
             string? activeAuraId = null;
             string? activeAuraName = null;
-            if (directory.EmpireOf(commander) == FusionRpg.Core.Commanders.EmpireId.Dave && firstActive is not null)
+            string? actorInstanceId = null;
+            // Q2 / AE-2B.2 + AE-3.4: resolve a role-holding commander through the ONE ActorRefs
+            // normaliser (no manual prefix slicing in the endpoint); authored non-actor rows stay
+            // honest (actorInstanceId null, no fabricated actor state).
+            if (stableId is not null)
             {
-                activeAuraId = firstActive;
-                activeAuraName = firstActive;
+                var resolved = ActorRefs.Normalize(store, stableId);
+                if (resolved.Ok)
+                {
+                    actorInstanceId = resolved.InstanceId;
+                    var state = store.GetUniqueActorAuraState(actorInstanceId!);
+                    activeAuraId = state?.ActiveAuraIds.FirstOrDefault(id => AuraContentCatalog.IsKnown(id));
+                    activeAuraName = activeAuraId;
+                }
             }
 
             rows.Add(new CommanderListRowDto
@@ -133,6 +137,7 @@ public static class CommanderEndpoints
                 Equipment = directory.EmpireOf(commander) == FusionRpg.Core.Commanders.EmpireId.Dave
                     ? commanderEquipment
                     : null,
+                ActorInstanceId = actorInstanceId,
             });
         }
 

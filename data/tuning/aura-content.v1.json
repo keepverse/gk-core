@@ -1,0 +1,478 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "_meta": {
+    "owner": "docs/architecture/decisions/combat.md (Q2, 2026-12-30) + character-universal-architecture.md §2.2",
+    "note": "Canonical authored aura definitions, one per aptitude. Data-driven actor-owned toggle/passive skill; no C# content rows. Scope uses the shipped lower-case boundary names. Focus is data-driven reversal (scope self, empty grant/contest pending cooldown pipeline, per spec-aura-content §4.1). Scaling is per absolute attribute score + rung from aura.v1.json; no aptitude share/P(Theta)."
+  },
+  "rungByLevel": {
+    "1": 7,
+    "2": 7,
+    "3": 7,
+    "4": 7,
+    "5": 7,
+    "6": 8,
+    "7": 8,
+    "8": 8,
+    "9": 8,
+    "10": 8,
+    "11": 9,
+    "12": 9,
+    "13": 9,
+    "14": 9,
+    "15": 9,
+    "16": 10,
+    "17": 10,
+    "18": 10,
+    "19": 10,
+    "20": 10
+  },
+  "auras": [
+    {
+      "id": "Might",
+      "aptitudeId": "Might",
+      "attributeId": "Might",
+      "displayName": "Might Aura",
+      "icon": "swords",
+      "reading": "Your side hits harder.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-might",
+      "grantChannels": [
+        "combat.power.omni"
+      ],
+      "contestChannels": [
+        "combat.defense.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Might",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Fortitude",
+      "aptitudeId": "Fortitude",
+      "attributeId": "Fortitude",
+      "displayName": "Fortitude Aura",
+      "icon": "shield",
+      "reading": "Your side takes less.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-fortitude",
+      "grantChannels": [
+        "combat.defense.omni"
+      ],
+      "contestChannels": [
+        "combat.power.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Fortitude",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Vigor",
+      "aptitudeId": "Vigor",
+      "attributeId": "Vigor",
+      "displayName": "Vigor Aura",
+      "icon": "heart",
+      "reading": "Your side is shielded.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-vigor",
+      "grantChannels": [
+        "combat.shield.capacity.omni"
+      ],
+      "contestChannels": [
+        "combat.shield.pen.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Vigor",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Onslaught",
+      "aptitudeId": "Onslaught",
+      "attributeId": "Onslaught",
+      "displayName": "Onslaught Aura",
+      "icon": "flame",
+      "reading": "Their guard stops mattering.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-onslaught",
+      "grantChannels": [
+        "combat.block.break.omni",
+        "combat.parry.break.omni"
+      ],
+      "contestChannels": [
+        "combat.block.rate.omni",
+        "combat.parry.rate.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Onslaught",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Agility",
+      "aptitudeId": "Agility",
+      "attributeId": "Agility",
+      "displayName": "Agility Aura",
+      "icon": "wind",
+      "reading": "Hard to hit.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-agility",
+      "grantChannels": [
+        "combat.dodge.omni"
+      ],
+      "contestChannels": [
+        "combat.accuracy.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Agility",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Composure",
+      "aptitudeId": "Composure",
+      "attributeId": "Composure",
+      "displayName": "Composure Aura",
+      "icon": "eye",
+      "reading": "Their crits stop landing.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-composure",
+      "grantChannels": [
+        "combat.crit.resist.omni",
+        "combat.crit.resist.damage.omni"
+      ],
+      "contestChannels": [
+        "combat.crit.rate.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Composure",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Pierce",
+      "aptitudeId": "Pierce",
+      "attributeId": "Pierce",
+      "displayName": "Pierce Aura",
+      "icon": "target",
+      "reading": "Their shields stop mattering.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-pierce",
+      "grantChannels": [
+        "combat.shield.pen.omni"
+      ],
+      "contestChannels": [
+        "combat.shield.capacity.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Pierce",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Focus",
+      "aptitudeId": "Focus",
+      "attributeId": "Focus",
+      "displayName": "Focus Aura",
+      "icon": "sparkles",
+      "reading": "The commander acts more often.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "self"
+      },
+      "containerId": "world-buff.aura-focus",
+      "grantChannels": [],
+      "contestChannels": [],
+      "isReversed": true,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Focus",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Bulwark",
+      "aptitudeId": "Bulwark",
+      "attributeId": "Bulwark",
+      "displayName": "Bulwark Aura",
+      "icon": "shield-check",
+      "reading": "Your side blocks.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-bulwark",
+      "grantChannels": [
+        "combat.block.rate.omni",
+        "combat.parry.rate.omni"
+      ],
+      "contestChannels": [
+        "combat.block.break.omni",
+        "combat.parry.break.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Bulwark",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Retribution",
+      "aptitudeId": "Retribution",
+      "attributeId": "Retribution",
+      "displayName": "Retribution Aura",
+      "icon": "zap",
+      "reading": "Attacking you hurts.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-retribution",
+      "grantChannels": [
+        "combat.reflect.damage.omni"
+      ],
+      "contestChannels": [
+        "combat.reflect.resist.damage.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Retribution",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Precision",
+      "aptitudeId": "Precision",
+      "attributeId": "Precision",
+      "displayName": "Precision Aura",
+      "icon": "crosshair",
+      "reading": "Never misses.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-precision",
+      "grantChannels": [
+        "combat.accuracy.omni"
+      ],
+      "contestChannels": [
+        "combat.dodge.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Precision",
+        "perScoreMilli": 1000
+      }
+    },
+    {
+      "id": "Ferocity",
+      "aptitudeId": "Ferocity",
+      "attributeId": "Ferocity",
+      "displayName": "Ferocity Aura",
+      "icon": "flame",
+      "reading": "Your side crits.",
+      "slot": "aura",
+      "maxActive": 1,
+      "exclusiveGroup": null,
+      "scope": {
+        "where": "battlefield",
+        "host": "live",
+        "who": "relation",
+        "relation": "ally"
+      },
+      "containerId": "world-buff.aura-ferocity",
+      "grantChannels": [
+        "combat.crit.rate.omni",
+        "combat.crit.damage.omni"
+      ],
+      "contestChannels": [
+        "combat.crit.resist.omni"
+      ],
+      "isReversed": false,
+      "upkeep": [
+        {
+          "resourceId": "qi",
+          "amountMin": 1,
+          "amountMax": 1,
+          "when": "PerTick"
+        }
+      ],
+      "scaling": {
+        "attributeId": "Ferocity",
+        "perScoreMilli": 1000
+      }
+    }
+  ]
+}

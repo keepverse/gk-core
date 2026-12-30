@@ -27,10 +27,10 @@
     "combat.shield.toughness.{variant}": { "cMilli": 52000, "pinValue": 520, "reason": "Contest-point scale at dodge parity (BaseDodge(20)=520): toughness-vs-pen is a same-scale difference like accuracy-vs-dodge." },
     "combat.shield.pen.{variant}": { "cMilli": 52000, "pinValue": 520, "reason": "Counterpart of toughness: same scale by symmetry." },
     "combat.shield.regen.{variant}": { "cMilli": 14000, "pinValue": 140, "reason": "Per-second pool refill sized against the expander's share math, not just the pool: m1 = round(35 x pin/1000) must clear zero at tier 1, so pin 140 yields m1=5/s (~4% of the capacity pin per tier-1 point). A capacity-proportional 14 would price to m1=0 and trip the flat-tier lint — the share gate, not the pool, sets the floor." },
-    "combat.accuracy.{variant}": { "cMilli": 0, "pinValue": 740, "reason": "Read, not authored: BaseAccuracy(20)=220+26*20 (BattleModels.cs). PinValue only; no growth implied." },
-    "combat.dodge.{variant}": { "cMilli": 0, "pinValue": 520, "reason": "Read, not authored: BaseDodge(20)=26*20. PinValue only." },
-    "combat.crit.rate.{variant}": { "cMilli": 0, "pinValue": 200, "reason": "Read, not authored: BaseCritRate(20)=10*20. PinValue only." },
-    "combat.crit.resist.{variant}": { "cMilli": 0, "pinValue": 450, "reason": "Read, not authored: BaseCritResist(20)=10*20+250. PinValue only." },
+    "combat.accuracy.{variant}": { "cMilli": 0, "pinValue": 440, "reason": "Read, not authored: BaseAccuracy(20)=220+11*20=440 (BattleModels.cs; slope 11 owner Q1 2026-12-30). PinValue only; no growth implied." },
+    "combat.dodge.{variant}": { "cMilli": 0, "pinValue": 220, "reason": "Read, not authored: BaseDodge(20)=11*20=220 (slope 11, Q1 2026-12-30). PinValue only." },
+    "combat.crit.rate.{variant}": { "cMilli": 0, "pinValue": 220, "reason": "Read, not authored: BaseCritRate(20)=11*20=220 (slope 11, Q1 2026-12-30). PinValue only." },
+    "combat.crit.resist.{variant}": { "cMilli": 0, "pinValue": 470, "reason": "Read, not authored: BaseCritResist(20)=11*20+250=470 (slope 11, Q1 2026-12-30). PinValue only." },
     "combat.crit.damage.{variant}": { "cMilli": 0, "pinValue": 1000, "reason": "Identity multiplier in per-mille (1.0x); the class is bounded (1.0x,2.0x) by its own math." },
     "combat.crit.resist.damage.{variant}": { "cMilli": 0, "pinValue": 1000, "reason": "Identity multiplier in per-mille (1.0x); same bound." }
   }

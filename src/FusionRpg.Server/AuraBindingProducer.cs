@@ -1,4 +1,3 @@
-using System.Globalization;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Power;
@@ -46,9 +45,14 @@ public sealed class AuraBindingProducer
     /// durable row actually changed — a no-op reconcile (the idempotent "enable the same aura twice"
     /// case) writes nothing and pushes nothing.</para>
     /// </summary>
-    public async Task<IReadOnlyList<AtomRejection>> SyncAsync(long playerId, IReadOnlyList<string> activeAuraIds)
+    public async Task<IReadOnlyList<AtomRejection>> SyncAsync(string instanceId, IReadOnlyList<string> activeAuraIds)
     {
-        var owner = new OwnerScope(OwnerKind.Player, playerId.ToString(CultureInfo.InvariantCulture));
+        // Q2 / AE-2B.2: auras are actor-owned; the one binding owner is the UniqueActor instanceId.
+        var owner = new OwnerScope(OwnerKind.UniqueActor, instanceId);
+        var actor = _store.GetUniqueActor(instanceId);
+        if (actor is null)
+            return new[] { AtomRejection.Fail(AtomRejectionReason.StaleInstance,
+                $"actor '{instanceId}' does not exist for aura binding") };
 
         var existing = new List<AuraBoundRow>();
         foreach (var binding in _store.ListBindings(owner))
@@ -106,7 +110,7 @@ public sealed class AuraBindingProducer
         }
 
         if (changed)
-            await _uniqueActors.PushAtomUnionAsync(playerId).ConfigureAwait(false);
+            await _uniqueActors.PushAtomUnionAsync(actor.PlayerId).ConfigureAwait(false);
 
         return refusals;
     }

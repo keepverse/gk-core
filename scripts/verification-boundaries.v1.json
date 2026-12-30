@@ -167,7 +167,8 @@
     "passivetreerostergen": "tests/FusionRpg.PassiveTreeRosterGen.Tests/FusionRpg.PassiveTreeRosterGen.Tests.csproj",
     "seedsmith": {
       "runner": "pytest",
-      "root": "tools/seedsmith", "repo": "gk-forge",
+      "root": "tools/seedsmith",
+      "repo": "gk-forge",
       "tests": "tests"
     },
     "ip-censor": {
@@ -177,7 +178,8 @@
     },
     "manager-fail-closed": {
       "runner": "pytest",
-      "root": ".claude/cmdc-agents/scripts", "repo": "gk-workflow",
+      "root": ".claude/cmdc-agents/scripts",
+      "repo": "gk-workflow",
       "tests": "."
     },
     "tuning-py": {
@@ -2624,7 +2626,7 @@
       ],
       "project": "seedsmith",
       "testFiles": [
-            "tools/seedsmith/tests/test_bcu212_report.py",
+        "tools/seedsmith/tests/test_bcu212_report.py",
         "tools/seedsmith/tests/test_j9_batch_run.py"
       ],
       "guards": [],
@@ -7275,6 +7277,24 @@
         "test-substrate"
       ],
       "level": "focused"
+    },
+    {
+      "id": "content-binding-registry",
+      "kind": "owner",
+      "paths": [
+        "data/tuning/content-binding-registry.v1.json",
+        "data/tuning/character-attributes.v1.json",
+        "scripts/check-content-bindings.py",
+        "scripts/lib/content_bindings.py",
+        "tests/FusionRpg.Guard.Tests/ActorHubGuardTests.cs",
+        "data/tuning/character-xp.v*.json",
+        "data/tuning/character-presets.v*.json",
+        "data/tuning/aura-content.v*.json"
+      ],
+      "guards": [
+        "actor-hub"
+      ],
+      "level": "module"
     }
   ],
   "knownRed": []

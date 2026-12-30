@@ -88,7 +88,7 @@ public class ModeProfileCapabilityTests
     {
         // battle-hub-fuse (2026-09-13): RulesetVersion 4 -> 5 -- an unrelated bump, but this test's
         // own claim (adding a profile alone does not move the version) still holds at the new value.
-        Assert.Equal(5, BattleRuleset.RulesetVersion);
+        Assert.Equal(6, BattleRuleset.RulesetVersion);
     }
 
     [Fact]

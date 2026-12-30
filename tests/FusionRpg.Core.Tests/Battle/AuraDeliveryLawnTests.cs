@@ -71,7 +71,7 @@ public class AuraDeliveryLawnTests
 
     /// <summary>The identical call <see cref="AuraDeliveryTests"/> makes for its Sim-host assertion.</summary>
     static long T10Value() =>
-        AuraMagnitude.Compute(rung: 10, share: 1.0, pTheta: 1_000_000, Rung7To10(), LinearGammaTuning());
+        AuraMagnitude.Compute(rung: 10, attributeScore: 1000, scaling: new AuraScaling("Might", 1000), auraTuning: Rung7To10());
 
     const int PlantType = 20_001;
 

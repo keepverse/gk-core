@@ -496,67 +496,24 @@ public sealed partial class RpgStore
     {
         if (string.IsNullOrWhiteSpace(member.InstanceId)) return null;
 
-        // C1 fix: the empire is the specimen's OWNER (save-identity G5's equivalent, pre-migration --
-        // rpg_unique_actors.empire_id if stamped, else the human empire), never the species' side.
-        // That is what makes a zombie-side human-owned unique agree with the sheet (map C1's own named
-        // behaviour change) instead of reading as Zomboss's by mistake.
+        // Q1 (2026-12-30; Studio ADR-0048/0049): a unique character's district-assault battle reads
+        // its canonical twelve absolute attributes + slope-11 rules, the SAME inputs WebMatchService
+        // BuildSquad and the sheet compose use — never aptitude share/P(Θ).
         var empire = SpecimenOwnerEmpireUnlocked(db, member.InstanceId!)?.Empire ?? HumanEmpireOf(playerId);
-        var layers = FusionRpg.Core.Stats.Aptitudes.ProgressionLayerSelector.Select(
-            FusionRpg.Core.Creatures.CreatureProgressionSource.UniqueSpecimen(
-                member.InstanceId!, occurrenceId: "world-turn"),
-            empire, HumanEmpireOf(playerId));
-
-        // ai-empire-species EP4.18 (R23, R4 mirrored): the commander pool is the OWNER EMPIRE's, read
-        // through the ONE empire-keyed pool read (EP4.17) — no `empire == Dave` branch and no second
-        // pool reader. Theta comes from the host (`ServerPowerIndexProvider.ActorIndexFor`, EP4.16, wired
-        // at the composition root); a store nobody wired answers 0, which leaves a non-human empire's
-        // computed default empty — byte-identical to the pre-R23 Empty.
-        //
-        // Best-effort on the aptitude tuning hub, the same contract this store's other readers give an
-        // unconfigured hub: without it the computed default cannot be priced, so a human owner keeps the
-        // explicit read it always had and any other empire resolves Empty rather than taking the whole
-        // turn down.
-        var ownerRef = new Core.Saves.EmpireRef(new Core.Saves.SaveId(playerId), empire);
-        // The pool is the OWNER EMPIRE's, through the ONE empire-keyed read (EP4.17) at this store's
-        // configured host Theta (EP4.16/EP4.18 — `CommanderPoolForUnlocked`, whose own best-effort
-        // contract covers an unconfigured tuning hub: a human owner keeps the explicit pool it always
-        // had, any other empire resolves Empty rather than taking the whole turn down).
-        var commander = layers.CarriesCommander
-            ? CommanderPoolForUnlocked(db, ownerRef).Allocation
-            : FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation.Empty;
-
-        // map C1: a unique specimen carries ONLY its own allocation (2a) -- never its empire's species
-        // allocation (2b), the fallback this provider used to leak. `layers.Owner` is always
-        // `ProgressionOwner.Specimen` for this call site (the source above is always UniqueSpecimen),
-        // but the switch stays general to match every other selector call site (SP1.3-SP1.5).
-        var specimen = layers.Owner switch
-        {
-            // EP1.14 (spec-default-build.md) -- the siege member read: a levelled specimen the
-            // player never built now composes its species' default distribution instead of Empty.
-            FusionRpg.Core.Stats.Aptitudes.ProgressionOwner.Specimen s =>
-                EffectiveUniqueAllocationUnlocked(db, s.InstanceId,
-                    FusionRpg.Core.Stats.Aptitudes.AptitudeTuningHub.Tuning).Allocation,
-            FusionRpg.Core.Stats.Aptitudes.ProgressionOwner.Species g =>
-                EffectiveSpeciesAllocationUnlocked(db, playerId, g.SpeciesId,
-                    FusionRpg.Core.Stats.Aptitudes.AptitudeTuningHub.Tuning, layers.Empire),
-            _ => FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation.Empty,
-        };
-
-        // species-progression `species-layer-delivery` step 6.2 (SP6.7): 1a + 1b of the specimen's
-        // OWN species, keyed to its OWNER empire -- the SAME `empire` this method already resolved
-        // for the commander/specimen split above, never re-derived. Never 2b: this method has no
-        // caller for it, matching the acceptance's own "never 2b" rule for a Specimen answer. The
-        // species id comes from GetCreatureProfile, the SAME lookup GetSpecimenLedgerRoll already
-        // uses for the identical (owner, speciesId) shape.
         var speciesId = GetCreatureProfile(member.InstanceId!)?.SpeciesId;
         var speciesLayers = string.IsNullOrWhiteSpace(speciesId)
             ? null
             : SpeciesLayersForSpecimen(
                 new FusionRpg.Core.Saves.EmpireRef(new FusionRpg.Core.Saves.SaveId(playerId), empire), speciesId);
 
+        var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
+        var state = ReadUniqueActorAttributesUnlocked(db, member.InstanceId!)
+            ?? SeedUniqueActorAttributesUnlocked(db, member.InstanceId!, (int)Math.Max(1, member.Level), rules);
+
         return new BattleHubInputs
         {
-            Aptitude = commander + specimen,
+            CharacterAttributes = state,
+            CharacterRules = rules,
             SpeciesLayers = speciesLayers is { Count: > 0 } ? speciesLayers : null,
         };
     }

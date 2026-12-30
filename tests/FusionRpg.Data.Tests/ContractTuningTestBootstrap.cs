@@ -5,6 +5,7 @@ using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Board;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Shield;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Creatures.Contracts;
 using FusionRpg.Core.Creatures.Fusion;
@@ -46,6 +47,12 @@ internal static class ContractTuningTestBootstrap
     [ModuleInitializer]
     public static void Init()
     {
+        // Q2 / AE-2B.1: aura catalog is authored tuning data; configure the hub once for any
+        // store path that reads IsKnown (e.g. BuildPresets aura pieces).
+        FusionRpg.Core.Aura.AuraContentCatalog.Configure(
+            FusionRpg.Core.Aura.AuraContentLoader.Parse(
+                File.ReadAllText(Path.Combine(KeepverseRoots.Core(), "data", "tuning", "aura-content.v1.json"))));
+
         // solid-remediation SR-17 (2026-09-17): the lawn die path now asks LawnPermadeathLadder
         // whether a death is permanent, and LawnAttritionTuningHub throws rather than defaulting --
         // deliberately, since a silent default is what let the ladder sit unused in the first place.
@@ -124,6 +131,14 @@ internal static class ContractTuningTestBootstrap
         EffectsTuningHub.Configure(DefaultEffects);
         SimDefaults.Configure(DefaultSim);
         ProgressionTuningHub.Configure(DefaultProgression);
+        CharacterAttributeRulesHub.Configure(new CharacterAttributeRules(1, 1, 1, 12, 3, 20, 2, 20, 11, 220, 250));
+        CharacterXpTuningHub.Configure(new CharacterXpTuning(new Dictionary<int, int>
+        {
+            [1] = 100, [2] = 150, [3] = 200, [4] = 250, [5] = 300, [6] = 400, [7] = 500,
+            [8] = 600, [9] = 700, [10] = 850, [11] = 1000, [12] = 1200, [13] = 1400,
+            [14] = 1600, [15] = 1850, [16] = 2100, [17] = 2400, [18] = 2700, [19] = 3000,
+            [20] = 0,
+        }));
         SpeciesProgressionTuningHub.Configure(DefaultSpeciesProgression);
         // respec-free-counter EP4.4 / empire-level EP4.3: the grant amount one empire level pays, the
         // same value the shipped species-build.v6.json publishes. Without it every empire

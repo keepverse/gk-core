@@ -113,6 +113,7 @@ public class CommanderListEndpointsTests : IAsyncLifetime
         Assert.True(row.IsDefault);
         Assert.Null(row.ActiveAuraId);
         Assert.Null(row.ActiveAuraName);
+        Assert.Null(row.ActorInstanceId); // authored non-actor commander (AE-3.4)
         Assert.Null(row.LocationStub);
         Assert.Null(row.LegionStub);
         Assert.DoesNotContain(body.Commanders, r => r.Id == ZombossCommanderStableId);
@@ -131,18 +132,27 @@ public class CommanderListEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task List_equipped_and_enabled_Might_shows_active_aura_fields()
+    public async Task List_authored_commander_never_borrows_actor_or_player_scope_aura_state()
     {
-        Equip("Might");
-        (await _http.PostAsJsonAsync($"/api/aura-runtime/{_playerId}/enable", new { auraId = "Might" }))
+        // Q2 / AE-2B.2: only a role-holding UniqueActor owns its active auras. The authored default
+        // commander has no actor row, so even when an actor runs Might its row stays null (no player
+        // scope cache/loadout leaks into the roster).
+        var actorId = _store.CreateUniqueActor(_playerId, "plant", 1).InstanceId;
+        var set = _store.SetLoadout(
+            new OwnerScope(OwnerKind.Entity, actorId),
+            new[] { "Might" }, id => AuraContentCatalog.IsKnown(id), () => false);
+        Assert.True(set.Ok);
+        (await _http.PostAsJsonAsync($"/api/actors/{actorId}/auras/enable", new { auraId = "Might" }))
             .EnsureSuccessStatusCode();
 
         var resp = await _http.GetAsync($"/api/commanders/{_playerId}");
         resp.EnsureSuccessStatusCode();
         var body = await resp.Content.ReadFromJsonAsync<CommanderListResponse>();
-        var row = body!.Commanders[0];
-        Assert.Equal("Might", row.ActiveAuraId);
-        Assert.Equal("Might", row.ActiveAuraName);
+        var row = body!.Commanders.Single(r => r.Id == DefaultCommanderStableId);
+        Assert.Null(row.ActiveAuraId);
+        Assert.Null(row.ActiveAuraName);
+        // The role-holder's own aura state lives on its actor endpoint, not the authored row.
+        Assert.Equal(new[] { "Might" }, _store.GetUniqueActorAuraState(actorId)!.ActiveAuraIds);
     }
 
     [Fact]

@@ -20,6 +20,7 @@ public sealed class UniqueActorDto
     /// `playerId` stays and means the SAVE; this is the owner inside it. Null only for a row the
     /// migration has not stamped (pre-`save-identity` history, or an unseeded row), never a guess.</summary>
     [JsonPropertyName("empireId")] public string? EmpireId { get; set; }
+    [JsonPropertyName("displayName")] public string? DisplayName { get; set; }
     [JsonPropertyName("side")] public string Side { get; set; } = "";
     [JsonPropertyName("typeId")] public int TypeId { get; set; }
     [JsonPropertyName("phase")] public string Phase { get; set; } = UniqueActorPhases.Roster;

@@ -133,16 +133,15 @@ public class LoadoutEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Post_aRealAuraId_savesEvenThoughItIsNeverAnActionRow()
+    public async Task Post_aRealAuraId_isRefusedOnTheLegacyPlayerRoute()
     {
-        // aura-skill T18c regression: AuraContentCatalog ids (T16) are never ActionRows -- before the
-        // fix, isHeld's `store.GetAction(id) is not null` alone refused every real aura, so no aura
-        // could ever be legally equipped. "Might" is a real, shipped AuraContentCatalog id.
+        // Q2 / AE-2B.5: auras are actor-owned; player /api/loadout no longer carries the coarse
+        // AuraContentCatalog special-case (the actor loadout gate is /api/actors/{id}/loadout).
         var postResp = await _http.PostAsJsonAsync("/api/loadout",
             new { playerId = _playerId, actionIds = new[] { "Might" } });
-        postResp.EnsureSuccessStatusCode();
-        var postBody = await postResp.Content.ReadFromJsonAsync<LoadoutStateDto>();
-        Assert.Equal(new[] { "Might" }, postBody!.ActionIds);
+        Assert.Equal(HttpStatusCode.Conflict, postResp.StatusCode);
+        var after = await (await _http.GetAsync($"/api/loadout/{_playerId}")).Content.ReadFromJsonAsync<LoadoutStateDto>();
+        Assert.Empty(after!.ActionIds);
     }
 
     [Fact]

@@ -20,10 +20,10 @@ public class RateParityTests
     {
         for (int theta = 0; theta <= 5000; theta++)
         {
-            Assert.Equal(220 + 26 * theta, BattleRuleset.BaseAccuracy(theta));
-            Assert.Equal(26 * theta, BattleRuleset.BaseDodge(theta));
-            Assert.Equal(10 * theta, BattleRuleset.BaseCritRate(theta));
-            Assert.Equal(10 * theta + 250, BattleRuleset.BaseCritResist(theta));
+            Assert.Equal(220 + 11 * theta, BattleRuleset.BaseAccuracy(theta));
+            Assert.Equal(11 * theta, BattleRuleset.BaseDodge(theta));
+            Assert.Equal(11 * theta, BattleRuleset.BaseCritRate(theta));
+            Assert.Equal(11 * theta + 250, BattleRuleset.BaseCritResist(theta));
         }
     }
 
@@ -35,11 +35,10 @@ public class RateParityTests
     [InlineData(10000)]
     public void FixedGap_FixedValue_AtEveryTheta(int theta)
     {
-        // BaseAccuracy(Theta+5) - BaseDodge(Theta) - 220 == 130 at every Theta (spec-battle-rates.md
-        // §5) -- the "+5-index attacker" headroom the sigmoid reads is a CONSTANT, never a function
-        // of Theta itself. That constancy is PS-3's whole point for a contest read.
+        // Q1 (2026-12-30, ADR-0048): slope 11 makes a +5 contest gap a constant 55-point headroom
+        // (η = 220 + 55 = 275 → σ(2.75) ≈ 0.940), never a function of theta itself.
         long lhs = BattleRuleset.BaseAccuracy(theta + 5) - BattleRuleset.BaseDodge(theta) - 220;
-        Assert.Equal(130, lhs);
+        Assert.Equal(55, lhs);
     }
 
     // ---- PS-3 tripwire ------------------------------------------------------------------------------

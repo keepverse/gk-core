@@ -1,3 +1,4 @@
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Creatures.Layers;
 using FusionRpg.Core.Items.Consumables;
 using FusionRpg.Core.Stats.Aptitudes;
@@ -29,6 +30,15 @@ public sealed record BattleHubInputs
 
     /// <summary>Expedition injury counts by actor key (same keys <c>ApplyInjuries</c> reads).</summary>
     public IReadOnlyDictionary<string, int>? Injuries { get; init; }
+
+    /// <summary>Owner Q1 (2026-12-30): absolute-attribute state for a unified character in battle.
+    /// When present (with <see cref="CharacterRules"/>), BattleHubCompose registers
+    /// <see cref="AbsoluteAttributesSubsystem"/> instead of the θ rate/defense baseline — contest and
+    /// magnitude read the twelve absolute scores, never aptitude share/P(Θ).</summary>
+    public CharacterAttributeState? CharacterAttributes { get; init; }
+
+    /// <summary>The canonical tuning rules paired with <see cref="CharacterAttributes"/>.</summary>
+    public CharacterAttributeRules? CharacterRules { get; init; }
 
     /// <summary>species-progression `species-layer-delivery` step 6.2 (SP6.7) — a unique's 1a
     /// (species-passive core) + 1b (a fusion pick) rows, of its OWNER empire — never 2b, and never

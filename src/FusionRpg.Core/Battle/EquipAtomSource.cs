@@ -35,7 +35,8 @@ namespace FusionRpg.Core.Battle;
 /// throws when it is missing rather than guessing a kind.</para></summary>
 public readonly record struct EquippedAtomInput(
     string Role, string ItemRefId, AtomRow Atom, int? SocketIndex = null,
-    string? ComboId = null, int? Circuit = null, string? RefKind = null);
+    string? ComboId = null, int? Circuit = null, string? RefKind = null,
+    string? SourceIdOverride = null);
 
 public sealed class EquipAtomSource
 {
@@ -223,6 +224,10 @@ public sealed class EquipAtomSource
 
     static string MintSourceId(EquippedAtomInput input)
     {
+        // Trait/species-magnitude inputs carry their own GG-49 source id (trait:{id},
+        // species-magnitude:{id}); equipment inputs omit it and mint equip/insert/combo as before.
+        if (!string.IsNullOrWhiteSpace(input.SourceIdOverride))
+            return input.SourceIdOverride!.Trim();
         if (input.ComboId is { } comboId)
             return ContributionSourceIds.Combo(input.Role, input.ItemRefId, comboId, input.Circuit ?? 0);
         return input.SocketIndex is { } socketIndex
