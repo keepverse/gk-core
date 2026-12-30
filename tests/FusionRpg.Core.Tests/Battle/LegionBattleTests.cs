@@ -1,0 +1,93 @@
+using FusionRpg.Core.Battle;
+using FusionRpg.Core.Battle.Legion;
+using Xunit;
+using static FusionRpg.Core.Battle.BattleEngine;
+
+namespace FusionRpg.Core.Tests.Battle;
+
+/// <summary>
+/// Legion loop contract (fantasy legion slice, Wave 5): the driver owns ordering,
+/// movement and retaliation bookkeeping; every hit is the engine's. Deterministic
+/// replay is the acceptance gate — same catalog + armies + seed, byte-identical log.
+/// </summary>
+public class LegionBattleTests
+{
+    const string Bands = """
+    {"bands":{
+      "1":{"hp":12,"attack":4,"defense":4,"damageMin":1,"damageMax":2,"speed":4,"shots":0},
+      "7":{"hp":80,"attack":16,"defense":16,"damageMin":12,"damageMax":18,"speed":12,"shots":0}}}
+    """;
+    const string Vocab = """{"abilities":{"legion.flying":{},"legion.shooter":{}}}""";
+    const string Actions = """{"entries":[{"id":"fantasy.basic-attack"}]}""";
+    const string Units = """
+    {"entries":[
+      {"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","abilities":[]},
+      {"id":"fantasy.seraph","name":"Seraph","tier":7,"role":"melee","size":"single","flying":true,"basicAttack":"fantasy.basic-attack","abilities":[{"id":"legion.flying","val":0}]}
+    ]}
+    """;
+
+    static LegionUnitCatalog Catalog() => LegionUnitCatalog.LoadText(Units, Actions, Vocab, Bands);
+    static LegionStackChoice[] Army(string unit, long n) => new[] { new LegionStackChoice(unit, n) };
+
+    [Fact]
+    public void Play_is_deterministic_for_same_seed()
+    {
+        var a = LegionBattle.Play(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var b = LegionBattle.Play(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        Assert.Equal(a.VictorSide, b.VictorSide);
+        Assert.Equal(a.Rounds, b.Rounds);
+        Assert.Equal(a.Log, b.Log);
+        Assert.Equal(
+            a.Actors.Select(x => (x.Key, x.UnitsRemaining, x.HpRemaining)),
+            b.Actors.Select(x => (x.Key, x.UnitsRemaining, x.HpRemaining)));
+    }
+
+    [Fact]
+    public void Play_higher_tier_wins_at_equal_count_and_speed_moves_first()
+    {
+        var r = LegionBattle.Play(Catalog(), Army("fantasy.spearman", 5), Army("fantasy.seraph", 5), 42);
+        Assert.True(r.VictorSide == "wave",
+            $"rounds={r.Rounds} log={r.Log.Count} first=[{(r.Log.Count>0?r.Log[0]:"")}] last=[{(r.Log.Count>0?r.Log[^1]:"")}] actors={string.Join("; ", r.Actors.Select(a => $"{a.Key} hp={a.HpRemaining} left={a.UnitsRemaining}"))}");
+        // Seraph speed 12 > spearman 4: the first logged activation is the seraph's.
+        Assert.StartsWith("r1 wave:0", r.Log[0]);
+    }
+
+    [Fact]
+    public void Play_defend_decision_is_honoured_and_battle_completes()
+    {
+        var defended = false;
+        var r = LegionBattle.Play(Catalog(), Army("fantasy.seraph", 3), Army("fantasy.spearman", 10), 7,
+            new LegionBattleOptions(Decide: act =>
+            {
+                if (!defended && act.ActorKey == "squad:0") { defended = true; return LegionActionKind.Defend; }
+                return LegionActionKind.Attack;
+            }));
+        Assert.Contains(r.Log, l => l.Contains("defends"));
+        Assert.NotNull(r.VictorSide);
+    }
+
+    [Fact]
+    public void Real_fantasy_pack_battle_replays_identically()
+    {
+        var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");
+        if (string.IsNullOrWhiteSpace(dir)) return; // standalone clone: siblings absent by design
+        var legion = Path.Combine(dir, "data", "seed", "legion");
+        var catalog = LegionUnitCatalog.LoadText(
+            File.ReadAllText(Path.Combine(legion, "units.v1.json")),
+            File.ReadAllText(Path.Combine(legion, "actions.v1.json")),
+            File.ReadAllText(Path.Combine(legion, "_registry", "ability-vocab.v1.json")),
+            File.ReadAllText(Path.Combine(legion, "_tuning", "tier-bands.v1.json")));
+
+        var squad = new[] { new LegionStackChoice("fantasy.spearman", 10), new LegionStackChoice("fantasy.bowman", 5) };
+        var wave = new[] { new LegionStackChoice("fantasy.gryphon", 5) };
+        var a = LegionBattle.Play(catalog, squad, wave, 42);
+        var b = LegionBattle.Play(catalog, squad, wave, 42);
+
+        Assert.NotNull(a.VictorSide);
+        Assert.True(a.Rounds >= 1);
+        Assert.Equal(a.Log, b.Log);
+        Assert.Equal(a.VictorSide, b.VictorSide);
+        Assert.All(a.Actors, x => Assert.InRange(x.UnitsRemaining,
+            0, x.Key == "squad:0" ? 10 : x.Key == "squad:1" ? 5 : 5));
+    }
+}
