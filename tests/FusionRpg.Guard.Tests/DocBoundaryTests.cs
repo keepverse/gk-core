@@ -21,33 +21,48 @@ public sealed class DocBoundaryTests
     }
 
     /// <summary>
-    /// Runs the Python planner. The PowerShell form took `-Paths a,b` as a PowerShell ARRAY, whereas
-    /// argparse takes space-separated values; the interpreter and the script are named here rather than
-    /// passed in, so a caller supplies only flags.
+    /// Runs the Python planner for one or more paths. The PowerShell form took `-Paths a,b` as a
+    /// PowerShell ARRAY, whereas argparse takes space-separated values; the interpreter and the script
+    /// are named here rather than passed in, so a caller supplies only flags.
+    ///
+    /// The three doc/assistant-config paths share ONE planner process on purpose (archaeology Wave A,
+    /// 2026-12-31): every invocation pays the registry-integrity pre-check and a full plan build, and
+    /// the assertions read the same combined plan output. The old per-path Theory spawned three
+    /// identical planners and dominated this class's wall time.
     /// </summary>
-    private static (int Exit, string Stdout, string Stderr) Plan(string path)
+    private static (int Exit, string Stdout, string Stderr) Plan(params string[] paths)
     {
+        var joinedPaths = string.Join(' ', paths);
         var psi = new ProcessStartInfo
         {
             FileName = "python",
-            Arguments = $"scripts/verify-change.py --paths {path} --allow-unscoped --plan-only",
+            Arguments = $"scripts/verify-change.py --paths {joinedPaths} --allow-unscoped --plan-only",
             WorkingDirectory = RepoRoot(),
             CreateNoWindow = true
         };
         return ExternalProcess.Run(psi, 300_000, "verify-change.py plan timed out");
     }
 
-    [Theory]
-    [InlineData("docs/PRINCIPLES.md")]
-    [InlineData(".claude/skills/creative-mode/SKILL.md")]
-    [InlineData("AGENTS.md")]
-    public void A_doc_or_assistant_config_path_resolves_to_its_boundary_and_its_citation_audit(string path)
+    [Fact]
+    public void Doc_and_assistant_config_paths_resolve_to_their_boundary_and_citation_audit()
     {
-        var (exit, stdout, stderr) = Plan(path);
+        string[] paths =
+        {
+            "docs/PRINCIPLES.md",
+            ".claude/skills/creative-mode/SKILL.md",
+            "AGENTS.md",
+        };
 
-        Assert.True(exit == 0, $"plan failed for '{path}' exit={exit}\nstdout:\n{stdout}\nstderr:\n{stderr}");
+        // One planner process plans the whole group; the combined output lists every path's checks.
+        var (exit, stdout, stderr) = Plan(paths);
+
+        Assert.True(exit == 0,
+            $"plan failed for [{string.Join(", ", paths)}] exit={exit}\nstdout:\n{stdout}\nstderr:\n{stderr}");
         Assert.Contains("docs-and-assistant-config", stdout, StringComparison.Ordinal);
-        Assert.Contains($"doc-citations: {path}", stdout, StringComparison.Ordinal);
+        foreach (var path in paths)
+        {
+            Assert.Contains($"doc-citations: {path}", stdout, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
