@@ -48,7 +48,7 @@ public sealed class ShieldGate
     }
 
     /// <summary>Legacy packet path (dispatcher) — parses the payload and delegates.</summary>
-    public long AbsorbFinalized(long signedAmount, string ptr, DamagePacket packet, int hitCount)
+    public long AbsorbFinalized(long signedAmount, string ptr, DamagePacket packet, long hitCount)
     {
         if (signedAmount >= 0 || !Runtime.HasAnyInstances())
             return signedAmount;
@@ -71,7 +71,7 @@ public sealed class ShieldGate
     /// </summary>
     public long AbsorbFinalized(
         long signedAmount, string ptr, IReadOnlyList<ElementPayloadComponent> components,
-        int hitCount, ActorDerivedSnapshot? attackerSnapshot, ActorDerivedSnapshot? ownerSnapshot,
+        long hitCount, ActorDerivedSnapshot? attackerSnapshot, ActorDerivedSnapshot? ownerSnapshot,
         string? attackerPtrForResolve = null)
     {
         if (signedAmount >= 0 || !Runtime.HasAnyInstances())

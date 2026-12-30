@@ -235,6 +235,22 @@ public static partial class BattleEngine
             throw new ArgumentException($"Duplicate actor key '{a.Key}'.");
         if (a.MaxHp < 1)
             throw new ArgumentException($"Actor '{a.Key}' must have MaxHp >= 1.");
+        // Stack body (row 21): a count without its unit HP, or a pool that is not
+        // exactly count × unitHp, is a caller bug — loud at load, never repaired here.
+        if (a.UnitHp.HasValue && !a.UnitCount.HasValue)
+            throw new ArgumentException($"Actor '{a.Key}' sets UnitHp without UnitCount.");
+        if (a.UnitCount.HasValue)
+        {
+            if (a.UnitCount.Value < 1)
+                throw new ArgumentException($"Actor '{a.Key}' UnitCount must be >= 1.");
+            if (!a.UnitHp.HasValue || a.UnitHp.Value < 1)
+                throw new ArgumentException($"Actor '{a.Key}' sets UnitCount without UnitHp >= 1.");
+            if (a.MaxHp != checked(a.UnitCount.Value * a.UnitHp.Value))
+                throw new ArgumentException(
+                    $"Actor '{a.Key}' MaxHp {a.MaxHp} must equal UnitCount × UnitHp ({a.UnitCount.Value} × {a.UnitHp.Value}).");
+            if (a.CurrentHp.HasValue && (a.CurrentHp.Value < 0 || a.CurrentHp.Value > a.MaxHp))
+                throw new ArgumentException($"Actor '{a.Key}' CurrentHp {a.CurrentHp.Value} is outside [0, MaxHp].");
+        }
     }
 
     public static BattleReport Resolve(BattleSetup setup, ulong seed, Timeline.BattleTrace? trace = null,
@@ -773,7 +789,10 @@ public static partial class BattleEngine
                 a.Hp, a.DamageDealt, a.Kills, a.Alive, a.Retreated,
                 a.Has("genius") ? 1000 + geniusDef.SpecimenXpBonusMilli : 1000,
                 a.ShieldAbsorbed)
-            { EquippedActionIds = a.Setup.EquippedActionIds, WentDowned = a.WentDowned }).ToList()
+            { EquippedActionIds = a.Setup.EquippedActionIds, WentDowned = a.WentDowned,
+              UnitsRemaining = a.Setup.UnitCount.HasValue
+                  ? StackBody.LivingUnits(a.Hp, a.Setup.UnitCount, a.Setup.UnitHp)
+                  : null }).ToList()
         };
     }
 

@@ -100,7 +100,7 @@ public static class DamageApplyPipeline
     public static DamageApplyResult Apply(
         string ptr,
         long finalizedSignedAmount,
-        int hitCount,
+        long hitCount,
         IReadOnlyList<ElementPayloadComponent> components,
         ActorDerivedSnapshot? attackerSnapshot,
         ActorDerivedSnapshot? ownerSnapshot,
@@ -162,7 +162,7 @@ public static class DamageApplyPipeline
         DamagePacket packet,
         string ptr,
         long finalizedSignedAmount,
-        int hitCount,
+        long hitCount,
         Shield.ShieldGate? shieldGate,
         EffectFunnel funnel,
         EffectEventDto? ev,

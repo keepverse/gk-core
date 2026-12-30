@@ -1197,7 +1197,7 @@ public static partial class BattleEngine
         public DamageApplyResult ApplyHp(
             ActorState owner, long amount, string effectId,
             ElementPayloadComponent[]? components = null, ActorState? attacker = null, string? grantId = null,
-            DamageOrigin origin = DamageOrigin.DirectHit)
+            DamageOrigin origin = DamageOrigin.DirectHit, long hitCount = 1)
         {
             // W13 (battle-derived-wire T3): a positive amount is a heal, and this entry point sits
             // BELOW the bag's Finalize step -- DamageApplyPipeline.Apply -- so a direct/trait heal
@@ -1217,8 +1217,13 @@ public static partial class BattleEngine
                 amount = healMath.Finalize(amount, owner.Setup.Key, healPacket, entity: null);
             }
 
+            // Stack body (register row 21): a heal restores the top unit only — bounded
+            // to living-units × UnitHp so it can never resurrect. Identity without a count.
+            if (amount > 0)
+                amount = StackBody.BoundHeal(owner.Hp, owner.Setup.UnitCount, owner.Setup.UnitHp, amount);
+
             var result = DamageApplyPipeline.Apply(
-                owner.Setup.Key, amount, hitCount: 1,
+                owner.Setup.Key, amount, hitCount,
                 components ?? Array.Empty<ElementPayloadComponent>(),
                 attacker?.Derived, owner.Derived, ShieldGate, HpSink,
                 pluginId: "battle", effectId: effectId, grantId: grantId, origin: origin);
@@ -1543,7 +1548,12 @@ public static partial class BattleEngine
         /// </summary>
         public void DispatchHit(ActorState attacker, ActorState target, long signedDelta, int round)
         {
-            var damage = checked(-signedDelta);
+            // Stack body (register row 21): the one outgoing scale — a stack's hit is
+            // the per-unit hit × living units, and the shield sees that many hits.
+            // Identity (×1) for every actor without a count.
+            var livingUnits = StackBody.LivingUnits(attacker.Hp, attacker.Setup.UnitCount, attacker.Setup.UnitHp);
+            var damage = checked(-StackBody.ScaleOutgoing(
+                attacker.Hp, attacker.Setup.UnitCount, attacker.Setup.UnitHp, signedDelta));
 
             // Berserker ramp: battle mechanic on resolver OUTPUT, never inside the formula.
             if (attacker.Has("berserker"))
@@ -1572,7 +1582,7 @@ public static partial class BattleEngine
                 : 0L;
 
             var mainDelta = checked(-(damage - share + rider));
-            ApplyHp(target, mainDelta, "battle.attack", attacker.AttackComponents, attacker);
+            ApplyHp(target, mainDelta, "battle.attack", attacker.AttackComponents, attacker, hitCount: livingUnits);
             Trace?.Apply(round, target.Setup.Key, mainDelta);
             if (share > 0)
             {

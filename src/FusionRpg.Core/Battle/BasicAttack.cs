@@ -445,7 +445,12 @@ public static partial class BattleEngine
             TargetPtr = target.Setup.Key,
             Damage = -signedDelta,
             Tick = nowTick,
-            HitCount = 1,
+            // Stack body (row 21): the shield/rider sees one hit per living unit.
+            // The wire field is int; the pipeline counts in long — clamp only at the
+            // absurd bound (a stack cannot exceed int.MaxValue units in any real pool).
+            HitCount = (int)Math.Min(
+                StackBody.LivingUnits(attacker.Hp, attacker.Setup.UnitCount, attacker.Setup.UnitHp),
+                int.MaxValue),
         });
         state.Host.Flush();
 

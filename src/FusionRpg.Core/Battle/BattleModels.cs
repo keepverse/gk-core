@@ -173,6 +173,19 @@ public sealed record BattleActorSetup
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long? CurrentHp { get; init; }
 
+    /// <summary>Stack body (register row 21, `spec-stack-combatant.md`): units in this
+    /// stack. Null = an ordinary single combatant (every setup that exists today).
+    /// Serialized ABSENT when null, so no golden moves. When set, <see cref="UnitHp"/>
+    /// is required and <see cref="MaxHp"/> must equal UnitCount × UnitHp — validated
+    /// at setup load in `BattleEngine.ValidateActorKey`, never silently repaired.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long? UnitCount { get; init; }
+
+    /// <summary>HP of one unit in the stack; required iff <see cref="UnitCount"/> is set.
+    /// Absent-serialized when null, same identity rule as <see cref="UnitCount"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long? UnitHp { get; init; }
+
     /// <summary>Which raid party (0-based) this actor belongs to — null for a non-raid setup (every
     /// shipped expedition/web-match/siege caller). Feeds the per-party economy key
     /// (<c>side:squad:p{PartyIndex}</c>, D2.11) and the route/route-mask bookkeeping upstream in
@@ -624,6 +637,13 @@ public sealed record BattleActorResult(
     /// byte-identical.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int? PartyIndex { get; init; }
+
+    /// <summary>Stack body (register row 21): units still alive at battle end —
+    /// `StackBody.LivingUnits(HpRemaining, …)` when the setup carried a count, else
+    /// null (serialized absent, so every existing report stays byte-identical).
+    /// <c>HpRemaining</c> keeps its meaning: the pool.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long? UnitsRemaining { get; init; }
 
     /// <summary>
     /// D2.14 — <c>Delve.Battle.DelveCarryOut? { Statuses, Shield, Retreated }</c>
