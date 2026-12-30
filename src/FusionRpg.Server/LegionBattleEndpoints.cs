@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Legion;
 using FusionRpg.Data.Seed;
@@ -18,6 +19,22 @@ public static class LegionBattleEndpoints
         IReadOnlyList<StackRequest>? Wave,
         ulong? Seed,
         string? Pack);
+
+    public sealed record StepRequest(string? Action);
+
+    // Live sessions (HUD Group A): one sequential conversation each — the per-session
+    // lock is what keeps Step calls total-ordered, which determinism depends on.
+    static readonly ConcurrentDictionary<string, (BattleEngine.LegionBattle.Session Session, object Gate)> Sessions = new();
+
+    static object StateJson(string sessionId, BattleEngine.LegionSessionState s) => new
+    {
+        SessionId = sessionId, s.Round, s.ActiveKey, s.QueueKeys, s.VictorSide, s.IsFinished, s.Log,
+        Actors = s.Actors.Select(a => new
+        {
+            a.Key, a.Side, a.UnitId, a.UnitsRemaining, a.HpRemaining, a.Survived,
+            Footprint = a.Footprint.Select(h => new { col = h.Col, row = h.Row }).ToArray(),
+        }),
+    };
 
     static string ResolvePackId(string? requested) =>
         !string.IsNullOrWhiteSpace(requested) ? requested
@@ -87,6 +104,55 @@ public static class LegionBattleEndpoints
             catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
             {
                 return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        app.MapPost("/api/legion/sessions", (BattleRequest req) =>
+        {
+            if (req.Squad is null || req.Wave is null)
+                return Results.BadRequest(new { error = "squad and wave are required" });
+            var (catalog, error) = LoadCatalog(req.Pack);
+            if (catalog is null) return Results.BadRequest(new { error });
+            try
+            {
+                var session = new BattleEngine.LegionBattle.Session(
+                    catalog,
+                    req.Squad.Select(s => new BattleEngine.LegionStackChoice(s.UnitId, s.Count)).ToArray(),
+                    req.Wave.Select(s => new BattleEngine.LegionStackChoice(s.UnitId, s.Count)).ToArray(),
+                    req.Seed ?? 42);
+                var id = Guid.NewGuid().ToString("N");
+                Sessions[id] = (session, new object());
+                return Results.Ok(StateJson(id, session.Snapshot()));
+            }
+            catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
+        app.MapGet("/api/legion/sessions/{id}", (string id) =>
+        {
+            if (!Sessions.TryGetValue(id, out var entry))
+                return Results.NotFound(new { error = $"unknown legion session '{id}'" });
+            lock (entry.Gate) return Results.Ok(StateJson(id, entry.Session.Snapshot()));
+        });
+
+        app.MapPost("/api/legion/sessions/{id}/step", (string id, StepRequest req) =>
+        {
+            if (!Sessions.TryGetValue(id, out var entry))
+                return Results.NotFound(new { error = $"unknown legion session '{id}'" });
+            var action = (req.Action ?? "attack").Trim().ToLowerInvariant() switch
+            {
+                "attack" => BattleEngine.LegionActionKind.Attack,
+                "wait" => BattleEngine.LegionActionKind.Wait,
+                "defend" => BattleEngine.LegionActionKind.Defend,
+                var other => throw new ArgumentException($"unknown legion action '{other}' (attack|wait|defend)"),
+            };
+            lock (entry.Gate)
+            {
+                try { entry.Session.Step(action); }
+                catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+                return Results.Ok(StateJson(id, entry.Session.Snapshot()));
             }
         });
     }
