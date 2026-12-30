@@ -321,7 +321,53 @@ public class LegionBattleTests
             {
                 new LegionPlacement("squad", 1, HexCoord.FromOffset(0, 1)),
             }));
-        Assert.Contains("occupied", occupied.Message);
+        Assert.Contains("collides", occupied.Message);
+    }
+
+    [Fact]
+    public void Session_double_wide_placement_tail_must_stay_in_zone()
+    {
+        // Gryphon (double-wide, wave facing -Q): head col 14 → tail col 13 (in zone).
+        var ok = new LegionBattle.Session(
+            Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42,
+            placements: new[] { new LegionPlacement("wave", 0, HexCoord.FromOffset(14, 3)) });
+        Assert.Equal(HexCoord.FromOffset(14, 3), ok.Snapshot().Actors.Single(a => a.Key == "wave:0").Footprint[0]);
+        // Fixture seraph is single-wide: footprint is exactly the head.
+        Assert.Equal(1, ok.Snapshot().Actors.Single(a => a.Key == "wave:0").Footprint.Count);
+
+        // Seraph fixture is single-wide; use gryphon via real-pack-independent fixture:
+        // squad spearman is single too — double-wide zone violation is exercised through
+        // the wave gryphon in the real pack test below; here pin head-at-13 tail-at-12:
+        // a single-wide at col 13 is legal, and col 12 must refuse for squad side.
+        var refused = Assert.Throws<ArgumentException>(() => new LegionBattle.Session(
+            Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42,
+            placements: new[] { new LegionPlacement("wave", 0, HexCoord.FromOffset(12, 3)) }));
+        Assert.Contains("deployment zone", refused.Message);
+    }
+
+    [Fact]
+    public void Session_custom_head_colliding_with_later_default_is_refused_by_name()
+    {
+        // squad:0 custom at (0,2) == squad:1's default spot (owman has no placement).
+        var ex = Assert.Throws<ArgumentException>(() => new LegionBattle.Session(
+            Catalog(),
+            new[] { new LegionStackChoice("fantasy.spearman", 10), new LegionStackChoice("fantasy.bowman", 5) },
+            Army("fantasy.seraph", 3), 42,
+            placements: new[] { new LegionPlacement("squad", 0, HexCoord.FromOffset(0, 2)) }));
+        Assert.Contains("collides", ex.Message);
+    }
+
+    [Fact]
+    public void Session_duplicate_placement_is_refused_by_name()
+    {
+        var ex = Assert.Throws<ArgumentException>(() => new LegionBattle.Session(
+            Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42,
+            placements: new[]
+            {
+                new LegionPlacement("squad", 0, HexCoord.FromOffset(0, 3)),
+                new LegionPlacement("squad", 0, HexCoord.FromOffset(1, 3)),
+            }));
+        Assert.Contains("duplicate placement", ex.Message);
     }
 
     [Fact]

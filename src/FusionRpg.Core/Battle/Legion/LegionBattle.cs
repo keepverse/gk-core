@@ -236,31 +236,48 @@ public static partial class BattleEngine
                             throw new ArgumentException($"duplicate placement for '{key}'");
                     }
                 }
+                // Pre-validate EVERY footprint (custom or default) before placing any:
+                // a custom head may collide with a later stack's default spot, and that
+                // must surface as a named refusal, never an InvalidOperationException (M1).
+                var planned = new List<(ActorState Actor, int Dir, HexCoord Head, IReadOnlyList<HexCoord> Fp)>();
                 foreach (var actor in _state.Actors)
                 {
                     var unit = _unitByKey[actor.Setup.Key];
                     var dir = actor.Setup.Side == "squad" ? 0 : 3;
-                    _facing[actor.Setup.Key] = dir;
                     var col = actor.Setup.Side == "squad" ? 0 : 14;
                     var idx = int.Parse(actor.Setup.Key[(actor.Setup.Key.IndexOf(':') + 1)..]);
                     var head = placementByKey.TryGetValue(actor.Setup.Key, out var pl)
                         ? pl.Head
                         : HexCoord.FromOffset(col, 1 + idx);
-                    var fp = HexOccupancy.Footprint(head, dir, unit.IsDoubleWide);
-                    if (placementByKey.ContainsKey(actor.Setup.Key))
+                    planned.Add((actor, dir, head, HexOccupancy.Footprint(head, dir, unit.IsDoubleWide)));
+                }
+                var claimed = new Dictionary<HexCoord, string>();
+                foreach (var (actor, dir, head, fp) in planned)
+                {
+                    var custom = placementByKey.ContainsKey(actor.Setup.Key);
+                    foreach (var h in fp)
                     {
-                        // Own two deployment columns (playable coords → field coords share
-                        // the head here: session coords ARE playable coords).
+                        // Zone rule applies to the WHOLE footprint (head and tail):
+                        // squad cols 0..1, wave cols 13..14 (playable-offset Col).
                         var inZone = actor.Setup.Side == "squad"
-                            ? head.Col is 0 or 1
-                            : head.Col is 13 or 14;
-                        if (!inZone)
+                            ? h.Col is 0 or 1
+                            : h.Col is 13 or 14;
+                        if (custom && !inZone)
                             throw new ArgumentException(
-                                $"placement head {head} for '{actor.Setup.Key}' is outside its deployment zone");
-                        if (!_board.Spec.Contains(head) || !_board.CanPlace(actor.Setup.Key, fp))
+                                $"placement footprint hex {h} for '{actor.Setup.Key}' is outside its deployment zone");
+                        if (!_board.Spec.Contains(h))
                             throw new ArgumentException(
-                                $"placement head {head} for '{actor.Setup.Key}' is occupied or its footprint does not fit");
+                                $"deployment footprint hex {h} for '{actor.Setup.Key}' is off-board");
+                        if (claimed.TryGetValue(h, out var owner))
+                            throw new ArgumentException(
+                                $"deployment footprint hex {h} for '{actor.Setup.Key}' collides with '{owner}'");
+                        claimed[h] = actor.Setup.Key;
                     }
+                }
+                foreach (var (actor, dir, head, fp) in planned)
+                {
+                    var unit = _unitByKey[actor.Setup.Key];
+                    _facing[actor.Setup.Key] = dir;
                     _board.Place(actor.Setup.Key, fp);
                     _lastFootprint[actor.Setup.Key] = fp;
                     _shotsLeft[actor.Setup.Key] = unit.Band.Shots;
