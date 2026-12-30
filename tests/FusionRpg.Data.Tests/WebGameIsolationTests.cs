@@ -12,9 +12,9 @@ namespace FusionRpg.Data.Tests;
 /// <para><c>DiskSemantics</c>: <c>Closed_web_runs_are_exempt_from_capture_archiving</c> calls the
 /// archive entry point <c>CompactAfterRunClosed</c>, which refuses the memory plan, on a
 /// <c>DataTestStore.CreateFileBacked()</c> store (docs/contributing/testing-standard.md R2), so the
-/// default profile skips the class and it runs at <c>full</c>/nightly/gate.</para>
+/// default profile skips that one file-backed case and it runs at <c>full</c>/nightly/gate; the
+/// class's other cases use the in-memory store and stay in the default profile.</para>
 /// </summary>
-[Trait("Category", "DiskSemantics")]
 public class WebGameIsolationTests : IDisposable
 {
     readonly DataTestStore _testStore;
@@ -104,6 +104,7 @@ public class WebGameIsolationTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "DiskSemantics")]
     public void Closed_web_runs_are_exempt_from_capture_archiving()
     {
         // This case's subject is the filesystem archive: it calls CompactAfterRunClosed (an archive

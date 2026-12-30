@@ -11,9 +11,9 @@ namespace FusionRpg.Data.Tests;
 /// <para><c>DiskSemantics</c>: <c>Soul_trim_keeps_a_mixed_earn_spend_ledger_consistent</c> drives the
 /// archive entry point <c>TrimSoulLedgerTails</c>, which refuses the memory plan, through
 /// <c>DataTestStore.CreateFileBacked()</c> (docs/contributing/testing-standard.md R2), so the default
-/// profile skips the class and it runs at <c>full</c>/nightly/gate.</para>
+/// profile skips that one file-backed case and it runs at <c>full</c>/nightly/gate; the class's
+/// other cases use the in-memory store and stay in the default profile.</para>
 /// </summary>
-[Trait("Category", "DiskSemantics")]
 public class ExpeditionRewardApplyTests : IDisposable
 {
     readonly DataTestStore _testStore;
@@ -151,6 +151,7 @@ public class ExpeditionRewardApplyTests : IDisposable
     }
 
     [Fact]
+    [Trait("Category", "DiskSemantics")]
     public void Soul_trim_keeps_a_mixed_earn_spend_ledger_consistent()
     {
         // This one case exercises `TrimSoulLedgerTails`, a filesystem-backed archive entry point

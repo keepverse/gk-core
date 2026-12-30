@@ -25,9 +25,9 @@ namespace FusionRpg.Data.Tests;
 /// <para><c>DiskSemantics</c>: <c>The_stock_survives_a_compaction_run_on_a_file_backed_store</c> drives
 /// the archive passes <c>CompactAfterRunClosed</c>/<c>TrimHotTailsNow</c>, which refuse the memory plan,
 /// on a <c>DataTestStore.CreateFileBacked()</c> store (docs/contributing/testing-standard.md R2), so the
-/// default profile skips the class and it runs at <c>full</c>/nightly/gate.</para>
+/// default profile skips that one file-backed case and it runs at <c>full</c>/nightly/gate; the
+/// class's other cases use the in-memory store and stay in the default profile.</para>
 /// </summary>
-[Trait("Category", "DiskSemantics")]
 public class EmpireFreeRespecTests : IDisposable
 {
     const int FumeshroomGameTypeId = 7;
@@ -524,6 +524,7 @@ public class EmpireFreeRespecTests : IDisposable
     /// unnoticed.
     /// </summary>
     [Fact]
+    [Trait("Category", "DiskSemantics")]
     public void The_stock_survives_a_compaction_run_on_a_file_backed_store()
     {
         using var fileStore = DataTestStore.CreateFileBacked();
