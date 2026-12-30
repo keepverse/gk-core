@@ -376,15 +376,18 @@ public static partial class BattleEngine
                     var kind = DecideFor(actor, enemies, actionId);
                     if (kind == LegionActionKind.Wait && _waited.Add(actor.Setup.Key))
                     {
-                        // HoMM wait: act after the next living enemy still in queue.
-                        var insertAt = _queue.FindIndex(e => e.Setup.Side != actor.Setup.Side);
-                        if (insertAt >= 0)
-                        {
-                            _queue.Insert(insertAt + 1, actor);
-                            _log.Add($"r{_round} {actor.Setup.Key} waits");
-                            EnqueueOutcome(null, actor.Setup.Key, null, 0, false);
-                            return false;
-                        }
+                        // HoMM wait: act after the next living enemy. The actor was already
+                        // popped from the queue head, so when no enemy remains queued this
+                        // round the wait is spent at the queue tail (it still acted last)
+                        // — never fall through to an automatic move/attack the player
+                        // did not choose (gate B3 evidence: stance glyph needs the log).
+                        var insertAt = _queue.FindIndex(e =>
+                            e.Setup.Side != actor.Setup.Side && e.Alive);
+                        if (insertAt >= 0) _queue.Insert(insertAt + 1, actor);
+                        else _queue.Add(actor);
+                        _log.Add($"r{_round} {actor.Setup.Key} waits");
+                        EnqueueOutcome(null, actor.Setup.Key, null, 0, false);
+                        return false;
                     }
                     if (kind == LegionActionKind.Defend)
                     {

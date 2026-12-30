@@ -200,6 +200,22 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Session_wait_without_queued_enemy_logs_waits_instead_of_auto_moving()
+    {
+        // Seraph speed 12 acts first; after it waits, only its ally... use spearman vs seraph:
+        // spearman (speed 4) is last in round 1's queue — waiting there must log "waits",
+        // never silently auto-move (stanceOf in the GUI reads this line).
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        Assert.Equal("wave:0", s.Snapshot().ActiveKey);
+        s.Step(); // seraph acts (auto)
+        s.Step("fantasy.wait"); // spearman is the only stack left this round
+        var snap = s.Snapshot();
+        Assert.Contains(snap.Log, l => l.Contains("squad:0 waits"));
+        Assert.DoesNotContain(snap.Log, l => l.Contains("squad:0 moves"));
+        Assert.Equal("squad:0", snap.ActiveKey);
+    }
+
+    [Fact]
     public void Session_unknown_action_id_refusal_does_not_consume_activation()
     {
         var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
