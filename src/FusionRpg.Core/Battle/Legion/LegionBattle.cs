@@ -94,6 +94,7 @@ public static partial class BattleEngine
             readonly HashSet<string> _waited = new(StringComparer.Ordinal);
             readonly List<string> _log = new();
             readonly Func<LegionActivation, LegionActionKind>? _decide;
+            readonly LegionUnitCatalog _catalog;
             readonly int _maxRounds;
             List<ActorState> _queue = new();
             int _round = 1;
@@ -112,6 +113,7 @@ public static partial class BattleEngine
                 if (wave.Count == 0 || wave.Count > 7) throw new ArgumentException("wave must field 1..7 stacks", nameof(wave));
                 _maxRounds = maxRounds;
                 _decide = decide;
+                _catalog = catalog;
 
                 var setups = new List<BattleActorSetup>();
                 void AddSide(string side, IReadOnlyList<LegionStackChoice> army)
@@ -195,9 +197,25 @@ public static partial class BattleEngine
                 actor.Derived.Set(ch, actor.BaseDerived.Get(ch));
             }
 
-            LegionActionKind DecideFor(ActorState actor, IReadOnlyList<ActorState> enemies, LegionActionKind? supplied)
+            LegionActionKind DecideFor(ActorState actor, IReadOnlyList<ActorState> enemies, string? suppliedActionId)
             {
-                if (supplied is { } s) return s;
+                if (suppliedActionId is not null)
+                {
+                    // Data-driven actions: the id resolves through the pack catalog and
+                    // must be declared by the active unit — nothing is hardcoded here.
+                    var def = _catalog.Action(suppliedActionId);
+                    var activeUnit = _unitByKey[actor.Setup.Key];
+                    if (!activeUnit.Actions.Contains(def.Id))
+                        throw new ArgumentException(
+                            $"unit '{activeUnit.Id}' does not declare action '{def.Id}' (declares: {string.Join(", ", activeUnit.Actions)})");
+                    return def.Command switch
+                    {
+                        "attack" => LegionActionKind.Attack,
+                        "wait" => LegionActionKind.Wait,
+                        "defend" => LegionActionKind.Defend,
+                        _ => throw new LegionCatalogException($"legion action '{def.Id}' has unhandled command '{def.Command}'"),
+                    };
+                }
                 if (_decide is not { } decide) return LegionActionKind.Attack;
                 var unit = _unitByKey[actor.Setup.Key];
                 return decide(new LegionActivation(
@@ -206,10 +224,12 @@ public static partial class BattleEngine
                     enemies.Select(e => e.Setup.Key).ToArray()));
             }
 
-            /// <summary>Process exactly one activation (an Attack/Wait/Defend for the
-            /// active stack; a Wait that re-queues is one step). Returns true when the
-            /// battle is finished (a side wiped, or MaxRounds reached).</summary>
-            public bool Step(LegionActionKind? action = null)
+            /// <summary>Process exactly one activation for the active stack: the supplied
+            /// pack action id (resolved + checked against the unit's declared actions),
+            /// else the session's decide callback, else the auto policy (attack).
+            /// A Wait that re-queues is one step. Returns true when the battle is
+            /// finished (a side wiped, or MaxRounds reached).</summary>
+            public bool Step(string? actionId = null)
             {
                 if (_finished) return true;
                 while (true)
@@ -232,7 +252,7 @@ public static partial class BattleEngine
                     var enemies = LivingEnemies(actor);
                     if (enemies.Count == 0) { _finished = true; return true; }
 
-                    var kind = DecideFor(actor, enemies, action);
+                    var kind = DecideFor(actor, enemies, actionId);
                     if (kind == LegionActionKind.Wait && _waited.Add(actor.Setup.Key))
                     {
                         // HoMM wait: act after the next living enemy still in queue.

@@ -18,11 +18,17 @@ public class LegionBattleTests
       "7":{"hp":80,"attack":16,"defense":16,"damageMin":12,"damageMax":18,"speed":12,"shots":0}}}
     """;
     const string Vocab = """{"abilities":{"legion.flying":{},"legion.shooter":{}}}""";
-    const string Actions = """{"entries":[{"id":"fantasy.basic-attack"}]}""";
+    const string Actions = """
+    {"entries":[
+      {"id":"fantasy.basic-attack","name":"Basic Attack","command":"attack"},
+      {"id":"fantasy.wait","name":"Wait","command":"wait"},
+      {"id":"fantasy.defend","name":"Defend","command":"defend"}
+    ]}
+    """;
     const string Units = """
     {"entries":[
-      {"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","abilities":[]},
-      {"id":"fantasy.seraph","name":"Seraph","tier":7,"role":"melee","size":"single","flying":true,"basicAttack":"fantasy.basic-attack","abilities":[{"id":"legion.flying","val":0}]}
+      {"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","actions":["fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[]},
+      {"id":"fantasy.seraph","name":"Seraph","tier":7,"role":"melee","size":"single","flying":true,"basicAttack":"fantasy.basic-attack","actions":["fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[{"id":"legion.flying","val":0}]}
     ]}
     """;
 
@@ -98,11 +104,12 @@ public class LegionBattleTests
     {
         var s = new LegionBattle.Session(Catalog(), Army("fantasy.seraph", 3), Army("fantasy.spearman", 10), 7);
         // wave spearman is slower; squad seraph acts first — wait it once.
-        Assert.False(s.Step(LegionActionKind.Wait));
+        Assert.False(s.Step("fantasy.wait"));
         Assert.Contains(s.Snapshot().Log, l => l.Contains("waits"));
-        Assert.False(s.Step(LegionActionKind.Attack));
-        Assert.False(s.Step(LegionActionKind.Defend));
+        Assert.False(s.Step("fantasy.basic-attack"));
+        Assert.False(s.Step("fantasy.defend"));
         Assert.Contains(s.Snapshot().Log, l => l.Contains("defends"));
+        Assert.ThrowsAny<Exception>(() => s.Step("fantasy.nope"));
     }
 
     [Fact]

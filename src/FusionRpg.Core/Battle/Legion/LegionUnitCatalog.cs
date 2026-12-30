@@ -9,6 +9,19 @@ public sealed record LegionAbilityGrant(string Id, long Val);
 public sealed record LegionUnitBand(long Hp, long Attack, long Defense, long DamageMin, long DamageMax, long Speed, long Shots);
 
 /// <summary>
+/// One data-declared legion action. The pack owns the vocabulary: units declare which
+/// actions they hold (`LegionUnit.Actions`), and `Command` is the closed semantic the
+/// driver executes (attack/wait/defend). No action is hardcoded in the driver or UI —
+/// a pack that declares a new row with a known command gains the button for free, a
+/// row with an unknown command is rejected here by name.
+/// </summary>
+public sealed record LegionActionDef(string Id, string Name, string Command)
+{
+    public static readonly IReadOnlySet<string> KnownCommands =
+        new HashSet<string>(StringComparer.Ordinal) { "attack", "wait", "defend" };
+}
+
+/// <summary>
 /// One legion unit kind from pack seed data: identity and movement/attack semantics are
 /// authored; every magnitude comes from its tier band (see <see cref="Band"/>).
 /// </summary>
@@ -20,6 +33,7 @@ public sealed record LegionUnit(
     string Size,
     bool Flying,
     string BasicAttackId,
+    IReadOnlyList<string> Actions,
     IReadOnlyList<LegionAbilityGrant> Abilities,
     LegionUnitBand Band)
 {
@@ -55,21 +69,30 @@ public sealed class LegionUnitCatalog
     public IReadOnlyList<LegionUnit> Units { get; }
     public IReadOnlyDictionary<string, LegionUnit> ById { get; }
 
-    private LegionUnitCatalog(IReadOnlyList<LegionUnit> units)
+    /// <summary>Every action the pack declares, by id. Units hold subsets of this set —
+    /// the driver and UI render only what the active unit declares here.</summary>
+    public IReadOnlyDictionary<string, LegionActionDef> ActionsById { get; }
+
+    private LegionUnitCatalog(IReadOnlyList<LegionUnit> units, Dictionary<string, LegionActionDef> actions)
     {
         Units = units;
         ById = units.ToDictionary(u => u.Id, StringComparer.Ordinal);
+        ActionsById = actions;
     }
 
     public LegionUnit this[string id] => ById.TryGetValue(id, out var u)
         ? u
         : throw new LegionCatalogException($"unknown legion unit '{id}'");
 
+    public LegionActionDef Action(string id) => ActionsById.TryGetValue(id, out var a)
+        ? a
+        : throw new LegionCatalogException($"unknown legion action '{id}'");
+
     public static LegionUnitCatalog LoadText(string unitsJson, string actionsJson, string vocabJson, string bandsJson)
     {
         var abilityVocab = ParseVocabulary(vocabJson);
         var bands = ParseBands(bandsJson);
-        var actionIds = ParseActionIds(actionsJson);
+        var actions = ParseActions(actionsJson);
         var rows = ParseEntries(unitsJson, "units");
 
         var units = new List<LegionUnit>();
@@ -91,8 +114,27 @@ public sealed class LegionUnitCatalog
             if (role == "ranged" && size == "double")
                 throw new LegionCatalogException($"legion unit '{id}': double-wide ranged units are illegal by pack rule");
             var actionId = RequiredString(row, "basicAttack");
-            if (!actionIds.Contains(actionId))
+            if (!actions.TryGetValue(actionId, out var basicDef))
                 throw new LegionCatalogException($"legion unit '{id}' basicAttack '{actionId}' is not a declared legion action");
+            if (basicDef.Command != "attack")
+                throw new LegionCatalogException($"legion unit '{id}' basicAttack '{actionId}' has command '{basicDef.Command}', expected 'attack'");
+
+            var declaredActions = new List<string>();
+            if (row.TryGetProperty("actions", out var actionsArr))
+            {
+                if (actionsArr.ValueKind != JsonValueKind.Array)
+                    throw new LegionCatalogException($"legion unit '{id}' actions is not an array");
+                foreach (var a in actionsArr.EnumerateArray())
+                {
+                    var aid = a.GetString()
+                        ?? throw new LegionCatalogException($"legion unit '{id}' actions entries must be strings");
+                    if (!actions.ContainsKey(aid))
+                        throw new LegionCatalogException($"legion unit '{id}' declares unknown action '{aid}'");
+                    declaredActions.Add(aid);
+                }
+            }
+            if (!declaredActions.Contains(actionId))
+                declaredActions.Insert(0, actionId);
 
             var abilities = new List<LegionAbilityGrant>();
             if (row.TryGetProperty("abilities", out var arr))
@@ -119,10 +161,11 @@ public sealed class LegionUnitCatalog
                 Size: size,
                 Flying: row.TryGetProperty("flying", out var f) && f.GetBoolean(),
                 BasicAttackId: actionId,
+                Actions: declaredActions,
                 Abilities: abilities,
                 Band: band));
         }
-        return new LegionUnitCatalog(units);
+        return new LegionUnitCatalog(units, actions);
     }
 
     static HashSet<string> ParseVocabulary(string json)
@@ -160,12 +203,21 @@ public sealed class LegionUnitCatalog
         return bands;
     }
 
-    static HashSet<string> ParseActionIds(string json)
+    static Dictionary<string, LegionActionDef> ParseActions(string json)
     {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var actions = new Dictionary<string, LegionActionDef>(StringComparer.Ordinal);
         foreach (var row in ParseEntries(json, "actions"))
-            ids.Add(RequiredString(row, "id"));
-        return ids;
+        {
+            var id = RequiredString(row, "id");
+            var command = RequiredString(row, "command");
+            if (!LegionActionDef.KnownCommands.Contains(command))
+                throw new LegionCatalogException(
+                    $"legion action '{id}' declares unknown command '{command}' (known: {string.Join(", ", LegionActionDef.KnownCommands.OrderBy(c => c, StringComparer.Ordinal))})");
+            var name = row.TryGetProperty("name", out var n) ? n.GetString() ?? id : id;
+            if (!actions.TryAdd(id, new LegionActionDef(id, name, command)))
+                throw new LegionCatalogException($"duplicate legion action id '{id}'");
+        }
+        return actions;
     }
 
     static List<JsonElement> ParseEntries(string json, string what)

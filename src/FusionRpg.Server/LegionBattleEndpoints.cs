@@ -20,7 +20,7 @@ public static class LegionBattleEndpoints
         ulong? Seed,
         string? Pack);
 
-    public sealed record StepRequest(string? Action);
+    public sealed record StepRequest(string? ActionId);
 
     // Live sessions (HUD Group A): one sequential conversation each — the per-session
     // lock is what keeps Step calls total-ordered, which determinism depends on.
@@ -75,6 +75,11 @@ public static class LegionBattleEndpoints
                 u.Band.Hp, u.Band.Attack, u.Band.Defense, u.Band.DamageMin, u.Band.DamageMax,
                 u.Band.Speed, u.Band.Shots,
                 Abilities = u.Abilities.Select(a => a.Id).ToArray(),
+                Actions = u.Actions.Select(id =>
+                {
+                    var def = catalog.Action(id);
+                    return new { def.Id, def.Name, def.Command };
+                }).ToArray(),
             }));
         });
 
@@ -141,17 +146,14 @@ public static class LegionBattleEndpoints
         {
             if (!Sessions.TryGetValue(id, out var entry))
                 return Results.NotFound(new { error = $"unknown legion session '{id}'" });
-            var action = (req.Action ?? "attack").Trim().ToLowerInvariant() switch
-            {
-                "attack" => BattleEngine.LegionActionKind.Attack,
-                "wait" => BattleEngine.LegionActionKind.Wait,
-                "defend" => BattleEngine.LegionActionKind.Defend,
-                var other => throw new ArgumentException($"unknown legion action '{other}' (attack|wait|defend)"),
-            };
+            // Data-driven: the id resolves through the pack catalog inside the
+            // session (and must be declared by the active unit) — no action
+            // vocabulary is hardcoded at this surface.
             lock (entry.Gate)
             {
-                try { entry.Session.Step(action); }
-                catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+                try { entry.Session.Step(req.ActionId); }
+                catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
+                { return Results.BadRequest(new { error = ex.Message }); }
                 return Results.Ok(StateJson(id, entry.Session.Snapshot()));
             }
         });

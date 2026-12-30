@@ -13,8 +13,8 @@ public class LegionUnitCatalogTests
 {
     const string Bands = """{"bands":{"1":{"hp":12,"attack":4,"defense":4,"damageMin":1,"damageMax":2,"speed":4,"shots":0}}}""";
     const string Vocab = """{"abilities":{"legion.flying":{},"legion.shooter":{}}}""";
-    const string Actions = """{"entries":[{"id":"fantasy.basic-attack"}]}""";
-    const string Spearman = """{"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","abilities":[{"id":"legion.flying","val":0}]}""";
+    const string Actions = """{"entries":[{"id":"fantasy.basic-attack","name":"Basic Attack","command":"attack"}]}""";
+    const string Spearman = """{"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","actions":["fantasy.basic-attack"],"abilities":[{"id":"legion.flying","val":0}]}""";
 
     static string Units(params string[] rows) => $$"""{"entries":[{{string.Join(",", rows)}}]}""";
 
@@ -30,6 +30,27 @@ public class LegionUnitCatalogTests
         Assert.False(u.IsRanged);
         Assert.False(u.IsDoubleWide);
         Assert.Equal(1, u.RetaliationCount);
+    }
+
+    [Fact]
+    public void Load_rejects_unknown_action_command_and_undeclared_unit_action()
+    {
+        var badCommand = """{"entries":[{"id":"fantasy.basic-attack","command":"dance"}]}""";
+        var ex = Assert.Throws<LegionCatalogException>(() =>
+            LegionUnitCatalog.LoadText(Units(Spearman), badCommand, Vocab, Bands));
+        Assert.Contains("dance", ex.Message);
+
+        var undeclared = Spearman.Replace("\"fantasy.basic-attack\"]", "\"fantasy.basic-attack\",\"fantasy.ghost\"]");
+        Assert.Throws<LegionCatalogException>(() =>
+            LegionUnitCatalog.LoadText(Units(undeclared), Actions, Vocab, Bands));
+    }
+
+    [Fact]
+    public void Load_exposes_declared_actions_with_commands()
+    {
+        var cat = LegionUnitCatalog.LoadText(Units(Spearman), Actions, Vocab, Bands);
+        Assert.Equal("attack", cat.Action("fantasy.basic-attack").Command);
+        Assert.Equal(new[] { "fantasy.basic-attack" }, cat["fantasy.spearman"].Actions);
     }
 
     [Fact]
