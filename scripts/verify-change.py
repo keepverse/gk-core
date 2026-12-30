@@ -40,6 +40,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -47,6 +48,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -321,6 +323,64 @@ def _read_json(path: Path, *, missing: str, unreadable: str, stage: str = "plan"
         raise Refusal(unreadable, f"{path}: {exc}", stage=stage) from exc
 
 
+INTEGRITY_CACHE_TTL_SECONDS = 600.0
+INTEGRITY_CACHE_DIRNAME = "dss-verify-integrity-cache"
+
+
+def _integrity_cache_enabled() -> bool:
+    return os.environ.get("VERIFY_CHANGE_NO_INTEGRITY_CACHE", "").strip().lower() not in ("1", "true", "yes")
+
+
+def _integrity_inputs_digest(root: Path) -> str:
+    """Content + existence digest of everything the skip-coverage integrity verdict can depend on."""
+    digest = hashlib.sha256()
+    digest.update(str(root).encode("utf-8", "replace"))
+    digest.update(b"\0scripts\0")
+    scripts = root / "scripts"
+    if scripts.is_dir():
+        for path in sorted(scripts.rglob("*")):
+            if not path.is_file() or "__pycache__" in path.parts:
+                continue
+            if path.suffix not in (".py", ".json"):
+                continue
+            rel = path.relative_to(root).as_posix()
+            digest.update(rel.encode("utf-8"))
+            digest.update(b"\0")
+            try:
+                digest.update(path.read_bytes())
+            except OSError:
+                pass
+            digest.update(b"\0")
+    # The guard also rejects dangling project references; hash the csproj existence set (names only).
+    for pattern in ("tests/**/*.csproj", "tools/**/*.csproj"):
+        for path in sorted(root.glob(pattern)):
+            digest.update(path.relative_to(root).as_posix().encode("utf-8"))
+            digest.update(b"\0")
+    return digest.hexdigest()
+
+
+def _integrity_cache_marker_for(root: Path) -> Path | None:
+    """Return the GREEN-verdict marker for the REAL checkout only; planted/temp roots bypass cache."""
+    if not _integrity_cache_enabled():
+        return None
+    try:
+        if root.resolve() != REPO.resolve():
+            return None
+        cache_dir = Path(tempfile.gettempdir()) / INTEGRITY_CACHE_DIRNAME
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        return cache_dir / f"{_integrity_inputs_digest(root)}.ok"
+    except OSError:
+        return None
+
+
+def _integrity_cache_fresh(marker: Path) -> bool:
+    try:
+        age = time.time() - marker.stat().st_mtime
+    except OSError:
+        return False
+    return 0 <= age <= INTEGRITY_CACHE_TTL_SECONDS
+
+
 def assert_registry_integrity(root: Path, timeout: float) -> None:
     """The registry's own STRUCTURE must be trustworthy before this call plans anything.
 
@@ -330,7 +390,19 @@ def assert_registry_integrity(root: Path, timeout: float) -> None:
     guard's job, not every local --plan-only call's; `-SkipCoverageWalk` is what turns this pre-check
     from a cost that scales with repo size into one that scales with the registry alone (measured:
     415s -> under 10s for a 2-path call under heavy machine contention, lane-b review, TVB4.3).
+
+    Content-addressed GREEN cache (2026-12-31, test-suite speedup): the structural verdict for an
+    unchanged real checkout is identical across the dozens of planner spawns the Guard contract
+    tests make, so a successful check is memoised on disk keyed by a digest of every scripts/**/*.py
+    and *.json input plus the test/tool csproj existence set. A changed input changes the key; a
+    FAILED verdict is never cached; the marker is short-TTL and lives in the system temp dir (never
+    in the repo). Planted/temp roots bypass the cache so their "integrity really runs" contract is
+    unchanged. Set VERIFY_CHANGE_NO_INTEGRITY_CACHE=1 to disable.
     """
+    marker = _integrity_cache_marker_for(root)
+    if marker is not None and _integrity_cache_fresh(marker):
+        return
+
     integrity = _run(
         _resolve_tool_argv(
             root, "guard-verification-boundaries",
@@ -349,6 +421,12 @@ def assert_registry_integrity(root: Path, timeout: float) -> None:
             if line.strip():
                 print(line, file=sys.stderr)
         raise Refusal("INTEGRITY-GUARD-FAILED", f"exit {integrity.returncode} from the verification-boundary guard")
+
+    if marker is not None:
+        try:
+            marker.write_text("ok\n", encoding="utf-8")
+        except OSError:
+            pass  # a non-writable cache dir must never fail verification
 
 
 def load_registry_inputs(root: Path) -> Inputs:
