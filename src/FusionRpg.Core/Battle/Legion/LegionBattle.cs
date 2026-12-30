@@ -12,6 +12,12 @@ namespace FusionRpg.Core.Battle;
 /// stack scaling, shields, riders and the calculator are the engine's, unchanged.
 /// Deterministic: same catalog, armies and seed replay byte-identically (all rolls
 /// come from the run state's seeded streams; ordering ties break on setup index).
+///
+/// `Play` is the batch form. `Session` is the same loop exposed one activation at a
+/// time (HUD Group A): `Step` processes exactly one activation — the caller supplies
+/// Attack/Wait/Defend for the active stack, or null for the session's decide callback
+/// (or the built-in auto policy). `Play` is `Session` stepped to completion, so a
+/// stepped battle and a played battle with the same seed are the same battle.
 /// </summary>
 public static partial class BattleEngine
 {
@@ -37,6 +43,13 @@ public static partial class BattleEngine
         string? VictorSide, int Rounds,
         IReadOnlyList<LegionActorResult> Actors, IReadOnlyList<string> Log);
 
+    /// <summary>HUD snapshot of a live session: whose turn, the queue behind it, every
+    /// stack's pool/count/footprint, and the log so far. Pure data — no rules.</summary>
+    public sealed record LegionSessionState(
+        int Round, string? ActiveKey, IReadOnlyList<string> QueueKeys,
+        string? VictorSide, bool IsFinished,
+        IReadOnlyList<LegionActorResult> Actors, IReadOnlyList<string> Log);
+
     public static class LegionBattle
     {
         sealed class FixedTargetIntentSource : IIntentSource
@@ -60,202 +73,252 @@ public static partial class BattleEngine
             LegionBattleOptions? options = null)
         {
             options ??= new LegionBattleOptions();
-            if (squad.Count == 0 || squad.Count > 7) throw new ArgumentException("squad must field 1..7 stacks", nameof(squad));
-            if (wave.Count == 0 || wave.Count > 7) throw new ArgumentException("wave must field 1..7 stacks", nameof(wave));
+            var session = new Session(catalog, squad, wave, seed, options.MaxRounds, options.Decide);
+            while (!session.Step()) { }
+            return session.Result();
+        }
 
-            var unitByKey = new Dictionary<string, LegionUnit>(StringComparer.Ordinal);
-            var setups = new List<BattleActorSetup>();
-            var order = new List<string>();
-            void AddSide(string side, IReadOnlyList<LegionStackChoice> army)
+        /// <summary>One battle, stepped activation by activation. Not thread-safe by
+        /// design: a session is one sequential conversation (the server serializes
+        /// calls per session); determinism depends on that order being total.</summary>
+        public sealed class Session
+        {
+            readonly BattleRunState _state;
+            readonly HexOccupancy _board;
+            readonly Dictionary<string, LegionUnit> _unitByKey = new(StringComparer.Ordinal);
+            readonly List<string> _order = new();
+            readonly Dictionary<string, int> _facing = new(StringComparer.Ordinal);
+            readonly Dictionary<string, IReadOnlyList<HexCoord>> _lastFootprint = new(StringComparer.Ordinal);
+            readonly Dictionary<string, long> _shotsLeft = new(StringComparer.Ordinal);
+            readonly Dictionary<string, long> _retaliationsLeft = new(StringComparer.Ordinal);
+            readonly HashSet<string> _waited = new(StringComparer.Ordinal);
+            readonly List<string> _log = new();
+            readonly Func<LegionActivation, LegionActionKind>? _decide;
+            readonly int _maxRounds;
+            List<ActorState> _queue = new();
+            int _round = 1;
+            long _tick;
+            bool _finished;
+
+            public Session(
+                LegionUnitCatalog catalog,
+                IReadOnlyList<LegionStackChoice> squad,
+                IReadOnlyList<LegionStackChoice> wave,
+                ulong seed,
+                int maxRounds = 100,
+                Func<LegionActivation, LegionActionKind>? decide = null)
             {
-                var seenUnits = new HashSet<string>(StringComparer.Ordinal);
-                for (var i = 0; i < army.Count; i++)
+                if (squad.Count == 0 || squad.Count > 7) throw new ArgumentException("squad must field 1..7 stacks", nameof(squad));
+                if (wave.Count == 0 || wave.Count > 7) throw new ArgumentException("wave must field 1..7 stacks", nameof(wave));
+                _maxRounds = maxRounds;
+                _decide = decide;
+
+                var setups = new List<BattleActorSetup>();
+                void AddSide(string side, IReadOnlyList<LegionStackChoice> army)
                 {
-                    var choice = army[i];
-                    if (choice.Count < 1) throw new ArgumentException($"stack count for '{choice.UnitId}' must be >= 1");
-                    if (!seenUnits.Add(choice.UnitId)) throw new ArgumentException($"unit '{choice.UnitId}' fielded twice in one army");
-                    var unit = catalog[choice.UnitId];
-                    var key = $"{side}:{i}";
-                    unitByKey[key] = unit;
-                    order.Add(key);
-                    setups.Add(new BattleActorSetup
+                    var seenUnits = new HashSet<string>(StringComparer.Ordinal);
+                    for (var i = 0; i < army.Count; i++)
                     {
-                        Key = key, Side = side, SpeciesId = unit.Id, TypeId = unit.Tier, Level = 1,
-                        MaxHp = checked(choice.Count * unit.Band.Hp),
-                        Atk = unit.Band.Attack, Defense = unit.Band.Defense,
-                        UnitCount = choice.Count, UnitHp = unit.Band.Hp,
-                    });
+                        var choice = army[i];
+                        if (choice.Count < 1) throw new ArgumentException($"stack count for '{choice.UnitId}' must be >= 1");
+                        if (!seenUnits.Add(choice.UnitId)) throw new ArgumentException($"unit '{choice.UnitId}' fielded twice in one army");
+                        var unit = catalog[choice.UnitId];
+                        var key = $"{side}:{i}";
+                        _unitByKey[key] = unit;
+                        _order.Add(key);
+                        setups.Add(new BattleActorSetup
+                        {
+                            Key = key, Side = side, SpeciesId = unit.Id, TypeId = unit.Tier, Level = 1,
+                            MaxHp = checked(choice.Count * unit.Band.Hp),
+                            Atk = unit.Band.Attack, Defense = unit.Band.Defense,
+                            UnitCount = choice.Count, UnitHp = unit.Band.Hp,
+                        });
+                    }
                 }
-            }
-            AddSide("squad", squad);
-            AddSide("wave", wave);
+                AddSide("squad", squad);
+                AddSide("wave", wave);
 
-            var setup = new BattleSetup
-            {
-                WaveId = "legion-battle",
-                Squad = setups.Where(s => s.Side == "squad").ToArray(),
-                Wave = setups.Where(s => s.Side == "wave").ToArray(),
-            };
-            var seenKeys = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var a in setups) ValidateActorKey(a, seenKeys);
+                var setup = new BattleSetup
+                {
+                    WaveId = "legion-battle",
+                    Squad = setups.Where(s => s.Side == "squad").ToArray(),
+                    Wave = setups.Where(s => s.Side == "wave").ToArray(),
+                };
+                var seenKeys = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var a in setups) ValidateActorKey(a, seenKeys);
 
-            var state = new BattleRunState(setup, seed, trace: null, onEffectHostReady: null);
-            var board = new HexOccupancy(HexBoardSpec.Battlefield15x11());
-            var facing = new Dictionary<string, int>(StringComparer.Ordinal);
-            // Last footprint per stack, kept after death (occupancy removes the dead;
-            // the report still names where they fell).
-            var lastFootprint = new Dictionary<string, IReadOnlyList<HexCoord>>(StringComparer.Ordinal);
-            var shotsLeft = new Dictionary<string, long>(StringComparer.Ordinal);
-            var log = new List<string>();
+                _state = new BattleRunState(setup, seed, trace: null, onEffectHostReady: null);
+                _board = new HexOccupancy(HexBoardSpec.Battlefield15x11());
 
-            // Deployment: two outer columns, stacks spread down the rows. Squad faces
-            // +Q (dir 0), wave faces -Q (dir 3) — double-wide tails point at the enemy.
-            foreach (var actor in state.Actors)
-            {
-                var unit = unitByKey[actor.Setup.Key];
-                var dir = actor.Setup.Side == "squad" ? 0 : 3;
-                facing[actor.Setup.Key] = dir;
-                var col = actor.Setup.Side == "squad" ? 0 : 14;
-                var idx = int.Parse(actor.Setup.Key[(actor.Setup.Key.IndexOf(':') + 1)..]);
-                var head = HexCoord.FromOffset(col, 1 + idx);
-                var fp = HexOccupancy.Footprint(head, dir, unit.IsDoubleWide);
-                board.Place(actor.Setup.Key, fp);
-                lastFootprint[actor.Setup.Key] = fp;
-                shotsLeft[actor.Setup.Key] = unit.Band.Shots;
+                // Deployment: two outer columns, stacks spread down the rows. Squad faces
+                // +Q (dir 0), wave faces -Q (dir 3) — double-wide tails point at the enemy.
+                foreach (var actor in _state.Actors)
+                {
+                    var unit = _unitByKey[actor.Setup.Key];
+                    var dir = actor.Setup.Side == "squad" ? 0 : 3;
+                    _facing[actor.Setup.Key] = dir;
+                    var col = actor.Setup.Side == "squad" ? 0 : 14;
+                    var idx = int.Parse(actor.Setup.Key[(actor.Setup.Key.IndexOf(':') + 1)..]);
+                    var head = HexCoord.FromOffset(col, 1 + idx);
+                    var fp = HexOccupancy.Footprint(head, dir, unit.IsDoubleWide);
+                    _board.Place(actor.Setup.Key, fp);
+                    _lastFootprint[actor.Setup.Key] = fp;
+                    _shotsLeft[actor.Setup.Key] = unit.Band.Shots;
+                }
+                StartRound();
             }
 
             string? Victor() =>
-                state.Actors.Any(a => a.Setup.Side == "squad" && a.Alive) &&
-                !state.Actors.Any(a => a.Setup.Side == "wave" && a.Alive) ? "squad" :
-                state.Actors.Any(a => a.Setup.Side == "wave" && a.Alive) &&
-                !state.Actors.Any(a => a.Setup.Side == "squad" && a.Alive) ? "wave" : null;
+                _state.Actors.Any(a => a.Setup.Side == "squad" && a.Alive) &&
+                !_state.Actors.Any(a => a.Setup.Side == "wave" && a.Alive) ? "squad" :
+                _state.Actors.Any(a => a.Setup.Side == "wave" && a.Alive) &&
+                !_state.Actors.Any(a => a.Setup.Side == "squad" && a.Alive) ? "wave" : null;
+
+            void StartRound()
+            {
+                _retaliationsLeft.Clear();
+                foreach (var kv in _unitByKey)
+                    _retaliationsLeft[kv.Key] = _state.ByKey[kv.Key].Alive ? kv.Value.RetaliationCount : 0;
+                _queue = _state.Actors.Where(a => a.Alive)
+                    .OrderByDescending(a => _unitByKey[a.Setup.Key].Band.Speed)
+                    .ThenBy(a => _order.IndexOf(a.Setup.Key))
+                    .ToList();
+                _waited.Clear();
+            }
 
             List<ActorState> LivingEnemies(ActorState actor) =>
-                state.Actors.Where(a => a.Setup.Side != actor.Setup.Side && a.Alive).ToList();
+                _state.Actors.Where(a => a.Setup.Side != actor.Setup.Side && a.Alive).ToList();
 
-            void ClearDefend(ActorState actor)
+            static void ClearDefend(ActorState actor)
             {
                 var ch = DerivedStatChannels.CombatDefenseOmni;
                 actor.Derived.Set(ch, actor.BaseDerived.Get(ch));
             }
 
-            LegionActionKind DecideFor(ActorState actor, int round, IReadOnlyList<ActorState> enemies)
+            LegionActionKind DecideFor(ActorState actor, IReadOnlyList<ActorState> enemies, LegionActionKind? supplied)
             {
-                if (options.Decide is not { } decide) return LegionActionKind.Attack;
-                var unit = unitByKey[actor.Setup.Key];
+                if (supplied is { } s) return s;
+                if (_decide is not { } decide) return LegionActionKind.Attack;
+                var unit = _unitByKey[actor.Setup.Key];
                 return decide(new LegionActivation(
-                    round, actor.Setup.Key, unit.Id,
+                    _round, actor.Setup.Key, unit.Id,
                     StackBody.LivingUnits(actor.Hp, actor.Setup.UnitCount, actor.Setup.UnitHp),
                     enemies.Select(e => e.Setup.Key).ToArray()));
             }
 
-            var roundsPlayed = 0;
-            var tick = 0L;
-            for (var round = 1; round <= options.MaxRounds; round++)
+            /// <summary>Process exactly one activation (an Attack/Wait/Defend for the
+            /// active stack; a Wait that re-queues is one step). Returns true when the
+            /// battle is finished (a side wiped, or MaxRounds reached).</summary>
+            public bool Step(LegionActionKind? action = null)
             {
-                roundsPlayed = round;
-                var retaliationsLeft = unitByKey.ToDictionary(
-                    kv => kv.Key,
-                    kv => state.ByKey[kv.Key].Alive ? kv.Value.RetaliationCount : 0,
-                    StringComparer.Ordinal);
-                var queue = state.Actors.Where(a => a.Alive)
-                    .OrderByDescending(a => unitByKey[a.Setup.Key].Band.Speed)
-                    .ThenBy(a => order.IndexOf(a.Setup.Key))
-                    .ToList();
-                var waited = new HashSet<string>(StringComparer.Ordinal);
-
-                while (queue.Count > 0 && Victor() is null)
+                if (_finished) return true;
+                while (true)
                 {
-                    var actor = queue[0];
-                    queue.RemoveAt(0);
+                    if (Victor() is not null) { _finished = true; return true; }
+                    if (_queue.Count == 0)
+                    {
+                        if (_round >= _maxRounds) { _finished = true; return true; }
+                        _round++;
+                        StartRound();
+                        continue;
+                    }
+                    var actor = _queue[0];
+                    _queue.RemoveAt(0);
                     if (!actor.Alive) continue;
-                    tick += 1000;
-                    var now = DateTimeOffset.UnixEpoch.AddMilliseconds(tick);
+                    _tick += 1000;
+                    var now = DateTimeOffset.UnixEpoch.AddMilliseconds(_tick);
                     ClearDefend(actor);
-                    var unit = unitByKey[actor.Setup.Key];
+                    var unit = _unitByKey[actor.Setup.Key];
                     var enemies = LivingEnemies(actor);
-                    if (enemies.Count == 0) break;
+                    if (enemies.Count == 0) { _finished = true; return true; }
 
-                    var kind = DecideFor(actor, round, enemies);
-                    if (kind == LegionActionKind.Wait && waited.Add(actor.Setup.Key))
+                    var kind = DecideFor(actor, enemies, action);
+                    if (kind == LegionActionKind.Wait && _waited.Add(actor.Setup.Key))
                     {
                         // HoMM wait: act after the next living enemy still in queue.
-                        var insertAt = queue.FindIndex(e => e.Setup.Side != actor.Setup.Side);
+                        var insertAt = _queue.FindIndex(e => e.Setup.Side != actor.Setup.Side);
                         if (insertAt >= 0)
                         {
-                            queue.Insert(insertAt + 1, actor);
-                            log.Add($"r{round} {actor.Setup.Key} waits");
-                            continue;
+                            _queue.Insert(insertAt + 1, actor);
+                            _log.Add($"r{_round} {actor.Setup.Key} waits");
+                            return false;
                         }
                     }
                     if (kind == LegionActionKind.Defend)
                     {
                         var ch = DerivedStatChannels.CombatDefenseOmni;
                         actor.Derived.Set(ch, actor.Derived.Get(ch) + unit.Band.Defense / 2);
-                        log.Add($"r{round} {actor.Setup.Key} defends");
-                        continue;
+                        _log.Add($"r{_round} {actor.Setup.Key} defends");
+                        return Victor() is not null;
                     }
 
                     // --- attack activation -------------------------------------------------
-                    var ranged = unit.IsRanged && shotsLeft[actor.Setup.Key] > 0;
+                    var ranged = unit.IsRanged && _shotsLeft[actor.Setup.Key] > 0;
                     ActorState? target;
                     if (ranged)
                     {
                         target = enemies
-                            .OrderBy(e => MinDistance(board.FootprintOf(actor.Setup.Key), board.FootprintOf(e.Setup.Key)))
-                            .ThenBy(e => order.IndexOf(e.Setup.Key))
+                            .OrderBy(e => MinDistance(_board.FootprintOf(actor.Setup.Key), _board.FootprintOf(e.Setup.Key)))
+                            .ThenBy(e => _order.IndexOf(e.Setup.Key))
                             .First();
                     }
                     else
                     {
-                        target = MoveIntoReach(actor, unit, enemies, board, facing, lastFootprint);
-                        if (target is null || !Adjacent(board, actor, target))
+                        target = MoveIntoReach(actor, unit, enemies, _board, _facing, _lastFootprint);
+                        if (target is null || !Adjacent(_board, actor, target))
                         {
-                            log.Add($"r{round} {actor.Setup.Key} moves (no target in reach)");
-                            continue;
+                            _log.Add($"r{_round} {actor.Setup.Key} moves (no target in reach)");
+                            return Victor() is not null;
                         }
                     }
 
-                    var step = RunBasicAttackStep(actor, state, now, tick, state.Calculator, state.CritRng,
-                        trace: null, round, intentSource: new FixedTargetIntentSource(
-                            target.Setup.Key, state.BasicAttackEnvelopeCompiled));
+                    var step = RunBasicAttackStep(actor, _state, now, _tick, _state.Calculator, _state.CritRng,
+                        trace: null, _round, intentSource: new FixedTargetIntentSource(
+                            target.Setup.Key, _state.BasicAttackEnvelopeCompiled));
                     // RunBasicAttackStep only resolves the hit; dispatching it (stack
                     // scale, riders, shield, HP apply) is the caller's one site — the
                     // same split Resolve's own loop uses.
                     if (step.Outcome == AttackStepOutcome.Proceed)
-                        state.DispatchHit(actor, target, step.SignedDelta, round);
-                    if (ranged) shotsLeft[actor.Setup.Key]--;
-                    log.Add($"r{round} {actor.Setup.Key} -> {target.Setup.Key} hp={target.Hp}");
-                    if (!target.Alive) board.Remove(target.Setup.Key);
-                    if (Victor() is not null) break;
+                        _state.DispatchHit(actor, target, step.SignedDelta, _round);
+                    if (ranged) _shotsLeft[actor.Setup.Key]--;
+                    _log.Add($"r{_round} {actor.Setup.Key} -> {target.Setup.Key} hp={target.Hp}");
+                    if (!target.Alive) _board.Remove(target.Setup.Key);
+                    if (Victor() is not null) { _finished = true; return true; }
 
                     // Retaliation: melee only, bounded per round by the defender's count.
                     if (!ranged && target.Alive && actor.Alive
-                        && retaliationsLeft.TryGetValue(target.Setup.Key, out var left) && left > 0
-                        && HexPathfinder.Adjacent(board.FootprintOf(actor.Setup.Key), board.FootprintOf(target.Setup.Key)))
+                        && _retaliationsLeft.TryGetValue(target.Setup.Key, out var left) && left > 0
+                        && HexPathfinder.Adjacent(_board.FootprintOf(actor.Setup.Key), _board.FootprintOf(target.Setup.Key)))
                     {
-                        retaliationsLeft[target.Setup.Key] = left - 1;
-                        tick += 1000;
-                        var retaliation = RunBasicAttackStep(target, state, now, tick, state.Calculator, state.CritRng,
-                            trace: null, round, intentSource: new FixedTargetIntentSource(
-                                actor.Setup.Key, state.BasicAttackEnvelopeCompiled));
+                        _retaliationsLeft[target.Setup.Key] = left - 1;
+                        _tick += 1000;
+                        var retaliation = RunBasicAttackStep(target, _state, now, _tick, _state.Calculator, _state.CritRng,
+                            trace: null, _round, intentSource: new FixedTargetIntentSource(
+                                actor.Setup.Key, _state.BasicAttackEnvelopeCompiled));
                         if (retaliation.Outcome == AttackStepOutcome.Proceed)
-                            state.DispatchHit(target, actor, retaliation.SignedDelta, round);
-                        log.Add($"r{round} {target.Setup.Key} retaliates -> {actor.Setup.Key} hp={actor.Hp}");
-                        if (!actor.Alive) board.Remove(actor.Setup.Key);
+                            _state.DispatchHit(target, actor, retaliation.SignedDelta, _round);
+                        _log.Add($"r{_round} {target.Setup.Key} retaliates -> {actor.Setup.Key} hp={actor.Hp}");
+                        if (!actor.Alive) _board.Remove(actor.Setup.Key);
                     }
+                    if (Victor() is not null) { _finished = true; return true; }
+                    return false;
                 }
-                if (Victor() is not null) break;
             }
 
-            var result = new LegionBattleResult(
-                Victor(), roundsPlayed,
-                state.Actors.Select(a => new LegionActorResult(
-                    a.Setup.Key, a.Setup.Side, unitByKey[a.Setup.Key].Id,
+            public LegionSessionState Snapshot() => new(
+                _round,
+                _finished ? null : _queue.FirstOrDefault(a => a.Alive)?.Setup.Key,
+                _queue.Where(a => a.Alive).Select(a => a.Setup.Key).ToArray(),
+                Victor(), _finished,
+                _state.Actors.Select(a => new LegionActorResult(
+                    a.Setup.Key, a.Setup.Side, _unitByKey[a.Setup.Key].Id,
                     StackBody.LivingUnits(a.Hp, a.Setup.UnitCount, a.Setup.UnitHp),
-                    a.Hp, a.Alive, lastFootprint[a.Setup.Key])).ToArray(),
-                log);
-            return result;
+                    a.Hp, a.Alive, _lastFootprint[a.Setup.Key])).ToArray(),
+                _log.ToArray());
+
+            public LegionBattleResult Result() => new(
+                Victor(), _round,
+                Snapshot().Actors, _log.ToArray());
         }
 
         static int MinDistance(IReadOnlyList<HexCoord> a, IReadOnlyList<HexCoord> b) =>

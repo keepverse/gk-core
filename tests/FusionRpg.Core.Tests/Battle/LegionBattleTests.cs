@@ -67,6 +67,45 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Session_stepped_to_finish_equals_Play()
+    {
+        var played = LegionBattle.Play(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var session = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        while (!session.Step()) { }
+        var stepped = session.Result();
+        Assert.Equal(played.VictorSide, stepped.VictorSide);
+        Assert.Equal(played.Rounds, stepped.Rounds);
+        Assert.Equal(played.Log, stepped.Log);
+        Assert.Equal(
+            played.Actors.Select(a => (a.Key, a.UnitsRemaining, a.HpRemaining)),
+            stepped.Actors.Select(a => (a.Key, a.UnitsRemaining, a.HpRemaining)));
+    }
+
+    [Fact]
+    public void Session_snapshot_orders_queue_by_speed_and_names_active()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var snap = s.Snapshot();
+        Assert.Equal(1, snap.Round);
+        Assert.Equal("wave:0", snap.ActiveKey);
+        Assert.Equal(new[] { "wave:0", "squad:0" }, snap.QueueKeys);
+        Assert.False(snap.IsFinished);
+        Assert.Equal(2, snap.Actors.Count);
+    }
+
+    [Fact]
+    public void Session_step_wait_requeues_and_defend_logs_once()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.seraph", 3), Army("fantasy.spearman", 10), 7);
+        // wave spearman is slower; squad seraph acts first — wait it once.
+        Assert.False(s.Step(LegionActionKind.Wait));
+        Assert.Contains(s.Snapshot().Log, l => l.Contains("waits"));
+        Assert.False(s.Step(LegionActionKind.Attack));
+        Assert.False(s.Step(LegionActionKind.Defend));
+        Assert.Contains(s.Snapshot().Log, l => l.Contains("defends"));
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");
