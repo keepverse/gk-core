@@ -26,7 +26,7 @@ public static class LegionBattleEndpoints
 
     // Live sessions (HUD Group A): one sequential conversation each — the per-session
     // lock is what keeps Step calls total-ordered, which determinism depends on.
-    static readonly ConcurrentDictionary<string, (BattleEngine.LegionBattle.Session Session, object Gate)> Sessions = new();
+    static readonly ConcurrentDictionary<string, (BattleEngine.LegionBattle.Session Session, object Gate, LegionUnitCatalog Catalog, Random AiRng)> Sessions = new();
 
     static object StateJson(string sessionId, BattleEngine.LegionSessionState s) => new
     {
@@ -37,6 +37,65 @@ public static class LegionBattleEndpoints
             Footprint = a.Footprint.Select(h => new { col = h.Col, row = h.Row }).ToArray(),
         }),
     };
+
+    // T1.5 dumb wave AI (DEC-5): server-driven interim policy. Weights/tuning live here as a
+    // small named table (pack-tunable later); choice is weighted-random over the legal intent
+    // surface with kill-biased target scoring, RNG seeded per session for determinism.
+    static readonly Dictionary<string, double> AiActionWeights = new(StringComparer.Ordinal)
+    {
+        ["attack"] = 70.0,
+        ["move"] = 20.0,
+        ["wait"] = 5.0,
+        ["defend"] = 5.0,
+    };
+
+    static void RunWaveAi(BattleEngine.LegionBattle.Session session, LegionUnitCatalog catalog, Random rng)
+    {
+        var guard = 0;
+        while (session.ActiveSide() == "wave" && guard++ < 64)
+        {
+            var snap = session.Snapshot();
+            var active = snap.Actors.First(a => a.Key == snap.ActiveKey);
+            var unit = catalog[active.UnitId];
+            var legal = session.LegalForActive();
+
+            double KillScore(BattleEngine.LegionLegalTarget t) =>
+                t.KillsMax > 0 ? 1000.0 + t.KillsMax : t.DamageMax;
+
+            string actionId;
+            HexCoord? dest = null;
+            string? targetKey = null;
+            if (legal.Targets.Count > 0 && rng.NextDouble() < AiActionWeights["attack"] / 100.0)
+            {
+                var pool = legal.Targets
+                    .Select(t => (t, w: 1.0 + Math.Max(0.0, KillScore(t)) / 50.0))
+                    .ToArray();
+                var total = pool.Sum(p => p.w);
+                var roll = rng.NextDouble() * total;
+                var chosen = pool[^1].t;
+                foreach (var (t, w) in pool)
+                {
+                    if ((roll -= w) <= 0) { chosen = t; break; }
+                }
+                actionId = unit.BasicAttackId;
+                targetKey = chosen.TargetKey;
+            }
+            else if (legal.Moves.Count > 0 && rng.NextDouble() < 0.8)
+            {
+                actionId = unit.Actions.First(a => catalog.Action(a).Command == "move");
+                dest = legal.Moves[rng.Next(legal.Moves.Count)].Head;
+            }
+            else if (rng.NextDouble() < 0.5)
+            {
+                actionId = unit.Actions.First(a => catalog.Action(a).Command == "wait");
+            }
+            else
+            {
+                actionId = unit.Actions.First(a => catalog.Action(a).Command == "defend");
+            }
+            session.Step(actionId, dest, targetKey);
+        }
+    }
 
     static string ResolvePackId(string? requested) =>
         !string.IsNullOrWhiteSpace(requested) ? requested
@@ -153,8 +212,12 @@ public static class LegionBattleEndpoints
                     req.Wave.Select(s => new BattleEngine.LegionStackChoice(s.UnitId, s.Count)).ToArray(),
                     req.Seed ?? 42);
                 var id = Guid.NewGuid().ToString("N");
-                Sessions[id] = (session, new object());
-                return Results.Ok(StateJson(id, session.Snapshot()));
+                Sessions[id] = (session, new object(), catalog, new Random((int)(req.Seed ?? 42)));
+                lock (Sessions[id].Gate)
+                {
+                    RunWaveAi(session, catalog, Sessions[id].AiRng);
+                    return Results.Ok(StateJson(id, session.Snapshot()));
+                }
             }
             catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
             {
@@ -168,6 +231,8 @@ public static class LegionBattleEndpoints
                 return Results.NotFound(new { error = $"unknown legion session '{id}'" });
             lock (entry.Gate)
             {
+                if (entry.Session.ActiveSide() == "wave")
+                    return Results.BadRequest(new { error = "not the player's activation (wave is AI-driven)" });
                 var legal = entry.Session.LegalForActive();
                 return Results.Ok(new
                 {
@@ -202,10 +267,13 @@ public static class LegionBattleEndpoints
             {
                 try
                 {
+                    if (entry.Session.ActiveSide() == "wave")
+                        return Results.BadRequest(new { error = "wave is AI-driven; the client never steps for it" });
                     var dest = req.Destination is null
                         ? (HexCoord?)null
                         : HexCoord.FromOffset(req.Destination.Col, req.Destination.Row);
                     entry.Session.Step(req.ActionId, dest, req.TargetKey);
+                    RunWaveAi(entry.Session, entry.Catalog, entry.AiRng);
                 }
                 catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
                 { return Results.BadRequest(new { error = ex.Message }); }

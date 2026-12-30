@@ -541,6 +541,15 @@ public static partial class BattleEngine
                     ShotsLeft: ranged ? _shotsLeft[actor.Setup.Key] : 0);
             }
 
+            /// <summary>Side that owns the currently active stack ("squad"/"wave"), or null
+            /// when finished/none — the endpoint's authority check for AI-driven turns (T1.5).</summary>
+            public string? ActiveSide()
+            {
+                if (AdvanceRoundIfExhausted()) return null;
+                var actor = _queue.FirstOrDefault(a => a.Alive);
+                return actor?.Setup.Side;
+            }
+
             /// <summary>Cheapest reachable head (cost, then col/row) whose footprint stands
             /// adjacent to `target` — the deterministic approach the interactive intent falls
             /// back to when the caller names a target but no approach hex (AI callers).</summary>
