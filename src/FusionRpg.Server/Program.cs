@@ -1476,6 +1476,7 @@ app.MapOverlay();
 // presentation layer is the "second surface" this module exists to prevent.
 app.MapItemSurfaces(itemSurfaceTuning, socketTuning, gemInserts, itemBaseTypes, socketMaxForBaseType);
 app.MapLegionBattle();
+app.MapAssetStreamProxy();
 // ⭐ item modules 14/15/16 — the WRITE half, and the production caller all three named as their
 // shared blocker. Mapped only when the recipe corpus loaded: a workbench with no prices could only
 // ever refuse, and a route that always refuses is worse than an absent one because it looks wired.
