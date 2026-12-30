@@ -1,4 +1,7 @@
+using FusionRpg.Core.Actions;
+using FusionRpg.Core.Actions.Rungs;
 using FusionRpg.Core.Battle.Legion;
+using FusionRpg.Core.Battle.Siege;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Stats.Derived;
 
@@ -46,9 +49,16 @@ public static partial class BattleEngine
     /// <summary>One legal destination head for the active stack, with its move cost.</summary>
     public sealed record LegionLegalMove(HexCoord Head, int Cost);
 
-    /// <summary>One legal target for the active stack this activation.</summary>
+    /// <summary>One legal target for the active stack this activation, with its read-only
+    /// forecast (DEC-6, VCMI estimate shape): clean-hit damage bounds are
+    /// [min = clean hit, max = clean × crit multiplier] scaled to the target's HP pool by the
+    /// attacker's living count and any beyond-normal range penalty; kills derive from the same
+    /// bounds against the target's per-unit HP. Forecast never mutates state or RNG (T1.2/A1).</summary>
     public sealed record LegionLegalTarget(
-        string TargetKey, string Delivery, bool Retaliation, long TargetUnits, long TargetHp);
+        string TargetKey, string Delivery, bool Retaliation, long TargetUnits, long TargetHp,
+        long DamageMin = 0, long DamageMax = 0, long KillsMin = 0, long KillsMax = 0,
+        long RetaliationDamageMin = 0, long RetaliationDamageMax = 0,
+        int HitChanceMilli = 0, string RangeBand = "melee", long ShotsLeft = 0);
 
     /// <summary>Legal surface for the active stack (HUD Group B): destinations within
     /// the speed budget and targets legally hittable from the start position or any
@@ -338,8 +348,7 @@ public static partial class BattleEngine
                             var dist = MinDistance(_board.FootprintOf(actor.Setup.Key), _board.FootprintOf(target.Setup.Key));
                             if (dist > spec.Max)
                                 throw new ArgumentException($"target '{targetKey}' at distance {dist} is beyond ranged max {spec.Max}");
-                            if (dist > spec.Normal)
-                                rangePenaltyPercent = Math.Min(95, spec.PenaltyPerIncrement * ((dist - 1) / spec.Normal));
+                            rangePenaltyPercent = RangePenaltyPercent(spec, dist);
                         }
                         else
                         {
@@ -455,12 +464,81 @@ public static partial class BattleEngine
                     if (!legal) continue;
                     var retaliation = !ranged
                         && _retaliationsLeft.TryGetValue(enemy.Setup.Key, out var left) && left > 0;
-                    targets.Add(new LegionLegalTarget(
-                        enemy.Setup.Key, ranged ? "ranged" : "melee", retaliation,
-                        StackBody.LivingUnits(enemy.Hp, enemy.Setup.UnitCount, enemy.Setup.UnitHp),
-                        enemy.Hp));
+                    var dist = MinDistance(_board.FootprintOf(actor.Setup.Key), enemyFp);
+                    targets.Add(BuildForecast(actor, unit, enemy, ranged, retaliation, dist));
                 }
                 return new LegionLegalView(actor.Setup.Key, moves, targets);
+            }
+
+            /// <summary>DEC-7 beyond-normal penalty percent for a shot at `dist` (PF2e-style
+            /// increments of the normal range), shared by the strike path and the forecast so
+            /// the preview can never disagree with the executed hit.</summary>
+            static int RangePenaltyPercent(LegionRangeSpec spec, int dist) =>
+                dist <= spec.Normal
+                    ? 0
+                    : Math.Min(95, spec.PenaltyPerIncrement * ((dist - 1) / spec.Normal));
+
+            /// <summary>The resolver's own base damage for one actor's basic attack — the same
+            /// held-action/rung/theta computation `ApplyBasicAttack` performs, read-only.</summary>
+            double BaseDamageFor(ActorState actor)
+            {
+                var envelope = _state.BasicAttackEnvelopeCompiled;
+                var held = _state.HeldActionOf(actor.Setup.Key, envelope.ActionId);
+                if (held is null) return 0;
+                var theta = checked((int)actor.Derived.Get(DerivedStatChannels.ProgressionPower));
+                return ActionBaseMath.BasePerHit(
+                    ActionBaseDerivation.BasePowerMilli(
+                        held.Kind, held.ActionId,
+                        _state.EffectiveRungOf(actor.Setup.Key, envelope.ActionId),
+                        RungPolicy.Table, ActionBaseTuningHub.Tuning),
+                    BattleRuleset.PowerValue(theta));
+            }
+
+            /// <summary>Read-only forecast for one legal target (T1.2/A1): the Siege estimator
+            /// mirror over live derived snapshots — never `RunBasicAttackStep`, which fires
+            /// declarations and pays costs. Bounds: min = clean hit, max = clean × crit.</summary>
+            LegionLegalTarget BuildForecast(
+                ActorState actor, LegionUnit unit, ActorState enemy,
+                bool ranged, bool retaliation, int dist)
+            {
+                var spec = ranged ? unit.EffectiveRange(_catalog.Action(unit.BasicAttackId)) : new LegionRangeSpec(1, 1, 0);
+                var attSnap = _state.DerivedOf(actor.Setup.Key);
+                var defSnap = _state.DerivedOf(enemy.Setup.Key);
+                long dmgMin = 0, dmgMax = 0, killsMin = 0, killsMax = 0;
+                long retMin = 0, retMax = 0;
+                var hitMilli = 0;
+                if (attSnap is not null && defSnap is not null)
+                {
+                    var livingAtt = (double)StackBody.LivingUnits(actor.Hp, actor.Setup.UnitCount, actor.Setup.UnitHp);
+                    var factor = 1.0 - RangePenaltyPercent(spec, dist) / 100.0;
+                    var clean = SiegeExpectedDamage.ExpectedDamage(attSnap, defSnap, BaseDamageFor(actor));
+                    var crit = SiegeExpectedDamage.CritMultiplier(attSnap, defSnap);
+                    dmgMin = (long)Math.Round(clean * livingAtt * factor);
+                    dmgMax = (long)Math.Round(clean * crit * livingAtt * factor);
+                    var livingDef = StackBody.LivingUnits(enemy.Hp, enemy.Setup.UnitCount, enemy.Setup.UnitHp);
+                    killsMin = livingDef - StackBody.LivingUnits(Math.Max(0, enemy.Hp - dmgMin), enemy.Setup.UnitCount, enemy.Setup.UnitHp);
+                    killsMax = livingDef - StackBody.LivingUnits(Math.Max(0, enemy.Hp - dmgMax), enemy.Setup.UnitCount, enemy.Setup.UnitHp);
+                    hitMilli = SiegeHitChance.EstimateMilli(attSnap, defSnap);
+                    if (retaliation)
+                    {
+                        var retClean = SiegeExpectedDamage.ExpectedDamage(defSnap, attSnap, BaseDamageFor(enemy));
+                        var retCrit = SiegeExpectedDamage.CritMultiplier(defSnap, attSnap);
+                        var livingAfterMax = (double)StackBody.LivingUnits(Math.Max(0, enemy.Hp - dmgMax), enemy.Setup.UnitCount, enemy.Setup.UnitHp);
+                        var livingAfterMin = (double)StackBody.LivingUnits(Math.Max(0, enemy.Hp - dmgMin), enemy.Setup.UnitCount, enemy.Setup.UnitHp);
+                        retMin = (long)Math.Round(retClean * livingAfterMax);
+                        retMax = (long)Math.Round(retClean * retCrit * livingAfterMin);
+                    }
+                }
+                return new LegionLegalTarget(
+                    enemy.Setup.Key, ranged ? "ranged" : "melee", retaliation,
+                    StackBody.LivingUnits(enemy.Hp, enemy.Setup.UnitCount, enemy.Setup.UnitHp),
+                    enemy.Hp,
+                    DamageMin: Math.Max(0, dmgMin), DamageMax: Math.Max(0, dmgMax),
+                    KillsMin: Math.Max(0, killsMin), KillsMax: Math.Max(0, killsMax),
+                    RetaliationDamageMin: Math.Max(0, retMin), RetaliationDamageMax: Math.Max(0, retMax),
+                    HitChanceMilli: hitMilli,
+                    RangeBand: ranged ? (dist > spec.Normal ? "beyondNormal" : "normal") : "melee",
+                    ShotsLeft: ranged ? _shotsLeft[actor.Setup.Key] : 0);
             }
 
             /// <summary>Cheapest reachable head (cost, then col/row) whose footprint stands

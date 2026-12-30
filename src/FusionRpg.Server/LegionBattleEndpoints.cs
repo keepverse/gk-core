@@ -173,7 +173,13 @@ public static class LegionBattleEndpoints
                 {
                     legal.ActiveKey,
                     Moves = legal.Moves.Select(m => new { col = m.Head.Col, row = m.Head.Row, cost = m.Cost }).ToArray(),
-                    Targets = legal.Targets.Select(t => new { t.TargetKey, t.Delivery, t.Retaliation, t.TargetUnits, t.TargetHp }).ToArray(),
+                    Targets = legal.Targets.Select(t => new
+                    {
+                        t.TargetKey, t.Delivery, t.Retaliation, t.TargetUnits, t.TargetHp,
+                        t.DamageMin, t.DamageMax, t.KillsMin, t.KillsMax,
+                        t.RetaliationDamageMin, t.RetaliationDamageMax,
+                        t.HitChanceMilli, t.RangeBand, t.ShotsLeft,
+                    }).ToArray(),
                 });
             }
         });

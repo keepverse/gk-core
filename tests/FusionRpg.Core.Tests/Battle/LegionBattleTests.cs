@@ -265,4 +265,50 @@ public class LegionBattleTests
         Assert.Throws<ArgumentException>(() =>
             s.Step("fantasy.basic-attack", HexCoord.FromOffset(2, 2), "wave:0"));
     }
+
+    [Fact]
+    public void Legal_forecast_fields_are_sane_and_banded()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        s.Step("fantasy.basic-attack");
+        s.Step("fantasy.basic-attack");
+        var t = Assert.Single(s.LegalForActive().Targets);
+        Assert.Equal("melee", t.RangeBand);
+        Assert.True(t.DamageMin >= 0 && t.DamageMax >= t.DamageMin, $"dmg {t.DamageMin}..{t.DamageMax}");
+        Assert.True(t.KillsMax >= t.KillsMin && t.KillsMax <= t.TargetUnits);
+        Assert.True(t.Retaliation);
+        Assert.True(t.RetaliationDamageMax >= t.RetaliationDamageMin && t.RetaliationDamageMin >= 0);
+        Assert.InRange(t.HitChanceMilli, 0, 1000);
+    }
+
+    [Fact]
+    public void Legal_forecast_does_not_mutate_session_state_or_rng()
+    {
+        var probed = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var plain = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        while (!probed.Snapshot().IsFinished)
+        {
+            _ = probed.LegalForActive();
+            _ = probed.LegalForActive();
+            Assert.Equal(plain.Snapshot().ActiveKey, probed.Snapshot().ActiveKey);
+            var a = probed.Step();
+            var b = plain.Step();
+            Assert.Equal(b, a);
+        }
+        Assert.Equal(plain.Result().Log, probed.Result().Log);
+        Assert.Equal(
+            plain.Result().Actors.Select(x => (x.Key, x.HpRemaining)),
+            probed.Result().Actors.Select(x => (x.Key, x.HpRemaining)));
+    }
+
+    [Fact]
+    public void Legal_ranged_target_reports_beyond_normal_band_and_shots()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.bowman", 5), Army("fantasy.seraph", 3), 42);
+        s.Step("fantasy.wait"); // seraph (speed 12) passes to bowman
+        var t = Assert.Single(s.LegalForActive().Targets);
+        Assert.Equal("ranged", t.Delivery);
+        Assert.Equal("beyondNormal", t.RangeBand); // distance ~14 > bowman normal 2
+        Assert.Equal(12, t.ShotsLeft);
+    }
 }
