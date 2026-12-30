@@ -50,6 +50,27 @@ dotnet build FusionRpg.slnx
 dotnet test tests/FusionRpg.Core.Tests
 ```
 
+### Fast verification (agents — read before running tests)
+
+Do **not** hand-loop every `*.Tests.csproj` after a small edit, and do not run the unfiltered
+suite as the per-edit loop. The path-owned selector is the default:
+
+```powershell
+# Collect this working tree's diff and run only the boundary checks it selects:
+python scripts/test_changed.py --session <active-session-id>
+
+# Plan only, or when the shared worktree carries other sessions' dirty files:
+python scripts/test_changed.py --plan --paths src/FusionRpg.Core/Battle/BattleEngine.cs
+```
+
+`test_changed.py` forwards to `scripts/verify-change.py`: focused `VerificationId` filters, the
+Data process shards, and the `Category!=DiskSemantics&Category!=Heavy` default filter. A no-arg
+run **refuses** a diff over 40 paths in a shared checkout unless `--session`, explicit
+`--paths`, `--base`, or `--allow-broad` scopes it — pass your own paths instead of verifying
+another session's WIP. The unfiltered suite is CI/nightly/release evidence. Rules:
+[`../docs/contributing/testing-standard.md`](../docs/contributing/testing-standard.md) and the
+`testing-governance` skill.
+
 Web is **not** in this repo — it is `gk-web`. Content is not here either:
 `gk-content` and `gk-data`.
 
