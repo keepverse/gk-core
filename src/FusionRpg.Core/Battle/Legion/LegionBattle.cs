@@ -33,7 +33,7 @@ public static partial class BattleEngine
         int Round, string ActorKey, string UnitId, long LivingUnits,
         IReadOnlyList<string> LivingEnemyKeys);
 
-    public enum LegionActionKind { Attack, Wait, Defend }
+    public enum LegionActionKind { Attack, Move, Wait, Defend }
 
     public sealed record LegionActorResult(
         string Key, string Side, string UnitId, long UnitsRemaining, long HpRemaining, bool Survived,
@@ -226,6 +226,7 @@ public static partial class BattleEngine
                     return def.Command switch
                     {
                         "attack" => LegionActionKind.Attack,
+                        "move" => LegionActionKind.Move,
                         "wait" => LegionActionKind.Wait,
                         "defend" => LegionActionKind.Defend,
                         _ => throw new LegionCatalogException($"legion action '{def.Id}' has unhandled command '{def.Command}'"),
@@ -243,8 +244,13 @@ public static partial class BattleEngine
             /// pack action id (resolved + checked against the unit's declared actions),
             /// else the session's decide callback, else the auto policy (attack).
             /// A Wait that re-queues is one step. Returns true when the battle is
-            /// finished (a side wiped, or MaxRounds reached).</summary>
-            public bool Step(string? actionId = null)
+            /// finished (a side wiped, or MaxRounds reached).
+            /// Interactive intent (DEC-3): when `destinationHead`/`targetKey` are supplied the
+            /// player has chosen them — move lands exactly there, melee strikes from the chosen
+            /// approach hex, ranged fires from the current hex within its authored range band;
+            /// the engine validates and refuses illegal intents by name. When both are null the
+            /// original auto behaviour runs unchanged (headless `Play` goldens byte-identical).</summary>
+            public bool Step(string? actionId = null, HexCoord? destinationHead = null, string? targetKey = null)
             {
                 if (_finished) return true;
                 while (true)
@@ -280,10 +286,77 @@ public static partial class BattleEngine
                         return Victor() is not null;
                     }
 
+                    var suppliedDef = actionId is null ? null : _catalog.Action(actionId);
+                    if ((destinationHead is not null || targetKey is not null)
+                        && kind is not (LegionActionKind.Attack or LegionActionKind.Move))
+                        throw new ArgumentException($"action '{actionId}' takes no destination/target");
+
+                    if (kind == LegionActionKind.Move)
+                    {
+                        if (targetKey is not null)
+                            throw new ArgumentException($"move action '{actionId}' takes no target");
+                        if (destinationHead is null)
+                            throw new ArgumentException($"move action '{actionId}' requires a destination hex");
+                        var dest = destinationHead.Value;
+                        var fp = HexOccupancy.Footprint(dest, _facing[actor.Setup.Key], unit.IsDoubleWide);
+                        if (suppliedDef?.Delivery == "teleport")
+                        {
+                            if (!_board.Spec.Contains(dest) || !_board.CanPlace(actor.Setup.Key, fp))
+                                throw new ArgumentException($"teleport landing {dest} is occupied or off-board");
+                        }
+                        else if (!ReachableHeads(actor, unit).ContainsKey(dest))
+                        {
+                            throw new ArgumentException($"destination {dest} is not reachable within movement budget {unit.Band.Speed}");
+                        }
+                        if (suppliedDef?.Delivery != "teleport" && !_board.Spec.Contains(dest))
+                            throw new ArgumentException($"destination {dest} is off-board");
+                        if (!_board.CanPlace(actor.Setup.Key, fp))
+                            throw new ArgumentException($"destination {dest} is occupied");
+                        _board.Place(actor.Setup.Key, fp);
+                        _lastFootprint[actor.Setup.Key] = fp;
+                        _log.Add($"r{_round} {actor.Setup.Key} moves to {dest}");
+                        return Victor() is not null;
+                    }
+
                     // --- attack activation -------------------------------------------------
                     var ranged = unit.IsRanged && _shotsLeft[actor.Setup.Key] > 0;
                     ActorState? target;
-                    if (ranged)
+                    var rangePenaltyPercent = 0;
+                    if (destinationHead is not null || targetKey is not null)
+                    {
+                        // Interactive intent (DEC-3): the player chose target/approach; validate, never auto-pick.
+                        if (targetKey is null)
+                            throw new ArgumentException($"attack action '{actionId}' requires a target");
+                        target = enemies.FirstOrDefault(e => e.Setup.Key == targetKey)
+                            ?? throw new ArgumentException($"target '{targetKey}' is not a living enemy of '{actor.Setup.Key}'");
+                        var def = suppliedDef ?? _catalog.Action(unit.BasicAttackId);
+                        if (ranged)
+                        {
+                            if (destinationHead is not null)
+                                throw new ArgumentException("ranged attack takes no destination: reposition with the Move action first");
+                            var spec = unit.EffectiveRange(def);
+                            var dist = MinDistance(_board.FootprintOf(actor.Setup.Key), _board.FootprintOf(target.Setup.Key));
+                            if (dist > spec.Max)
+                                throw new ArgumentException($"target '{targetKey}' at distance {dist} is beyond ranged max {spec.Max}");
+                            if (dist > spec.Normal)
+                                rangePenaltyPercent = Math.Min(95, spec.PenaltyPerIncrement * ((dist - 1) / spec.Normal));
+                        }
+                        else
+                        {
+                            var approach = destinationHead ?? ChooseMeleeApproach(actor, unit, target)
+                                ?? throw new ArgumentException($"no reachable hex strikes '{targetKey}' within movement budget {unit.Band.Speed}");
+                            if (!ReachableHeads(actor, unit).ContainsKey(approach))
+                                throw new ArgumentException($"approach {approach} is not reachable within movement budget {unit.Band.Speed}");
+                            var approachFp = HexOccupancy.Footprint(approach, _facing[actor.Setup.Key], unit.IsDoubleWide);
+                            if (!HexPathfinder.Adjacent(approachFp, _board.FootprintOf(target.Setup.Key)))
+                                throw new ArgumentException($"approach {approach} cannot strike '{targetKey}' from there");
+                            if (!_board.CanPlace(actor.Setup.Key, approachFp))
+                                throw new ArgumentException($"approach {approach} is occupied");
+                            _board.Place(actor.Setup.Key, approachFp);
+                            _lastFootprint[actor.Setup.Key] = approachFp;
+                        }
+                    }
+                    else if (ranged)
                     {
                         target = enemies
                             .OrderBy(e => MinDistance(_board.FootprintOf(actor.Setup.Key), _board.FootprintOf(e.Setup.Key)))
@@ -307,7 +380,12 @@ public static partial class BattleEngine
                     // scale, riders, shield, HP apply) is the caller's one site — the
                     // same split Resolve's own loop uses.
                     if (step.Outcome == AttackStepOutcome.Proceed)
-                        _state.DispatchHit(actor, target, step.SignedDelta, _round);
+                    {
+                        var delta = rangePenaltyPercent > 0
+                            ? step.SignedDelta * (100 - rangePenaltyPercent) / 100
+                            : step.SignedDelta;
+                        _state.DispatchHit(actor, target, delta, _round);
+                    }
                     if (ranged) _shotsLeft[actor.Setup.Key]--;
                     _log.Add($"r{_round} {actor.Setup.Key} -> {target.Setup.Key} hp={target.Hp}");
                     if (!target.Alive) _board.Remove(target.Setup.Key);
@@ -368,7 +446,10 @@ public static partial class BattleEngine
                 foreach (var enemy in LivingEnemies(actor))
                 {
                     var enemyFp = _board.FootprintOf(enemy.Setup.Key);
-                    var legal = ranged || reached.Keys.Any(head =>
+                    var legal = (ranged
+                        && MinDistance(_board.FootprintOf(actor.Setup.Key), enemyFp)
+                            <= unit.EffectiveRange(_catalog.Action(unit.BasicAttackId)).Max)
+                        || reached.Keys.Any(head =>
                         HexPathfinder.Adjacent(
                             HexOccupancy.Footprint(head, _facing[actor.Setup.Key], unit.IsDoubleWide), enemyFp));
                     if (!legal) continue;
@@ -380,6 +461,23 @@ public static partial class BattleEngine
                         enemy.Hp));
                 }
                 return new LegionLegalView(actor.Setup.Key, moves, targets);
+            }
+
+            /// <summary>Cheapest reachable head (cost, then col/row) whose footprint stands
+            /// adjacent to `target` — the deterministic approach the interactive intent falls
+            /// back to when the caller names a target but no approach hex (AI callers).</summary>
+            HexCoord? ChooseMeleeApproach(ActorState actor, LegionUnit unit, ActorState target)
+            {
+                var reached = ReachableHeads(actor, unit);
+                HexCoord? best = null;
+                var bestCost = int.MaxValue;
+                foreach (var head in reached.Keys.OrderBy(h => h.Col).ThenBy(h => h.Row))
+                {
+                    var fp = HexOccupancy.Footprint(head, _facing[actor.Setup.Key], unit.IsDoubleWide);
+                    if (!HexPathfinder.Adjacent(fp, _board.FootprintOf(target.Setup.Key))) continue;
+                    if (reached[head] < bestCost) { bestCost = reached[head]; best = head; }
+                }
+                return best;
             }
 
             Dictionary<HexCoord, int> ReachableHeads(ActorState actor, LegionUnit unit)

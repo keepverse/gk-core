@@ -8,17 +8,33 @@ public sealed record LegionAbilityGrant(string Id, long Val);
 /// <summary>Magnitudes for one tier, resolved from the pack's tier-band table — never authored per row.</summary>
 public sealed record LegionUnitBand(long Hp, long Attack, long Defense, long DamageMin, long DamageMax, long Speed, long Shots);
 
+/// <summary>PF2e/5e-banded reach for one delivery mode (DEC-7), in hexes. Shots beyond
+/// `Normal` take `PenaltyPerIncrement` percent damage penalty per increment; beyond `Max` illegal.</summary>
+public sealed record LegionRangeSpec(int Normal, int Max, int PenaltyPerIncrement);
+
 /// <summary>
 /// One data-declared legion action. The pack owns the vocabulary: units declare which
 /// actions they hold (`LegionUnit.Actions`), and `Command` is the closed semantic the
-/// driver executes (attack/wait/defend). No action is hardcoded in the driver or UI —
+/// driver executes (attack/move/wait/defend). No action is hardcoded in the driver or UI —
 /// a pack that declares a new row with a known command gains the button for free, a
-/// row with an unknown command is rejected here by name.
+/// row with an unknown command is rejected here by name. Variants of one semantics
+/// (DEC-4 move deliveries/effects) differ only in the parameter block, never in code.
 /// </summary>
-public sealed record LegionActionDef(string Id, string Name, string Command)
+public sealed record LegionActionDef(
+    string Id,
+    string Name,
+    string Command,
+    string Delivery = "",
+    LegionRangeSpec? MeleeRange = null,
+    LegionRangeSpec? RangedRange = null,
+    string? TrailEffect = null,
+    string? LandingEffect = null)
 {
     public static readonly IReadOnlySet<string> KnownCommands =
-        new HashSet<string>(StringComparer.Ordinal) { "attack", "wait", "defend" };
+        new HashSet<string>(StringComparer.Ordinal) { "attack", "move", "wait", "defend" };
+
+    public static readonly IReadOnlySet<string> KnownDeliveries =
+        new HashSet<string>(StringComparer.Ordinal) { "path", "teleport", "weapon" };
 }
 
 /// <summary>
@@ -36,10 +52,18 @@ public sealed record LegionUnit(
     IReadOnlyList<string> Actions,
     IReadOnlyList<LegionAbilityGrant> Abilities,
     LegionUnitBand Band,
-    string ArtCreature = "")
+    string ArtCreature = "",
+    LegionRangeSpec? Range = null)
 {
     public bool IsRanged => Role == "ranged";
     public bool IsDoubleWide => Size == "double";
+
+    /// <summary>Reach for one action: this unit's authored override wins, else the action
+    /// row's spec for the unit's delivery mode, else legacy defaults (melee adjacency;
+    /// ranged board-unbounded for rows that declare no range).</summary>
+    public LegionRangeSpec EffectiveRange(LegionActionDef def) =>
+        Range ?? (IsRanged ? def.RangedRange : def.MeleeRange)
+        ?? (IsRanged ? new LegionRangeSpec(999, 999, 0) : new LegionRangeSpec(1, 1, 0));
 
     /// <summary>Melee retaliations per round: the base one plus any extra-retaliation grant.</summary>
     public long RetaliationCount
@@ -165,7 +189,8 @@ public sealed class LegionUnitCatalog
                 Actions: declaredActions,
                 Abilities: abilities,
                 Band: band,
-                ArtCreature: row.TryGetProperty("artCreature", out var ac) ? ac.GetString() ?? "" : ""));
+                ArtCreature: row.TryGetProperty("artCreature", out var ac) ? ac.GetString() ?? "" : "",
+                Range: ParseRangeSpec(row, "range", $"legion unit '{id}'")));
         }
         return new LegionUnitCatalog(units, actions);
     }
@@ -205,6 +230,17 @@ public sealed class LegionUnitCatalog
         return bands;
     }
 
+    static LegionRangeSpec? ParseRangeSpec(JsonElement parent, string field, string owner)
+    {
+        if (!parent.TryGetProperty(field, out var obj)) return null;
+        var normal = RequiredInt(obj, "normal");
+        var max = RequiredInt(obj, "max");
+        var penalty = obj.TryGetProperty("penaltyPerIncrement", out var p) ? (int)p.GetInt64() : 0;
+        if (normal < 1 || max < normal || penalty < 0 || penalty > 100)
+            throw new LegionCatalogException($"{owner} declares illegal range (normal={normal}, max={max}, penaltyPerIncrement={penalty})");
+        return new LegionRangeSpec(normal, max, penalty);
+    }
+
     static Dictionary<string, LegionActionDef> ParseActions(string json)
     {
         var actions = new Dictionary<string, LegionActionDef>(StringComparer.Ordinal);
@@ -216,7 +252,18 @@ public sealed class LegionUnitCatalog
                 throw new LegionCatalogException(
                     $"legion action '{id}' declares unknown command '{command}' (known: {string.Join(", ", LegionActionDef.KnownCommands.OrderBy(c => c, StringComparer.Ordinal))})");
             var name = row.TryGetProperty("name", out var n) ? n.GetString() ?? id : id;
-            if (!actions.TryAdd(id, new LegionActionDef(id, name, command)))
+            var delivery = row.TryGetProperty("delivery", out var d) ? d.GetString() ?? "" : "";
+            if (delivery.Length > 0 && !LegionActionDef.KnownDeliveries.Contains(delivery))
+                throw new LegionCatalogException($"legion action '{id}' declares unknown delivery '{delivery}' (known: {string.Join(", ", LegionActionDef.KnownDeliveries.OrderBy(c => c, StringComparer.Ordinal))})");
+            LegionRangeSpec? meleeRange = null, rangedRange = null;
+            if (row.TryGetProperty("range", out var rangeObj))
+            {
+                meleeRange = ParseRangeSpec(rangeObj, "melee", $"legion action '{id}' range.melee");
+                rangedRange = ParseRangeSpec(rangeObj, "ranged", $"legion action '{id}' range.ranged");
+            }
+            var trailEffect = row.TryGetProperty("trailEffect", out var te) ? te.GetString() : null;
+            var landingEffect = row.TryGetProperty("landingEffect", out var le) ? le.GetString() : null;
+            if (!actions.TryAdd(id, new LegionActionDef(id, name, command, delivery, meleeRange, rangedRange, trailEffect, landingEffect)))
                 throw new LegionCatalogException($"duplicate legion action id '{id}'");
         }
         return actions;

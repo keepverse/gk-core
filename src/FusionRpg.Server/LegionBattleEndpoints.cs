@@ -20,7 +20,9 @@ public static class LegionBattleEndpoints
         ulong? Seed,
         string? Pack);
 
-    public sealed record StepRequest(string? ActionId);
+    public sealed record HexRequest(int Col, int Row);
+
+    public sealed record StepRequest(string? ActionId, HexRequest? Destination = null, string? TargetKey = null);
 
     // Live sessions (HUD Group A): one sequential conversation each — the per-session
     // lock is what keeps Step calls total-ordered, which determinism depends on.
@@ -65,6 +67,31 @@ public static class LegionBattleEndpoints
 
     public static void MapLegionBattle(this WebApplication app)
     {
+        // Pack battlefield declaration (terrain + streamed background raw path).
+        // The pack manifest owns it; this surface only reads it back.
+        app.MapGet("/api/legion/battlefield", (string? pack) =>
+        {
+            var packId = ResolvePackId(pack);
+            var packRoot = SeedImportRunner.FindPackRoot(AppContext.BaseDirectory, packId);
+            if (packRoot is null) return Results.NotFound(new { error = $"pack '{packId}' not found" });
+            try
+            {
+                using var doc = System.Text.Json.JsonDocument.Parse(
+                    File.ReadAllText(Path.Combine(packRoot, "pack.json")));
+                if (!doc.RootElement.TryGetProperty("battlefield", out var bf))
+                    return Results.NotFound(new { error = $"pack '{packId}' declares no battlefield" });
+                return Results.Ok(new
+                {
+                    Terrain = bf.TryGetProperty("terrain", out var t) ? t.GetString() : null,
+                    Background = bf.TryGetProperty("background", out var b) ? b.GetString() : null,
+                });
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+
         app.MapGet("/api/legion/units", (string? pack) =>
         {
             var (catalog, error) = LoadCatalog(pack);
@@ -167,7 +194,13 @@ public static class LegionBattleEndpoints
             // vocabulary is hardcoded at this surface.
             lock (entry.Gate)
             {
-                try { entry.Session.Step(req.ActionId); }
+                try
+                {
+                    var dest = req.Destination is null
+                        ? (HexCoord?)null
+                        : HexCoord.FromOffset(req.Destination.Col, req.Destination.Row);
+                    entry.Session.Step(req.ActionId, dest, req.TargetKey);
+                }
                 catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
                 { return Results.BadRequest(new { error = ex.Message }); }
                 return Results.Ok(StateJson(id, entry.Session.Snapshot()));

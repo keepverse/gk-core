@@ -15,22 +15,27 @@ public class LegionBattleTests
     const string Bands = """
     {"bands":{
       "1":{"hp":12,"attack":4,"defense":4,"damageMin":1,"damageMax":2,"speed":4,"shots":0},
+      "2":{"hp":10,"attack":5,"defense":3,"damageMin":1,"damageMax":3,"speed":4,"shots":12},
       "7":{"hp":80,"attack":16,"defense":16,"damageMin":12,"damageMax":18,"speed":12,"shots":0}}}
     """;
     const string Vocab = """{"abilities":{"legion.flying":{},"legion.shooter":{}}}""";
     const string Actions = """
     {"entries":[
-      {"id":"fantasy.basic-attack","name":"Basic Attack","command":"attack"},
+      {"id":"fantasy.move","name":"Move","command":"move","delivery":"path"},
+      {"id":"fantasy.basic-attack","name":"Basic Attack","command":"attack","range":{"melee":{"normal":1,"max":1,"penaltyPerIncrement":0},"ranged":{"normal":12,"max":24,"penaltyPerIncrement":15}}},
       {"id":"fantasy.wait","name":"Wait","command":"wait"},
       {"id":"fantasy.defend","name":"Defend","command":"defend"}
     ]}
     """;
     const string Units = """
     {"entries":[
-      {"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","actions":["fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[]},
-      {"id":"fantasy.seraph","name":"Seraph","tier":7,"role":"melee","size":"single","flying":true,"basicAttack":"fantasy.basic-attack","actions":["fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[{"id":"legion.flying","val":0}]}
+      {"id":"fantasy.spearman","name":"Spearman","tier":1,"role":"melee","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","actions":["fantasy.move","fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[]},
+      {"id":"fantasy.bowman","name":"Bowman","tier":2,"role":"ranged","size":"single","flying":false,"basicAttack":"fantasy.basic-attack","range":{"normal":2,"max":16,"penaltyPerIncrement":50},"actions":["fantasy.move","fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[{"id":"legion.shooter","val":0}]},
+      {"id":"fantasy.seraph","name":"Seraph","tier":7,"role":"melee","size":"single","flying":true,"basicAttack":"fantasy.basic-attack","actions":["fantasy.move","fantasy.basic-attack","fantasy.wait","fantasy.defend"],"abilities":[{"id":"legion.flying","val":0}]}
     ]}
     """;
+
+    static LegionUnitCatalog CatalogWith(string unitsJson) => LegionUnitCatalog.LoadText(unitsJson, Actions, Vocab, Bands);
 
     static LegionUnitCatalog Catalog() => LegionUnitCatalog.LoadText(Units, Actions, Vocab, Bands);
     static LegionStackChoice[] Army(string unit, long n) => new[] { new LegionStackChoice(unit, n) };
@@ -160,5 +165,104 @@ public class LegionBattleTests
         Assert.Equal(a.VictorSide, b.VictorSide);
         Assert.All(a.Actors, x => Assert.InRange(x.UnitsRemaining,
             0, x.Key == "squad:0" ? 10 : x.Key == "squad:1" ? 5 : 5));
+    }
+
+    [Fact]
+    public void Session_move_intent_repositions_and_ends_activation()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var legal = s.LegalForActive();
+        Assert.Equal("wave:0", legal.ActiveKey);
+        var dest = legal.Moves.First(m => m.Cost > 0).Head;
+        Assert.False(s.Step("fantasy.move", dest, null));
+        var snap = s.Snapshot();
+        Assert.Equal("squad:0", snap.ActiveKey);
+        Assert.Equal(dest, snap.Actors.Single(a => a.Key == "wave:0").Footprint[0]);
+        Assert.Contains(snap.Log, l => l.Contains("moves to"));
+    }
+
+    [Fact]
+    public void Session_move_intent_refuses_occupied_and_missing_destination()
+    {
+        // Squad fields seraph (row 1, speed 12, active first) behind spearman (row 2):
+        // the occupied landing hex is inside budget, so refusal is the occupied branch.
+        var s = new LegionBattle.Session(Catalog(),
+            new[] { new LegionStackChoice("fantasy.seraph", 3), new LegionStackChoice("fantasy.spearman", 10) },
+            Army("fantasy.spearman", 5), 42);
+        Assert.Equal("squad:0", s.Snapshot().ActiveKey);
+        var occupied = s.Snapshot().Actors.Single(a => a.Key == "squad:1").Footprint[0];
+        var ex = Assert.Throws<ArgumentException>(() => s.Step("fantasy.move", occupied, null));
+        Assert.Contains("occupied", ex.Message);
+        Assert.Throws<ArgumentException>(() => s.Step("fantasy.move", null, null));
+        Assert.Throws<ArgumentException>(() => s.Step("fantasy.move", HexCoord.FromOffset(7, 5), "squad:0"));
+    }
+
+    [Fact]
+    public void Session_melee_intent_from_player_chosen_approach_strikes()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        s.Step("fantasy.basic-attack");
+        s.Step("fantasy.basic-attack");
+        var legal = s.LegalForActive();
+        Assert.Equal("wave:0", legal.ActiveKey);
+        var targetFp = s.Snapshot().Actors.Single(a => a.Key == "squad:0").Footprint;
+        var approach = legal.Moves.Select(m => m.Head)
+            .First(h => HexPathfinder.Adjacent(HexOccupancy.Footprint(h, 3, false), targetFp));
+        var hpBefore = s.Snapshot().Actors.Single(a => a.Key == "squad:0").HpRemaining;
+        s.Step("fantasy.basic-attack", approach, "squad:0");
+        var snap = s.Snapshot();
+        Assert.Equal(approach, snap.Actors.Single(a => a.Key == "wave:0").Footprint[0]);
+        Assert.True(snap.Actors.Single(a => a.Key == "squad:0").HpRemaining < hpBefore);
+    }
+
+    [Fact]
+    public void Session_melee_intent_unreachable_approach_is_refused()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var ex = Assert.Throws<ArgumentException>(() =>
+            s.Step("fantasy.basic-attack", HexCoord.FromOffset(1, 1), "squad:0"));
+        Assert.Contains("not reachable", ex.Message);
+    }
+
+    static long BowShotSeraphHp(string unitsJson, ulong seed)
+    {
+        // Variant fixture: bowman promoted to tier 7 (speed 12, acts first by setup order, shots
+        // granted) and seraph demoted to tier 2 (defense 3, HP pool 30).
+        var variant = unitsJson
+            .Replace("\"tier\":2", "\"tier\":7")
+            .Replace("\"id\":\"fantasy.seraph\",\"name\":\"Seraph\",\"tier\":7", "\"id\":\"fantasy.seraph\",\"name\":\"Seraph\",\"tier\":2");
+        var bands = Bands.Replace("\"speed\":12,\"shots\":0", "\"speed\":12,\"shots\":12");
+        var catalog = LegionUnitCatalog.LoadText(variant, Actions, Vocab, bands);
+        var s = new LegionBattle.Session(catalog, Army("fantasy.bowman", 5), Army("fantasy.seraph", 3), seed);
+        Assert.Equal("squad:0", s.Snapshot().ActiveKey);
+        s.Step("fantasy.basic-attack", null, "wave:0");
+        return s.Snapshot().Actors.Single(a => a.Key == "wave:0").HpRemaining;
+    }
+
+    [Fact]
+    public void Session_ranged_intent_beyond_normal_range_takes_penalty()
+    {
+        var cleanUnits = Units.Replace("\"penaltyPerIncrement\":50", "\"penaltyPerIncrement\":0");
+        // Find the first fixed seed where the clean shot lands (hit roll is seeded), then
+        // compare the penalised variant on the identical roll sequence. (bowman range 2/16)
+        ulong seed = 42;
+        long clean = 30;
+        while (seed < 200 && (clean = BowShotSeraphHp(cleanUnits, seed)) >= 30) seed++;
+        Assert.True(seed < 200, "no landing seed found for the clean shot");
+        var penalised = BowShotSeraphHp(Units, seed);
+        Assert.True(penalised > clean, $"seed={seed} penalised={penalised} clean={clean}: beyond-normal shot must deal less");
+    }
+
+    [Fact]
+    public void Session_ranged_intent_beyond_max_range_is_refused()
+    {
+        var s = new LegionBattle.Session(
+            CatalogWith(Units.Replace("\"max\":16", "\"max\":5")),
+            Army("fantasy.bowman", 5), Army("fantasy.seraph", 3), 42);
+        s.Step("fantasy.wait");
+        var ex = Assert.Throws<ArgumentException>(() => s.Step("fantasy.basic-attack", null, "wave:0"));
+        Assert.Contains("beyond ranged max", ex.Message);
+        Assert.Throws<ArgumentException>(() =>
+            s.Step("fantasy.basic-attack", HexCoord.FromOffset(2, 2), "wave:0"));
     }
 }
