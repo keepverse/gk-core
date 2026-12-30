@@ -260,6 +260,36 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Legal_threat_surface_includes_ranged_enemy_in_max_range()
+    {
+        // Bowman (squad, ranged 2/16) active first after seraph waits: the seraph is the
+        // only enemy and out of melee reach — but bowman as ACTIVE means threats are the
+        // seraph's against bowman. Flip sides: seraph active, bowman threatens by range.
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.bowman", 5), Army("fantasy.seraph", 3), 42);
+        Assert.Equal("wave:0", s.Snapshot().ActiveKey); // seraph speed 12 first
+        var legal = s.LegalForActive();
+        Assert.NotNull(legal.Threats);
+        var threat = Assert.Single(legal.Threats!);
+        Assert.Equal("squad:0", threat.EnemyKey);
+        // Ranged threat heads = bowman's current footprint (fires from where it stands).
+        Assert.Equal(
+            s.Snapshot().Actors.Single(a => a.Key == "squad:0").Footprint,
+            threat.ThreatHeads);
+    }
+
+    [Fact]
+    public void Legal_surface_is_empty_and_safe_when_finished()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        while (!s.Step()) { }
+        var legal = s.LegalForActive();
+        Assert.Null(legal.ActiveKey);
+        Assert.Empty(legal.Moves);
+        Assert.Empty(legal.Targets);
+        Assert.True(legal.Threats is null || legal.Threats.Count == 0);
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");
