@@ -71,7 +71,7 @@ public static class LegionBattleEndpoints
             if (catalog is null) return Results.BadRequest(new { error });
             return Results.Ok(catalog.Units.Select(u => new
             {
-                u.Id, u.Name, u.Tier, u.Role, u.Size, u.Flying, u.RetaliationCount,
+                u.Id, u.Name, u.Tier, u.Role, u.Size, u.Flying, u.RetaliationCount, u.ArtCreature,
                 u.Band.Hp, u.Band.Attack, u.Band.Defense, u.Band.DamageMin, u.Band.DamageMax,
                 u.Band.Speed, u.Band.Shots,
                 Abilities = u.Abilities.Select(a => a.Id).ToArray(),

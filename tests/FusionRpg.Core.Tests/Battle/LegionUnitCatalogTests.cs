@@ -102,6 +102,8 @@ public class LegionUnitCatalogTests
         Assert.True(cat["fantasy.lancer"].IsDoubleWide);
         Assert.False(cat["fantasy.seraph"].IsDoubleWide);
         Assert.True(cat["fantasy.seraph"].Flying);
+        Assert.Equal("griffin", cat["fantasy.gryphon"].ArtCreature);
+        Assert.Equal("angel", cat["fantasy.seraph"].ArtCreature);
         Assert.Equal(2, cat["fantasy.gryphon"].RetaliationCount);
     }
 }

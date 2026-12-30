@@ -35,7 +35,8 @@ public sealed record LegionUnit(
     string BasicAttackId,
     IReadOnlyList<string> Actions,
     IReadOnlyList<LegionAbilityGrant> Abilities,
-    LegionUnitBand Band)
+    LegionUnitBand Band,
+    string ArtCreature = "")
 {
     public bool IsRanged => Role == "ranged";
     public bool IsDoubleWide => Size == "double";
@@ -163,7 +164,8 @@ public sealed class LegionUnitCatalog
                 BasicAttackId: actionId,
                 Actions: declaredActions,
                 Abilities: abilities,
-                Band: band));
+                Band: band,
+                ArtCreature: row.TryGetProperty("artCreature", out var ac) ? ac.GetString() ?? "" : ""));
         }
         return new LegionUnitCatalog(units, actions);
     }
