@@ -143,6 +143,63 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Session_illegal_intent_refusal_does_not_consume_activation()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        Assert.Equal("wave:0", s.Snapshot().ActiveKey);
+        // Unreachable approach: refused by name, and the activation must survive.
+        Assert.Throws<ArgumentException>(() =>
+            s.Step("fantasy.basic-attack", HexCoord.FromOffset(1, 1), "squad:0"));
+        var snap = s.Snapshot();
+        Assert.Equal("wave:0", snap.ActiveKey);
+        Assert.Equal(new[] { "wave:0", "squad:0" }, snap.QueueKeys);
+        Assert.DoesNotContain(snap.Log, l => l.Contains("moves to"));
+        Assert.Empty(s.DrainOutcomes());
+        // The same stack can still act legally afterwards.
+        var legal = s.LegalForActive();
+        var dest = legal.Moves.First(m => m.Cost > 0).Head;
+        Assert.False(s.Step("fantasy.move", dest, null));
+        Assert.Equal("squad:0", s.Snapshot().ActiveKey);
+    }
+
+    [Fact]
+    public void Session_move_records_movement_result_and_outcome()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var legal = s.LegalForActive();
+        var dest = legal.Moves.First(m => m.Cost >= 3).Head;
+        Assert.False(s.Step("fantasy.move", dest, null));
+        var outcome = Assert.Single(s.DrainOutcomes());
+        Assert.NotNull(outcome.Movement);
+        Assert.Equal("wave:0", outcome.Movement!.ActorKey);
+        Assert.Equal("path", outcome.Movement.Delivery);
+        Assert.Equal(dest, outcome.Movement.LandingFootprint[0]);
+        Assert.Equal(dest, outcome.Movement.PathHeads[^1]);
+        Assert.True(outcome.Movement.Distance >= 3);
+        Assert.Equal(s.Snapshot().QueueKeys, outcome.State.QueueKeys);
+    }
+
+    [Fact]
+    public void Session_outcomes_replay_identically_for_same_seed()
+    {
+        static string Fingerprint(BattleEngine.LegionBattle.Session s)
+        {
+            var parts = new List<string>();
+            while (!s.Snapshot().IsFinished)
+            {
+                s.Step();
+                foreach (var o in s.DrainOutcomes())
+                    parts.Add($"{o.AttackerKey}>{o.TargetKey} d={o.SignedDelta} r={o.Retaliated} mv={o.Movement?.Distance ?? -1}");
+            }
+            return string.Join(";", parts);
+        }
+        var a = Fingerprint(new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42));
+        var b = Fingerprint(new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42));
+        Assert.Equal(a, b);
+        Assert.Contains(">", a);
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");

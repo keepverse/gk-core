@@ -31,12 +31,36 @@ public static class LegionBattleEndpoints
     static object StateJson(string sessionId, BattleEngine.LegionSessionState s) => new
     {
         SessionId = sessionId, s.Round, s.ActiveKey, s.QueueKeys, s.VictorSide, s.IsFinished, s.Log,
+        s.AiStepsThisCall,
         Actors = s.Actors.Select(a => new
         {
             a.Key, a.Side, a.UnitId, a.UnitsRemaining, a.HpRemaining, a.Survived,
             Footprint = a.Footprint.Select(h => new { col = h.Col, row = h.Row }).ToArray(),
         }),
     };
+
+    /// <summary>Playback queue payload (T1.5): each drained outcome carries its own
+    /// post-step snapshot so the client animates every activation — including the
+    /// wave's — instead of teleporting between endpoints.</summary>
+    sealed record OutcomesPayload(object[] Outcomes);
+
+    static OutcomesPayload OutcomesJson(BattleEngine.LegionBattle.Session session) => new(
+        session.DrainOutcomes().Select(o => new
+        {
+            o.AttackerKey,
+            o.TargetKey,
+            o.SignedDelta,
+            o.Retaliated,
+            Movement = o.Movement is null ? null : new
+            {
+                o.Movement.ActorKey,
+                o.Movement.Delivery,
+                o.Movement.Distance,
+                Path = o.Movement.PathHeads.Select(h => new { col = h.Col, row = h.Row }).ToArray(),
+                Landing = o.Movement.LandingFootprint.Select(h => new { col = h.Col, row = h.Row }).ToArray(),
+            },
+            State = StateJson("", o.State),
+        }).ToArray());
 
     // T1.5 dumb wave AI (DEC-5): server-driven interim policy. Weights/tuning live here as a
     // small named table (pack-tunable later); choice is weighted-random over the legal intent
@@ -49,9 +73,10 @@ public static class LegionBattleEndpoints
         ["defend"] = 5.0,
     };
 
-    static void RunWaveAi(BattleEngine.LegionBattle.Session session, LegionUnitCatalog catalog, Random rng)
+    static int RunWaveAi(BattleEngine.LegionBattle.Session session, LegionUnitCatalog catalog, Random rng)
     {
         var guard = 0;
+        var steps = 0;
         while (session.ActiveSide() == "wave" && guard++ < 64)
         {
             var snap = session.Snapshot();
@@ -94,7 +119,9 @@ public static class LegionBattleEndpoints
                 actionId = unit.Actions.First(a => catalog.Action(a).Command == "defend");
             }
             session.Step(actionId, dest, targetKey);
+            steps++;
         }
+        return steps;
     }
 
     static string ResolvePackId(string? requested) =>
@@ -164,8 +191,21 @@ public static class LegionBattleEndpoints
                 Actions = u.Actions.Select(id =>
                 {
                     var def = catalog.Action(id);
-                    return new { def.Id, def.Name, def.Command };
+                    var range = u.EffectiveRange(def);
+                    return new
+                    {
+                        def.Id,
+                        def.Name,
+                        def.Command,
+                        Range = new { range.Normal, range.Max, range.PenaltyPerIncrement },
+                    };
                 }).ToArray(),
+                Range = u.Range is null ? null : new
+                {
+                    u.Range.Normal,
+                    u.Range.Max,
+                    u.Range.PenaltyPerIncrement,
+                },
             }));
         });
 
@@ -216,7 +256,8 @@ public static class LegionBattleEndpoints
                 lock (Sessions[id].Gate)
                 {
                     RunWaveAi(session, catalog, Sessions[id].AiRng);
-                    return Results.Ok(StateJson(id, session.Snapshot()));
+                    var outcomes = OutcomesJson(session);
+                    return Results.Ok(new { State = StateJson(id, session.Snapshot()), outcomes.Outcomes });
                 }
             }
             catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
@@ -277,7 +318,8 @@ public static class LegionBattleEndpoints
                 }
                 catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
                 { return Results.BadRequest(new { error = ex.Message }); }
-                return Results.Ok(StateJson(id, entry.Session.Snapshot()));
+                var outcomes = OutcomesJson(entry.Session);
+                return Results.Ok(new { State = StateJson(id, entry.Session.Snapshot()), outcomes.Outcomes });
             }
         });
     }

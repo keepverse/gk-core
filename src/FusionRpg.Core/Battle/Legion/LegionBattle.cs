@@ -68,12 +68,38 @@ public static partial class BattleEngine
         IReadOnlyList<LegionLegalMove> Moves,
         IReadOnlyList<LegionLegalTarget> Targets);
 
+    /// <summary>Outcome of one committed movement (DEC-4 seam): the heads walked,
+    /// distance travelled, landing footprint and delivery mode. Effects hook this
+    /// result (jousting reads distance; trail/landing effects read path/landing);
+    /// teleport reports distance 0. Snapshot-queue entries carry it for playback.</summary>
+    public sealed record LegionMovementResult(
+        string ActorKey,
+        IReadOnlyList<HexCoord> PathHeads,
+        int Distance,
+        IReadOnlyList<HexCoord> LandingFootprint,
+        string Delivery);
+
+    /// <summary>One activation's full outcome for playback queues (T1.5): the snapshot
+    /// after it plus the movement/attack detail a client needs to animate the step
+    /// instead of teleporting between snapshots.</summary>
+    public sealed record LegionStepOutcome(
+        LegionSessionState State,
+        LegionMovementResult? Movement,
+        string? AttackerKey,
+        string? TargetKey,
+        long SignedDelta,
+        bool Retaliated);
+
     /// <summary>HUD snapshot of a live session: whose turn, the queue behind it, every
-    /// stack's pool/count/footprint, and the log so far. Pure data — no rules.</summary>
+    /// stack's pool/count/footprint, and the log so far. Pure data — no rules.
+    /// `AiStepsThisCall` (T1.5): how many server-AI activations were folded into the
+    /// snapshot returned by the last endpoint call, so clients can tell a handoff
+    /// happened and replay the wave's steps instead of seeing a teleport.</summary>
     public sealed record LegionSessionState(
         int Round, string? ActiveKey, IReadOnlyList<string> QueueKeys,
         string? VictorSide, bool IsFinished,
-        IReadOnlyList<LegionActorResult> Actors, IReadOnlyList<string> Log);
+        IReadOnlyList<LegionActorResult> Actors, IReadOnlyList<string> Log,
+        int AiStepsThisCall = 0);
 
     public static class LegionBattle
     {
@@ -118,6 +144,7 @@ public static partial class BattleEngine
             readonly Dictionary<string, long> _retaliationsLeft = new(StringComparer.Ordinal);
             readonly HashSet<string> _waited = new(StringComparer.Ordinal);
             readonly List<string> _log = new();
+            readonly Queue<LegionStepOutcome> _outcomes = new();
             readonly Func<LegionActivation, LegionActionKind>? _decide;
             readonly LegionUnitCatalog _catalog;
             readonly int _maxRounds;
@@ -195,6 +222,54 @@ public static partial class BattleEngine
                 StartRound();
             }
 
+            /// <summary>Record one committed activation for endpoint playback queues.
+            /// The snapshot is taken at dequeue time so queued states stay ordered.</summary>
+            void EnqueueOutcome(LegionMovementResult? movement, string? attackerKey, string? targetKey, long delta, bool retaliated) =>
+                _outcomes.Enqueue(new LegionStepOutcome(
+                    Snapshot(), movement, attackerKey, targetKey, delta, retaliated));
+
+            /// <summary>Drain recorded step outcomes in commit order (playback).
+            /// Empty for battles stepped before this seam existed in the same session.</summary>
+            public IReadOnlyList<LegionStepOutcome> DrainOutcomes()
+            {
+                var list = _outcomes.ToArray();
+                _outcomes.Clear();
+                return list;
+            }
+
+            /// <summary>Reconstruct one legal path of heads to `dest` by greedy descent
+            /// over the reachable-cost map (same transit rules as ReachableHeads; the
+            /// driver's own pathfinder is untouched). Deterministic: neighbours scan
+            /// in direction order 0..5.</summary>
+            IReadOnlyList<HexCoord> GreedyPath(ActorState actor, LegionUnit unit, HexCoord dest)
+            {
+                var reached = ReachableHeads(actor, unit);
+                if (!reached.TryGetValue(dest, out var destCost)) return new[] { dest };
+                var start = _board.FootprintOf(actor.Setup.Key)[0];
+                var path = new List<HexCoord> { start };
+                var cur = start;
+                for (var guard = 0; guard < destCost && guard < 64; guard++)
+                {
+                    var nextCost = reached.TryGetValue(cur, out var cc) ? cc : destCost;
+                    HexCoord? best = null;
+                    var bestCost = int.MaxValue;
+                    for (var d = 0; d < 6; d++)
+                    {
+                        var n = cur.Neighbor(d);
+                        if (!reached.TryGetValue(n, out var c)) continue;
+                        if (c <= nextCost || c >= bestCost) continue;
+                        if (n.DistanceTo(dest) > dest.DistanceTo(cur)) continue;
+                        best = n;
+                        bestCost = c;
+                    }
+                    if (best is null) break;
+                    cur = best.Value;
+                    path.Add(cur);
+                    if (cur == dest) break;
+                }
+                return path;
+            }
+
             string? Victor() =>
                 _state.Actors.Any(a => a.Setup.Side == "squad" && a.Alive) &&
                 !_state.Actors.Any(a => a.Setup.Side == "wave" && a.Alive) ? "squad" :
@@ -269,9 +344,27 @@ public static partial class BattleEngine
                     var actor = _queue[0];
                     _queue.RemoveAt(0);
                     if (!actor.Alive) continue;
+                    var tickBefore = _tick;
                     _tick += 1000;
                     var now = DateTimeOffset.UnixEpoch.AddMilliseconds(_tick);
+                    var defendBefore = actor.Derived.Get(DerivedStatChannels.CombatDefenseOmni);
                     ClearDefend(actor);
+                    LegionMovementResult? movement = null;
+                    string? attackTargetKey = null;
+                    long attackDelta = 0;
+                    var retaliated = false;
+                    // Refusal must not consume the activation (gate M2): any validation
+                    // throw re-queues the actor at the head, restores tick/defense, and
+                    // rethrows so the caller sees the named refusal with state intact.
+                    void RefuseAndRethrow(Exception ex)
+                    {
+                        _queue.Insert(0, actor);
+                        _tick = tickBefore;
+                        actor.Derived.Set(DerivedStatChannels.CombatDefenseOmni, defendBefore);
+                        throw ex;
+                    }
+                    try
+                    {
                     var unit = _unitByKey[actor.Setup.Key];
                     var enemies = LivingEnemies(actor);
                     if (enemies.Count == 0) { _finished = true; return true; }
@@ -285,6 +378,7 @@ public static partial class BattleEngine
                         {
                             _queue.Insert(insertAt + 1, actor);
                             _log.Add($"r{_round} {actor.Setup.Key} waits");
+                            EnqueueOutcome(null, actor.Setup.Key, null, 0, false);
                             return false;
                         }
                     }
@@ -293,6 +387,7 @@ public static partial class BattleEngine
                         var ch = DerivedStatChannels.CombatDefenseOmni;
                         actor.Derived.Set(ch, actor.Derived.Get(ch) + unit.Band.Defense / 2);
                         _log.Add($"r{_round} {actor.Setup.Key} defends");
+                        EnqueueOutcome(null, actor.Setup.Key, null, 0, false);
                         return Victor() is not null;
                     }
 
@@ -309,22 +404,31 @@ public static partial class BattleEngine
                             throw new ArgumentException($"move action '{actionId}' requires a destination hex");
                         var dest = destinationHead.Value;
                         var fp = HexOccupancy.Footprint(dest, _facing[actor.Setup.Key], unit.IsDoubleWide);
+                        var start = _board.FootprintOf(actor.Setup.Key)[0];
                         if (suppliedDef?.Delivery == "teleport")
                         {
                             if (!_board.Spec.Contains(dest) || !_board.CanPlace(actor.Setup.Key, fp))
                                 throw new ArgumentException($"teleport landing {dest} is occupied or off-board");
+                            _board.Place(actor.Setup.Key, fp);
+                            _lastFootprint[actor.Setup.Key] = fp;
+                            movement = new LegionMovementResult(actor.Setup.Key, new[] { start, dest }, 0, fp, "teleport");
                         }
-                        else if (!ReachableHeads(actor, unit).ContainsKey(dest))
+                        else
                         {
-                            throw new ArgumentException($"destination {dest} is not reachable within movement budget {unit.Band.Speed}");
+                            var reached = ReachableHeads(actor, unit);
+                            if (!reached.TryGetValue(dest, out var cost))
+                                throw new ArgumentException($"destination {dest} is not reachable within movement budget {unit.Band.Speed}");
+                            if (!_board.Spec.Contains(dest))
+                                throw new ArgumentException($"destination {dest} is off-board");
+                            if (!_board.CanPlace(actor.Setup.Key, fp))
+                                throw new ArgumentException($"destination {dest} is occupied");
+                            _board.Place(actor.Setup.Key, fp);
+                            _lastFootprint[actor.Setup.Key] = fp;
+                            movement = new LegionMovementResult(
+                                actor.Setup.Key, GreedyPath(actor, unit, dest), cost, fp, suppliedDef?.Delivery ?? "path");
                         }
-                        if (suppliedDef?.Delivery != "teleport" && !_board.Spec.Contains(dest))
-                            throw new ArgumentException($"destination {dest} is off-board");
-                        if (!_board.CanPlace(actor.Setup.Key, fp))
-                            throw new ArgumentException($"destination {dest} is occupied");
-                        _board.Place(actor.Setup.Key, fp);
-                        _lastFootprint[actor.Setup.Key] = fp;
                         _log.Add($"r{_round} {actor.Setup.Key} moves to {dest}");
+                        EnqueueOutcome(movement, null, null, 0, false);
                         return Victor() is not null;
                     }
 
@@ -354,15 +458,19 @@ public static partial class BattleEngine
                         {
                             var approach = destinationHead ?? ChooseMeleeApproach(actor, unit, target)
                                 ?? throw new ArgumentException($"no reachable hex strikes '{targetKey}' within movement budget {unit.Band.Speed}");
-                            if (!ReachableHeads(actor, unit).ContainsKey(approach))
+                            var reached = ReachableHeads(actor, unit);
+                            if (!reached.TryGetValue(approach, out var approachCost))
                                 throw new ArgumentException($"approach {approach} is not reachable within movement budget {unit.Band.Speed}");
                             var approachFp = HexOccupancy.Footprint(approach, _facing[actor.Setup.Key], unit.IsDoubleWide);
                             if (!HexPathfinder.Adjacent(approachFp, _board.FootprintOf(target.Setup.Key)))
                                 throw new ArgumentException($"approach {approach} cannot strike '{targetKey}' from there");
                             if (!_board.CanPlace(actor.Setup.Key, approachFp))
                                 throw new ArgumentException($"approach {approach} is occupied");
+                            // All validation passed — only now does the stack actually move.
                             _board.Place(actor.Setup.Key, approachFp);
                             _lastFootprint[actor.Setup.Key] = approachFp;
+                            movement = new LegionMovementResult(
+                                actor.Setup.Key, GreedyPath(actor, unit, approach), approachCost, approachFp, "path");
                         }
                     }
                     else if (ranged)
@@ -388,11 +496,13 @@ public static partial class BattleEngine
                     // RunBasicAttackStep only resolves the hit; dispatching it (stack
                     // scale, riders, shield, HP apply) is the caller's one site — the
                     // same split Resolve's own loop uses.
+                    attackTargetKey = target.Setup.Key;
                     if (step.Outcome == AttackStepOutcome.Proceed)
                     {
                         var delta = rangePenaltyPercent > 0
                             ? step.SignedDelta * (100 - rangePenaltyPercent) / 100
                             : step.SignedDelta;
+                        attackDelta = delta;
                         _state.DispatchHit(actor, target, delta, _round);
                     }
                     if (ranged) _shotsLeft[actor.Setup.Key]--;
@@ -405,6 +515,7 @@ public static partial class BattleEngine
                         && _retaliationsLeft.TryGetValue(target.Setup.Key, out var left) && left > 0
                         && HexPathfinder.Adjacent(_board.FootprintOf(actor.Setup.Key), _board.FootprintOf(target.Setup.Key)))
                     {
+                        retaliated = true;
                         _retaliationsLeft[target.Setup.Key] = left - 1;
                         _tick += 1000;
                         var retaliation = RunBasicAttackStep(target, _state, now, _tick, _state.Calculator, _state.CritRng,
@@ -415,8 +526,15 @@ public static partial class BattleEngine
                         _log.Add($"r{_round} {target.Setup.Key} retaliates -> {actor.Setup.Key} hp={actor.Hp}");
                         if (!actor.Alive) _board.Remove(actor.Setup.Key);
                     }
+                    EnqueueOutcome(movement, actor.Setup.Key, attackTargetKey, attackDelta, retaliated);
                     if (Victor() is not null) { _finished = true; return true; }
                     return false;
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        RefuseAndRethrow(ex);
+                        throw;
+                    }
                 }
             }
 
