@@ -30,7 +30,8 @@ public static partial class BattleEngine
     public enum LegionActionKind { Attack, Wait, Defend }
 
     public sealed record LegionActorResult(
-        string Key, string Side, string UnitId, long UnitsRemaining, long HpRemaining, bool Survived);
+        string Key, string Side, string UnitId, long UnitsRemaining, long HpRemaining, bool Survived,
+        IReadOnlyList<HexCoord> Footprint);
 
     public sealed record LegionBattleResult(
         string? VictorSide, int Rounds,
@@ -101,6 +102,9 @@ public static partial class BattleEngine
             var state = new BattleRunState(setup, seed, trace: null, onEffectHostReady: null);
             var board = new HexOccupancy(HexBoardSpec.Battlefield15x11());
             var facing = new Dictionary<string, int>(StringComparer.Ordinal);
+            // Last footprint per stack, kept after death (occupancy removes the dead;
+            // the report still names where they fell).
+            var lastFootprint = new Dictionary<string, IReadOnlyList<HexCoord>>(StringComparer.Ordinal);
             var shotsLeft = new Dictionary<string, long>(StringComparer.Ordinal);
             var log = new List<string>();
 
@@ -114,7 +118,9 @@ public static partial class BattleEngine
                 var col = actor.Setup.Side == "squad" ? 0 : 14;
                 var idx = int.Parse(actor.Setup.Key[(actor.Setup.Key.IndexOf(':') + 1)..]);
                 var head = HexCoord.FromOffset(col, 1 + idx);
-                board.Place(actor.Setup.Key, HexOccupancy.Footprint(head, dir, unit.IsDoubleWide));
+                var fp = HexOccupancy.Footprint(head, dir, unit.IsDoubleWide);
+                board.Place(actor.Setup.Key, fp);
+                lastFootprint[actor.Setup.Key] = fp;
                 shotsLeft[actor.Setup.Key] = unit.Band.Shots;
             }
 
@@ -202,7 +208,7 @@ public static partial class BattleEngine
                     }
                     else
                     {
-                        target = MoveIntoReach(actor, unit, enemies, board, facing);
+                        target = MoveIntoReach(actor, unit, enemies, board, facing, lastFootprint);
                         if (target is null || !Adjacent(board, actor, target))
                         {
                             log.Add($"r{round} {actor.Setup.Key} moves (no target in reach)");
@@ -247,7 +253,7 @@ public static partial class BattleEngine
                 state.Actors.Select(a => new LegionActorResult(
                     a.Setup.Key, a.Setup.Side, unitByKey[a.Setup.Key].Id,
                     StackBody.LivingUnits(a.Hp, a.Setup.UnitCount, a.Setup.UnitHp),
-                    a.Hp, a.Alive)).ToArray(),
+                    a.Hp, a.Alive, lastFootprint[a.Setup.Key])).ToArray(),
                 log);
             return result;
         }
@@ -265,7 +271,8 @@ public static partial class BattleEngine
         /// </summary>
         static ActorState? MoveIntoReach(
             ActorState actor, LegionUnit unit, List<ActorState> enemies,
-            HexOccupancy board, Dictionary<string, int> facing)
+            HexOccupancy board, Dictionary<string, int> facing,
+            Dictionary<string, IReadOnlyList<HexCoord>> lastFootprint)
         {
             var key = actor.Setup.Key;
             var footprint = board.FootprintOf(key);
@@ -295,7 +302,9 @@ public static partial class BattleEngine
             if (bestPath is not null && bestTarget is not null)
             {
                 var finalHead = bestPath.Heads[^1];
-                board.Place(key, HexOccupancy.Footprint(finalHead, dir, unit.IsDoubleWide));
+                var fp = HexOccupancy.Footprint(finalHead, dir, unit.IsDoubleWide);
+                board.Place(key, fp);
+                lastFootprint[key] = fp;
                 return bestTarget;
             }
 
@@ -308,7 +317,9 @@ public static partial class BattleEngine
                         advanceGoals.Add(hex.Neighbor(d));
             var advance = FindBestAdvance(board, key, head, dir, unit, advanceGoals);
             if (advance is null) return null;
-            board.Place(key, HexOccupancy.Footprint(advance.Value, dir, unit.IsDoubleWide));
+            var advFp = HexOccupancy.Footprint(advance.Value, dir, unit.IsDoubleWide);
+            board.Place(key, advFp);
+            lastFootprint[key] = advFp;
             return enemies
                 .OrderBy(e => MinDistance(board.FootprintOf(key), board.FootprintOf(e.Setup.Key)))
                 .ThenBy(e => e.Setup.Key, StringComparer.Ordinal)

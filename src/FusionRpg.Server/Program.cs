@@ -1475,6 +1475,7 @@ app.MapOverlay();
 // and salvaging already have owners (modules 4, 16, 14), and a second write path through the
 // presentation layer is the "second surface" this module exists to prevent.
 app.MapItemSurfaces(itemSurfaceTuning, socketTuning, gemInserts, itemBaseTypes, socketMaxForBaseType);
+app.MapLegionBattle();
 // ⭐ item modules 14/15/16 — the WRITE half, and the production caller all three named as their
 // shared blocker. Mapped only when the recipe corpus loaded: a workbench with no prices could only
 // ever refuse, and a route that always refuses is worse than an absent one because it looks wired.

@@ -212,6 +212,15 @@ public static class SeedImportRunner
                 if (!Directory.Exists(seedRoot))
                     return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
                         $"pack '{packId}' at {packRoot} has no data/seed tree", null);
+                // A slice pack (fantasy) ships legion corpora but no atom corpora; the
+                // atom import must not go empty on its account (downstream boots refuse
+                // an atom-less catalog). Fall back to the walk-up seed tree — the legion
+                // corpora are read through the manifest/catalog paths, not this import.
+                if (Roots(seedRoot, explicitRoot: false).Count == 0)
+                {
+                    var fallback = FindUp(searchStartDir, "data", "seed");
+                    if (fallback is not null) seedRoot = fallback;
+                }
             }
 
             return RunImport(store, seedRoot);
