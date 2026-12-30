@@ -145,6 +145,7 @@ public static partial class BattleEngine
             readonly HashSet<string> _waited = new(StringComparer.Ordinal);
             readonly List<string> _log = new();
             readonly Queue<LegionStepOutcome> _outcomes = new();
+            int _aiStepsThisCall;
             readonly Func<LegionActivation, LegionActionKind>? _decide;
             readonly LegionUnitCatalog _catalog;
             readonly int _maxRounds;
@@ -348,6 +349,7 @@ public static partial class BattleEngine
                     _tick += 1000;
                     var now = DateTimeOffset.UnixEpoch.AddMilliseconds(_tick);
                     var defendBefore = actor.Derived.Get(DerivedStatChannels.CombatDefenseOmni);
+                    var waitedBefore = _waited.Contains(actor.Setup.Key);
                     ClearDefend(actor);
                     LegionMovementResult? movement = null;
                     string? attackTargetKey = null;
@@ -361,6 +363,8 @@ public static partial class BattleEngine
                         _queue.Insert(0, actor);
                         _tick = tickBefore;
                         actor.Derived.Set(DerivedStatChannels.CombatDefenseOmni, defendBefore);
+                        if (waitedBefore) _waited.Add(actor.Setup.Key);
+                        else _waited.Remove(actor.Setup.Key);
                         throw ex;
                     }
                     try
@@ -530,7 +534,7 @@ public static partial class BattleEngine
                     if (Victor() is not null) { _finished = true; return true; }
                     return false;
                     }
-                    catch (ArgumentException ex)
+                    catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
                     {
                         RefuseAndRethrow(ex);
                         throw;
@@ -718,10 +722,14 @@ public static partial class BattleEngine
                 return dist;
             }
 
+            /// <summary>Called by the endpoint host around its AI-driving loop (T1.5):
+            /// stamps how many server-AI activations the last endpoint call folded in.</summary>
+            public void NoteAiSteps(int steps) => _aiStepsThisCall = steps;
+
             public LegionSessionState Snapshot()
             {
                 AdvanceRoundIfExhausted();
-                return new(
+                var state = new LegionSessionState(
                 _round,
                 _finished ? null : _queue.FirstOrDefault(a => a.Alive)?.Setup.Key,
                 _queue.Where(a => a.Alive).Select(a => a.Setup.Key).ToArray(),
@@ -730,7 +738,10 @@ public static partial class BattleEngine
                     a.Setup.Key, a.Setup.Side, _unitByKey[a.Setup.Key].Id,
                     StackBody.LivingUnits(a.Hp, a.Setup.UnitCount, a.Setup.UnitHp),
                     a.Hp, a.Alive, _lastFootprint[a.Setup.Key])).ToArray(),
-                _log.ToArray());
+                _log.ToArray(),
+                _aiStepsThisCall);
+                _aiStepsThisCall = 0;
+                return state;
             }
 
             public LegionBattleResult Result() => new(

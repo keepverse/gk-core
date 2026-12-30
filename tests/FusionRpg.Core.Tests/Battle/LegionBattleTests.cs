@@ -200,6 +200,29 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Session_unknown_action_id_refusal_does_not_consume_activation()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        Assert.Equal("wave:0", s.Snapshot().ActiveKey);
+        Assert.Throws<LegionCatalogException>(() => s.Step("fantasy.nope"));
+        Assert.Throws<ArgumentException>(() => s.Step("fantasy.move", null, "squad:0"));
+        var snap = s.Snapshot();
+        Assert.Equal("wave:0", snap.ActiveKey);
+        Assert.Equal(new[] { "wave:0", "squad:0" }, snap.QueueKeys);
+        Assert.Empty(s.DrainOutcomes());
+    }
+
+    [Fact]
+    public void Session_ai_steps_stamp_is_reported_once_then_reset()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        s.Step();
+        s.NoteAiSteps(2);
+        Assert.Equal(2, s.Snapshot().AiStepsThisCall);
+        Assert.Equal(0, s.Snapshot().AiStepsThisCall);
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");

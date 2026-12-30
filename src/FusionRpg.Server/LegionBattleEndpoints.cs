@@ -255,7 +255,7 @@ public static class LegionBattleEndpoints
                 Sessions[id] = (session, new object(), catalog, new Random((int)(req.Seed ?? 42)));
                 lock (Sessions[id].Gate)
                 {
-                    RunWaveAi(session, catalog, Sessions[id].AiRng);
+                    session.NoteAiSteps(RunWaveAi(session, catalog, Sessions[id].AiRng));
                     var outcomes = OutcomesJson(session);
                     return Results.Ok(new { State = StateJson(id, session.Snapshot()), outcomes.Outcomes });
                 }
@@ -314,7 +314,7 @@ public static class LegionBattleEndpoints
                         ? (HexCoord?)null
                         : HexCoord.FromOffset(req.Destination.Col, req.Destination.Row);
                     entry.Session.Step(req.ActionId, dest, req.TargetKey);
-                    RunWaveAi(entry.Session, entry.Catalog, entry.AiRng);
+                    entry.Session.NoteAiSteps(RunWaveAi(entry.Session, entry.Catalog, entry.AiRng));
                 }
                 catch (Exception ex) when (ex is ArgumentException or LegionCatalogException)
                 { return Results.BadRequest(new { error = ex.Message }); }
