@@ -290,6 +290,41 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Session_custom_placement_lands_on_chosen_heads()
+    {
+        var s = new LegionBattle.Session(
+            Catalog(),
+            Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42,
+            placements: new[]
+            {
+                new LegionPlacement("squad", 0, HexCoord.FromOffset(1, 5)),
+                new LegionPlacement("wave", 0, HexCoord.FromOffset(13, 4)),
+            });
+        var snap = s.Snapshot();
+        Assert.Equal(HexCoord.FromOffset(1, 5), snap.Actors.Single(a => a.Key == "squad:0").Footprint[0]);
+        Assert.Equal(HexCoord.FromOffset(13, 4), snap.Actors.Single(a => a.Key == "wave:0").Footprint[0]);
+    }
+
+    [Fact]
+    public void Session_placement_outside_zone_or_occupied_is_refused_by_name()
+    {
+        var outside = Assert.Throws<ArgumentException>(() => new LegionBattle.Session(
+            Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42,
+            placements: new[] { new LegionPlacement("squad", 0, HexCoord.FromOffset(7, 5)) }));
+        Assert.Contains("deployment zone", outside.Message);
+
+        var occupied = Assert.Throws<ArgumentException>(() => new LegionBattle.Session(
+            Catalog(),
+            new[] { new LegionStackChoice("fantasy.spearman", 10), new LegionStackChoice("fantasy.bowman", 5) },
+            Army("fantasy.seraph", 3), 42,
+            placements: new[]
+            {
+                new LegionPlacement("squad", 1, HexCoord.FromOffset(0, 1)),
+            }));
+        Assert.Contains("occupied", occupied.Message);
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");

@@ -26,6 +26,10 @@ public static partial class BattleEngine
 {
     public sealed record LegionStackChoice(string UnitId, long Count);
 
+    /// <summary>Deployment head for one stack (T5.1): playable coords, validated by the
+    /// session (own deployment zone, footprint fit, no overlap) and refused by name.</summary>
+    public sealed record LegionPlacement(string Side, int StackIndex, HexCoord Head);
+
     /// <param name="Decide">Optional per-activation override (interactive seam, Wave 6).
     /// Null = the built-in auto policy (move into reach, then attack).</param>
     public sealed record LegionBattleOptions(
@@ -168,7 +172,8 @@ public static partial class BattleEngine
                 IReadOnlyList<LegionStackChoice> wave,
                 ulong seed,
                 int maxRounds = 100,
-                Func<LegionActivation, LegionActionKind>? decide = null)
+                Func<LegionActivation, LegionActionKind>? decide = null,
+                IReadOnlyList<LegionPlacement>? placements = null)
             {
                 if (squad.Count == 0 || squad.Count > 7) throw new ArgumentException("squad must field 1..7 stacks", nameof(squad));
                 if (wave.Count == 0 || wave.Count > 7) throw new ArgumentException("wave must field 1..7 stacks", nameof(wave));
@@ -215,6 +220,22 @@ public static partial class BattleEngine
 
                 // Deployment: two outer columns, stacks spread down the rows. Squad faces
                 // +Q (dir 0), wave faces -Q (dir 3) — double-wide tails point at the enemy.
+                // T5.1: optional per-stack placement heads override the default spot;
+                // absent placement keeps the default deployment byte-identical.
+                var placementByKey = new Dictionary<string, LegionPlacement>(StringComparer.Ordinal);
+                if (placements is not null)
+                {
+                    foreach (var pl in placements)
+                    {
+                        var sideArmy = pl.Side == "squad" ? squad : pl.Side == "wave" ? wave : null;
+                        if (sideArmy is null || pl.StackIndex < 0 || pl.StackIndex >= sideArmy.Count)
+                            throw new ArgumentException(
+                                $"placement for '{pl.Side}:{pl.StackIndex}' does not name a fielded stack");
+                        var key = $"{pl.Side}:{pl.StackIndex}";
+                        if (!placementByKey.TryAdd(key, pl))
+                            throw new ArgumentException($"duplicate placement for '{key}'");
+                    }
+                }
                 foreach (var actor in _state.Actors)
                 {
                     var unit = _unitByKey[actor.Setup.Key];
@@ -222,8 +243,24 @@ public static partial class BattleEngine
                     _facing[actor.Setup.Key] = dir;
                     var col = actor.Setup.Side == "squad" ? 0 : 14;
                     var idx = int.Parse(actor.Setup.Key[(actor.Setup.Key.IndexOf(':') + 1)..]);
-                    var head = HexCoord.FromOffset(col, 1 + idx);
+                    var head = placementByKey.TryGetValue(actor.Setup.Key, out var pl)
+                        ? pl.Head
+                        : HexCoord.FromOffset(col, 1 + idx);
                     var fp = HexOccupancy.Footprint(head, dir, unit.IsDoubleWide);
+                    if (placementByKey.ContainsKey(actor.Setup.Key))
+                    {
+                        // Own two deployment columns (playable coords → field coords share
+                        // the head here: session coords ARE playable coords).
+                        var inZone = actor.Setup.Side == "squad"
+                            ? head.Col is 0 or 1
+                            : head.Col is 13 or 14;
+                        if (!inZone)
+                            throw new ArgumentException(
+                                $"placement head {head} for '{actor.Setup.Key}' is outside its deployment zone");
+                        if (!_board.Spec.Contains(head) || !_board.CanPlace(actor.Setup.Key, fp))
+                            throw new ArgumentException(
+                                $"placement head {head} for '{actor.Setup.Key}' is occupied or its footprint does not fit");
+                    }
                     _board.Place(actor.Setup.Key, fp);
                     _lastFootprint[actor.Setup.Key] = fp;
                     _shotsLeft[actor.Setup.Key] = unit.Band.Shots;

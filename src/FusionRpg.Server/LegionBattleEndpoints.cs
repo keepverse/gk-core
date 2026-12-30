@@ -14,11 +14,14 @@ namespace FusionRpg.Server;
 public static class LegionBattleEndpoints
 {
     public sealed record StackRequest(string UnitId, long Count);
+    public sealed record PlacementRequest(string Side, int StackIndex, HexRequest Head);
+
     public sealed record BattleRequest(
         IReadOnlyList<StackRequest>? Squad,
         IReadOnlyList<StackRequest>? Wave,
         ulong? Seed,
-        string? Pack);
+        string? Pack,
+        IReadOnlyList<PlacementRequest>? Placements = null);
 
     public sealed record HexRequest(int Col, int Row);
 
@@ -250,7 +253,9 @@ public static class LegionBattleEndpoints
                     catalog,
                     req.Squad.Select(s => new BattleEngine.LegionStackChoice(s.UnitId, s.Count)).ToArray(),
                     req.Wave.Select(s => new BattleEngine.LegionStackChoice(s.UnitId, s.Count)).ToArray(),
-                    req.Seed ?? 42);
+                    req.Seed ?? 42,
+                    placements: req.Placements?.Select(pl => new BattleEngine.LegionPlacement(
+                        pl.Side, pl.StackIndex, HexCoord.FromOffset(pl.Head.Col, pl.Head.Row))).ToArray());
                 var id = Guid.NewGuid().ToString("N");
                 Sessions[id] = (session, new object(), catalog, new Random((int)(req.Seed ?? 42)));
                 lock (Sessions[id].Gate)
