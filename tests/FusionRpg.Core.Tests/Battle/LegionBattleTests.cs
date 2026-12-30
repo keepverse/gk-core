@@ -239,6 +239,27 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Legal_threat_surface_lists_enemy_strike_heads()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        s.Step("fantasy.basic-attack"); // seraph advances (auto, wave side via Step null-target path)
+        s.Step("fantasy.basic-attack");
+        var legal = s.LegalForActive();
+        // Round 2 opens with the seraph (wave:0) active again — the threat is the
+        // spearman's (squad:0) strike reach against the seraph.
+        Assert.Equal("wave:0", legal.ActiveKey);
+        Assert.NotNull(legal.Threats);
+        var threat = Assert.Single(legal.Threats!);
+        Assert.Equal("squad:0", threat.EnemyKey);
+        Assert.NotEmpty(threat.ThreatHeads);
+        var seraph = s.Snapshot().Actors.Single(a => a.Key == "wave:0").Footprint;
+        Assert.All(threat.ThreatHeads, h =>
+            Assert.True(HexPathfinder.Adjacent(
+                HexOccupancy.Footprint(h, 0, false), seraph),
+                $"threat head {h} is not adjacent to the seraph's footprint"));
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");

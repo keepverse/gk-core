@@ -63,10 +63,18 @@ public static partial class BattleEngine
     /// <summary>Legal surface for the active stack (HUD Group B): destinations within
     /// the speed budget and targets legally hittable from the start position or any
     /// reachable destination. Empty when finished or no stack is active.</summary>
+    /// <summary>Threat reach of one enemy (T3.2): landing heads from which that enemy
+    /// could strike the active stack on its next activation — computed with the same
+    /// server reachability rules as legal moves, so the client only renders.</summary>
+    public sealed record LegionThreatView(
+        string EnemyKey,
+        IReadOnlyList<HexCoord> ThreatHeads);
+
     public sealed record LegionLegalView(
         string? ActiveKey,
         IReadOnlyList<LegionLegalMove> Moves,
-        IReadOnlyList<LegionLegalTarget> Targets);
+        IReadOnlyList<LegionLegalTarget> Targets,
+        IReadOnlyList<LegionThreatView>? Threats = null);
 
     /// <summary>Outcome of one committed movement (DEC-4 seam): the heads walked,
     /// distance travelled, landing footprint and delivery mode. Effects hook this
@@ -592,7 +600,37 @@ public static partial class BattleEngine
                     var dist = MinDistance(_board.FootprintOf(actor.Setup.Key), enemyFp);
                     targets.Add(BuildForecast(actor, unit, enemy, ranged, retaliation, dist));
                 }
-                return new LegionLegalView(actor.Setup.Key, moves, targets);
+                // T3.2 threat surface: for EVERY living enemy, the landing heads from
+                // which it could strike the active stack next activation (same server
+                // reachability; ranged enemies threaten by their authored max range).
+                var actorFp = _board.FootprintOf(actor.Setup.Key);
+                var threats = new List<LegionThreatView>();
+                foreach (var enemy in LivingEnemies(actor))
+                {
+                    var enemyUnit = _unitByKey[enemy.Setup.Key];
+                    var enemyRanged = enemyUnit.IsRanged
+                        && _shotsLeft.TryGetValue(enemy.Setup.Key, out var shots) && shots > 0;
+                    if (enemyRanged)
+                    {
+                        var spec = enemyUnit.EffectiveRange(_catalog.Action(enemyUnit.BasicAttackId));
+                        var d = MinDistance(_board.FootprintOf(enemy.Setup.Key), actorFp);
+                        if (d <= spec.Max)
+                            threats.Add(new LegionThreatView(enemy.Setup.Key, _board.FootprintOf(enemy.Setup.Key).ToArray()));
+                    }
+                    else
+                    {
+                        var enemyReached = ReachableHeads(enemy, enemyUnit);
+                        var heads = enemyReached.Keys
+                            .Where(head => HexPathfinder.Adjacent(
+                                HexOccupancy.Footprint(head, _facing[enemy.Setup.Key], enemyUnit.IsDoubleWide),
+                                actorFp))
+                            .OrderBy(h => h.Col).ThenBy(h => h.Row)
+                            .ToArray();
+                        if (heads.Length > 0)
+                            threats.Add(new LegionThreatView(enemy.Setup.Key, heads));
+                    }
+                }
+                return new LegionLegalView(actor.Setup.Key, moves, targets, threats);
             }
 
             /// <summary>DEC-7 beyond-normal penalty percent for a shot at `dist` (PF2e-style

@@ -286,6 +286,11 @@ public static class LegionBattleEndpoints
                         t.RetaliationDamageMin, t.RetaliationDamageMax,
                         t.HitChanceMilli, t.RangeBand, t.ShotsLeft,
                     }).ToArray(),
+                    Threats = (legal.Threats ?? Array.Empty<BattleEngine.LegionThreatView>()).Select(th => new
+                    {
+                        th.EnemyKey,
+                        Heads = th.ThreatHeads.Select(h => new { col = h.Col, row = h.Row }).ToArray(),
+                    }).ToArray(),
                 });
             }
         });
