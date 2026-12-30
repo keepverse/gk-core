@@ -113,6 +113,31 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Session_legal_surface_tracks_reach_and_targets_by_activation()
+    {
+        var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
+        var atStart = s.LegalForActive();
+        Assert.Equal("wave:0", atStart.ActiveKey);
+        Assert.NotEmpty(atStart.Moves);
+        Assert.All(atStart.Moves, m => Assert.InRange(m.Cost, 0, 12));
+        // Seraph at col 14, spearman at col 0: speed 12 cannot reach adjacency yet.
+        Assert.DoesNotContain(atStart.Targets, t => t.TargetKey == "squad:0");
+
+        // First activation advances the seraph across the field.
+        s.Step("fantasy.basic-attack");
+        s.Step("fantasy.basic-attack");
+        var mid = s.LegalForActive();
+        // Round 2 opens with the seraph again (speed 12): now adjacent-reachable.
+        Assert.Equal("wave:0", mid.ActiveKey);
+        var target = Assert.Single(mid.Targets);
+        Assert.Equal("squad:0", target.TargetKey);
+        Assert.Equal("melee", target.Delivery);
+        Assert.True(target.Retaliation);
+        // Spearman lost 2 units to the Seraph's round-1 retaliation.
+        Assert.Equal(8, target.TargetUnits);
+    }
+
+    [Fact]
     public void Real_fantasy_pack_battle_replays_identically()
     {
         var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");

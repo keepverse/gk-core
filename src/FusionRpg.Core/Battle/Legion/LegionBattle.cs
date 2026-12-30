@@ -43,6 +43,21 @@ public static partial class BattleEngine
         string? VictorSide, int Rounds,
         IReadOnlyList<LegionActorResult> Actors, IReadOnlyList<string> Log);
 
+    /// <summary>One legal destination head for the active stack, with its move cost.</summary>
+    public sealed record LegionLegalMove(HexCoord Head, int Cost);
+
+    /// <summary>One legal target for the active stack this activation.</summary>
+    public sealed record LegionLegalTarget(
+        string TargetKey, string Delivery, bool Retaliation, long TargetUnits, long TargetHp);
+
+    /// <summary>Legal surface for the active stack (HUD Group B): destinations within
+    /// the speed budget and targets legally hittable from the start position or any
+    /// reachable destination. Empty when finished or no stack is active.</summary>
+    public sealed record LegionLegalView(
+        string? ActiveKey,
+        IReadOnlyList<LegionLegalMove> Moves,
+        IReadOnlyList<LegionLegalTarget> Targets);
+
     /// <summary>HUD snapshot of a live session: whose turn, the queue behind it, every
     /// stack's pool/count/footprint, and the log so far. Pure data — no rules.</summary>
     public sealed record LegionSessionState(
@@ -234,14 +249,7 @@ public static partial class BattleEngine
                 if (_finished) return true;
                 while (true)
                 {
-                    if (Victor() is not null) { _finished = true; return true; }
-                    if (_queue.Count == 0)
-                    {
-                        if (_round >= _maxRounds) { _finished = true; return true; }
-                        _round++;
-                        StartRound();
-                        continue;
-                    }
+                    if (AdvanceRoundIfExhausted()) return true;
                     var actor = _queue[0];
                     _queue.RemoveAt(0);
                     if (!actor.Alive) continue;
@@ -325,7 +333,92 @@ public static partial class BattleEngine
                 }
             }
 
-            public LegionSessionState Snapshot() => new(
+            /// <summary>Legal destinations/targets for the currently active stack.
+            /// Movement reachability mirrors the driver's own transit rules (landing
+            /// footprint legal per step; flying ignores transit blocking). A melee
+            /// target is legal when some reachable footprint stands adjacent to it;
+            /// a ranged stack (shots left) may target any living enemy.</summary>
+            /// <summary>Roll into the next round when the queue is exhausted; returns
+            /// true when the battle is finished (victory or MaxRounds). Shared by Step
+            /// and the read surfaces so a snapshot between rounds already shows the
+            /// new round's queue instead of an empty gap.</summary>
+            bool AdvanceRoundIfExhausted()
+            {
+                if (_finished || Victor() is not null) { _finished = true; return true; }
+                if (_queue.Any(a => a.Alive)) return false;
+                if (_round >= _maxRounds) { _finished = true; return true; }
+                _round++;
+                StartRound();
+                return false;
+            }
+
+            public LegionLegalView LegalForActive()
+            {
+                if (AdvanceRoundIfExhausted())
+                    return new LegionLegalView(null, Array.Empty<LegionLegalMove>(), Array.Empty<LegionLegalTarget>());
+                var actor = _queue.FirstOrDefault(a => a.Alive);
+                if (actor is null) return new LegionLegalView(null, Array.Empty<LegionLegalMove>(), Array.Empty<LegionLegalTarget>());
+                var unit = _unitByKey[actor.Setup.Key];
+                var reached = ReachableHeads(actor, unit);
+                var moves = reached
+                    .OrderBy(kv => kv.Value).ThenBy(kv => kv.Key.Col).ThenBy(kv => kv.Key.Row)
+                    .Select(kv => new LegionLegalMove(kv.Key, kv.Value)).ToArray();
+                var ranged = unit.IsRanged && _shotsLeft[actor.Setup.Key] > 0;
+                var targets = new List<LegionLegalTarget>();
+                foreach (var enemy in LivingEnemies(actor))
+                {
+                    var enemyFp = _board.FootprintOf(enemy.Setup.Key);
+                    var legal = ranged || reached.Keys.Any(head =>
+                        HexPathfinder.Adjacent(
+                            HexOccupancy.Footprint(head, _facing[actor.Setup.Key], unit.IsDoubleWide), enemyFp));
+                    if (!legal) continue;
+                    var retaliation = !ranged
+                        && _retaliationsLeft.TryGetValue(enemy.Setup.Key, out var left) && left > 0;
+                    targets.Add(new LegionLegalTarget(
+                        enemy.Setup.Key, ranged ? "ranged" : "melee", retaliation,
+                        StackBody.LivingUnits(enemy.Hp, enemy.Setup.UnitCount, enemy.Setup.UnitHp),
+                        enemy.Hp));
+                }
+                return new LegionLegalView(actor.Setup.Key, moves, targets);
+            }
+
+            Dictionary<HexCoord, int> ReachableHeads(ActorState actor, LegionUnit unit)
+            {
+                var key = actor.Setup.Key;
+                var start = _board.FootprintOf(key)[0];
+                var dir = _facing[key];
+                var budget = (int)unit.Band.Speed;
+                bool LandingLegal(HexCoord h) =>
+                    _board.CanPlace(key, HexOccupancy.Footprint(h, dir, unit.IsDoubleWide));
+                bool TransitLegal(HexCoord h) => unit.Flying || LandingLegal(h);
+
+                var dist = new Dictionary<HexCoord, int> { [start] = 0 };
+                var frontier = new PriorityQueue<HexCoord, (int Cost, int Col, int Row)>();
+                frontier.Enqueue(start, (0, start.Col, start.Row));
+                while (frontier.TryDequeue(out var cur, out var prio))
+                {
+                    if (prio.Cost != dist[cur]) continue;
+                    for (var d = 0; d < 6; d++)
+                    {
+                        var next = cur.Neighbor(d);
+                        if (!_board.Spec.Contains(next) || !TransitLegal(next)) continue;
+                        if (unit.IsDoubleWide && !unit.Flying && !LandingLegal(next)) continue;
+                        var nd = prio.Cost + 1;
+                        if (nd > budget) continue;
+                        if (!dist.TryGetValue(next, out var known) || nd < known)
+                        {
+                            dist[next] = nd;
+                            frontier.Enqueue(next, (nd, next.Col, next.Row));
+                        }
+                    }
+                }
+                return dist;
+            }
+
+            public LegionSessionState Snapshot()
+            {
+                AdvanceRoundIfExhausted();
+                return new(
                 _round,
                 _finished ? null : _queue.FirstOrDefault(a => a.Alive)?.Setup.Key,
                 _queue.Where(a => a.Alive).Select(a => a.Setup.Key).ToArray(),
@@ -335,6 +428,7 @@ public static partial class BattleEngine
                     StackBody.LivingUnits(a.Hp, a.Setup.UnitCount, a.Setup.UnitHp),
                     a.Hp, a.Alive, _lastFootprint[a.Setup.Key])).ToArray(),
                 _log.ToArray());
+            }
 
             public LegionBattleResult Result() => new(
                 Victor(), _round,

@@ -135,6 +135,22 @@ public static class LegionBattleEndpoints
             }
         });
 
+        app.MapGet("/api/legion/sessions/{id}/legal", (string id) =>
+        {
+            if (!Sessions.TryGetValue(id, out var entry))
+                return Results.NotFound(new { error = $"unknown legion session '{id}'" });
+            lock (entry.Gate)
+            {
+                var legal = entry.Session.LegalForActive();
+                return Results.Ok(new
+                {
+                    legal.ActiveKey,
+                    Moves = legal.Moves.Select(m => new { col = m.Head.Col, row = m.Head.Row, cost = m.Cost }).ToArray(),
+                    Targets = legal.Targets.Select(t => new { t.TargetKey, t.Delivery, t.Retaliation, t.TargetUnits, t.TargetHp }).ToArray(),
+                });
+            }
+        });
+
         app.MapGet("/api/legion/sessions/{id}", (string id) =>
         {
             if (!Sessions.TryGetValue(id, out var entry))
