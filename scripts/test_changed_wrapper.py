@@ -90,6 +90,19 @@ class ArgvTests(unittest.TestCase):
         self.assertNotIn("--allow-unscoped", argv)
 
 
+class BroadGuardTests(unittest.TestCase):
+    def test_small_diff_allowed(self) -> None:
+        self.assertIsNone(tc.broad_diff_reason(3, 40, False))
+
+    def test_large_shared_tree_diff_refused(self) -> None:
+        reason = tc.broad_diff_reason(149, 40, False)
+        self.assertIsNotNone(reason)
+        self.assertIn("--session", reason)
+
+    def test_allow_broad_bypasses(self) -> None:
+        self.assertIsNone(tc.broad_diff_reason(149, 40, True))
+
+
 class MainDryRunTests(unittest.TestCase):
     def _make_root(self) -> Path:
         td = tempfile.TemporaryDirectory()

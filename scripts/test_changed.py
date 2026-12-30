@@ -172,6 +172,22 @@ def build_verify_argv(
     return argv
 
 
+def broad_diff_reason(total: int, max_paths: int, allow_broad: bool) -> str | None:
+    """Guard against the shared-worktree failure: a no-arg diff collects every session's WIP.
+
+    Returns a refusal reason when an automatic working-tree collection is too broad to be one
+    agent's change, unless the caller explicitly accepted a broad run.
+    """
+    if allow_broad or total <= max_paths:
+        return None
+    return (
+        f"the working tree has {total} changed paths (> {max_paths}); in a shared multi-session "
+        "checkout a no-arg run would verify other sessions' work. Pass --session <id> to fence, "
+        "explicit --paths for your change, --base <ref> for a branch range, or --allow-broad to "
+        "verify the whole collected diff."
+    )
+
+
 def _print_refusal(code: str, detail: str) -> int:
     print(f"TEST-CHANGED REFUSED [{code}]: {detail}", file=sys.stderr)
     return EXIT_REFUSED
@@ -190,6 +206,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--timeout", type=float, default=1800.0, help="per-check timeout seconds")
     ap.add_argument("--root", type=Path, default=DEFAULT_ROOT, help="gk-core repository root")
     ap.add_argument("--no-untracked", action="store_true", help="ignore untracked files in git mode")
+    ap.add_argument("--max-paths", type=int, default=40,
+                    help="refuse an automatic working-tree collection larger than this (shared-tree guard)")
+    ap.add_argument("--allow-broad", action="store_true", help="accept a larger automatic collection")
     ap.add_argument("--dry-run", action="store_true", help="print the verify-change command and exit")
     args = ap.parse_args(argv)
 
@@ -213,6 +232,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             "no changed files found (working tree clean and no --paths/--base given); "
             "refusing to run the full suite. Pass --paths or run verify-change.py directly for a full run.",
         )
+
+    explicit = bool(args.paths or args.deleted_paths)
+    if not explicit and not args.base:
+        total = len(changes.existing) + len(changes.deleted)
+        broad = broad_diff_reason(total, args.max_paths, args.allow_broad)
+        if broad:
+            return _print_refusal("BROAD-DIFF", broad)
 
     argv = build_verify_argv(root, changes, args.session, args.plan, args.json, args.timeout)
 
