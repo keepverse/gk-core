@@ -102,6 +102,32 @@ public static class SeedImportRunner
         return null;
     }
 
+    /// <summary>Find a content pack's root (the directory holding its `pack.json`) for
+    /// <paramref name="packId"/>, trying the detected workspace roots first
+    /// (`gk-data/packs/&lt;id&gt;`, legacy `packs/&lt;id&gt;`) and then a walk up from
+    /// <paramref name="searchStartDir"/>. Returns <see langword="null"/> when no pack
+    /// with that id exists — a probe, so it never throws.</summary>
+    public static string? FindPackRoot(string searchStartDir, string packId)
+    {
+        foreach (var root in FusionRpg.Core.Workspace.KeepverseRoots.Roots(searchStartDir))
+        {
+            foreach (var candidate in new[]
+            {
+                Path.Combine(root, "gk-data", "packs", packId),
+                Path.Combine(root, "packs", packId),
+            })
+            {
+                if (File.Exists(Path.Combine(candidate, "pack.json"))) return candidate;
+            }
+        }
+        foreach (var segments in new[] { new[] { "gk-data", "packs", packId }, new[] { "packs", packId } })
+        {
+            var found = FindUp(searchStartDir, segments);
+            if (found is not null && File.Exists(Path.Combine(found, "pack.json"))) return found;
+        }
+        return null;
+    }
+
     public static IReadOnlyList<string> Roots(string seedRoot, bool explicitRoot) =>
         SeedScanner.AtomRoots(seedRoot, explicitRoot, Directory.Exists);
 
@@ -151,33 +177,44 @@ public static class SeedImportRunner
     /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/fusion/data/seed</c> — the server passes
     /// its own <c>AppContext.BaseDirectory</c>, the same root <c>gk-core/data/tuning</c> already resolves
     /// against, so the import reads the seed tree relative to wherever this process actually runs.</param>
-    public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir)
+    public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir) =>
+        RunSelfHealing(store, searchStartDir, packId: null);
+
+    /// <summary>Pack-generic entry point (fantasy legion slice, Wave 2): when
+    /// <paramref name="packId"/> names a pack, the seed tree is that pack's
+    /// `data/seed` resolved through its manifest — every declared corpus must exist
+    /// before anything is imported. A null/empty pack id is the original walk-up
+    /// behaviour, unchanged; fusion remains the default control pack.</summary>
+    public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir, string? packId)
     {
         if (store.GetCatalogRevision() != 0)
             return new SeedImportRunResult(SeedImportStatus.AlreadyCurrent, null, null);
 
         try
         {
-            var seedRoot = FindUp(searchStartDir, "data", "seed");
-            if (seedRoot is null)
-                return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
-                    $"no data/seed found walking up from {searchStartDir}", null);
+            string? seedRoot;
+            if (string.IsNullOrWhiteSpace(packId))
+            {
+                seedRoot = FindUp(searchStartDir, "data", "seed");
+                if (seedRoot is null)
+                    return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
+                        $"no data/seed found walking up from {searchStartDir}", null);
+            }
+            else
+            {
+                var packRoot = FindPackRoot(searchStartDir, packId);
+                if (packRoot is null)
+                    return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
+                        $"no pack '{packId}' (with pack.json) found walking up from {searchStartDir}", null);
+                var manifest = PackManifestLoader.LoadText(File.ReadAllText(Path.Combine(packRoot, "pack.json")));
+                PackManifestLoader.RequireAll(manifest, packRoot);
+                seedRoot = Path.Combine(packRoot, "data", "seed");
+                if (!Directory.Exists(seedRoot))
+                    return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
+                        $"pack '{packId}' at {packRoot} has no data/seed tree", null);
+            }
 
-            var roots = Roots(seedRoot, explicitRoot: false);
-            var files = Files(roots);
-            if (files.Count == 0)
-                return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
-                    $"data/seed exists at {seedRoot} but its owned folders hold no *.json", null);
-
-            var collected = Collect(seedRoot, files);
-            if (!collected.IsOk)
-                return new SeedImportRunResult(SeedImportStatus.Failed, Describe(collected.Errors), null);
-
-            var outcome = store.ImportContent(collected.Content);
-            if (!outcome.IsOk)
-                return new SeedImportRunResult(SeedImportStatus.Failed, Describe(outcome.Errors), outcome);
-
-            return new SeedImportRunResult(SeedImportStatus.Imported, null, outcome);
+            return RunImport(store, seedRoot);
         }
         catch (Exception ex)
         {
@@ -186,6 +223,27 @@ public static class SeedImportRunner
             // reach the caller, which for the server's own startup path must never happen.
             return new SeedImportRunResult(SeedImportStatus.Failed, ex.Message, null);
         }
+    }
+
+    // Exceptions propagate to the caller's catch, which folds them into Failed —
+    // ImportContent is one transaction, so a throw has already rolled back by then.
+    static SeedImportRunResult RunImport(RpgStore store, string seedRoot)
+    {
+        var roots = Roots(seedRoot, explicitRoot: false);
+        var files = Files(roots);
+        if (files.Count == 0)
+            return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
+                $"data/seed exists at {seedRoot} but its owned folders hold no *.json", null);
+
+        var collected = Collect(seedRoot, files);
+        if (!collected.IsOk)
+            return new SeedImportRunResult(SeedImportStatus.Failed, Describe(collected.Errors), null);
+
+        var outcome = store.ImportContent(collected.Content);
+        if (!outcome.IsOk)
+            return new SeedImportRunResult(SeedImportStatus.Failed, Describe(outcome.Errors), outcome);
+
+        return new SeedImportRunResult(SeedImportStatus.Imported, null, outcome);
     }
 
     static string Describe(IReadOnlyList<SeedError> errors) =>
