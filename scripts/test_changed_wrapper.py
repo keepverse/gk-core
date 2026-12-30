@@ -15,10 +15,12 @@ import unittest
 from pathlib import Path
 
 MODULE_PATH = Path(__file__).with_name("test_changed.py")
-spec = importlib.util.spec_from_file_location("test_changed", MODULE_PATH)
+# Unique loader name: pytest also collects test_changed.py as "test_changed"; do not clobber it.
+_LOAD_NAME = "_test_changed_wrapper_impl"
+spec = importlib.util.spec_from_file_location(_LOAD_NAME, MODULE_PATH)
 assert spec and spec.loader
 tc = importlib.util.module_from_spec(spec)
-sys.modules["test_changed"] = tc  # dataclasses resolves cls.__module__ via sys.modules
+sys.modules[_LOAD_NAME] = tc  # dataclasses resolves cls.__module__ via sys.modules
 spec.loader.exec_module(tc)
 
 
