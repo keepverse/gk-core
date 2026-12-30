@@ -168,39 +168,30 @@ DEFAULT_PROJECTS: tuple[str, ...] = (
 # the claim the original list could not support: a project on disk that appears in NEITHER list is an
 # `UNDECIDED-PROJECT` refusal, so a new test project cannot arrive without someone deciding.
 #
-# The first eleven ARE wired into `.github/workflows/ci.yml` and are NOT here. That is the measured
+# The entries below are the gk-core projects wired into `.github/workflows/ci.yml` but deliberately
+# absent from the default local profile, plus the non-test Bench project. This is the measured
 # asymmetry, recorded rather than silently repaired -- adding them changes what an ordinary agent run
 # costs, which is the owner's call and not a porting detail. See the module docstring.
+#
+# 2026-12-31 cleanup: seven rows that pointed at projects moved to gk-forge/gk-fusion by the split
+# (AtomImporter, ElementEnumGen, ItemSeedValidator, TreeBinder, PassiveTreeRosterGen, Launcher,
+# Injector) were removed; those repos own and wire their own tests now. A row whose path no longer
+# exists in this repo is stale documentation, not an exclusion.
 DECLARED_EXCLUSIONS: dict[str, str] = {
-    "tests/FusionRpg.AtomImporter.Tests/FusionRpg.AtomImporter.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.CheatCore.Tests/FusionRpg.CheatCore.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28)",
-    "tests/FusionRpg.Core.ElementEnumGen.Tests/FusionRpg.Core.ElementEnumGen.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.FileMove.Tests/FusionRpg.FileMove.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.Guard.Tests/FusionRpg.Guard.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28) -- 117 test files, the "
-        "largest asymmetry found",
-    "tests/FusionRpg.ItemSeedValidator.Tests/FusionRpg.ItemSeedValidator.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28)",
-    "tests/FusionRpg.Launcher.Tests/FusionRpg.Launcher.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28)",
-    "tests/FusionRpg.PassiveTreeRosterGen.Tests/FusionRpg.PassiveTreeRosterGen.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28)",
+        "in ci.yml, absent from the default local profile (measured 2026-09-28) -- the largest "
+        "asymmetry found; Guard spawns many Python guard processes",
     "tests/FusionRpg.SquadHarness.Tests/FusionRpg.SquadHarness.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.TestSplitAnalyzer.Tests/FusionRpg.TestSplitAnalyzer.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
-    "tests/FusionRpg.TreeBinder.Tests/FusionRpg.TreeBinder.Tests.csproj":
-        "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.Bench/FusionRpg.Bench.csproj":
         "not a test project: an Exe with no Microsoft.NET.Test.Sdk and no test files, so its absence "
         "from a test list is correct rather than a gap",
-    "tests/FusionRpg.Injector.Tests/FusionRpg.Injector.Tests.csproj":
-        "needs interop references and FUSIONRPG_GAME_DIR, and is deliberately NOT in ci.yml either, so "
-        "its absence here agrees with CI rather than diverging from it",
 }
 
 STAGES = ("scope", "substrate-gate", "projects", "tests")
