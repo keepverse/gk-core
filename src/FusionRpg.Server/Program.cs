@@ -1235,7 +1235,10 @@ if (recipeCatalog is { } workbenchRecipes)
 // for this launcher there is no separate install step, so both happen at the same moment, in the
 // same code path. RunSelfHealing never throws: a broken or missing seed tree must not take the
 // server down with it (§3.2, §4) — the fallback stays playable either way.
-var contentBoot = SeedImportRunner.RunSelfHealing(store, AppContext.BaseDirectory);
+// FUSIONRPG_PACK (fantasy legion slice Wave 6): select a content pack by manifest;
+// unset/empty keeps the original walk-up behaviour (fusion control pack, unchanged).
+var contentBoot = SeedImportRunner.RunSelfHealing(store, AppContext.BaseDirectory,
+    Environment.GetEnvironmentVariable("FUSIONRPG_PACK"));
 store.RecordContentBootOutcome(contentBoot.ContentSource, contentBoot.Detail);
 
 // The eager roster roll that used to sit here is GONE (species-progression SP0.4, owner ruling
