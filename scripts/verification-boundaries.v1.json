@@ -2504,16 +2504,6 @@
       "guards": []
     },
     {
-      "id": "anchor-ledger",
-      "kind": "owner",
-      "paths": [
-        "scripts/anchor-ledger.py"
-      ],
-      "project": "guard",
-      "level": "module",
-      "guards": []
-    },
-    {
       "id": "overflow-audit",
       "kind": "owner",
       "paths": [
@@ -3388,18 +3378,6 @@
       "level": "focused"
     },
     {
-      "id": "doc-citation-audit",
-      "kind": "owner",
-      "paths": [
-        "scripts/audit-doc-citations.py",
-        "tests/FusionRpg.Guard.Tests/DocCitationAuditTests.cs"
-      ],
-      "project": "guard",
-      "verificationId": "guard.doc-citations",
-      "guards": [],
-      "level": "focused"
-    },
-    {
       "id": "class-system-script-audits",
       "kind": "owner",
       "paths": [
@@ -3424,23 +3402,7 @@
         "scripts/test_worktree_cleanup.py",
         "scripts/test_inspect_worktrees.py",
         "tests/tools/test_retire_worktrees.py",
-        "docs/contributing/worktree-cleanup.md",
-        ".agents/skills/project-manager/SKILL.md"
-      ],
-      "project": "tools-audit-tests",
-      "level": "module",
-      "guards": []
-    },
-    {
-      "id": "pipeline-audit-scripts",
-      "kind": "owner",
-      "paths": [
-        "scripts/audit-program-pipeline.py",
-        "scripts/fix-doc-citations.py",
-        "scripts/program_status.py",
-        "scripts/todo-shapes.v1.json",
-        "tests/tools/test_program_status.py",
-        "tests/tools/test_audit_program_pipeline.py"
+        "docs/contributing/worktree-cleanup.md"
       ],
       "project": "tools-audit-tests",
       "level": "module",
@@ -3753,18 +3715,6 @@
       "level": "module",
       "guards": [
         "population-pin"
-      ]
-    },
-    {
-      "id": "doc-citations-guard",
-      "kind": "owner",
-      "paths": [
-        "tools/seedsmith/tests/test_audit_doc_citations.py"
-      ],
-      "project": "guard",
-      "level": "module",
-      "guards": [
-        "doc-citations"
       ]
     },
     {
@@ -6301,8 +6251,7 @@
         "docs/architecture/actor-hud/spec-actor-hud-fold.md",
         "docs/architecture/actor-hud/spec-actor-hud-phaser.md",
         "tasks/actor-hud-element-icons-plan.md",
-        "tasks/actor-hud-element-icons-todo.md",
-        "tasks/sessions/actor-hud-element-icons-20260917.json"
+        "tasks/actor-hud-element-icons-todo.md"
       ],
       "project": "core",
       "level": "module",
@@ -6339,8 +6288,7 @@
         "docs/architecture/decisions.md",
         "docs/architecture/actor-sheet-ideal.md",
         "tasks/actor-hud-screen-anchor-plan.md",
-        "tasks/actor-hud-screen-anchor-todo.md",
-        "tasks/sessions/actor-hud-bottom-anchor-20260916.json"
+        "tasks/actor-hud-screen-anchor-todo.md"
       ],
       "project": "core",
       "level": "module",
@@ -6371,8 +6319,7 @@
         "src/FusionRpg.Core/Overlay/OverlayFallbackPolicy.cs",
         "src/FusionRpg.Injector/Hud/OverlaySwitch.cs",
         "tests/FusionRpg.Core.Overlay.Tests/Overlay/OverlayFallbackPolicyTests.cs",
-        "docs/launcher/overlay-spec.md",
-        "tasks/sessions/webview-preload-20260918.json"
+        "docs/launcher/overlay-spec.md"
       ],
       "project": "core",
       "level": "module",
@@ -7226,41 +7173,6 @@
       ],
       "guards": [],
       "level": "focused"
-    },
-    {
-      "id": "index-marker-coverage-guard",
-      "kind": "owner",
-      "paths": [
-        "scripts/guard-index-marker-coverage.py"
-      ],
-      "guards": [
-        "index-marker-coverage"
-      ],
-      "level": "module"
-    },
-    {
-      "id": "citation-stability-guard",
-      "kind": "owner",
-      "paths": [
-        "scripts/guard-citation-stability.py",
-        "scripts/citation-stability.v1.json"
-      ],
-      "guards": [
-        "citation-stability"
-      ],
-      "level": "module"
-    },
-    {
-      "id": "registry-append-safety-guard",
-      "kind": "owner",
-      "paths": [
-        "scripts/guard-registry-append-safety.py",
-        "scripts/registry-append-safety.v1.json"
-      ],
-      "guards": [
-        "registry-append-safety"
-      ],
-      "level": "module"
     },
     {
       "id": "data-lawn-unique-deploy-cap-wiring",

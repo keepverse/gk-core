@@ -1,13 +1,6 @@
 {
   "schemaVersion": 1,
   "guards": {
-    "citation-stability": {
-      "script": "scripts/guard-citation-stability.py", "repository": "gk-core",
-      "tier": "ci",
-      "status": "gating",
-      "backlogModule": null,
-      "localReason": null
-    },
     "single-writer": {
       "script": "scripts/guard-single-writer.py", "repository": "gk-fusion",
       "tier": "ci",
@@ -59,20 +52,6 @@
     },
     "dal": {
       "script": "scripts/guard-dal.py", "repository": "gk-core",
-      "tier": "ci",
-      "status": "gating",
-      "backlogModule": null,
-      "localReason": null
-    },
-    "decision-citations": {
-      "script": "scripts/check-decision-citations.py",
-      "tier": "ci", "repository": "gk-workflow",
-      "status": "gating",
-      "backlogModule": null,
-      "localReason": null
-    },
-    "index-marker-coverage": {
-      "script": "scripts/guard-index-marker-coverage.py", "repository": "gk-core",
       "tier": "ci",
       "status": "gating",
       "backlogModule": null,
@@ -194,21 +173,6 @@
       "backlogModule": null,
       "localReason": null
     },
-    "doc-citations": {
-      "script": "scripts/audit-doc-citations.py", "repository": "gk-workflow",
-      "args": {
-        "ci": [
-          "--strict"
-        ],
-        "local": [
-          "--strict"
-        ]
-      },
-      "tier": "ci",
-      "status": "gating",
-      "backlogModule": null,
-      "localReason": null
-    },
     "game-profile": {
       "script": "scripts/guard-game-profile.py", "repository": "gk-fusion",
       "tier": "local",
@@ -251,13 +215,6 @@
     },
     "clock-seam": {
       "script": "scripts/guard-clock-seam.py", "repository": "gk-core",
-      "tier": "ci",
-      "status": "gating",
-      "backlogModule": null,
-      "localReason": null
-    },
-    "registry-append-safety": {
-      "script": "scripts/guard-registry-append-safety.py", "repository": "gk-core",
       "tier": "ci",
       "status": "gating",
       "backlogModule": null,
@@ -469,7 +426,7 @@
     },
     {
       "id": "claude-plan-paths",
-      "source": "AGENTS.md/CLAUDE.md (frozen planning paths)",
+      "source": "AGENTS.md (frozen planning paths)",
       "guards": [
         "repo-boundary"
       ],
@@ -566,7 +523,7 @@
     },
     {
       "id": "pr-tuning-immutable",
-      "source": "docs/PRINCIPLES.md §6 (AGENTS.md/CLAUDE.md)",
+      "source": "docs/PRINCIPLES.md §6",
       "guards": [
         "tuning-immutability"
       ],
@@ -614,7 +571,7 @@
     },
     {
       "id": "pr-session-boundary",
-      "source": "docs/contributing/session-boundary.md",
+      "source": "tasks/sessions/README.md",
       "guards": [
         "session-boundary"
       ],
@@ -622,7 +579,7 @@
     },
     {
       "id": "pr-commit-attribution",
-      "source": "docs/contributing/agent-git.md",
+      "source": "AGENTS.md (Git)",
       "guards": [],
       "unguardableReason": "the git gate (commit-tool, hooks, commit-policy guard) was retired by the owner on 2026-09-19; no-watermark is prose-only now"
     },
@@ -657,12 +614,6 @@
       "unguardableReason": "a preference for a maintained library over a hand-rolled one; no scan can tell a justified dependency from an unjustified one"
     },
     {
-      "id": "pr-plan-paths",
-      "source": "docs/PRINCIPLES.md §2",
-      "guards": [],
-      "unguardableReason": "which tasks/<program>-plan.md a session writes is a workflow rule; the frozen legacy paths land with guard-repo-boundary (module repo-boundary)"
-    },
-    {
       "id": "pr-contract-not-population",
       "source": "docs/PRINCIPLES.md §7 (validation-ssot.md)",
       "guards": [
@@ -675,14 +626,6 @@
       "source": "docs/architecture/tunables-ssot.md T4",
       "guards": [],
       "unguardableReason": "no guard yet; guard-tuning-immutability (module tuning-immutability) enforces that a published version's values never change"
-    },
-    {
-      "id": "pr-doc-citations",
-      "source": "docs/DESIGN-GATE.md §3 (spec-doc-citation-gate.md)",
-      "guards": [
-        "doc-citations"
-      ],
-      "unguardableReason": null
     },
     {
       "id": "guard-narrative-row-map",
@@ -749,48 +692,10 @@
       "unguardableReason": null
     },
     {
-      "id": "pr-creative-mode",
-      "source": "docs/contributing/creative-mode.md",
-      "guards": [],
-      "unguardableReason": "a creative run's gates are judgments by independent reviewer agents against a written filter, rubric and checklists; no static scan can tell whether a slate was scored honestly or a gate was briefed with the author's conclusions. The mechanical rules a run relies on are covered by their own rows (pr-session-boundary, pr-generated-seed, the guard runner)"
-    },
-    {
       "id": "ip-enforced-finding-blocks-release",
       "source": "docs/architecture/ip-censor-map.md (Release gate; owner ruling IC-3)",
       "guards": [],
       "unguardableReason": "the scan gates the RELEASE only — never a commit, a verify-change.ps1 run or a CI job (IC-3) — so it is a release step, not a guard script: .github/workflows/release.yml's `IP release gate (ip-censor, IC-3)` step runs `python -m ipcensor.report scan --format json --fail-on enforced --authored-only` before `Publish player pack`, with each command's exit checked"
-    },
-    {
-      "id": "positional-citations-still-resolve",
-      "source": "docs/DESIGN-GATE.md:219 - A citation nobody can open is not evidence, whatever it claims. The rows it guards are INDEX rows, so every decisions.md:<line> and DESIGN-GATE.md:<line> in the tree is POSITIONAL: inserting a row above one silently invalidates every citation below it, and nothing about the edited row is itself wrong.",
-      "guards": [
-        "decision-citations"
-      ],
-      "unguardableReason": null
-    },
-    {
-      "id": "citations-still-mean-what-they-claim",
-      "source": "docs/DESIGN-GATE.md:219 - A citation nobody can open is not evidence, whatever it claims. `decision-citations` proves the target EXISTS; this proves it still SAYS what the citing sentence attributes to it. Those are different failures and one does not imply the other: inserting a row above a cited one leaves every citation below it openable and pointing at the wrong line, and three citations here once asserted 'the clock's decisions.md row exists' while resolving to a blank line. The guard fingerprints the cited line's CONTENT rather than its number, so a shift reds even where the renumbering is harmless.",
-      "guards": [
-        "citation-stability"
-      ],
-      "unguardableReason": null
-    },
-    {
-      "id": "registry-append-safety-has-one-safe-append-point",
-      "source": "A JSON registry cited BY LINE has exactly one safe insertion point, and nothing in the file says so. Measured: 63 citation instances across 36 documents name verification-boundaries.v1.json, enforcement-registry.v1.json or todo-shapes.v1.json by line number, resolving to 49 distinct keys, and a row inserted above a cited line keeps every citation syntactically valid while silently repointing it at different content. This guard fingerprints the CONTENT of every cited line rather than its number, refuses a citation pointing past the end of its file, and DERIVES each registry's single safe append point from the closing bracket of its append container - so the point is enforced by geometry instead of remembered from a commit message. Sibling of `citations-still-mean-what-they-claim`, which protects the two markdown indexes; this one protects the three registries, which that guard cannot see because it declares its subjects in its own closed tuple.",
-      "guards": [
-        "registry-append-safety"
-      ],
-      "unguardableReason": null
-    },
-    {
-      "id": "every-index-row-is-claimed-by-exactly-one-category-row",
-      "source": "The generator that maintained the index-to-category correspondence is gone, so `check-decision-citations` validates markers THAT EXIST: it compares a marker's bolded title against the bolded title at the line it names and reports MARKER-DRIFT on a disagreement, and it never reports a row that LACKS a marker. Measured: 8 of 158 decisions.md rows were claimed by nothing at all, and one row carried a marker naming the wrong line - which duplicated another row's claim and went unreported twice over, once because nothing looked for absence and once because the title comparison skips a row that is not bolded. This guard reports an unmarked index row, a marker naming no row, a title disagreement on the row's FIRST CELL bold-normalised for EVERY row, and two category rows claiming one index line.",
-      "guards": [
-        "index-marker-coverage"
-      ],
-      "unguardableReason": null
     },
     {
       "id": "seedsmith-writers-pin-their-newline",

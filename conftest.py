@@ -88,7 +88,7 @@ if _SHARED_LIB.is_dir() and str(_SHARED_LIB) not in sys.path:
 # `keepverse_roots.RootNotFound: no legacy repo or Keepverse workspace above <path>`. A collection error
 # aborts what follows it, so a developer in a clean clone got no result at all.
 #
-# Those fifteen are the tests of WORKSPACE-WIDE tools — the guard runner, program_status, the
+# Those fifteen are the tests of WORKSPACE-WIDE tools — the guard runner, the
 # session-boundary checker, the append-only resolver, the live-slot and live-probe helpers. Their subjects
 # resolve a Keepverse workspace at import time, and the resolver raises rather than guessing a root, which
 # is correct behaviour for a tool and wrong for a test run.
@@ -105,7 +105,6 @@ if _SHARED_LIB.is_dir() and str(_SHARED_LIB) not in sys.path:
 # collection passes, and a scan of an empty tree reads as green. Fifteen uncollected files that look like
 # fifteen passing tests is the same defect wearing a different hat.
 WORKSPACE_SCOPED_TESTS: tuple[str, ...] = (
-    "tests/tools/test_audit_program_pipeline.py",
     "tests/tools/test_bcu212_full_run.py",
     "tests/tools/test_f13_schema_upgrade_proof.py",
     "tests/tools/test_guard_funnel_delta.py",
@@ -114,7 +113,6 @@ WORKSPACE_SCOPED_TESTS: tuple[str, ...] = (
     "tests/tools/test_guard_single_writer.py",
     "tests/tools/test_lawn_combat_observer.py",
     "tests/tools/test_live_slot.py",
-    "tests/tools/test_program_status.py",
     "tests/tools/test_prove_actor_hud_live.py",
     "tests/tools/test_prove_hub_combat.py",
     "tests/tools/test_reemit_colliding_item_names.py",

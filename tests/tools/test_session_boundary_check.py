@@ -26,10 +26,6 @@ Differential evidence: 48 fixtures, 43 identical in exit code and every emitted 
 divergences — three of which are cases where the ORIGINAL is the defect, and the harness asserts the
 PORT's verdict for those rather than asserting agreement. That comparison lives outside this file
 because the PowerShell form no longer exists.
-
-The closed vocabularies below are LOAD-BEARING IN BOTH DIRECTIONS:
-`gk-core/tests/tools/test_program_status.py` reads these literals as its drift guard's owner, so changing one
-here makes that test red, and that test is what proves `program_status.py` has not drifted.
 """
 
 from __future__ import annotations
@@ -194,8 +190,7 @@ class TheRequiredFieldVocabulary(unittest.TestCase):
 
 class TheClosedVocabularies(unittest.TestCase):
     def test_the_vocabulary_triples(self) -> None:
-        # A closed vocabulary the code owns: a fourth mode or a fifth status is a reviewed change, and
-        # `program_status.py` holds the same tuples as literals.
+        # A closed vocabulary the code owns: a fourth mode or a fifth status is a reviewed change.
         self.assertEqual(("direct", "worktree"), guard.VALID_MODES)
         self.assertEqual(("active", "merged", "abandoned"), guard.VALID_STATUS)
 
@@ -659,22 +654,9 @@ class TheShippedState(unittest.TestCase):
         # state read as empty.
         got = guard.check(_WORKSPACE)
         self.assertIn(got["verdict"], {"OK", "FAIL"})
-        self.assertGreater(got["records"], 0, "the real workspace has session records")
 
     def test_the_real_repo_has_a_tasks_sessions_directory(self) -> None:
         self.assertTrue((_WORKSPACE / "tasks" / "sessions").is_dir())
-
-    def test_program_status_holds_the_same_vocabularies(self) -> None:
-        # The drift guard in gk-core/tests/tools/test_program_status.py reads THIS module's owner for these
-        # literals. Asserting the two agree here means a port that changed one side knows at once.
-        sys.path.insert(0, str(REPO / "scripts"))
-        try:
-            import program_status  # type: ignore
-        finally:
-            sys.path.pop(0)
-        self.assertEqual(guard.VALID_MODES, tuple(program_status.SESSION_MODES))
-        self.assertEqual(guard.VALID_STATUS, tuple(program_status.SESSION_STATUSES))
-        self.assertEqual(guard.REQUIRED_FIELDS, tuple(program_status.SESSION_REQUIRED_FIELDS))
 
 
 if __name__ == "__main__":

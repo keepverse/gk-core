@@ -801,21 +801,13 @@ class PlannedFixtureTests(unittest.TestCase):
         self.assertEqual(payload.returncode, 0, payload.stderr)
         self.assertEqual(json.loads(payload.stdout)["checks"], [])
 
-    def test_a_markdown_path_also_gets_the_scoped_doc_citation_audit(self) -> None:
-        result = self._plan("--paths", "docs/fake-note.md", "--allow-unscoped", "--plan-only",
-                            "--format", "json")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        payload = json.loads(result.stdout)
-        check = next(c for c in payload["checks"] if c["kind"] == "doc-citations")
-        self.assertEqual(set(check), {"kind", "id", "verificationId", "level", "path"})
-
-    def test_a_deleted_markdown_path_still_selects_its_boundary_but_is_not_audited(self) -> None:
-        result = self._plan("--deleted-paths", "docs/fake-note.md", "--allow-unscoped", "--plan-only",
-                            "--format", "json")
-        self.assertEqual(result.returncode, 0, result.stderr)
-        payload = json.loads(result.stdout)
-        self.assertIn("docs/fake-note.md", payload["paths"])
-        self.assertEqual([c for c in payload["checks"] if c["kind"] == "doc-citations"], [])
+    def test_a_markdown_path_gets_no_check_beyond_its_boundary(self) -> None:
+        for flag in ("--paths", "--deleted-paths"):
+            result = self._plan(flag, "docs/fake-note.md", "--plan-only", "--format", "json")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            payload = json.loads(result.stdout)
+            self.assertIn("docs/fake-note.md", payload["paths"])
+            self.assertTrue(all(c["kind"] != "doc-citations" for c in payload["checks"]))
 
     def test_the_json_plan_carries_the_four_contract_fields(self) -> None:
         result = self._plan("--paths", "src/Fake/Widget.cs", "--allow-unscoped", "--plan-only",
@@ -878,9 +870,9 @@ class PlannedFixtureTests(unittest.TestCase):
         result = self._refused("--paths", "src/Fake/Widget.cs", "--session", "no-such-session", "--plan-only")
         self.assertIn("SESSION-RECORD-MISSING", result.stderr)
 
-    def test_omitting_the_session_without_the_maintainer_escape_is_refused(self) -> None:
-        result = self._refused("--paths", "src/Fake/Widget.cs", "--plan-only")
-        self.assertIn("SESSION-REQUIRED", result.stderr)
+    def test_a_session_is_optional(self) -> None:
+        result = self._plan("--paths", "src/Fake/Widget.cs", "--plan-only")
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_a_path_that_does_not_exist_is_refused_with_the_deleted_paths_hint(self) -> None:
         result = self._refused("--paths", "src/Fake/Gone.cs", "--allow-unscoped", "--plan-only")

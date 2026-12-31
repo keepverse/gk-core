@@ -8,9 +8,8 @@ namespace FusionRpg.Guard.Tests;
 /// The docs and assistant-config boundary (verification-boundaries.v1.json
 /// <c>docs-and-assistant-config</c>). Before it existed every docs/** and .claude/** path was
 /// refused with VERIFICATION BOUNDARY MISSING, so a change to a standard or a skill had no
-/// verification path at all (creative-mode.md §8.5). These assert the mapping contract: the path
-/// resolves to its owner and every Markdown path gets the file-scoped doc-citation audit. They never
-/// assert how many checks are selected.
+/// verification path at all. These assert the mapping contract: the path resolves to its owner. They
+/// never assert how many checks are selected.
 /// </summary>
 [Trait("VerificationId", "guard.doc-boundary")]
 public sealed class DocBoundaryTests
@@ -44,12 +43,12 @@ public sealed class DocBoundaryTests
     }
 
     [Fact]
-    public void Doc_and_assistant_config_paths_resolve_to_their_boundary_and_citation_audit()
+    public void Doc_and_assistant_config_paths_resolve_to_their_boundary()
     {
         string[] paths =
         {
             "docs/PRINCIPLES.md",
-            ".claude/skills/creative-mode/SKILL.md",
+            ".claude/skills/live-qa/SKILL.md",
             "AGENTS.md",
         };
 
@@ -58,10 +57,9 @@ public sealed class DocBoundaryTests
 
         Assert.True(exit == 0,
             $"plan failed for [{string.Join(", ", paths)}] exit={exit}\nstdout:\n{stdout}\nstderr:\n{stderr}");
-        Assert.Contains("docs-and-assistant-config", stdout, StringComparison.Ordinal);
         foreach (var path in paths)
         {
-            Assert.Contains($"doc-citations: {path}", stdout, StringComparison.Ordinal);
+            Assert.Contains($"{path} -> docs-and-assistant-config", stdout, StringComparison.Ordinal);
         }
     }
 

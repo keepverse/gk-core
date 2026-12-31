@@ -508,27 +508,6 @@ jobs:
           }
           Write-Host "CI test calls are unfiltered = full profile (DiskSemantics + Heavy included)."
 
-      # The session-boundary check does NOT run here, and this comment is the reason.
-      #
-      # It was invoked as `python .\scripts\session-boundary-check.py`, which resolves against THIS
-      # repository's checkout. That file has never existed in gk-core - not tracked, not on disk, not
-      # ignored - because the split left the 263 session records and their checker in the workflow
-      # repository at the workspace root, whose origin is keepverse/gk-workflow. A CI runner has exactly
-      # one checkout, so the step could only ever fail: python exits 2 on a missing file and the
-      # `throw` below turned that into a red build.
-      #
-      # The enforcement registry row is NOT the bug and is deliberately left alone. It names
-      # `scripts/session-boundary-check.py` with no repository qualifier, and `run_guards.py` resolves
-      # that across all eight workspace roots - 23 guards live in gk-core, 4 in gk-fusion, and
-      # `session-boundary` and `doc-citations` live here at the workspace root. The runner is right; only
-      # the literal relative path in this workflow was wrong.
-      #
-      # The check is not lost. It runs in the repository that owns the records, in all three of its
-      # workflows: ci.yml, nightly.yml and release.yml. Measured 2026-10-02: that repository's copy of
-      # the registry had drifted - 3 records still `active` where this workspace's copy had them
-      # `abandoned`, so `session-boundary-check --ci` exited 1 with DRIFT (111) - and those 3 have since
-      # been converged, so all three of its workflows now exit 0.
-
       - name: Boundary guards (AGENTS.md — combat writes, Secondary-Unity boundary, Funnel deltas, DAL)
         shell: pwsh
         run: |
@@ -553,13 +532,6 @@ jobs:
       - name: Registry wiring (a row must name a present repository, an existing script, a findable subject)
         shell: pwsh
         run: |
-          # ITS OWN STEP, not a registry row, and the reason is a citation constraint rather than a
-          # preference: `registry-append-safety` fingerprints the content of every line a document cites by
-          # number, and this registry's 7 citations (lines 53, 68, 160, 184, 235, 241, 392) all sit ABOVE
-          # the guards container's close, so inserting a row would move cited line 392. That guard also
-          # reports those 7 citations as ALREADY drifted by 398a6f2, with the repair owned by the workspace
-          # root rather than this repository — so the drift cannot be compensated for from here.
-          #
           # What it refuses, and each of these was measured rather than imagined: a row naming a repository
           # that is not checked out (the guard would inspect nothing and could report that as clean), a row
           # whose script exists nowhere, and a row declaring no repository at all. The third is the shape
@@ -643,13 +615,9 @@ jobs:
           python -m pytest . -q -p no:cacheprovider --continue-on-collection-errors
           if ($LASTEXITCODE -ne 0) { throw "tools/tuning's own test suite failed" }
 
-      # The `tools-audit-tests` pytest project (registry root `.`, tests `gk-core/tests/tools`) owns
-      # `gk-core/scripts/audit-program-pipeline.py` and `gk-core/scripts/fix-doc-citations.py` through the
-      # `pipeline-audit-scripts` boundary. It landed with its tests but with no CI step, so
-      # `CiPytestWiringTests.Every_pytest_project_has_a_ci_step_running_pytest_in_its_own_root` was red
-      # (`pytest project root(s) with no 'python -m pytest' CI step at that working-directory: .`). The
-      # step's `working-directory` must be exactly the project's `root` for that guard to count it.
-      - name: tools audit scripts' own tests (pipeline-audit-scripts)
+      # `working-directory` must be exactly the `tools-audit-tests` project's `root`:
+      # CiPytestWiringTests counts this step by it.
+      - name: tools scripts' own tests
         shell: pwsh
         working-directory: gk-core
         run: |

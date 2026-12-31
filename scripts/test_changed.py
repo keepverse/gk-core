@@ -21,7 +21,6 @@ collects paths and forwards to verify-change.py, so the contract stays single-so
 Usage:
     python scripts/test_changed.py                      # verify working-tree changes
     python scripts/test_changed.py --plan               # plan only, run nothing
-    python scripts/test_changed.py --session <id>       # inside a session fence
     python scripts/test_changed.py --paths src/Foo.cs   # explicit paths
     python scripts/test_changed.py --base origin/main   # committed range vs base
     python scripts/test_changed.py --dry-run            # print the verify-change argv
@@ -181,9 +180,9 @@ def broad_diff_reason(total: int, max_paths: int, allow_broad: bool) -> str | No
     if allow_broad or total <= max_paths:
         return None
     return (
-        f"the working tree has {total} changed paths (> {max_paths}); in a shared multi-session "
-        "checkout a no-arg run would verify other sessions' work. Pass --session <id> to fence, "
-        "explicit --paths for your change, --base <ref> for a branch range, or --allow-broad to "
+        f"the working tree has {total} changed paths (> {max_paths}); a no-arg run may "
+        "verify someone else's work. Pass "
+        "explicit --paths for your change, --session <id>, --base <ref> for a branch range, or --allow-broad to "
         "verify the whole collected diff."
     )
 
@@ -252,9 +251,6 @@ def main(argv: Sequence[str] | None = None) -> int:
         }, indent=2))
         return EXIT_OK
 
-    if not args.session:
-        print("test_changed: no --session; using verify-change --allow-unscoped "
-              "(recommended: pass --session for agent work inside a session fence).", file=sys.stderr)
     print(f"test_changed: {len(changes.existing)} changed, {len(changes.deleted)} deleted -> verify-change",
           file=sys.stderr)
 

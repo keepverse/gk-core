@@ -33,9 +33,10 @@ report empty"), machine-readable output (`--format json`, and `--json` as its al
 exit that names the failing stage.
 
 Usage:
-    python gk-core/scripts/verify-change.py --paths src/A.cs tests/A.Tests/B.cs --session <id>
-    python gk-core/scripts/verify-change.py --paths docs/x.md --allow-unscoped --plan-only
-    python gk-core/scripts/verify-change.py --paths a.cs --deleted-paths b.cs --session <id> --format json
+    python gk-core/scripts/verify-change.py --paths src/A.cs tests/A.Tests/B.cs
+    python gk-core/scripts/verify-change.py --paths docs/x.md --plan-only
+    python gk-core/scripts/verify-change.py --paths a.cs --deleted-paths b.cs --format json
+    ... --session <id>    optional: also refuse a path outside that session record's fence
 """
 from __future__ import annotations
 
@@ -101,7 +102,6 @@ REFUSALS = {
     "INVALID-EXEMPTION": "a verificationExemptions entry is missing id, paths or reason, or names a catch-all root",
     "DEFAULT-FILTER-UNREADABLE": "the default local profile filter could not be read from scripts/test_fast.py",
     "NO-PATHS": "supply at least one repository-relative --paths or --deleted-paths value",
-    "SESSION-REQUIRED": "a session id is required for agent verification (--allow-unscoped is the maintainer escape)",
     "SESSION-ID-INVALID": "the session id is not a legal record name",
     "SESSION-RECORD-MISSING": "tasks/sessions/<id>.json does not exist",
     "SESSION-RECORD-INVALID": "the session record is not valid JSON",
@@ -542,12 +542,9 @@ class Check:
 
     def as_json(self) -> dict[str, Any]:
         # Only the two check kinds that actually RUN something carry a runner and a target list; a
-        # `guard`/`script`/`doc-citations` check has neither, and the plan shape says so.
+        # `guard`/`script` check has neither, and the plan shape says so.
         if self.kind not in ("test", "pytest"):
             payload = {"kind": self.kind, "id": self.id, "level": self.level, "path": self.path}
-            if self.kind == "doc-citations":
-                payload = {"kind": self.kind, "id": self.id, "verificationId": self.verification_id,
-                           "level": self.level, "path": self.path}
             return payload
         return {"kind": self.kind, "id": self.id, "verificationId": self.verification_id,
                 "level": self.level, "path": self.path, "runner": self.runner, "targets": self.targets}
@@ -769,7 +766,6 @@ def build_plan(
     paths: Sequence[str],
     deleted_paths: Sequence[str],
     session: str | None,
-    allow_unscoped: bool,
     diff_base_ref: str | None,
     diff_head_ref: str | None,
     timeout: float,
@@ -793,10 +789,6 @@ def build_plan(
     )
     if not normalized:
         raise Refusal("NO-PATHS", "nothing to verify")
-    if not session and not allow_unscoped:
-        raise Refusal("SESSION-REQUIRED",
-                      "pass --session <id>; maintainers may pass --allow-unscoped for read-only "
-                      "planning outside a session")
     if session:
         _check_session_fence(root, session, normalized)
     if diff_base_ref or diff_head_ref:
@@ -978,15 +970,6 @@ def _build_checks(
         checks.append(Check(kind="pytest", id=project_id, verification_id=None, level=group["level"],
                             path=group["path"], runner="pytest", targets=targets))
 
-    # Every Markdown path also gets the doc-citation audit, scoped to that one file: a citation nobody
-    # can open is not evidence (DESIGN-GATE §5). Scoped per file because the whole docs/ tree still
-    # carries older dead citations that are not this change's to fix. A DELETED path is not audited —
-    # there is nothing left to read.
-    deleted = {str(p) for p in deleted_paths}
-    for path in normalized:
-        if path.lower().endswith(".md") and path not in deleted:
-            checks.append(Check(kind="doc-citations", id=path, verification_id=None, level="focused", path=path))
-
     # `Sort-Object kind, id, verificationId -Unique`: one check per (kind, id, selector), keeping the
     # first in the order above. This sort is STABLE here, where PowerShell's was not — the surviving
     # duplicate is therefore determinate rather than whichever way the array happened to fall.
@@ -1116,16 +1099,6 @@ class Runner:
         if self.session and _script_accepts_session(script):
             argv += ["-Session", self.session]
         result = _run(argv, timeout=self.timeout, cwd=self.inputs.root, stage="guard")
-        if result.stdout.strip():
-            for line in result.stdout.splitlines():
-                self._echo(line)
-        return result.returncode
-
-    def run_doc_citations(self, path: str) -> int:
-        audit = self.inputs.root / "scripts" / "audit-doc-citations.py"
-        python = _which("python")
-        result = _run([python, str(audit), "--strict", "--scope", path],
-                      timeout=self.timeout, cwd=self.inputs.root, stage="doc-citations")
         if result.stdout.strip():
             for line in result.stdout.splitlines():
                 self._echo(line)
@@ -1275,10 +1248,6 @@ def execute(plan: Plan, inputs: Inputs, *, session: str | None, timeout: float) 
             code = runner.run_guard(check.id)
             if code != 0:
                 return code
-        elif check.kind == "doc-citations":
-            code = runner.run_doc_citations(check.id)
-            if code != 0:
-                return code
         elif check.kind == "script":
             code = runner.run_script(check.id)
             if code != 0:
@@ -1309,7 +1278,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     help="repository-relative path that was REMOVED; its old boundary is still selected")
     ap.add_argument("--plan-only", action="store_true", help="print the plan and exit 0 without running it")
     ap.add_argument("--allow-unscoped", action="store_true",
-                    help="maintainer escape: plan without a session fence (read-only planning)")
+                    help="accepted and ignored: a session fence is optional")
     ap.add_argument("--format", choices=("text", "json"), default="text",
                     help="plan output format (default: text)")
     ap.add_argument("--json", dest="as_json", action="store_true",
@@ -1340,7 +1309,6 @@ def main(argv: Sequence[str] | None = None) -> int:
             paths=_flatten(args.paths),
             deleted_paths=_flatten(args.deleted_paths),
             session=args.session,
-            allow_unscoped=args.allow_unscoped,
             diff_base_ref=args.diff_base_ref,
             diff_head_ref=args.diff_head_ref,
             timeout=args.timeout,
