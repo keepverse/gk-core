@@ -11,6 +11,7 @@ namespace FusionRpg.Data.Tests.Delve;
 /// of kind='delve' beside a player's map; the map FE still boots onto the map; a rolled graph
 /// validates under the delve profile and refuses under the map profile with the rule named; world
 /// goldens do not move; no path can Step a delve.</summary>
+[Trait("Category", "Heavy")]
 public class DelveScopeTests : IDisposable
 {
     readonly DataTestStore _testStore;

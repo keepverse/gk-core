@@ -7,6 +7,7 @@ namespace FusionRpg.Data.Tests.Notifications;
 /// <summary>notify-store spec Testing strategy 1-10. Against a real in-memory RpgStore, never a
 /// mock (testing-standard). Assertions are about the contract, never a population.</summary>
 [Trait("VerificationId", "data.notify-store")]
+[Trait("Category", "Heavy")]
 public class NotificationStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

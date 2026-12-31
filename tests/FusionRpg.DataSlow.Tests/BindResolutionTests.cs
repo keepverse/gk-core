@@ -17,6 +17,7 @@ namespace FusionRpg.Data.Tests;
 /// to <c>ResolveBindings</c>, where a host asks "what may execute here" — the same stored binding is
 /// legal on the lawn and refused in battle, which is correct rather than a bug.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class BindResolutionTests : IDisposable
 {
     readonly DataTestStore _testStore;

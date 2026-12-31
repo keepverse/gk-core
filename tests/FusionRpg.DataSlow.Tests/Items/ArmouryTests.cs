@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// row ceiling. The query surface, comparison algorithm and salvage guards are Core, DB-free, and
 /// tested in <c>FusionRpg.Core.Tests.Items</c> instead.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ArmouryTests : IDisposable
 {
     readonly DataTestStore _testStore;

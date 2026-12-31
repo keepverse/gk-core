@@ -16,6 +16,7 @@ namespace FusionRpg.Data.Tests;
 /// otherwise.</para>
 /// </summary>
 [Trait("VerificationId", "data.channel-policy")]
+[Trait("Category", "Heavy")]
 public class ChannelPolicyStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

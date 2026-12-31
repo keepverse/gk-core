@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests.CorpseCache;
 /// a real <c>Retired</c> transition moves rolled gear into a place-pinned cache, same
 /// transaction, never a copy. In-memory stores only (<c>DataTestStore.Create()</c>).</summary>
 [Collection(FusionRpg.Data.Tests.CorpseCache.LawnAttritionTuningCollection.Name)]
+[Trait("Category", "Heavy")]
 public class CorpseCacheTests : IDisposable
 {
     readonly DataTestStore _testStore;

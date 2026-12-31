@@ -24,6 +24,7 @@ namespace FusionRpg.Data.Tests.Delve;
 /// (Instantiator's raw `TryInstantiate` path needs no Frame/BaseTypeId/Rarity; those are
 /// `LootPipeline.MintUnique`'s own separate concern, never exercised by this hook).</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class BossFirstClearGrantTests : IDisposable
 {
     readonly DataTestStore _testStore;

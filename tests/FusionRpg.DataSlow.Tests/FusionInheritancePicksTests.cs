@@ -23,6 +23,7 @@ namespace FusionRpg.Data.Tests;
 /// so a Cultivated-output recipe's inputs are never pick-eligible; this fixture picks a recipe one or
 /// more rungs higher, whose inputs genuinely are.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class FusionInheritancePicksTests : IDisposable
 {
     readonly DataTestStore _testStore;

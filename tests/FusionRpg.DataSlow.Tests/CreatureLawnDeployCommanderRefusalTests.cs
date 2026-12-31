@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests;
 /// reason) — and, since commander-roster EP3.6, the specimen holding THIS RUN's commander seat is refused
 /// by name with `commander.cannot-deploy`, before the phase check, so the reason states the rule rather
 /// than a phase. A role-holder that is not leading this run deploys like any unique.</summary>
+[Collection("CommanderDirectoryHub")]
 public class CreatureLawnDeployCommanderRefusalTests : IDisposable
 {
     readonly DataTestStore _testStore;

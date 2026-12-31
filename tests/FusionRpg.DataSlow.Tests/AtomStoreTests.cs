@@ -8,6 +8,7 @@ namespace FusionRpg.Data.Tests;
 /// E4 acceptance (spec-atom-schema.md). The recurring theme: <b>whole-row rejection with a typed
 /// reason</b>. There is no disabled-on-error state, and one bad row never takes its file down with it.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class AtomStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

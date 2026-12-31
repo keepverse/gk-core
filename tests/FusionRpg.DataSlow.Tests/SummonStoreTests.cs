@@ -5,6 +5,7 @@ using Xunit;
 
 namespace FusionRpg.Data.Tests;
 
+[Trait("Category", "Heavy")]
 public class SummonStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

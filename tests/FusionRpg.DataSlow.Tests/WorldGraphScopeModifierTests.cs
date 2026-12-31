@@ -10,6 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// (<see cref="DataTestStore.Create"/>); no file, no temp dir. SQL stays inside
 /// <c>FusionRpg.Data</c> (`guard-dal.ps1` scope).
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldGraphScopeModifierTests : IDisposable
 {
     readonly DataTestStore _testStore;

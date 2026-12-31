@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests;
 /// engine has to reproduce the hashes the store wrote. If persistence ever perturbs state — a
 /// dropped field, a re-ordered read, a lossy round trip — the two diverge and this fails.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldTwentyTurnCheckpointTests : IDisposable
 {
     const int Turns = 20;

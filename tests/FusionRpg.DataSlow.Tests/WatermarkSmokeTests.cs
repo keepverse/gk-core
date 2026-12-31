@@ -7,6 +7,7 @@ using Xunit;
 
 namespace FusionRpg.Data.Tests;
 
+[Trait("Category", "Heavy")]
 public class WatermarkSmokeTests : IDisposable
 {
     readonly DataTestStore _testStore;

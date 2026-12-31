@@ -16,6 +16,7 @@ namespace FusionRpg.Data.Tests.LegionCargo;
 /// load/unload boundary verbs, and legion-to-legion transfer. All stores are in-memory
 /// (<see cref="DataTestStore.Create"/>); no temp dir, nothing to delete.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class LegionCargoStoreTests : IDisposable
 {
     const long PlayerId = 1;

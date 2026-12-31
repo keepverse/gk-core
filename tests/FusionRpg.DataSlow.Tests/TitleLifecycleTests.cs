@@ -9,6 +9,7 @@ namespace FusionRpg.Data.Tests;
 // T6: windows/expiry, clock refusals, honors, expire idempotence, curses + atomic
 // ritual, tombstones, Hall overflow. Integer turns only — no float math exists here.
 [Trait("VerificationId", "data.titles")]
+[Trait("Category", "Heavy")]
 public class TitleLifecycleTests : IDisposable
 {
     readonly DataTestStore _testStore;

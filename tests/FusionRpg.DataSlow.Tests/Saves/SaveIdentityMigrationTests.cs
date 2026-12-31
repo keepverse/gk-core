@@ -16,7 +16,8 @@ namespace FusionRpg.Data.Tests.Saves;
 
 /// <summary>
 /// `save-identity` SE4.15 — the migration shell: the gate, the marker and the one transaction. The disk
-/// half (the backup) is <see cref="SaveIdentityBackupDiskTests"/>, tagged `DiskSemantics`. All store
+/// half (the backup) is <c>SaveIdentityBackupDiskTests</c> (FusionRpg.DataSlow.Tests), tagged
+/// `DiskSemantics`. All store
 /// tests here run in memory (testing-standard.md).
 /// </summary>
 [Trait("VerificationId", "data.save-identity")]
@@ -81,6 +82,7 @@ public class SaveIdentityMigrationTests : IDisposable
 /// fixture is built from real production calls; one test per evidence kind alone.
 /// </summary>
 [Trait("VerificationId", "data.save-identity")]
+[Trait("Category", "Heavy")]
 public class SaveIdentityLegacyZombossTests : IDisposable
 {
     readonly DataTestStore _testStore;

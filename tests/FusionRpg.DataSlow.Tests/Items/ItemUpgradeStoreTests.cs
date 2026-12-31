@@ -15,6 +15,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// spend log's own, and the outcome ref is the successor.
 /// </summary>
 [Trait("VerificationId", "data.item-upgrade")]
+[Trait("Category", "Heavy")]
 public class ItemUpgradeStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

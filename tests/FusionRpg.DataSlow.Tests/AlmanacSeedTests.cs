@@ -8,6 +8,7 @@ using Xunit;
 namespace FusionRpg.Data.Tests;
 
 [Trait("VerificationId", "data.almanac-seed")]
+[Trait("Category", "Heavy")]
 public class AlmanacSeedTests : IDisposable
 {
     readonly DataTestStore _testStore;

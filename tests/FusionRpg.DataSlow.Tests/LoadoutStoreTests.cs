@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests;
 /// loadout row at all" reading back as `null`.
 /// </summary>
 [Trait("VerificationId", "data.loadout")]
+[Trait("Category", "Heavy")]
 public class LoadoutStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

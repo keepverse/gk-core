@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests;
 /// guard's day boundary, cross-player isolation, and (T3.6, 2026-08-24) the slot ladder's price,
 /// now that the old hard ceiling behind it is gone.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ContractRegressionTests : IDisposable
 {
     readonly DataTestStore _testStore;

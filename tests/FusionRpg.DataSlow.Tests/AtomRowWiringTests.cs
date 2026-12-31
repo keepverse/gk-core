@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests;
 /// <para>Everything here is a load-time refusal: an atom whose condition is nine levels deep or whose
 /// range runs backwards is not a runtime surprise to survive, it is a row that must never land.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class AtomRowWiringTests : IDisposable
 {
     readonly DataTestStore _testStore;

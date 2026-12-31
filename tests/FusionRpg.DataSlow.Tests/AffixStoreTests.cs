@@ -9,6 +9,7 @@ namespace FusionRpg.Data.Tests;
 /// no-op-on-identical-rewrite / rejected-writes-nothing discipline <c>ContainerStoreTests</c> already
 /// proves for containers.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class AffixStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

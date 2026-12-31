@@ -10,6 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// cases, escalation, decay, the atomicity a refusal must preserve, idempotence, insufficient balance,
 /// never-a-cap, and the shipped ledger path.</summary>
 [Trait("VerificationId", "data.species-respec")]
+[Trait("Category", "Heavy")]
 public class SpeciesRespecTests : IDisposable
 {
     readonly DataTestStore _testStore;

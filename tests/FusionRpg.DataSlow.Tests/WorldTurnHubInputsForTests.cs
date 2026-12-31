@@ -23,6 +23,7 @@ namespace FusionRpg.Data.Tests;
 /// the same production code, independently testable, matching this repo's own established pattern for
 /// an inline closure that needs a falsifier (e.g. `RpgStore.SpeciesMods.cs`'s `PickSourceAtomsUnlocked`).
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldTurnHubInputsForTests : IDisposable
 {
     readonly DataTestStore _testStore;

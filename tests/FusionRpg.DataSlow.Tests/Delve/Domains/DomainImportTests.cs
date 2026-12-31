@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests.Delve.Domains;
 /// D4.17's own already-documented finding) — that real-content refusal is proven separately below, as
 /// the correct verdict, not a defect to work around.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class DomainImportTests : IDisposable
 {
     readonly DataTestStore _testStore;

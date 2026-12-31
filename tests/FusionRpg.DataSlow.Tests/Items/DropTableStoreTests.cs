@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// idempotency key, and the two schema facts the spec calls out by name (pity keyed on rung ids,
 /// `item_generation` with no `socket_count`). Driven with the REAL shipped loot corpus.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class DropTableStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

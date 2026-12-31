@@ -9,6 +9,7 @@ namespace FusionRpg.Data.Tests;
 /// database is involved — round trips, <c>seq</c> ordering, whole-container replacement, and the
 /// append-only rarity ordinals.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ContainerStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

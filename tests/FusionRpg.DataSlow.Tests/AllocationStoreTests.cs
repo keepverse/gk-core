@@ -19,6 +19,7 @@ namespace FusionRpg.Data.Tests;
                                                // so both classes share this collection to serialize
                                                // their execution and remove the race two xUnit-parallel
                                                // static-ctor writers would otherwise create.
+[Trait("Category", "Heavy")]
 public class AllocationStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

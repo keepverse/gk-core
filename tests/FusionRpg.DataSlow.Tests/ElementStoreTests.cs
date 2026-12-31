@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests;
 /// moves renames content that already exists, and a retired one that comes back re-points content
 /// still naming the old element.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ElementStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

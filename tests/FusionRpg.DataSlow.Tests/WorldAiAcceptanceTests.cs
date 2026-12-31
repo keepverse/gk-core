@@ -17,6 +17,7 @@ namespace FusionRpg.Data.Tests;
 /// alone, and the one this module exists for: **no order ever names ground its commander has not
 /// seen.**
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldAiAcceptanceTests : IDisposable
 {
     const int Turns = 20;

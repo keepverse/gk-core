@@ -15,6 +15,7 @@ namespace FusionRpg.Data.Tests;
 /// attacker ptr, and every other admission (lawn, delve, expedition) already refuses a non-`Roster`
 /// specimen. A refusal is recorded and never gates the run.
 /// </summary>
+[Collection("CommanderDirectoryHub")]
 public class CommanderSeatTests : IDisposable
 {
     readonly DataTestStore _testStore;

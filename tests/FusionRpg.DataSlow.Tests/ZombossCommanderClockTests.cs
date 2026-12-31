@@ -22,6 +22,7 @@ namespace FusionRpg.Data.Tests;
 /// `ZombossRunVictoryXp=100` — exactly the L1→L2 threshold of this bootstrap's `player` curve
 /// (`first=100`) — and `ZombossRunDefeatXp=25`, well under it).
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ZombossCommanderClockTests : IDisposable
 {
     readonly DataTestStore _testStore;

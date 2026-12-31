@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <para>The two properties that matter are failure mode 7 (the sealed-run exploit) and §5.3's
 /// determinism-input rule, and both are proven by driving the store rather than by review.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class RunDraughtStoreTests : IDisposable
 {
     const string Player = "player-1";

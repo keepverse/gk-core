@@ -6,6 +6,7 @@ namespace FusionRpg.Data.Tests;
 
 // T2: Cold evaluation — lookup-first receipts, criterion gating, race-stable keys,
 // reearn worlds, re-grant kinds, explicit refusal of unbuilt verbs.
+[Trait("Category", "Heavy")]
 public class AchievementEvalTests : IDisposable
 {
     readonly DataTestStore _testStore;

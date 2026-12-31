@@ -15,6 +15,7 @@ namespace FusionRpg.Data.Tests.Actions;
 /// running the same import twice and reading revisions back, not assumed from the guard's own doc
 /// comments.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ActionCorpusImporterTests : IDisposable
 {
     readonly DataTestStore _testStore;

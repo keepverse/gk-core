@@ -15,6 +15,7 @@ namespace FusionRpg.Data.Tests;
 /// escalation, decay, two independent counters, replay under the new reasons, every named refusal
 /// writing nothing, and never reading the free stock.</summary>
 [Trait("VerificationId", "data.allocation-respec")]
+[Trait("Category", "Heavy")]
 public class AllocationRespecTests : IDisposable
 {
     readonly DataTestStore _testStore;

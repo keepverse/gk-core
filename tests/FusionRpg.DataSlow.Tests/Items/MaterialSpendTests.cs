@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// transaction, replay/mismatch, and the forced mid-sequence failure. Driven with the REAL shipped
 /// tuning and the REAL shipped recipe corpus.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class MaterialSpendTests : IDisposable
 {
     readonly DataTestStore _testStore;

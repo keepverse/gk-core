@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests;
 /// In-memory throughout. No population count anywhere — the reconciliation property
 /// (`containers == species-with-magnitudes`, computed on both sides) is what is pinned.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class SpeciesMagnitudeSynthTests : IDisposable
 {
     readonly DataTestStore _testStore;

@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// binding read the reconcile takes, and §4.5 step 2's DISTINCT-role recount as SQL. Driven with the
 /// REAL shipped set corpus (`gk-data/packs/fusion/data/seed/items/sets/**`).
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ItemSetStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

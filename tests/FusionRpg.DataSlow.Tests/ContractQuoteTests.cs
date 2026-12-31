@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests;
 /// <see cref="RpgStore.ReleaseContract"/>, so a preview can never disagree with what the write then
 /// refuses or charges.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ContractQuoteTests : IDisposable
 {
     readonly DataTestStore _testStore;

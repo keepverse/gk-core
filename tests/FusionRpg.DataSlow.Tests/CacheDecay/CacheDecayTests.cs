@@ -16,6 +16,7 @@ namespace FusionRpg.Data.Tests.CacheDecay;
 /// durable world-map places (spec <c>docs/architecture/deployment-hierarchy/spec-cache-decay-void.md</c>,
 /// V5 amendment): every `place_kind` starts its clock at creation, but `world_sector`/`world_lane`
 /// never flip `in_void`. In-memory stores only (<c>DataTestStore.Create()</c>).</summary>
+[Trait("Category", "Heavy")]
 public class CacheDecayTests : IDisposable
 {
     readonly DataTestStore _testStore;

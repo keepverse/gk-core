@@ -10,6 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// (world, turn, commander, commandId). Submission is idempotent, commanders never overwrite each
 /// other, and turns never bleed.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldCommandStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

@@ -15,6 +15,7 @@ namespace FusionRpg.Data.Tests;
 /// endpoint would leave the player's commit reporting `waiting` for a turn that did in fact resolve,
 /// and would leave every non-HTTP caller — which is most of this suite — unable to advance at all.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldAiCommitTests : IDisposable
 {
     readonly DataTestStore _testStore;

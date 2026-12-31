@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// and its 10 resonance breakpoints.
 /// </summary>
 [Trait("VerificationId", "data.charm-carry")]
+[Trait("Category", "Heavy")]
 public class CharmCarryStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

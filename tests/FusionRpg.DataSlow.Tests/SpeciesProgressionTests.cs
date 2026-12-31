@@ -26,6 +26,7 @@ namespace FusionRpg.Data.Tests;
 /// (CreatureTypeId 60007); zombie GameTypeId 3 = 'polevaulterzombie' (CreatureTypeId 10003) — the SAME
 /// GameTypeId as plant 'wallnut' but on a different <c>Side</c>, so the two keys never collide.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class SpeciesProgressionTests : IDisposable
 {
     const int FumeshroomGameTypeId = 7;

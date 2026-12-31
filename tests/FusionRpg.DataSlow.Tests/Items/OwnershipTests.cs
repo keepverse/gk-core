@@ -11,6 +11,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <c>effect_binding</c> FK), and C3 (an empty <c>effect_atom.name</c> loaded clean) — three defects
 /// on code already running in production.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class OwnershipTests : IDisposable
 {
     readonly DataTestStore _testStore;

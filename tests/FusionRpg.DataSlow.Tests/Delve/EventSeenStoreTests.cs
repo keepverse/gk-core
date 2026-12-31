@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests.Delve;
 /// investigation, `DelveEndpoints.cs` carries no room-clear/answer route) — every fixture here builds a
 /// real delve through the real `CreateDelve`/`MarkRoom` store surface directly, matching this program's
 /// own established "provably correct, zero production trigger yet" posture.</summary>
+[Trait("Category", "Heavy")]
 public class EventSeenStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

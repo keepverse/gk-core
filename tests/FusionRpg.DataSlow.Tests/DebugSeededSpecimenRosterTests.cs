@@ -18,6 +18,7 @@ namespace FusionRpg.Data.Tests;
 /// see the live-probe standard's "adapter-wrap the real endpoint, never re-implement it").
 /// </para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public sealed class DebugSeededSpecimenRosterTests : IDisposable
 {
     // The debug fixture's own id, duplicated here on purpose: a test that reads the constant out of the

@@ -15,6 +15,7 @@ namespace FusionRpg.Data.Tests;
 /// driven). The two raw file-path cases touch real temp files through the factory; every store-level
 /// case creates none.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class RpgStoreStoragePlanTests
 {
     // A registry-valid atom row: the store round-trips it, so this is a real write/read probe.

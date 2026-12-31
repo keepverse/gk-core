@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// .suppressed`, the `effect_instance_op` ledger with its correlation uniqueness, and the
 /// `reroll_cost_mult` seed. Driven with the REAL shipped `gk-core/data/tuning/enhancement.v1.json`.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class InstanceOpTests : IDisposable
 {
     readonly DataTestStore _testStore;

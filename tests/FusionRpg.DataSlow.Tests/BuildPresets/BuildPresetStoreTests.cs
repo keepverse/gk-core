@@ -17,6 +17,7 @@ namespace FusionRpg.Data.Tests.BuildPresets;
 /// the same SQL store the Server routes call.
 /// </summary>
 [Trait("VerificationId", "data.build-preset")]
+[Trait("Category", "Heavy")]
 public sealed class BuildPresetStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

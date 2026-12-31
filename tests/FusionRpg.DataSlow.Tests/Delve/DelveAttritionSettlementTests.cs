@@ -24,6 +24,7 @@ namespace FusionRpg.Data.Tests.Delve;
 /// ordering/atomicity proof needs a genuine attrition-observable effect (a downed-once member's own
 /// Recover transition) alongside a genuine souls-observable one, and this file already owns the
 /// creature-minting fixture (<see cref="MintBoundCreature"/>) that effect needs.</para></summary>
+[Trait("Category", "Heavy")]
 public class DelveAttritionSettlementTests : IDisposable
 {
     readonly DataTestStore _testStore;

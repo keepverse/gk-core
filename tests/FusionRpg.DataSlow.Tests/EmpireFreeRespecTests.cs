@@ -28,6 +28,7 @@ namespace FusionRpg.Data.Tests;
 /// default profile skips that one file-backed case and it runs at <c>full</c>/nightly/gate; the
 /// class's other cases use the in-memory store and stay in the default profile.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class EmpireFreeRespecTests : IDisposable
 {
     const int FumeshroomGameTypeId = 7;

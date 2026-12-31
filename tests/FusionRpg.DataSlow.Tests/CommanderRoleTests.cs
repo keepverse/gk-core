@@ -13,6 +13,8 @@ namespace FusionRpg.Data.Tests;
 /// same `rpg_unique_actors` row, same level, gear, allocation and phase. The creature is the noun;
 /// commander is an adjective. There is no roster size limit: a roster is a population.
 /// </summary>
+[Trait("Category", "Heavy")]
+[Collection("CommanderDirectoryHub")]
 public class CommanderRoleTests : IDisposable
 {
     readonly DataTestStore _testStore;

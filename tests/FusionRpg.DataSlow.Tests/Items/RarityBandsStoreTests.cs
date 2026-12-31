@@ -9,6 +9,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// `rarity-bands` (item module 7) — the two shipped-store defects spec-rarity-bands.md names, and the
 /// `rarity_budget` KV registry's SC7 enforcement and seed wiring.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class RarityBandsStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

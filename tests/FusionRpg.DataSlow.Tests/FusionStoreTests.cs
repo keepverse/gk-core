@@ -7,6 +7,7 @@ using Xunit;
 namespace FusionRpg.Data.Tests;
 
 /// <summary>F4–F6: fusion schema, Retired filtering, and the ExecuteFusion transaction.</summary>
+[Trait("Category", "Heavy")]
 public class FusionStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

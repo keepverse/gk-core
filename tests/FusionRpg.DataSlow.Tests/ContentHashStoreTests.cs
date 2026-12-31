@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests;
 /// <para>The line the whole module rests on: content is hashed, player state is not. An instance is a
 /// consequence of content plus a seed, so hashing content and storing the seed already pins it.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ContentHashStoreTests : IDisposable
 {
     readonly List<DataTestStore> _stores = new();

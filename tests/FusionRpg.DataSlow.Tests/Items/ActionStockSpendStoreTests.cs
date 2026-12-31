@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <c>AdjustStock</c>'s <c>MAX(0, …)</c> would), and a multi-demand spend is one transaction (so a
 /// shortfall on the second line rolls the first back).</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ActionStockSpendStoreTests : IDisposable
 {
     const string Player = "player-1";

@@ -16,6 +16,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <c>RpgStore.ListGrants</c> ran live in <c>WebMatchService.EquippedActionIdsFor</c> the whole
 /// time.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ItemGrantStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

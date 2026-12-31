@@ -9,6 +9,7 @@ namespace FusionRpg.Data.Tests.Delve.Domains;
 /// a clear is exactly-once per `(player, domain, rung)`; a clear before discovery is a no-op (the
 /// domain was never found, matching `DelveStart.Run`'s own future `domain.not-found` refusal, D4.21 —
 /// unreachable in production, reachable and asserted here because nothing calls these yet).</summary>
+[Trait("Category", "Heavy")]
 public class DomainProgressStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

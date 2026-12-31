@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests;
 /// inventory. The lock is consulted in BOTH directions: expedition dispatch refuses deployed
 /// specimens; PvZ deploy refuses expedition members.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ExpeditionStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

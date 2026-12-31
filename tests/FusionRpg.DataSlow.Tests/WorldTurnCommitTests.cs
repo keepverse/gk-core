@@ -11,6 +11,7 @@ namespace FusionRpg.Data.Tests;
 /// commander, the log keeps hash + versions always and the report only for a hot tail, and an older
 /// report is re-derived from the command log rather than stored forever.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldTurnCommitTests : IDisposable
 {
     readonly DataTestStore _testStore;

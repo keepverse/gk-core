@@ -22,6 +22,7 @@ namespace FusionRpg.Data.Tests.CacheFieldAccess;
 /// (<see cref="DataTestStore.Create"/>); no temp dir, nothing to delete.
 /// </summary>
 [Trait("VerificationId", "data.cache-field-access")]
+[Trait("Category", "Heavy")]
 public class DelvePackClaimTests : IDisposable
 {
     readonly DataTestStore _testStore;

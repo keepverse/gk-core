@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// multiset (D41). Against a real SQLite store, not a mock.
 /// </summary>
 [Trait("VerificationId", "data.item-socket")]
+[Trait("Category", "Heavy")]
 public class ItemSocketStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

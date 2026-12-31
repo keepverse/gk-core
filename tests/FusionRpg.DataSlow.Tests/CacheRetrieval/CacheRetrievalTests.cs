@@ -28,6 +28,7 @@ namespace FusionRpg.Data.Tests.CacheRetrieval;
 /// </summary>
 [Collection("StructureCatalogSwap")]
 [Trait("VerificationId", "data.cache-field-access")]
+[Trait("Category", "Heavy")]
 public class CacheRetrievalTests : IDisposable
 {
     const string WorldId = "w-cache-retrieval";

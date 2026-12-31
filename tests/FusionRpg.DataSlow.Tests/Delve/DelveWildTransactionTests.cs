@@ -18,6 +18,7 @@ namespace FusionRpg.Data.Tests.Delve;
 /// <c>ApplyHaulMintUnlocked</c>, that turns a pending haul row into a real mint at <c>Extracted</c>
 /// and drops it at <c>Wiped</c>. Reads the real, shipped summoning and dungeon tuning rather than
 /// fixture copies.</summary>
+[Trait("Category", "Heavy")]
 public class DelveWildTransactionTests : IDisposable
 {
     readonly DataTestStore _testStore;

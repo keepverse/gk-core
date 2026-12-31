@@ -14,6 +14,7 @@ namespace FusionRpg.Data.Tests.Delve;
 /// D2.16a — the owner-ruled durable steering record. These tests use the real in-memory store and
 /// real dungeon/world registries: the record is a Data fact, not a delegate supplied by a route.
 /// </summary>
+[Trait("Category", "Heavy")]
 public sealed class DelveSteeringRecordTests : IDisposable
 {
     readonly DataTestStore _testStore;

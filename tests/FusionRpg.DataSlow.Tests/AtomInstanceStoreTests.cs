@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests;
 /// <c>binding_id</c>, or two runs of one container would consume the value stream in different
 /// orders.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class AtomInstanceStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

@@ -6,6 +6,7 @@ namespace FusionRpg.Data.Tests;
 
 // T1: registry grammars, closed vocabs, per-row isolation, exactly-once unlocks.
 // Asserts contract + closed enums only — never row counts or generated strings.
+[Trait("Category", "Heavy")]
 public class AchievementRegistryTests : IDisposable
 {
     readonly DataTestStore _testStore;

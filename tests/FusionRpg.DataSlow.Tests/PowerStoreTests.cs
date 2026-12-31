@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests;
 /// later" a slogan, and — because coefficients are hashed — running it would move every replay
 /// verdict downstream for a number nobody adopted.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class PowerStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

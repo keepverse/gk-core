@@ -7,6 +7,7 @@ namespace FusionRpg.Data.Tests;
 
 /// <summary>Task G2 — `rpg_gate_counter` / `RpgStore.GateCounters.cs` (spec-gate-counters.md §4).</summary>
 [Trait("VerificationId", "data.gate-counter")]
+[Trait("Category", "Heavy")]
 public class GateCounterStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

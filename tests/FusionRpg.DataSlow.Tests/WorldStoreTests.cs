@@ -10,6 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// round-trip that must be byte-identical to the in-memory build — the store may persist the world,
 /// never reinterpret it.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class WorldStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

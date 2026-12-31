@@ -12,6 +12,7 @@ namespace FusionRpg.Data.Tests;
 /// `CreatureSpeciesImportTests`/manual runs cover the CLI's own "stale generated tree refuses" pre-flight
 /// (a `Program.cs`-level check this store's own `ImportSpecies` has no reason to duplicate).
 /// </summary>
+[Trait("Category", "Heavy")]
 public class SpeciesImportStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

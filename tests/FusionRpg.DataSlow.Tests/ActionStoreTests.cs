@@ -10,6 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// this covers what only exists once a database is involved — round trips, the closed schema on
 /// `rpg_action_grant`, ordinal resolution order, and a withdraw that only touches its own source.
 /// </summary>
+[Trait("Category", "Heavy")]
 public class ActionStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

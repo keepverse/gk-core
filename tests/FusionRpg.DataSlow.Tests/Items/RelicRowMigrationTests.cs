@@ -26,6 +26,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// state a real save carries — so the migration is proven against the data it actually has to
 /// survive, not against a fixture written in the new shape.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class RelicRowMigrationTests : IDisposable
 {
     readonly DataTestStore _testStore;

@@ -8,6 +8,7 @@ using Xunit;
 namespace FusionRpg.Data.Tests;
 
 /// <summary>G4: bind / release / ritual / buy-slot — one transaction each, refusals write nothing.</summary>
+[Trait("Category", "Heavy")]
 public class ContractOpsTests : IDisposable
 {
     readonly DataTestStore _testStore;

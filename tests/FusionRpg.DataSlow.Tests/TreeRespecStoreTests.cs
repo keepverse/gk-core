@@ -10,6 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// <summary>Task C10 — `RpgStore.RespecTreeState` (spec-tree-state.md §5, §5.1). Full reset in one
 /// transaction, scoped per `(scope, scope_key)`, never refused for BEING a respec, priced in souls on
 /// `TreeRespecPolicy`'s shape.</summary>
+[Trait("Category", "Heavy")]
 public class TreeRespecStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

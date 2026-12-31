@@ -39,6 +39,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// </summary>
 [Trait("VerificationId", "data.item-card")]
 [Trait("VerificationId", "data.item-socket")]
+[Trait("Category", "Heavy")]
 public class ItemCardStoreTests : IDisposable
 {
     readonly DataTestStore _testStore;

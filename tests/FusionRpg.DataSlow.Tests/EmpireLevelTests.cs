@@ -28,6 +28,7 @@ namespace FusionRpg.Data.Tests;
 /// GameTypeId 7 = 'fumeshroom' (CreatureTypeId 60007); zombie GameTypeId 3 = 'polevaulterzombie'
 /// (CreatureTypeId 10003).</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class EmpireLevelTests : IDisposable
 {
     const int FumeshroomGameTypeId = 7;

@@ -6,6 +6,7 @@ namespace FusionRpg.Data.Tests;
 
 /// <summary>Task B5 — `rpg_tree_node_state` / `RpgStore.PassiveTree.cs` (spec-tree-state.md §1, §2,
 /// §6).</summary>
+[Trait("Category", "Heavy")]
 public class PassiveTreeStateTests : IDisposable
 {
     readonly DataTestStore _testStore;

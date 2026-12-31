@@ -13,6 +13,7 @@ namespace FusionRpg.Data.Tests;
 /// hash would make every replay verdict downstream report a content mismatch for content nobody
 /// touched.</para>
 /// </summary>
+[Trait("Category", "Heavy")]
 public class AtomImportTests : IDisposable
 {
     readonly DataTestStore _testStore;
