@@ -30,6 +30,38 @@ public static class InventoryCore
     public static string GameInventoryBagKey(string? holder) =>
         string.IsNullOrEmpty(holder) ? "" : NormalizeCharacterLookupName(holder);
 
+    public const int GameInventoryHolderMaxLength = 80;
+    static readonly Regex WhitespaceRuns = new("\\s+", RegexOptions.Compiled);
+
+    public static string CleanGameInventoryHolder(string? holder)
+    {
+        if (holder is null) return null!;
+        var cleaned = WhitespaceRuns.Replace(holder.Trim(), " ");
+        if (cleaned.Length > GameInventoryHolderMaxLength) cleaned = cleaned.Substring(0, GameInventoryHolderMaxLength);
+        return cleaned.Length > 0 && GameInventoryBagKey(cleaned).Length > 0 ? cleaned : null!;
+    }
+
+    static string Base36(int value)
+    {
+        const string digits = "0123456789abcdefghijklmnopqrstuvwxyz";
+        if (value == 0) return "0";
+        var sb = new StringBuilder();
+        while (value > 0) { sb.Insert(0, digits[value % 36]); value /= 36; }
+        return sb.ToString();
+    }
+
+    public static string NextGameInventoryStackId(JsonArray stacks)
+    {
+        var taken = new HashSet<string?>(StringComparer.Ordinal);
+        foreach (var item in stacks)
+            if (item is JsonObject stack) taken.Add(Str(stack["id"]));
+        for (var n = 1; ; n++)
+        {
+            var id = "st-" + Base36(n);
+            if (!taken.Contains(id)) return id;
+        }
+    }
+
     static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     static bool TryNumber(JsonNode? node, out double value)
