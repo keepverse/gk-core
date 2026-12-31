@@ -39,6 +39,9 @@
   <LoggerRunSettings>
     <Loggers>
       <Logger friendlyName="blame" enabled="True" />
+      <!-- Emit a TRX for every dotnet test invocation so CI can upload results. The file lands in
+           the run's results directory (or the project's TestResults/), which is git-ignored. -->
+      <Logger friendlyName="trx" enabled="True" />
     </Loggers>
   </LoggerRunSettings>
 

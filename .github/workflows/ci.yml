@@ -166,6 +166,16 @@ jobs:
         with:
           dotnet-version: "8.0.x"
 
+      # No packages.lock.json is committed, so cache the global packages folder keyed on the project
+      # files instead of setup-dotnet's lock-file cache. Restore is implicit in every dotnet build/test.
+      - name: NuGet package cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('gk-core/**/*.csproj', 'gk-core/Directory.Build.props', 'gk-core/Directory.Build.targets', 'gk-core/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -861,3 +871,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "playwright browser install failed" }
           npm run test:e2e
           if ($LASTEXITCODE -ne 0) { throw "playwright e2e tests failed" }
+
+      # The repo-wide test.runsettings enables the TRX logger, so every per-project dotnet test line
+      # leaves a results file under gk-core/tests/**/TestResults. Upload even when an earlier step fails.
+      - name: Upload test results (TRX)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-trx
+          if-no-files-found: warn
+          path: |
+            gk-core/**/TestResults/*.trx
+            gk-core/**/TestResults/**/*.trx
