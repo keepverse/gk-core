@@ -72,6 +72,20 @@ public sealed class PackOnlyBootTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Web_scripts_are_served_and_a_missing_asset_is_a_404_not_the_page()
+    {
+        var assets = Directory.CreateDirectory(Path.Combine(_dir, "wwwroot", "assets")).FullName;
+        File.WriteAllText(Path.Combine(_dir, "wwwroot", "index.html"), "<html></html>");
+        File.WriteAllText(Path.Combine(assets, "probe.js"), "// served");
+        using var client = await StartAsync();
+
+        Assert.Equal("// served", await client.GetStringAsync("/assets/probe.js"));
+        Assert.Equal("<html></html>", await client.GetStringAsync("/legion"));
+        // Art of a bridge that is not installed: the web client keeps its placeholders on a 404.
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/assets/vcmi/catalog")).StatusCode);
+    }
+
+    [Fact]
     public async Task A_corpus_the_pack_declares_but_does_not_ship_stops_the_boot_by_name()
     {
         var manifest = Path.Combine(_dir, "packs", "fantasy", "pack.json");

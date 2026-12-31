@@ -8,9 +8,9 @@ using FusionRpg.Data;
 using FusionRpg.Data.Abstractions;
 using FusionRpg.Data.Seed;
 using FusionRpg.Server;
+using FusionRpg.Server.Bridges;
 using FusionRpg.Server.ContentPacks;
 using FusionRpg.Server.Gates;
-using Keepverse.VcmiBridge;
 using Microsoft.AspNetCore.SignalR;
 using FusionRpg.Core.Time;
 
@@ -36,6 +36,7 @@ static string? BuiltForPack() =>
         .FirstOrDefault(a => a.Key == "KeepversePack")?.Value;
 
 var builder = WebApplication.CreateBuilder(args);
+OptionalBridges.LoadInto(builder.WebHost, OptionalBridges.Directory(), Console.WriteLine);
 var urls = Environment.GetEnvironmentVariable("FUSIONRPG_URLS");
 var listenUrl = string.IsNullOrWhiteSpace(urls) ? "http://127.0.0.1:5088" : urls.Trim();
 
@@ -1502,6 +1503,16 @@ app.UseCors();
 app.UsePackFeatureGate(contentPack);
 app.UseDefaultFiles();
 app.UseStaticFiles();
+// What is left under /assets is a file that is not there, or art from a bridge that is not installed; the
+// SPA fallback would answer it with index.html. A middleware and not a route: a matched route makes
+// UseStaticFiles stand aside, and then the web client's own scripts under /assets are never served.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/assets"))
+        await Results.NotFound(new { error = "no such asset" }).ExecuteAsync(context);
+    else
+        await next(context);
+});
 
 app.MapStorageEndpoints();
 app.MapUniqueActors();
@@ -1557,7 +1568,6 @@ app.MapOverlay();
 // presentation layer is the "second surface" this module exists to prevent.
 app.MapItemSurfaces(itemSurfaceTuning, socketTuning, gemInserts, itemBaseTypes, socketMaxForBaseType);
 app.MapLegionBattle();
-app.MapAssetStreamProxy();
 // ⭐ item modules 14/15/16 — the WRITE half, and the production caller all three named as their
 // shared blocker. Mapped only when the recipe corpus loaded: a workbench with no prices could only
 // ever refuse, and a route that always refuses is worse than an absent one because it looks wired.

@@ -90,12 +90,6 @@ jobs:
           repository: keepverse/gk-workflow
           path: gk-workflow
 
-      - name: Checkout gk-vcmi (the asset bridge FusionRpg.Server compiles against)
-        uses: actions/checkout@v4
-        with:
-          repository: keepverse/gk-vcmi
-          path: gk-vcmi
-
       # gk-data is PRIVATE and stays private. Every content gate below reads it, so an absent key
       # is a named refusal that throws BEFORE any gate runs - the job fails closed rather than
       # passing a subset of its declared coverage while reporting the whole list.
