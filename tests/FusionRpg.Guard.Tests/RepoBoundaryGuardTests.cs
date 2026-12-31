@@ -183,9 +183,37 @@ public sealed class RepoBoundaryGuardTests
     /// &lt;ProjectReference&gt; elements; a clean graph is clean), so the fixture is made answerable
     /// rather than the expectation weakened. <see cref="An_unanswerable_B3_is_reported_rather_than_ignored"/>
     /// is the test that stops the hole coming back.</para></summary>
-    static string NewCleanFixture()
+    // The seeded graph + its committed git history are IDENTICAL for every test in this class. Building
+    // that tree and running init/config/add/commit once, then copying the whole tree (including .git)
+    // per test, removes four git processes per case while every case still gets an independent
+    // working tree it may mutate. The template is best-effort deleted when the test process exits.
+    static readonly Lazy<string> SeedTemplate = new(BuildSeedTemplate);
+
+    static RepoBoundaryGuardTests()
     {
-        var dir = Path.Combine(Path.GetTempPath(), "fusionrpg-repoboundary-" + Guid.NewGuid().ToString("N"));
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            if (SeedTemplate.IsValueCreated)
+            {
+                try { Cleanup(SeedTemplate.Value); } catch { /* best-effort temp cleanup */ }
+            }
+        };
+    }
+
+    static string BuildSeedTemplate()
+    {
+        var template = Path.Combine(Path.GetTempPath(), "fusionrpg-repoboundary-template-" + Guid.NewGuid().ToString("N"));
+        WriteSeedTree(template);
+        RunGit(template, "init", "-q");
+        RunGit(template, "config", "user.email", "guard-test@example.invalid");
+        RunGit(template, "config", "user.name", "guard-test");
+        RunGit(template, "add", "-A");
+        RunGit(template, "commit", "-q", "-m", "seed");
+        return template;
+    }
+
+    static void WriteSeedTree(string dir)
+    {
         foreach (var project in AllProjects)
         {
             var projDir = Path.Combine(dir, "src", project);
@@ -206,12 +234,27 @@ public sealed class RepoBoundaryGuardTests
         Directory.CreateDirectory(Path.Combine(dir, "tasks"));
         File.WriteAllText(Path.Combine(dir, "tasks", "plan.md"), "# perf plan (frozen history)\n");
         File.WriteAllText(Path.Combine(dir, "tasks", "todo.md"), "# perf todo (frozen history)\n");
-        RunGit(dir, "init", "-q");
-        RunGit(dir, "config", "user.email", "guard-test@example.invalid");
-        RunGit(dir, "config", "user.name", "guard-test");
-        RunGit(dir, "add", "-A");
-        RunGit(dir, "commit", "-q", "-m", "seed");
+    }
+
+    static string NewCleanFixture()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "fusionrpg-repoboundary-" + Guid.NewGuid().ToString("N"));
+        CopyTree(SeedTemplate.Value, dir);
         return dir;
+    }
+
+    static void CopyTree(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+            var parent = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            File.Copy(file, destination, overwrite: true);
+        }
     }
 
     /// <summary>The historical name for the same fixture, kept so the B3 call sites read unchanged.</summary>
