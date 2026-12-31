@@ -177,7 +177,7 @@ public class CreatureSpeciesImportCliTests : IDisposable
     /// <summary>The one test here that judges the shipped roster, not the tool. It belongs to the release
     /// gate (owner ruling 2026-12-31): a roster that is behind its generator says nothing about a code
     /// change, so the dev loop never runs it.</summary>
-    [Fact(Skip = "QUARANTINE 2026-12-31 session test-case-map k7m2: the committed species corpus is 864 rows behind CreatureSpeciesGen. A standalone regeneration makes THIS import pass but breaks three Core admission/plantability tests that pin the old out-of-play/rarity marks (enumvalue261 etc.), so corpus refresh + admission marks must land TOGETHER in the species/content lane. Owner: species/content lane. Re-enable after the coordinated corpus+admission refresh; the two fixture tool tests above stay active.")]
+    [Fact(Skip = "QUARANTINE 2026-12-31 session test-case-map k7m2: the committed species corpus is 864 rows behind CreatureSpeciesGen. A standalone regeneration makes THIS import pass but breaks three Core admission/plantability tests that pin the old out-of-play/rarity marks (enumvalue261 etc.), so corpus refresh + admission marks must land TOGETHER in the species/content lane. Owner: species/content lane. OWNER RULING 2026-12-31 (final): leave the PvZ Fusion species corpus broken as-is — a species redesign is planned, so do NOT invest in a coordinated corpus+admission refresh; this roster test is expected to be deleted or replaced by the redesign rather than re-enabled. The two fixture tool tests above stay active.")]
     [Trait("Category", "ContentVerdict")]
     public void The_shipped_roster_is_importable()
     {
