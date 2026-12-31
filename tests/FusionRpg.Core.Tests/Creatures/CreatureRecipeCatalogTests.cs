@@ -18,6 +18,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// happening BEFORE any process-wide state mutation so these tests can never corrupt the shared
 /// bootstrap roster other tests in this assembly depend on), `UseScoped`'s isolation, and the T8.4
 /// diff test against the real corpus.</summary>
+[Trait("Category", "ContentVerdict")]
 public class CreatureRecipeCatalogTests
 {
     /// <summary>Mirrors `CreatureRecipeCatalog.InputPoolBelow`'s walk-down search: the nearest

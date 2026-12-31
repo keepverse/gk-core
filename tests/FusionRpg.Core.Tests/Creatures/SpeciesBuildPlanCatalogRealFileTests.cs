@@ -30,6 +30,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// <c>FusionRecipeReconcileTests</c> already uses, re-derived from the real anchor corpus through the
 /// real pipeline, never the stale compiled default.</para>
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class SpeciesBuildPlanCatalogRealFileTests
 {
     static string RepoRoot()

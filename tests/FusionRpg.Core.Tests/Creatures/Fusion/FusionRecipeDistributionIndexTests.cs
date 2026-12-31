@@ -14,6 +14,7 @@ namespace FusionRpg.Core.Tests.Creatures.Fusion;
 /// `Compute()` this file calls directly. Real-corpus cases share <see cref="RealCorpusFixture"/>
 /// with `FusionRecipeReconcileTests` (T8.3) rather than importing the ~829-species corpus twice.
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class FusionRecipeDistributionIndexTests
 {
     [Fact]

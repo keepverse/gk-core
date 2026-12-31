@@ -24,6 +24,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// <para><b>The bands are measured from the corpus, not invented</b> — each is the observed
 /// (min..max) for that rung after the two corrections above.</para>
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class VariantCountBandTests
 {
     /// <summary>

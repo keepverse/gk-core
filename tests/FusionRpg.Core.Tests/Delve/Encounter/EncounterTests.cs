@@ -18,6 +18,7 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 /// `Dungeon.DungeonHubTestBootstrap`'s module initializer — every tuning read here is the real,
 /// shipped `encounter.v1.json`/`dungeon.v1.json`, not a hand-built stand-in.
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class EncounterTests
 {
     static readonly CreatureThreatTuning ThreatTuning = RealAnchorCorpusFixture.ThreatTuning;

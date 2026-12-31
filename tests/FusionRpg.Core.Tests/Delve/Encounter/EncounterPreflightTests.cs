@@ -8,6 +8,7 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 
 /// <summary>D2.7 (spec-encounter-generator.md §8 "Preflight") — model-free, per-domain candidate
 /// counts, a rung histogram, and named refusals.</summary>
+[Trait("Category", "ContentVerdict")]
 public class EncounterPreflightTests
 {
     static readonly EncounterTuning Tuning = EncounterTuningHub.Tuning;

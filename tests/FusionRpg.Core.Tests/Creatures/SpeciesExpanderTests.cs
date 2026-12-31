@@ -17,6 +17,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// (`gk-data/packs/fusion/data/seed/creatures/species/plant/{pea,sunflower}.json`), not synthetic fixtures — the same
 /// discipline `AptitudeMatrixTests.cs` already established for reading the shipped aptitude file.
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class SpeciesExpanderTests
 {
     static string RepoRoot()

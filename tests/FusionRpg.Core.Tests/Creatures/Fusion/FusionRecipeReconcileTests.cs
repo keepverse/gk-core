@@ -14,6 +14,7 @@ namespace FusionRpg.Core.Tests.Creatures.Fusion;
 /// only the real data these Python functions consume is correct, using the real corpus
 /// (<see cref="RealCorpusFixture"/>) and small hand-built fixtures (<see cref="SyntheticSpecies"/>).
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class FusionRecipeReconcileTests
 {
     [Fact]

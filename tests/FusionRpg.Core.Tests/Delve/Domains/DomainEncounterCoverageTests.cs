@@ -20,6 +20,7 @@ namespace FusionRpg.Core.Tests.Delve.Domains;
 /// `SlotFilter.Candidates`) that already refuses on the classified corpus's own thinness — this file
 /// proves the SAME real finding from a different acceptance angle, not a new one.
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class DomainEncounterCoverageTests
 {
     static readonly CreatureThreatTuning RealThreat = RealAnchorCorpusFixture.ThreatTuning;

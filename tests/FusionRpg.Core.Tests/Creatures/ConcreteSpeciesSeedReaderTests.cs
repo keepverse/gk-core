@@ -15,6 +15,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// <c>SpeciesCatalogDiffTests</c> already established, run here at the real 829-species scale rather
 /// than two hand-picked anchors.
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class ConcreteSpeciesSeedReaderTests
 {
     const string FullFixture = """

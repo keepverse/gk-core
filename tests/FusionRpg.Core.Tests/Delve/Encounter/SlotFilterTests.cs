@@ -10,6 +10,7 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 /// D2.1 (spec-encounter-generator.md §2 step 2) — `SlotFilter.Candidates`: a slot is a filter tuple
 /// over anchor ordinals; a null `threatBand` is refused loudly, never defaulted.
 /// </summary>
+[Trait("Category", "ContentVerdict")]
 public class SlotFilterTests
 {
     static readonly IReadOnlySet<ElementTypeId> AllElements =

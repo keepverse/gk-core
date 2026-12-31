@@ -72,13 +72,21 @@ EXIT_FAILED = 1
 # code 64 must still see 64 for "the gate refused", not a generic 1 that could be any failure.
 EXIT_SUBSTRATE_REFUSED = 64
 
-# The default profile: everything except the two excluded categories. A negative filter includes
+# The default profile: everything except the three excluded categories. A negative filter includes
 # uncategorized tests (verified -- docs/architecture/data-test-substrate/spec-test-profiles.md section 1),
 # so only the excluded tests carry a trait.
 #
+# ContentVerdict (2026-12-31, test-case-map cadence split): tests that assert against the LIVE
+# committed corpus / generated seed / rarity-band / encounter composition (names usually contain
+# "real corpus", "committed seed", "real Almanac", "banded corpus"). They gate CONTENT integration
+# and move when the authored roster/recipe/corpus changes, so they belong to the full/nightly
+# content plane, not the local engine dev loop. They still run UNFILTERED in ci.yml; this filter
+# only removes them from the fast profile. DiskSemantics = real file/process/substrate cost;
+# Heavy = measured >= ~20 s.
+#
 # THE SPELLING IS A CONTRACT. `verify-change.py` and `test_sharded.py` scrape this line by regex; it must
 # stay a module-level assignment of a double-quoted string literal on its own line.
-FILTER = "Category!=DiskSemantics&Category!=Heavy"
+FILTER = "Category!=DiskSemantics&Category!=Heavy&Category!=ContentVerdict"
 
 # Where the substrate gate lives, in preference order. The guard is already Python; the `.ps1` spelling
 # is retained only so this tool keeps working if the guard is ever re-pointed, and a refusal says so
