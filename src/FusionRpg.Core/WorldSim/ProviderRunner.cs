@@ -72,7 +72,17 @@ public static class ProviderRunner
                 return ReadResult<ProviderRunResult>.Refused(refusal);
             }
 
-            var result = raw.Value ?? new SimulationProviderTickResult();
+            if (raw.Value is null)
+            {
+                // `Success(null)` never reaches a typed provider correctly — the blueprint
+                // refuses it as invalid_provider_result; a typed API cannot express
+                // "value present but not an object" any other way.
+                return ReadResult<ProviderRunResult>.Refused(new Refusal(
+                    "invalid_provider_result",
+                    $"Provider \"{provider.Id}\" value must be an object",
+                    SimulationValidation.Details(("providerId", JsonValue.Create(provider.Id)))));
+            }
+            var result = raw.Value;
             if (result.State is not null && !SimulationSnapshotKind.IsJsonValue(result.State))
             {
                 return ReadResult<ProviderRunResult>.Refused(new Refusal(
