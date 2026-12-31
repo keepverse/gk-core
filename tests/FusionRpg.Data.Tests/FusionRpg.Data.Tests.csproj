@@ -22,18 +22,21 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FusionRpg.Data\FusionRpg.Data.csproj" />
     <ProjectReference Include="..\..\src\FusionRpg.Contracts\FusionRpg.Contracts.csproj" />
-    <!-- CreatureSpeciesImportCliTests launches this tool's apphost as a genuinely separate process, so
-         there is NO assembly reference here — `ReferenceOutputAssembly="false"` states the real
-         relationship instead of implying one that does not exist. The reference exists only so the
-         test host's own build produces that apphost next to the test dll; without it the test relied
-         on a prebuilt bin/ that nothing in the build (or CI) created, so it only passed where the tool
-         happened to have been built by hand.
+    <!-- CreatureSpeciesImportCliTests launches this tool's apphost as a genuinely separate process.
+         The reference exists so the test host's own build produces a RUNNABLE tool next to the test
+         dll; without it the test relied on a prebuilt bin/ that nothing in the build (or CI) created.
+         Do NOT set ReferenceOutputAssembly="false" here: that copies the apphost .exe/.deps/
+         .runtimeconfig but NOT CreatureSpeciesImport.dll, so the native apphost dies on first launch
+         with exit -2147450726 and empty stdout/stderr ("The application to execute does not exist:
+         ...CreatureSpeciesImport.dll"). This is the same defect and fix already recorded for
+         CreatureQualityReport/CreatureSpeciesGen in FusionRpg.Core.Tests.csproj (its comment
+         "ReferenceOutputAssembly=false IS NOT ENOUGH FOR AN APPHOST"). The default (true) copies both
+         exe and dll; the test still never calls the tool's types.
          Conditioned on $(GkForgeAvailable) so a standalone gk-core clone evaluates: the tool lives in
          gk-forge, and an unconditioned reference to an absent sibling is what made
          `dotnet build FusionRpg.slnx` fail outright in a clone. In a clone the test fails on a
          missing executable, which says what is actually wrong; it is never counted as passing. -->
     <ProjectReference Include="$(GkForgeRoot)tools\CreatureSpeciesImport\CreatureSpeciesImport.csproj"
-                      Condition="'$(GkForgeAvailable)' == 'true'"
-                      ReferenceOutputAssembly="false" />
+                      Condition="'$(GkForgeAvailable)' == 'true'" />
   </ItemGroup>
 </Project>
