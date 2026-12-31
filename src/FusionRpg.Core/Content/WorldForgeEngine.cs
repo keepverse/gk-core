@@ -12,7 +12,11 @@ public sealed class WorldForgeContentEngine :
     WorldForgeResolutionPort,
     WorldPresetAuthoringPort,
     ContentAuthoringPort,
-    EncounterResolutionPort
+    EncounterResolutionPort,
+    LootTablePort,
+    RewardResolverPort,
+    BattlefieldResolverPort,
+    MapProfileResolverPort
 {
     readonly ContentStore _store;
     readonly MutationLedger _ledger;
@@ -62,6 +66,22 @@ public sealed class WorldForgeContentEngine :
 
     public Task<ReadResult<ForgeResolvedEncounterSpec>> ResolveAsync(ForgeEncounterResolutionRequest request) =>
         Task.FromResult(EncounterResolver.ResolveEncounterContent(_store, request));
+
+    public Task<ReadResult<LootResolution>> ResolveLootAsync(LootResolutionRequest request) =>
+        Task.FromResult(LootResolver.ResolveLootContent(_store, request));
+
+    public Task<ReadResult<RewardResolution>> ResolveRewardAsync(ForgeRewardResolutionRequest request) =>
+        Task.FromResult(RewardResolver.ResolveRewardContent(_store, request));
+
+    public Task<ReadResult<BattlefieldResolution>> ResolveBattlefieldAsync(BattlefieldResolutionRequest request) =>
+        Task.FromResult(BattlefieldResolver.ResolveBattlefieldContent(_store, request));
+
+    public Task<ReadResult<MapProfileResolution>> ResolveMapProfileAsync(string mapRef, ContentResolutionContext context) =>
+        Task.FromResult(MapProfileResolver.ResolveMapProfileContent(_store, mapRef, context));
+
+    /// <summary>Map time scale from the resolved profile (blueprint `resolveMapTimeScale`).</summary>
+    public Task<ReadResult<MapTimeScale>> ResolveMapTimeScaleAsync(string mapRef, ContentResolutionContext context) =>
+        Task.FromResult(MapProfileResolver.ResolveMapTimeScale(_store, mapRef, context));
 
     public static WorldForgeContentEngine Create() => new();
 }

@@ -57,15 +57,22 @@ public sealed class QiZoneProvider : SimulationProvider
     public const string ProviderId = "qi.zone";
     public const string VersionValue = "1";
 
+    // Single source is the forge catalogue (W5): numbers verified identical at port time.
     public static readonly IReadOnlyDictionary<QiPresetId, QiPresetParams> Presets =
         new Dictionary<QiPresetId, QiPresetParams>
         {
-            [QiPresetId.Barren] = new(0.2, 20, 10),
-            [QiPresetId.Thin] = new(0.5, 60, 30),
-            [QiPresetId.Ordinary] = new(1, 120, 60),
-            [QiPresetId.Rich] = new(1.8, 240, 120),
-            [QiPresetId.Blessed] = new(3, 480, 240),
+            [QiPresetId.Barren] = FromCatalogue("barren"),
+            [QiPresetId.Thin] = FromCatalogue("thin"),
+            [QiPresetId.Ordinary] = FromCatalogue("ordinary"),
+            [QiPresetId.Rich] = FromCatalogue("rich"),
+            [QiPresetId.Blessed] = FromCatalogue("blessed"),
         };
+
+    static QiPresetParams FromCatalogue(string id)
+    {
+        var preset = Content.QiDensity.Presets[id];
+        return new QiPresetParams(preset.YieldMultiplier, preset.Capacity, preset.RefillPerWeek);
+    }
 
     public QiZoneProvider(string version = VersionValue, int order = 110)
     {
