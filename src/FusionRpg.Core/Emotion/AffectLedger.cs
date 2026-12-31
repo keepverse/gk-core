@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using FusionRpg.Core.Checkpoint;
+using FusionRpg.Core.Time;
 
 namespace FusionRpg.Core.Emotion;
 
@@ -127,20 +128,8 @@ public static class AffectLedger
     /// <summary>Local change detector for manual prose edits: length + content hash (no text copy).</summary>
     public static string AffectSource(string content) => $"{content.Length}:{SimHashString(content)}";
 
-    /// <summary><c>gameSim.appliedMinute</c> if finite, else minutes from <c>gameTime</c> (day 1 08:00 when absent).</summary>
-    public static double CurrentWorldMinute(JsonObject meta)
-    {
-        if (meta["gameSim"] is JsonObject sim && sim["appliedMinute"] is JsonValue mv
-            && mv.TryGetValue<double>(out var applied) && double.IsFinite(applied))
-            return applied;
-        if (!meta.TryGetPropertyValue("gameTime", out var timeNode) || timeNode is null)
-            return 1 * 1440 + 8 * 60; // createInitialTime(): day 1, hour 8, minute 0
-        if (timeNode is not JsonObject gt) return double.NaN;
-        var day = gt.ContainsKey("day") ? JsNumber(gt["day"]) : double.NaN;
-        var hour = gt.ContainsKey("hour") ? JsNumber(gt["hour"]) : double.NaN;
-        var minute = gt.ContainsKey("minute") ? JsNumber(gt["minute"]) : double.NaN;
-        return day * 1440 + hour * 60 + minute;
-    }
+    /// <summary>World minute (single implementation: <see cref="GameClock.WorldMinute"/>).</summary>
+    public static double CurrentWorldMinute(JsonObject meta) => GameClock.WorldMinute(meta);
 
     /// <summary>World minute with the old-tracker fallback (day default 1, hour default 0 → 1440).</summary>
     public static double AffectMinute(JsonObject meta)
