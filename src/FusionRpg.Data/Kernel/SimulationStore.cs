@@ -113,7 +113,7 @@ public sealed class DataKernelSimulationStore : SimulationStorePort, SimulationR
             Owner,
             request.RequestId,
             effectiveIntentHash,
-            [new PutOperation(SnapshotKindName, snapshot.CampaignId, SimulationSnapshotKind.KindSchemaVersion, payload, currentRevision)],
+            [new PutOperation(SnapshotKindName, snapshot.CampaignId, SimulationSnapshotKind.KindSchemaVersion, payload, expectedRevision)],
             EventsToOutbox(request.Events, snapshot.Revision)));
 
         return Task.FromResult(result switch

@@ -185,6 +185,41 @@ public class QiProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task Store_stale_expected_revision_refuses_with_persisted_receipt_and_store_stays_loadable()
+    {
+        var path = Path.Combine(_dir, "store-stale.db");
+        var kernel = new DataKernel(new DataKernelOptions { Path = path });
+        _kernels.Add(kernel);
+        var store = new DataKernelSimulationStore(kernel);
+
+        var rev1 = new SimulationSnapshot(1, "camp-1", 0, 1, new Dictionary<string, string>(), new Dictionary<string, JsonNode?>());
+        Assert.Equal(MutationStatus.Committed,
+            (await store.CommitAsync(new SimulationCommitRequest("req-first", rev1, [], 0))).Status);
+
+        // Stale writer: explicit ExpectedRevision=0 while current is 1, snapshot
+        // revision 1 == expected+1 passes the relation precheck but must lose the
+        // kernel CAS — and the refusal must persist as a receipt (D2).
+        var staleSnapshot = rev1 with { LastTurn = 9 };
+        var stale = await store.CommitAsync(new SimulationCommitRequest("req-stale", staleSnapshot, [], 0));
+        Assert.False(stale.Ok);
+        Assert.Equal("stale_revision", stale.Refusal!.Code);
+        Assert.NotNull(stale.Receipt);
+
+        var stored = await store.GetRequestReceiptAsync("req-stale");
+        Assert.True(stored.Ok);
+        Assert.NotNull(stored.Value);
+        Assert.False(stored.Value!.Accepted);
+
+        var replayedStale = await store.CommitAsync(new SimulationCommitRequest("req-stale", staleSnapshot, [], 0));
+        Assert.False(replayedStale.Ok);
+        Assert.Equal("stale_revision", replayedStale.Refusal!.Code);
+
+        var loaded = await store.LoadAsync("camp-1");
+        Assert.True(loaded.Ok, $"store poisoned after stale commit: {loaded.Refusal?.Message}");
+        Assert.Equal(1, loaded.Value!.Revision);
+    }
+
+    [Fact]
     public async Task Clock_adapter_reads_turn_and_refuses_missing_campaign()
     {
         var state = GameFlowState.Empty() with
