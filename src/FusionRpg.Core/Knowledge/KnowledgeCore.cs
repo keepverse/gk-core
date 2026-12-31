@@ -34,7 +34,14 @@ public sealed class KnowledgeEntry
     public string? Mention { get; set; }
     public KnowledgeRipening? Ripening { get; set; }
 
-    public KnowledgeEntry Clone() => (KnowledgeEntry)MemberwiseClone();
+    public KnowledgeEntry Clone()
+    {
+        var copy = (KnowledgeEntry)MemberwiseClone();
+        copy.SourceRef = SourceRef.Clone();
+        if (Anchor is not null) copy.Anchor = new KnowledgeAnchor(Anchor.MessageId, Anchor.SwipeIndex);
+        if (Ripening is not null) copy.Ripening = Ripening with { };
+        return copy;
+    }
 }
 
 public sealed record KnowledgeAnchor(string MessageId, long SwipeIndex);
