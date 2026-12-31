@@ -39,6 +39,9 @@ public sealed class DataTestStore : IDisposable, IAsyncDisposable
     // no-ops on the pre-built schema while seeding/migrations run identically. Measured
     // idle Init cost is ~0.1 s/test, so the saving is the DDL execution share of that —
     // kept only because it is behaviour-identical (same Init, same seeded state).
+    // Known limit (W2 audit m6): the template is frozen per process — if Init() ever gains
+    // conditional DDL (state- or hub-dependent), this replay must be revisited, and a
+    // template-build failure is cached by Lazy for the process lifetime.
     static readonly Lazy<(string Hot, string Media)> TemplateSchemas = new(BuildTemplateSchemas);
 
     static (string Hot, string Media) BuildTemplateSchemas()

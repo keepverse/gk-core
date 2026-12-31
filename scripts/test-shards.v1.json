@@ -13,6 +13,9 @@
     "data-slow": {
       "maxParallelThreads": 2,
       "shards": [
+        { "id": "a", "prefixes": ["FusionRpg.Data.Tests.Items.", "FusionRpg.Data.Tests.Delve."] },
+        { "id": "b", "prefixes": ["FusionRpg.Data.Tests.Actions."] },
+        { "id": "c", "prefixes": ["FusionRpg.Data.Tests.CorpseCache.", "FusionRpg.Data.Tests.PassiveTree.", "FusionRpg.Data.Tests.CargoCommands."] },
         { "id": "rest", "remainder": true }
       ]
     }

@@ -14,7 +14,7 @@ namespace FusionRpg.Data.Tests;
 /// commander is an adjective. There is no roster size limit: a roster is a population.
 /// </summary>
 [Trait("Category", "Heavy")]
-[Collection("CommanderDirectoryHub")]
+[Collection(ProcessHubSwapCollection.Name)]
 public class CommanderRoleTests : IDisposable
 {
     readonly DataTestStore _testStore;

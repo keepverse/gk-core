@@ -205,10 +205,12 @@ internal static class ContractTuningTestBootstrap
         // here, once, the way every other hub in this file is — `WorldTurnCasualtyTests` and
         // `WorldTurnHubInputsForTests` each carried a private copy of this call for exactly that reason, and
         // a lane adding the next such test had to rediscover it.
-        // FIXTURE (2026-12-31): a minimal synthetic AptitudeTuning (empty edge distribution,
-        // scalar blocks at unit values). The shipped 528-edge balance surface is release-gate
-        // data; dev-loop tests must be hermetic and must not read it.
-        AptitudeTuningHub.Configure(FixtureAptitudeTuning());
+        // FIXTURE (2026-12-31): embedded snapshot of the shipped aptitudes.v10 tuning,
+        // parsed by the same loader as production. An earlier minimal synthetic fixture
+        // (empty edges) broke XP/recovery paths (EmpireLevelTests, UniqueActorStoreTests);
+        // the snapshotted balance surface keeps behaviour identical while staying hermetic.
+        // Refresh: recopy data/tuning/aptitudes.v10.json into Fixtures/.
+        AptitudeTuningHub.Configure(AptitudeTuningLoader.Parse(ReadEmbeddedFixture("aptitudes.v10.json")));
         // save-identity SE4.12: the authored new-save registry — `RpgStore.Init` seeds a save's empires
         // from it, so every test that constructs a store needs it configured first.
         // FIXTURE (2026-12-31): the two shipped rows pinned inline (dave human, zomboss ai).
@@ -255,38 +257,19 @@ internal static class ContractTuningTestBootstrap
         return new FusionRpg.Core.Aura.AuraContentCatalogData(1, 1, rungByLevel, rows);
     }
 
-    /// <summary>
-    /// Minimal synthetic aptitude tuning (2026-12-31 fixture conversion): unit scalar blocks,
-    /// one fixture family, and an EMPTY edge distribution. Presence is what the TVB-F16 paths
-    /// need (the hub must not throw); edge distribution assertions belong to tests that pin
-    /// their own tuning.
-    /// </summary>
-    static AptitudeTuning FixtureAptitudeTuning() => new(
-        SchemaVersion: 1, Version: 1,
-        Grant: new AptitudeGrant(AptitudePointsPerThetaMilli: 1, SkillPointsPerThetaMilli: 0),
-        Read: new AptitudeRead(
-            Contest: new AptitudeContestRead(SpanPointsMilli: 1, ShareExponentMilli: 1000),
-            Magnitude: new AptitudeMagnitudeRead(ShareExponentMilli: 1000),
-            LayerWeights: new AptitudeLayerWeights(new Dictionary<AllocationScope, long>())),
-        Recovery: new AptitudeRecovery(ScaleMilli: 0, TargetRecoveryShareMilli: 1, Families: ["fixture-recovery"]),
-        FamilyRead: new Dictionary<string, AptitudeReadMode>(StringComparer.Ordinal)
-        {
-            ["combat.power"] = AptitudeReadMode.Contest,
-        },
-        Edges: [],
-        PointEconomy: new AptitudePointEconomy(
-            AptitudePointsPerThetaMilliByScope: new Dictionary<AllocationScope, long>
-            {
-                [AllocationScope.Commander] = 1,
-                [AllocationScope.CreatureType] = 1,
-                [AllocationScope.Aspect] = 1,
-                [AllocationScope.UniqueCreature] = 1,
-            },
-            RespecPrice: 1,
-            SkillPointsPerThetaMilliByScope: new Dictionary<AllocationScope, long>()),
-        GuardEconomy: new AptitudeGuardEconomy(
-            FlatCommitCost: 1, AbsorbDrainSharePermille: 1, RiposteShareCapPermille: 1),
-        Mitigation: new AptitudeMitigation(ScaleMilli: 0, Families: ["fixture-mitigation"]));
+    /// <summary>Reads an embedded fixture JSON from the host assembly's manifest resources.</summary>
+    static string ReadEmbeddedFixture(string fileName)
+    {
+        var assembly = typeof(ContractTuningTestBootstrap).Assembly;
+        var resourceName = assembly.GetManifestResourceNames()
+            .FirstOrDefault(n => n.EndsWith(fileName, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                $"embedded fixture '{fileName}' not found in {assembly.FullName} " +
+                $"(resources: {string.Join(", ", assembly.GetManifestResourceNames())})");
+        using var stream = assembly.GetManifestResourceStream(resourceName)!;
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
 
     public static readonly ContractTuning DefaultContracts = new(
         SchemaVersion: 1,

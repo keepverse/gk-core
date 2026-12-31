@@ -8,7 +8,7 @@ namespace FusionRpg.Data.Tests.Kernel;
 
 /// <summary>
 /// Behaviour parity with blueprint `data-engine/test/kernel.test.ts`
-/// (11 tests) plus one profile-pin idempotency case covering the
+/// (14 tests) plus one profile-pin idempotency case covering the
 /// `profileMatches` branch of the blueprint commit path. Transaction ids
 /// and timestamps are compared through a serialized receipt key because
 /// record list members compare by reference across a replay.
@@ -535,5 +535,135 @@ public class KernelEngineTests
         var conflict = AssertRefused(engine.Commit(request with { Profile = otherProfile }),
             KernelRefusalCodes.IdempotencyConflict);
         Assert.Contains("profile pin", conflict.RefusalDetail.Message);
+    }
+
+    [Fact]
+    public void Duplicate_event_id_in_request_is_refused_and_rolled_back()
+    {
+        using var temp = new KernelTempDir();
+        using var engine = KernelTestSeams.Open(temp.Db("data.db"));
+        var k = KernelTestSeams.FixtureKind;
+
+        var refused = AssertRefused(engine.Commit(new CommitRequest(
+            KernelTestSeams.FixtureOwner, "dup-evt-req", "dup-evt-req",
+            [new PutOperation(k, "n1", 1, KernelTestSeams.NoteData("n1"), 0)],
+            [
+                new OutboxEventInput("fixture.one", null, "dup-evt"),
+                new OutboxEventInput("fixture.two", null, "dup-evt"),
+            ])), KernelRefusalCodes.DuplicateEventId);
+
+        Assert.NotNull(refused.Receipt);
+        Assert.False(refused.Receipt!.Accepted);
+        Assert.Null(engine.GetRecord(k, "n1"));
+        Assert.Empty(engine.ListOutbox());
+    }
+
+    [Fact]
+    public void Duplicate_event_id_across_commits_is_refused()
+    {
+        using var temp = new KernelTempDir();
+        using var engine = KernelTestSeams.Open(temp.Db("data.db"));
+        var k = KernelTestSeams.FixtureKind;
+
+        AssertCommitted(engine.Commit(new CommitRequest(
+            KernelTestSeams.FixtureOwner, "evt-first", "evt-first",
+            [new PutOperation(k, "n1", 1, KernelTestSeams.NoteData("n1"), 0)],
+            [new OutboxEventInput("fixture.one", null, "shared-evt")])));
+
+        var refused = AssertRefused(engine.Commit(new CommitRequest(
+            KernelTestSeams.FixtureOwner, "evt-second", "evt-second",
+            [new PutOperation(k, "n2", 1, KernelTestSeams.NoteData("n2"), 0)],
+            [new OutboxEventInput("fixture.two", null, "shared-evt")])),
+            KernelRefusalCodes.DuplicateEventId);
+        Assert.NotNull(refused.Receipt);
+        Assert.Null(engine.GetRecord(k, "n2"));
+        Assert.Single(engine.ListOutbox());
+    }
+
+    [Fact]
+    public void Legacy_receipt_with_null_request_digest_replays_on_hash_match()
+    {
+        using var temp = new KernelTempDir();
+        var path = temp.Db("data.db");
+        var request = KernelTestSeams.PutNote("note-1", "legacy", 0, "legacy-req");
+
+        using (var engine = KernelTestSeams.Open(path))
+        {
+            AssertCommitted(engine.Commit(request));
+        }
+
+        // Simulate a v1-era row: digest column NULL (schema v2 allows it).
+        using (var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}"))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "UPDATE receipts SET request_digest = NULL";
+            cmd.ExecuteNonQuery();
+        }
+
+        using var reopened = KernelTestSeams.Open(path);
+        var replay = Assert.IsType<CommitResult.Replayed>(reopened.Commit(request));
+        Assert.Equal("legacy-req", replay.Receipt.RequestId);
+    }
+
+    [Fact]
+    public void Stored_refs_and_receipt_json_keep_blueprint_shape()
+    {
+        using var temp = new KernelTempDir();
+        var path = temp.Db("data.db");
+        var k = KernelTestSeams.FixtureKind;
+
+        using (var engine = KernelTestSeams.Open(path))
+        {
+            AssertCommitted(engine.Commit(KernelTestSeams.PutNote(
+                "note-1", "shaped", 0, "shape-req",
+                refs: [new RecordRef("parent", k, "root")])));
+        }
+
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path}");
+        db.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "SELECT refs_json, receipt_json FROM records, receipts LIMIT 1";
+        using var reader = cmd.ExecuteReader();
+        Assert.True(reader.Read());
+        var refsJson = reader.GetString(0);
+        var receiptJson = reader.GetString(1);
+
+        // camelCase refs (blueprint rowToEnvelope reads relation/kind/id)
+        Assert.Contains("\"relation\":\"parent\"", refsJson);
+        Assert.Contains("\"kind\":\"fixture.note\"", refsJson);
+        Assert.DoesNotContain("\"Relation\"", refsJson);
+
+        // omit-null receipt shape: no refusal/profile keys when absent
+        Assert.DoesNotContain("\"refusal\":null", receiptJson);
+        Assert.DoesNotContain("\"profile\":null", receiptJson);
+        Assert.Contains("\"action\":\"created\"", receiptJson);
+    }
+
+    [Fact]
+    public void Receipt_ids_stay_injective_when_owner_contains_percent()
+    {
+        using var temp = new KernelTempDir();
+        using var engine = new DataKernel(new DataKernelOptions
+        {
+            Path = temp.Db("pct.db"),
+            Kinds =
+            [
+                new KindDefinition("kind.pct", "a%b", 1, (_, _) => []),
+                new KindDefinition("kind.pct25", "a%25b", 1, (_, _) => []),
+            ],
+        });
+
+        var first = AssertCommitted(engine.Commit(new CommitRequest(
+            "a%b", "r", "h1",
+            [new PutOperation("kind.pct", "1", 1, new JsonObject(), 0)],
+            [new OutboxEventInput("evt")])));
+        var second = AssertCommitted(engine.Commit(new CommitRequest(
+            "a%25b", "r", "h2",
+            [new PutOperation("kind.pct25", "2", 1, new JsonObject(), 0)],
+            [new OutboxEventInput("evt")])));
+
+        Assert.NotEqual(first.Receipt.ReceiptId, second.Receipt.ReceiptId);
+        Assert.NotEqual(first.Receipt.OutboxEventIds[0], second.Receipt.OutboxEventIds[0]);
     }
 }

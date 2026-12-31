@@ -6,7 +6,7 @@ using Xunit;
 namespace FusionRpg.Data.Tests.Kernel;
 
 /// <summary>
-/// Parity with blueprint `data-engine/test/migrations.test.ts` (7 tests):
+/// Parity with blueprint `data-engine/test/migrations.test.ts` (8 tests):
 /// kernel schema user_version 0→2, future-version fail-closed without
 /// journal mutation, v1→v2 receipt_digest column, kind payload migration
 /// lifecycle (upgrade/validate/revision/idempotent rerun), unregistered

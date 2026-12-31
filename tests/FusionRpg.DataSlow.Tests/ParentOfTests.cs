@@ -10,7 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// it (spec-legion-commander.md "The parent rule (R-C1)"). A child starts from HOME or from a STATIONED
 /// legion, never from one that is marching; the parent is read from the world graph, not from a flag.
 /// </summary>
-[Collection("CommanderDirectoryHub")]
+[Collection(ProcessHubSwapCollection.Name)]
 public class ParentOfTests : IDisposable
 {
     readonly DataTestStore _testStore;

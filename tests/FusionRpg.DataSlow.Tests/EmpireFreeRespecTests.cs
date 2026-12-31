@@ -29,6 +29,7 @@ namespace FusionRpg.Data.Tests;
 /// class's other cases use the in-memory store and stay in the default profile.</para>
 /// </summary>
 [Trait("Category", "Heavy")]
+[Collection(ProcessHubSwapCollection.Name)]
 public class EmpireFreeRespecTests : IDisposable
 {
     const int FumeshroomGameTypeId = 7;

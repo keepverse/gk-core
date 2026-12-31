@@ -5,7 +5,7 @@ using Xunit;
 
 namespace FusionRpg.Data.Tests;
 
-[Collection(FusionRpg.Data.Tests.CorpseCache.LawnAttritionTuningCollection.Name)]
+[Collection(ProcessHubSwapCollection.Name)]
 [Trait("Category", "Heavy")]
 public class UniqueActorStoreTests : IDisposable
 {

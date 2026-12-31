@@ -5,14 +5,17 @@
        no .csproj, so test_fast.py discovery correctly ignores this folder. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
-    <Compile Include="$(MSBuildThisFileDirectory)CommanderDirectoryHubCollection.cs" Link="CommanderDirectoryHubCollection.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ContractTuningTestBootstrap.cs" Link="ContractTuningTestBootstrap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DataTestStore.cs" Link="DataTestStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DungeonRegistryHubTestBootstrap.cs" Link="DungeonRegistryHubTestBootstrap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)LawnAttritionTuningCollection.cs" Link="LawnAttritionTuningCollection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ProcessHubSwapCollection.cs" Link="ProcessHubSwapCollection.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)LawnUniqueDeployLimitsTuningCollection.cs" Link="LawnUniqueDeployLimitsTuningCollection.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SaveIdentityFixtures.cs" Link="SaveIdentityFixtures.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)StructureCatalogTestBootstrap.cs" Link="StructureCatalogTestBootstrap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)StructureCorpusOverlay.cs" Link="StructureCorpusOverlay.cs" />
+    <!-- Embedded fixture: snapshot of data/tuning/aptitudes.v10.json, parsed by the same
+         AptitudeTuningLoader as production. Dev-loop hermetic; refresh by recopying. -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)Fixtures\aptitudes.v10.json" Link="Fixtures\aptitudes.v10.json" />
   </ItemGroup>
 </Project>

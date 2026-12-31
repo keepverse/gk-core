@@ -29,6 +29,7 @@ namespace FusionRpg.Data.Tests;
 /// (CreatureTypeId 10003).</para>
 /// </summary>
 [Trait("Category", "Heavy")]
+[Collection(ProcessHubSwapCollection.Name)]
 public class EmpireLevelTests : IDisposable
 {
     const int FumeshroomGameTypeId = 7;

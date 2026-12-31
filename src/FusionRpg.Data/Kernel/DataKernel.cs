@@ -24,10 +24,14 @@ public sealed class DataKernel : IDisposable
     const int DefaultOutboxLimit = 100;
     const int MaxListLimit = 10000;
 
+    // CamelCase + omit-null: stored receipt/ref JSON keeps blueprint field names AND
+    // shape (undefined fields absent, never explicit null) — cross-format compatible
+    // with blueprint-written rows in both directions (W2 audit M1).
     static readonly JsonSerializerOptions ReceiptJsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         Encoder = CanonicalJson.Relaxed.Encoder,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
     sealed class KernelRefusalException(Refusal detail) : Exception(detail.Message)
@@ -768,7 +772,7 @@ public sealed class DataKernel : IDisposable
 
     static RecordEnvelope ToEnvelope(RecordRow row)
     {
-        var refs = JsonSerializer.Deserialize<List<RecordRef>>(row.RefsJson) ?? [];
+        var refs = JsonSerializer.Deserialize<List<RecordRef>>(row.RefsJson, ReceiptJsonOptions) ?? [];
         return new RecordEnvelope(row.Kind, row.Id, row.Owner, row.SchemaVersion, row.Revision,
             ParseNode(row.DataJson), refs, row.CreatedAt, row.UpdatedAt);
     }
@@ -952,7 +956,7 @@ public sealed class DataKernel : IDisposable
 
         var refs = NormalizeRefs(operation.Refs);
         var dataJson = SerializePayload(operation.Data);
-        var refsJson = JsonSerializer.Serialize(refs);
+        var refsJson = JsonSerializer.Serialize(refs, ReceiptJsonOptions);
 
         var existing = SelectRecordRow(operation.Kind, operation.Id);
         if (existing is not null && !string.Equals(existing.Owner, owner, StringComparison.Ordinal))

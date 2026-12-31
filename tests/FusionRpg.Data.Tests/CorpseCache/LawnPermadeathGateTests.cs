@@ -25,7 +25,7 @@ namespace FusionRpg.Data.Tests.CorpseCache;
 /// flake this program spent 2026-09-17 removing from `WorldMarchCostProjectionTests`, so every class
 /// that reads this hub is serialized into one xUnit collection rather than left to interleave.</para>
 /// </summary>
-[Collection(LawnAttritionTuningCollection.Name)]
+[Collection(ProcessHubSwapCollection.Name)]
 public class LawnPermadeathGateTests : IDisposable
 {
     readonly DataTestStore _testStore;
