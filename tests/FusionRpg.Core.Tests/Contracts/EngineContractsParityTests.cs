@@ -189,4 +189,29 @@ public class EngineContractsParityTests
         Assert.Equal(FsmMapInstanceState.RunningVcmi, snapshot.MapInstanceState);
         Assert.Equal(12, snapshot.ClockTurn);
     }
+
+    [Fact]
+    public void Result_unions_have_no_public_constructors()
+    {
+        // Factories are the only construction path (W1 auditor Major #3):
+        // impossible states must stay unrepresentable for W3/W4 consumers.
+        Assert.Empty(typeof(ReadResult<int>).GetConstructors());
+        Assert.Empty(typeof(MutationResult<int>).GetConstructors());
+        Assert.Empty(typeof(FsmSnapshotQuery).GetConstructors());
+    }
+
+    [Fact]
+    public void Operation_context_carries_flat_scope_refs_like_blueprint()
+    {
+        var ctx = new OperationContext(
+            RequestId: "req-5",
+            Source: OperationSource.GmMachine,
+            CampaignId: "camp-1",
+            MapInstanceId: "map-1");
+
+        Assert.Equal("req-5", ctx.RequestId);
+        Assert.Equal("camp-1", ctx.CampaignId);
+        Assert.Equal("map-1", ctx.MapInstanceId);
+        Assert.Null(ctx.ChatId);
+    }
 }

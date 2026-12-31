@@ -6,9 +6,14 @@ namespace FusionRpg.Contracts;
 /// </summary>
 public sealed class ReadResult<T>
 {
-    public bool Ok { get; init; }
-    public T? Value { get; init; }
-    public Refusal? Refusal { get; init; }
+    // Private constructor: the factories below are the only construction
+    // path, so the ok/refusal exclusivity of the blueprint union cannot be
+    // violated by callers (W1 auditor Major #3, tightened before W3/W4).
+    private ReadResult() { }
+
+    public bool Ok { get; private init; }
+    public T? Value { get; private init; }
+    public Refusal? Refusal { get; private init; }
 
     public static ReadResult<T> Success(T value) => new() { Ok = true, Value = value };
 
@@ -31,11 +36,15 @@ public enum MutationStatus
 /// </summary>
 public sealed class MutationResult<T>
 {
-    public MutationStatus Status { get; init; }
+    // Private constructor: construction only via the factories below, so an
+    // impossible state (e.g. Committed with no receipt) is unrepresentable.
+    private MutationResult() { }
+
+    public MutationStatus Status { get; private init; }
     public bool Ok => Status != MutationStatus.Refused;
-    public T? Value { get; init; }
-    public ReceiptRef? Receipt { get; init; }
-    public Refusal? Refusal { get; init; }
+    public T? Value { get; private init; }
+    public ReceiptRef? Receipt { get; private init; }
+    public Refusal? Refusal { get; private init; }
 
     public static MutationResult<T> Committed(T value, ReceiptRef receipt) =>
         new() { Status = MutationStatus.Committed, Value = value, Receipt = receipt };

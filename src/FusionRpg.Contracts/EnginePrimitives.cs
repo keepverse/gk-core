@@ -18,7 +18,7 @@ public sealed record ContentRef(string Kind, string Id, string Version, string? 
 public sealed record ContentPackPin(string Id, string Version, string Digest, string? Integrity = null);
 
 /// <summary>A named refusal with a fix-hint message; codes are stable machine-readable ids.</summary>
-public sealed record Refusal(string Code, string Message, IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode>? Details = null);
+public sealed record Refusal(string Code, string Message, IReadOnlyDictionary<string, System.Text.Json.Nodes.JsonNode?>? Details = null);
 
 /// <summary>
 /// Profile/runtime provenance pinned on rules results and receipts. The
@@ -88,11 +88,18 @@ public sealed record OperationScopeRefs(
 
 /// <summary>
 /// Request-scoped context carried from the Director into domain/resolver
-/// ports. `RequestId` is owned here (single owner); no rule parameters —
-/// refs and server-derived values only.
+/// ports. `RequestId` is owned here (single owner); envelopes/calls/proposals
+/// do not carry a second copy. Scope refs are flat on this object, matching
+/// the blueprint (`OperationContext extends OperationScopeRefs`); when a
+/// paired command payload also carries scope refs, a mismatch fails closed.
+/// Refs and server-derived values only; no rule parameters.
 /// </summary>
 public sealed record OperationContext(
     string RequestId,
     OperationSource Source,
-    OperationScopeRefs? Scope = null,
+    string? ChatId = null,
+    string? ChatSessionId = null,
+    string? CampaignId = null,
+    string? MapInstanceId = null,
+    string? EncounterId = null,
     string? SeedRef = null);

@@ -6,7 +6,8 @@ namespace FusionRpg.Contracts;
 /// states; transition tables and writes remain owned by the FSM core —
 /// this is only a read projection. Chat-session ownership per D4: the chat
 /// session lifecycle is Marinara-owned; Keepverse binds only the FSM part
-/// exposed here.
+/// exposed here. Recorded adaptation vs blueprint text: `clockMinutes`
+/// becomes `ClockTurn` under the D1(a) whole-turn clock decision.
 /// </summary>
 public enum FsmCampaignState
 {
@@ -70,16 +71,29 @@ public enum FsmSnapshotQueryKind
     Campaign,
 }
 
-/// <summary>Snapshot lookup key; exactly one id flavour is set per kind.</summary>
-public sealed record FsmSnapshotQuery(
-    FsmSnapshotQueryKind By,
-    string? ChatId = null,
-    string? ChatSessionId = null,
-    string? CampaignId = null)
+/// <summary>
+/// Snapshot lookup key; exactly one id flavour is set per kind. The private
+/// constructor makes the factories the only construction path, so the
+/// exactly-one-id invariant is enforced by the type (W1 auditor Major #3).
+/// </summary>
+public sealed class FsmSnapshotQuery
 {
-    public static FsmSnapshotQuery ByChat(string chatId) => new(FsmSnapshotQueryKind.Chat, ChatId: chatId);
-    public static FsmSnapshotQuery BySession(string chatSessionId) => new(FsmSnapshotQueryKind.Session, ChatSessionId: chatSessionId);
-    public static FsmSnapshotQuery ByCampaign(string campaignId) => new(FsmSnapshotQueryKind.Campaign, CampaignId: campaignId);
+    private FsmSnapshotQuery(FsmSnapshotQueryKind by, string? chatId, string? chatSessionId, string? campaignId)
+    {
+        By = by;
+        ChatId = chatId;
+        ChatSessionId = chatSessionId;
+        CampaignId = campaignId;
+    }
+
+    public FsmSnapshotQueryKind By { get; }
+    public string? ChatId { get; }
+    public string? ChatSessionId { get; }
+    public string? CampaignId { get; }
+
+    public static FsmSnapshotQuery ByChat(string chatId) => new(FsmSnapshotQueryKind.Chat, chatId, null, null);
+    public static FsmSnapshotQuery BySession(string chatSessionId) => new(FsmSnapshotQueryKind.Session, null, chatSessionId, null);
+    public static FsmSnapshotQuery ByCampaign(string campaignId) => new(FsmSnapshotQueryKind.Campaign, null, null, campaignId);
 }
 
 /// <summary>Read-only port; no implementation in this assembly opens the database.</summary>
