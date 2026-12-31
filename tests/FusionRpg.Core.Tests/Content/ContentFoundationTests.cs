@@ -72,6 +72,33 @@ public class ContentFoundationTests
     }
 
     [Fact]
+    public void Snapshot_serialize_roundtrip_and_tamper_refusal()
+    {
+        var snapshot = new ContentStore().CurrentSnapshot;
+        var serialized = ContentModel.SerializeSnapshot(snapshot);
+
+        var restored = ContentModel.DeserializeSnapshot(serialized);
+        Assert.True(restored.Ok, restored.Refusal?.Message);
+        Assert.Equal(snapshot.Digest, restored.Value!.Digest);
+        Assert.Equal(snapshot.Integrity, restored.Value.Integrity);
+        Assert.Equal(snapshot.Documents.Count, restored.Value.Documents.Count);
+
+        // Tamper one document body: integrity verification must refuse by name.
+        var tampered = (JsonObject)JsonNode.Parse(serialized.ToJsonString())!;
+        var biome = (JsonObject)((JsonObject)tampered["documents"]!)["biome"]!;
+        var forest = (JsonObject)biome["biome:temperate_forest"]!;
+        ((JsonObject)forest["data"]!)["defaultDangerTier"] = "extreme";
+        var refused = ContentModel.DeserializeSnapshot(tampered);
+        Assert.False(refused.Ok);
+        Assert.Equal("snapshot_integrity_mismatch", refused.Refusal!.Code);
+
+        // Unknown kind also refuses.
+        var wrongKind = (JsonObject)JsonNode.Parse(serialized.ToJsonString())!;
+        ((JsonObject)wrongKind["documents"]!)["bogusKind"] = new JsonObject();
+        Assert.False(ContentModel.DeserializeSnapshot(wrongKind).Ok);
+    }
+
+    [Fact]
     public void Forge_random_is_deterministic_and_seed_derivation_stable()
     {
         var rng = new HashDeterministicRandom("seed:abc");

@@ -23,17 +23,24 @@ internal static class ContentGuards
     public static double? FiniteNumber(JsonNode? node)
     {
         if (node is null || CanonicalJson.KindOfPublic(node) != System.Text.Json.JsonValueKind.Number) return null;
-        return node is JsonValue value && value.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : null;
+        if (node is not JsonValue value) return null;
+        // JsonValue<T> only converts to its own CLR type in some runtimes: try each numeric type.
+        if (value.TryGetValue<double>(out var d) && double.IsFinite(d)) return d;
+        if (value.TryGetValue<int>(out var i)) return i;
+        if (value.TryGetValue<long>(out var l)) return l;
+        if (value.TryGetValue<float>(out var f) && float.IsFinite(f)) return f;
+        if (value.TryGetValue<decimal>(out var m)) return (double)m;
+        if (value.TryGetValue<short>(out var s)) return s;
+        if (value.TryGetValue<byte>(out var b)) return b;
+        return null;
     }
 
     public static bool IsFiniteNumber(JsonNode? node) => FiniteNumber(node) is not null;
 
     public static bool IsPositiveInteger(JsonNode? node)
     {
-        var value = node is JsonValue v && v.TryGetValue<long>(out var l) ? l
-            : node is JsonValue v2 && v2.TryGetValue<double>(out var d) && d.Equals(Math.Truncate(d)) && Math.Abs(d) <= long.MaxValue ? (long)d
-            : (long?)null;
-        return value is > 0;
+        var value = FiniteNumber(node);
+        return value is > 0 && value.Value.Equals(Math.Truncate(value.Value));
     }
 
     public static bool IsDangerTier(string? raw) => DangerTiers.TryParse(raw, out _);
