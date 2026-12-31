@@ -200,9 +200,11 @@ public sealed class TestShardManifestTests
 
         // Positive sibling case (round-2 re-audit F3): a namespace that exists ONLY in the
         // Slow sibling's tree satisfies the base project's prefix — and, mirrored, a
-        // base-only namespace satisfies the slow project's prefix. Both directions must scan.
-        // CacheDecay lives only in DataSlow; Delve.Domains only in Data.Tests.
-        using var siblingPositive = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.CacheDecay."]},{"id":"rest","remainder":true}]},"data-slow":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.Delve.Domains."]},{"id":"rest","remainder":true}]}}}""");
+        // base-only (namespace, class) pair satisfies the slow project's prefix. Both
+        // directions must scan. CacheDecay lives only in DataSlow; ContractGateTests
+        // (FusionRpg.Data.Tests root namespace) only in Data.Tests. Delve.Domains is NOT
+        // usable here: it exists in both trees, so it proves nothing about the scan.
+        using var siblingPositive = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.CacheDecay."]},{"id":"rest","remainder":true}]},"data-slow":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.ContractGateTests."]},{"id":"rest","remainder":true}]}}}""");
         Assert.Empty(HT3Violations(root, siblingPositive.RootElement, registry.RootElement));
     }
 
@@ -229,7 +231,7 @@ public sealed class TestShardManifestTests
             var leaf = Path.GetFileName(projectDir);
             string? siblingLeaf = null;
             if (leaf.EndsWith("Slow.Tests", StringComparison.Ordinal))
-                siblingLeaf = leaf[..^"Slow.Tests".Length] + "Tests";
+                siblingLeaf = leaf[..^"Slow.Tests".Length] + ".Tests";
             else if (leaf.EndsWith(".Tests", StringComparison.Ordinal))
                 siblingLeaf = leaf[..^".Tests".Length] + "Slow.Tests";
             if (siblingLeaf is not null)
