@@ -56,9 +56,12 @@ public sealed class ActionGateway : ActionGatewayPort
     {
         if (string.IsNullOrWhiteSpace(args.ChatSessionId) || string.IsNullOrWhiteSpace(args.CharacterId))
             return Refused<TResult>("invalid_request", "attach_character requires chatSessionId and characterId");
+        // Scope fail-closed (blueprint primitives.ts): payload scope must match context.
+        if (context.ChatSessionId is not null && context.ChatSessionId != args.ChatSessionId)
+            return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, args.ChatSessionId);
         var result = _flow.ApplyCommand(
             new GameFlowCommand.AttachCharacterToSession(args.ChatSessionId, args.CharacterId),
-            CommitOptions(context, proposal));
+            CommitOptions(context, proposal, GameFlowStore.ChatSessionKind, args.ChatSessionId));
         return result switch
         {
             GameFlowCommitResult.Committed committed => Ok<TResult>(
@@ -66,11 +69,16 @@ public sealed class ActionGateway : ActionGatewayPort
                     args.ChatSessionId,
                     args.CharacterId,
                     committed.State.ChatSessions[args.ChatSessionId].CharacterIds),
-                committed.Receipt),
+                committed.Receipt, committed.Status),
             GameFlowCommitResult.Refused refused => Refused<TResult>(refused.Refusal, refused.Receipt),
             _ => Refused<TResult>("invalid_request", "unknown commit result"),
         };
     }
+
+    static MutationResult<TResult> ScopeMismatch<TResult>(string field, string contextValue, string payloadValue) =>
+        Refused<TResult>("scope_mismatch",
+            $"payload {field} \"{payloadValue}\" does not match context {field} \"{contextValue}\" (fail closed)",
+            (field, payloadValue), ("context" + field, contextValue));
 
     MutationResult<TResult> ManageParty<TResult>(ActionProposalBase proposal, PartyCommandEnvelope envelope, ActionGatewayContext context)
     {
@@ -100,11 +108,19 @@ public sealed class ActionGateway : ActionGatewayPort
         };
         if (command is null) return Refused<TResult>("invalid_request", "unknown party command kind");
 
-        var result = _flow.ApplyCommand(command, CommitOptions(context, proposal));
+        // Scope fail-closed for createParty: payload campaign/session must match context.
+        if (envelope.Kind == PartyCommandKind.CreateParty)
+        {
+            if (context.CampaignId is not null && envelope.CampaignId is not null && envelope.CampaignId != context.CampaignId)
+                return ScopeMismatch<TResult>("campaignId", context.CampaignId, envelope.CampaignId);
+            if (context.ChatSessionId is not null && envelope.ChatSessionId is not null && envelope.ChatSessionId != context.ChatSessionId)
+                return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, envelope.ChatSessionId);
+        }
+        var result = _flow.ApplyCommand(command, CommitOptions(context, proposal, GameFlowStore.PartyKind, envelope.PartyId));
         return result switch
         {
             GameFlowCommitResult.Committed committed => _flow.GetParty(envelope.PartyId) is { } party
-                ? Ok<TResult>(ToView(party), committed.Receipt)
+                ? Ok<TResult>(ToView(party), committed.Receipt, committed.Status)
                 : Refused<TResult>("not_found", $"Party \"{envelope.PartyId}\" not found after commit"),
             GameFlowCommitResult.Refused refused => Refused<TResult>(refused.Refusal, refused.Receipt),
             _ => Refused<TResult>("invalid_request", "unknown commit result"),
@@ -115,18 +131,28 @@ public sealed class ActionGateway : ActionGatewayPort
     {
         if (string.IsNullOrWhiteSpace(args.EncounterId) || string.IsNullOrWhiteSpace(args.CampaignId))
             return Refused<TResult>("invalid_request", "request_encounter requires encounterId and campaignId");
-        if (!Enum.TryParse<EncounterSourceKind>(args.SourceKind, ignoreCase: false, out _) && ParseSourceKind(args.SourceKind) is null)
+        var sourceKind = ParseSourceKind(args.SourceKind);
+        if (sourceKind is null)
             return Refused<TResult>("invalid_request", "request_encounter sourceKind must be visual_novel|event_trigger|map_instance|chat_session|standalone");
+
+        // Scope fail-closed: payload scope must match context when both are present;
+        // absent payload scope falls back to the context (host-derived), never the reverse.
+        if (context.CampaignId is not null && args.CampaignId != context.CampaignId)
+            return ScopeMismatch<TResult>("campaignId", context.CampaignId, args.CampaignId);
+        if (context.ChatSessionId is not null && args.ChatSessionId is not null && args.ChatSessionId != context.ChatSessionId)
+            return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, args.ChatSessionId);
+        if (context.MapInstanceId is not null && args.MapInstanceId is not null && args.MapInstanceId != context.MapInstanceId)
+            return ScopeMismatch<TResult>("mapInstanceId", context.MapInstanceId, args.MapInstanceId);
 
         var command = new GameFlowCommand.RequestEncounter(
             args.EncounterId,
             args.CampaignId,
-            ParseSourceKind(args.SourceKind)!.Value,
+            sourceKind.Value,
             args.ChatSessionId ?? context.ChatSessionId,
             args.MapInstanceId ?? context.MapInstanceId,
             args.SourceRef,
             args.SpecDigest);
-        var result = _flow.ApplyCommand(command, CommitOptions(context, proposal));
+        var result = _flow.ApplyCommand(command, CommitOptions(context, proposal, GameFlowStore.EncounterKind, args.EncounterId));
         return result switch
         {
             GameFlowCommitResult.Committed committed => Ok<TResult>(
@@ -134,7 +160,7 @@ public sealed class ActionGateway : ActionGatewayPort
                     proposal.ProposalId,
                     args.EncounterId,
                     ToView(committed.State.Encounters[args.EncounterId])),
-                committed.Receipt),
+                committed.Receipt, committed.Status),
             GameFlowCommitResult.Refused refused => Refused<TResult>(refused.Refusal, refused.Receipt),
             _ => Refused<TResult>("invalid_request", "unknown commit result"),
         };
@@ -153,20 +179,28 @@ public sealed class ActionGateway : ActionGatewayPort
         if (command is null)
             return Refused<TResult>("invalid_request", "end_encounter state must be ended|abandoned");
 
-        var result = _flow.ApplyCommand(command, CommitOptions(context, proposal));
+        var result = _flow.ApplyCommand(command, CommitOptions(context, proposal, GameFlowStore.EncounterKind, args.EncounterId));
         return result switch
         {
             GameFlowCommitResult.Committed committed => Ok<TResult>(
-                ToView(committed.State.Encounters[args.EncounterId]), committed.Receipt),
+                ToView(committed.State.Encounters[args.EncounterId]), committed.Receipt, committed.Status),
             GameFlowCommitResult.Refused refused => Refused<TResult>(refused.Refusal, refused.Receipt),
             _ => Refused<TResult>("invalid_request", "unknown commit result"),
         };
     }
 
-    static GameFlowCommitOptions CommitOptions(ActionGatewayContext context, ActionProposalBase proposal) => new()
+    static GameFlowCommitOptions CommitOptions(
+        ActionGatewayContext context, ActionProposalBase proposal, string primaryKind, string primaryId) => new()
     {
         RequestId = context.RequestId,
         IntentHash = null,
+        // Optimistic concurrency (Major 2): the proposal's expectedRevision is
+        // authoritative for its primary record — stale writers lose the CAS.
+        ExpectedRevisionKey = $"{primaryKind}:{primaryId}",
+        ExpectedRevision = proposal.ExpectedRevision
+            ?? (proposal is ActionProposal<PartyCommandEnvelope, PartyView> partyProposal
+                ? partyProposal.Payload?.ExpectedRevision
+                : null),
     };
 
     static PartyMemberRole ParseRole(string? raw) => raw switch
@@ -234,8 +268,10 @@ public sealed class ActionGateway : ActionGatewayPort
         encounter.MapInstanceId,
         encounter.ResultRef);
 
-    static MutationResult<TResult> Ok<TResult>(object value, Receipt receipt) =>
-        MutationResult<TResult>.Committed((TResult)value, ToRef(receipt));
+    static MutationResult<TResult> Ok<TResult>(object value, Receipt receipt, string? status = null) =>
+        status == "replayed"
+            ? MutationResult<TResult>.Replayed((TResult)value, ToRef(receipt))
+            : MutationResult<TResult>.Committed((TResult)value, ToRef(receipt));
 
     static MutationResult<TResult> Refused<TResult>(string code, string message, params (string Key, object? Value)[] details)
     {

@@ -12,6 +12,15 @@ public sealed class GameFlowCommitOptions
 
     /// <summary>Optional caller-provided canonical intent hash; defaults to commands + owner.</summary>
     public string? IntentHash { get; init; }
+
+    /// <summary>
+    /// Optional optimistic-concurrency guard for the primary record of the batch
+    /// (keyed `kind:id` in <see cref="ExpectedRevisionKey"/>): when set, its put
+    /// uses this expected revision instead of the loaded one, so a stale caller
+    /// loses the kernel CAS with a persisted `stale_revision` receipt (D2).
+    /// </summary>
+    public string? ExpectedRevisionKey { get; init; }
+    public long? ExpectedRevision { get; init; }
 }
 
 /// <summary>
@@ -130,9 +139,19 @@ public sealed class GameFlowStore
         void PutNode(string kind, string id, JsonNode? before, JsonNode? after, IReadOnlyList<RecordRef> refs)
         {
             if (CanonicalJson.Serialize(before) == CanonicalJson.Serialize(after)) return;
+            var loadedRevision = loaded.Revisions.GetValueOrDefault(RecordKey(kind, id), 0);
+            // Caller-supplied optimistic concurrency (gateway ExpectedRevision):
+            // applies only when the record already exists — a create carrying an
+            // expectedRevision is a create-if-absent by the kernel's own rule
+            // (expected 0), and blueprint envelopes default to no guard.
+            var expected = options.ExpectedRevision is { } wanted
+                && options.ExpectedRevisionKey == $"{kind}:{id}"
+                && loaded.Revisions.ContainsKey(RecordKey(kind, id))
+                ? wanted
+                : loadedRevision;
             operations.Add(new PutOperation(
                 kind, id, 1, after?.DeepCloneCompat(),
-                loaded.Revisions.GetValueOrDefault(RecordKey(kind, id), 0),
+                expected,
                 refs));
         }
 

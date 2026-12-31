@@ -142,17 +142,6 @@ public class ActionGatewayEndToEndTests : IDisposable
     public async Task Refused_proposal_writes_nothing()
     {
         var before = _flow.GetState();
-        var refused = await _gateway.ExecuteAsync(
-            new ActionProposal<RequestEncounterArgs, ProposedEncounterResult>(ActionName.RequestEncounter)
-            {
-                ProposalId = "p-bad-enc",
-                Payload = new RequestEncounterArgs("enc-bad", "camp-1", "chat_session", ChatSessionId: "sess-1"),
-                Source = OperationSource.GmMachine,
-            }, Ctx("gw-bad-1"));
-        // No encounter yet with that id: this one actually succeeds in a clean store,
-        // so instead assert the domain refusal path with an unknown campaign.
-        Assert.True(refused.Ok || refused.Refusal is not null);
-
         var badCampaign = await _gateway.ExecuteAsync(
             new ActionProposal<RequestEncounterArgs, ProposedEncounterResult>(ActionName.RequestEncounter)
             {
@@ -161,9 +150,82 @@ public class ActionGatewayEndToEndTests : IDisposable
                 Source = OperationSource.GmMachine,
             }, Ctx("gw-bad-2"));
         Assert.False(badCampaign.Ok);
-        Assert.Equal("campaign_not_found", badCampaign.Refusal!.Code);
+        // Ghost campaign with a camp-1 context refuses as scope mismatch first
+        // (fail-closed ordering); the refusal must still write nothing.
+        Assert.Equal("scope_mismatch", badCampaign.Refusal!.Code);
         Assert.False(_flow.GetState().Encounters.ContainsKey("enc-bad-2"));
         Assert.Equal(before.Campaigns.Count, _flow.GetState().Campaigns.Count);
+        Assert.Equal(before.Encounters.Count, _flow.GetState().Encounters.Count);
+    }
+
+    [Fact]
+    public async Task Scope_mismatch_refuses_closed_and_writes_nothing()
+    {
+        // Context scope camp-1/sess-1 vs payload camp-2: must refuse by name, write nothing.
+        var mismatch = await _gateway.ExecuteAsync(
+            new ActionProposal<RequestEncounterArgs, ProposedEncounterResult>(ActionName.RequestEncounter)
+            {
+                ProposalId = "p-scope",
+                Payload = new RequestEncounterArgs("enc-scope", "camp-2", "chat_session", ChatSessionId: "sess-1"),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-scope-1"));
+        Assert.False(mismatch.Ok);
+        Assert.Equal("scope_mismatch", mismatch.Refusal!.Code);
+        Assert.False(_flow.GetState().Encounters.ContainsKey("enc-scope"));
+
+        var attachMismatch = await _gateway.ExecuteAsync(
+            new ActionProposal<AttachCharacterArgs, AttachCharacterResult>(ActionName.AttachCharacter)
+            {
+                ProposalId = "p-scope-attach",
+                Payload = new AttachCharacterArgs("sess-other", "hero-x"),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-scope-2"));
+        Assert.False(attachMismatch.Ok);
+        Assert.Equal("scope_mismatch", attachMismatch.Refusal!.Code);
+        Assert.DoesNotContain("hero-x", _flow.GetState().ChatSessions["sess-1"].CharacterIds);
+    }
+
+    [Fact]
+    public async Task Stale_expected_revision_refuses_with_persisted_receipt()
+    {
+        var created = await _director.ManagePartyAsync(
+            new PartyCommandEnvelope(1, PartyCommandKind.CreateParty, "party-1", CampaignId: "camp-1", ChatSessionId: "sess-1", LeaderCharacterId: "hero-1"),
+            OpCtx("gw-stale-seed"));
+        Assert.True(created.Ok, created.Refusal?.Message);
+
+        // Party kernel revision is now 1; a writer expecting 999 must lose the CAS.
+        var stale = await _gateway.ExecuteAsync(
+            new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+            {
+                ProposalId = "p-stale",
+                Payload = new PartyCommandEnvelope(999, PartyCommandKind.SetLeader, "party-1", CharacterId: "hero-1"),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-stale-1"));
+        Assert.False(stale.Ok);
+        Assert.Equal("stale_revision", stale.Refusal!.Code);
+        Assert.NotNull(stale.Receipt);
+
+        var stored = _flow.GetReceipt("gw-stale-1");
+        Assert.NotNull(stored);
+        Assert.False(stored!.Accepted);
+    }
+
+    [Fact]
+    public async Task Replay_keeps_status_and_receipt_identity()
+    {
+        var proposal = new ActionProposal<AttachCharacterArgs, AttachCharacterResult>(ActionName.AttachCharacter)
+        {
+            ProposalId = "p-replay",
+            Payload = new AttachCharacterArgs("sess-1", "ally-replay"),
+            Source = OperationSource.GmMachine,
+        };
+        var first = await _gateway.ExecuteAsync(proposal, Ctx("gw-replay-1"));
+        Assert.Equal(MutationStatus.Committed, first.Status);
+
+        var second = await _gateway.ExecuteAsync(proposal, Ctx("gw-replay-1"));
+        Assert.Equal(MutationStatus.Replayed, second.Status);
+        Assert.Equal(first.Receipt, second.Receipt);
+        Assert.Single(_flow.GetState().ChatSessions["sess-1"].CharacterIds.Where(id => id == "ally-replay"));
     }
 
     [Fact]

@@ -93,14 +93,27 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                     : new StoryToolCallResult.Refused(result.Refusal!);
             }
             case "propose_encounter" when call.Args is ProposeEncounterToolArgs:
-            {
                 // Encounter resolution (spec/intent → resolved spec) is the encounter
                 // domain port landing with W6; until then the tool refuses by name
                 // rather than inventing a spec. The proposal path itself is proven
                 // end-to-end through manage_party above.
                 return RefusedTool("action_not_wired",
                     "propose_encounter resolution lands with the encounter domain (W6)");
-            }
+            case "create_character":
+                return RefusedTool("action_not_wired", "create_character lands with the character wave");
+            case "create_world_preset":
+                return RefusedTool("action_not_wired", "create_world_preset lands with W5 (world authoring)");
+            case "list_content_options":
+                return RefusedTool("action_not_wired", "list_content_options lands with W5 (world authoring)");
+            case "propose_world_patch":
+                return RefusedTool("action_not_wired", "propose_world_patch lands with W5 (world authoring)");
+            case "get_character_projection":
+                return RefusedTool("action_not_wired", "get_character_projection lands with the character wave (projection read port)");
+            case "get_story_event":
+            case "list_event_definitions":
+            case "propose_event_trigger":
+            case "propose_defeat_outcome":
+                return RefusedTool("action_not_wired", $"{call.ToolName} lands with the story-event domain (W8 snapshot services)");
             default:
                 return RefusedTool("invalid_request", $"Unknown story tool \"{call.ToolName}\"");
         }
