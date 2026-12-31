@@ -62,7 +62,7 @@ public sealed class CultivationHostService
 
     public CultivationEngine Engine => _engine;
 
-    static string TrackId => "cultivation.qi";
+    static readonly string TrackId = CultivationQiPack.QiTrack().Id;
 
     public IReadOnlyList<QiSiteInstance> RegisteredSites() => _siteState.Sites.Values.ToArray();
 
@@ -256,7 +256,7 @@ public sealed class CultivationHostService
             _zoneScales[zoneId] = scale;
         }
         _zonePresets[zoneId] = ParsePreset(presetId);
-        var capacity = QiDensity.Presets[presetId].Capacity;
+        var capacity = QiZoneProvider.Presets[ParsePreset(presetId)].Capacity;
         if (!_zoneState.Zones.ContainsKey(zoneId))
         {
             _zoneState = QiZoneProvider.ApplyQiAbsorption(
@@ -464,7 +464,7 @@ public sealed class CultivationHostService
 
     HostResult<AdvanceClockResult> AdvanceClockTo(double toMinute)
     {
-        if (toMinute != Math.Truncate(toMinute) || toMinute < _clockMinute)
+        if (!double.IsFinite(toMinute) || toMinute != Math.Truncate(toMinute) || toMinute < _clockMinute)
         {
             return HostResult<AdvanceClockResult>.Refuse("clock_rewind",
                 toMinute.ToString(System.Globalization.CultureInfo.InvariantCulture));

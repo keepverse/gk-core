@@ -1,4 +1,5 @@
 {
+ "generated": "extracted verbatim from cultivation-engine/src/data/techniques.ts generateQiTechniques() — do not hand-edit; parity-tested by CultivationTechniquePack.GenerateQiTechniques",
  "schools": [
   {
    "id": "righteous",

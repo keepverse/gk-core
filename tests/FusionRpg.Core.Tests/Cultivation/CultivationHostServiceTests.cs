@@ -641,6 +641,39 @@ public class CultivationHostServiceTests
     }
 
     [Fact]
+    public void Advance_clock_refuses_infinity_nan_and_negative_rewind()
+    {
+        var host = Host();
+        host.Adopt("hero");
+        foreach (var bad in new[] { double.PositiveInfinity, double.NaN, -1.0 })
+        {
+            var res = host.AdvanceClock(bad);
+            Assert.False(res.Ok, $"toMinute {bad} must refuse");
+            Assert.Equal("clock_rewind", res.RefusalCode);
+        }
+        // Control: a finite forward advance still succeeds and the clock was not corrupted.
+        var ok = host.AdvanceClock(60);
+        Assert.True(ok.Ok, ok.RefusalCode);
+    }
+
+    [Fact]
+    public void Track_view_unmet_kind_names_realm_tag_and_item_blockers()
+    {
+        var host = Host();
+        host.Adopt("probe");
+        var view = host.TrackView("probe")!;
+        var human = view.Techniques.First(t => t.Id == "technique.qi.human_heritage_flow");
+        Assert.False(human.RequirementsMet);
+        Assert.Equal("tag", human.UnmetKind);
+        Assert.Equal("ancestry:human", human.UnmetTag);
+        var reservoir = view.Techniques.First(t => t.Id == "technique.qi.reservoir_flow");
+        Assert.Equal("item", reservoir.UnmetKind);
+        Assert.Equal("healing-potion-minor", reservoir.UnmetItemId);
+        var locked = view.Techniques.First(t => t.Id == "technique.qi.output_flow");
+        Assert.Equal("realm", locked.UnmetKind);
+    }
+
+    [Fact]
     public void Technique_info_reads_catalog_and_name_cache()
     {
         var host = Host();

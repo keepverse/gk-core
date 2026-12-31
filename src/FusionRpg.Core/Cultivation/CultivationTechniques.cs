@@ -119,8 +119,13 @@ public static class CultivationTechniques
         if (req.Band is not null && standing.FieldBand != req.Band) return false;
         if (req.SiteTag is not null)
         {
-            var siteValue = standing.SiteTags?.GetValueOrDefault($"site:{req.SiteTag}")
-                ?? standing.SiteTags?.GetValueOrDefault(req.SiteTag);
+            // JS `standing.siteTags?.[`site:${req.siteTag}`] ?? standing.siteTags?.[req.siteTag]`:
+            // the prefixed key wins when present (a stored 0 still blocks the fallback).
+            double? siteValue = null;
+            if (standing.SiteTags is not null && standing.SiteTags.TryGetValue($"site:{req.SiteTag}", out var prefixed))
+                siteValue = prefixed;
+            else if (standing.SiteTags is not null && standing.SiteTags.TryGetValue(req.SiteTag, out var bare))
+                siteValue = bare;
             if (!(siteValue is not null && siteValue > 0)) return false;
         }
         return true;

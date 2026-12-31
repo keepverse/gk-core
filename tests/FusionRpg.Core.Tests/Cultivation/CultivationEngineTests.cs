@@ -90,14 +90,6 @@ public class CultivationEngineTests
     static ProfileState Profile(CultivationProgressState state) =>
         new(1, new Dictionary<string, CultivationProgressState> { [Track] = state });
 
-    static CultivationEngine QiWithAffinities(string actorId, CultivationProgressState state)
-    {
-        var engine = Engine(withTechniques: true);
-        var imported = engine.ImportProfile(actorId, Profile(state));
-        Assert.True(imported.Ok, imported.Refusal?.Message);
-        return engine;
-    }
-
     [Fact]
     public void Full_loop_adopt_absorb_polish_breakthrough_banks_perfect_at_heaven_grade()
     {

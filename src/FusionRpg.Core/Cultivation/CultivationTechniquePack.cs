@@ -11,6 +11,23 @@ public sealed record TechniqueTrend(
 
 public sealed record TechniqueSchool(string Id, string LabelKey);
 
+/// <summary>Authored technique base row (blueprint `TechniqueBase`); trends scale these into the catalog.</summary>
+public sealed record TechniqueBase(
+    string Slug,
+    string LabelKey,
+    int MinRealmOrder,
+    IReadOnlyList<TechniqueEffectDef> Effects,
+    IReadOnlyList<TechniqueRequirement>? Requirements = null,
+    string? Family = null,
+    double? SwitchCostPct = null,
+    double? BankLossPct = null,
+    IReadOnlyList<TechniqueEffectDef>? Drawbacks = null,
+    string? Element = null,
+    double? LearnCostLabour = null,
+    string? Category = null,
+    string? Slot = null,
+    string? EnhancesRef = null);
+
 /// <summary>
 /// Generated technique fixture loader (blueprint `data/techniques.ts`,
 /// extracted verbatim from the compiled computation: 44 bases × 5 trends =
@@ -31,6 +48,103 @@ public static class CultivationTechniquePack
     public static IReadOnlyList<TechniqueTrend> Trends() => ParseTrends(Root.Value);
 
     public static IReadOnlyList<TechniqueSchool> Schools() => ParseSchools(Root.Value);
+
+    public static IReadOnlyList<TechniqueBase> Bases() => ParseBases(Root.Value);
+
+    static IReadOnlyList<TechniqueBase> ParseBases(JsonObject root)
+    {
+        var result = new List<TechniqueBase>();
+        if (root["bases"] is not JsonArray bases) return result;
+        foreach (var node in bases)
+        {
+            var b = node!.AsObject();
+            result.Add(new TechniqueBase(
+                Str(b, "slug"),
+                Str(b, "labelKey"),
+                (int)Num(b["minRealmOrder"]),
+                Effects(b["effects"]),
+                b["requirements"] is JsonArray reqs ? reqs.Select(r => Requirement(r!.AsObject())).ToArray() : null,
+                StrOrNull(b, "family"),
+                OptNum(b, "switchCostPct"),
+                OptNum(b, "bankLossPct"),
+                b["drawbacks"] is JsonArray draw ? Effects(draw) : null,
+                StrOrNull(b, "element"),
+                OptNum(b, "learnCostLabour"),
+                StrOrNull(b, "category"),
+                StrOrNull(b, "slot"),
+                StrOrNull(b, "enhancesRef")));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// Rebuild the 220-template qi catalog from the fixture's authored units
+    /// (blueprint `generateQiTechniques`): base × trend with scaled effects and
+    /// the appended trend signature effect. Parity-tested against the embedded
+    /// catalog so a hand-edited template is detectable.
+    /// </summary>
+    public static IReadOnlyList<TechniqueDef> GenerateQiTechniques(
+        IReadOnlyList<TechniqueBase>? bases = null, IReadOnlyList<TechniqueTrend>? trends = null)
+    {
+        bases ??= Bases();
+        trends ??= Trends();
+        var result = new List<TechniqueDef>();
+        foreach (var b in bases)
+        {
+            foreach (var trend in trends)
+            {
+                var effects = ComposeEffects(b, trend);
+                var requirements = new List<TechniqueRequirement>(b.Requirements ?? Array.Empty<TechniqueRequirement>())
+                {
+                    new("affinityMin", ChannelId: trend.ChannelId, Min: 1),
+                };
+                result.Add(new TechniqueDef(
+                    $"technique.qi.{b.Slug}_{trend.Id}",
+                    "cultivation.qi",
+                    b.LabelKey,
+                    b.Category ?? "internal",
+                    b.MinRealmOrder,
+                    effects,
+                    Slot: b.Slot ?? "internal",
+                    Requirements: requirements,
+                    TrendId: trend.Id,
+                    TrendChannelId: trend.ChannelId,
+                    Family: b.Family,
+                    SwitchCostPct: b.SwitchCostPct,
+                    BankLossPct: b.BankLossPct,
+                    Drawbacks: (b.Drawbacks ?? Array.Empty<TechniqueEffectDef>()).Select(e => e with { }).ToArray(),
+                    LearnCostLabour: b.LearnCostLabour,
+                    Element: b.Element,
+                    EnhancesRef: b.EnhancesRef));
+            }
+        }
+        return result;
+    }
+
+    static double Round4(double value) => CultivationMath.JsRound(value * 10000) / 10000;
+
+    static TechniqueEffectDef ScaleEffect(TechniqueEffectDef effect, double scale)
+    {
+        if (TechniqueValues.IsDiscountEffect(effect.Key))
+        {
+            var max = Round4(Math.Min(1, effect.Max * scale));
+            var min = Round4(Math.Max(0.5, effect.Min * scale));
+            if (min >= max) min = Round4(Math.Max(0.5, max - 0.05));
+            return new TechniqueEffectDef(effect.Key, min, max);
+        }
+        var boostMin = Round4(Math.Max(1, effect.Min * scale));
+        var boostMax = Round4(Math.Max(boostMin + 0.01, effect.Max * scale));
+        return new TechniqueEffectDef(effect.Key, boostMin, boostMax);
+    }
+
+    static IReadOnlyList<TechniqueEffectDef> ComposeEffects(TechniqueBase b, TechniqueTrend trend)
+    {
+        var effects = b.Effects.Select(e => ScaleEffect(e, trend.Bias.GetValueOrDefault(e.Key, 1))).ToList();
+        var occupied = new HashSet<string>(effects.Select(e => e.Key), StringComparer.Ordinal);
+        foreach (var drawback in b.Drawbacks ?? Array.Empty<TechniqueEffectDef>()) occupied.Add(drawback.Key);
+        if (!occupied.Contains(trend.BonusEffect.Key)) effects.Add(trend.BonusEffect with { });
+        return effects;
+    }
 
     public static string NamesCacheJson() => ReadResource("FusionRpg.Core.Cultivation.Data.technique-names-cache.json");
 

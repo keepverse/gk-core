@@ -388,6 +388,51 @@ public class CultivationTechniquesTests
     }
 
     [Fact]
+    public void Generator_rebuilds_the_embedded_catalog_exactly()
+    {
+        static string Sig(TechniqueDef t) => string.Join("|", new[]
+        {
+            t.Id, t.TrackId, t.LabelKey, t.Category, t.Slot ?? "", t.EnhancesRef ?? "", t.MinRealmOrder.ToString(),
+            string.Join(";", t.Effects.Select(e => $"{e.Key}:{e.Min:R}:{e.Max:R}")),
+            string.Join(";", (t.Requirements ?? Array.Empty<TechniqueRequirement>())
+                .Select(r => $"{r.Kind}:{r.ChannelId}:{r.Min:R}:{r.Tag}:{r.Element}:{r.ItemId}:{r.TerrainTag}:{r.Band}:{r.SiteTag}")),
+            t.TrendId ?? "", t.TrendChannelId ?? "", t.Family ?? "",
+            t.SwitchCostPct?.ToString("R") ?? "", t.BankLossPct?.ToString("R") ?? "",
+            t.LearnCostLabour?.ToString("R") ?? "", t.Element ?? "",
+            string.Join(";", (t.Drawbacks ?? Array.Empty<TechniqueEffectDef>()).Select(e => $"{e.Key}:{e.Min:R}:{e.Max:R}")),
+        });
+        var embedded = CultivationTechniquePack.Techniques();
+        var generated = CultivationTechniquePack.GenerateQiTechniques();
+        Assert.Equal(220, embedded.Count);
+        Assert.Equal(embedded.Count, generated.Count);
+        Assert.Equal(
+            embedded.Select(Sig).ToArray(),
+            generated.Select(Sig).ToArray());
+    }
+
+    [Fact]
+    public void Site_tag_prefers_prefixed_key_and_falls_back_to_bare_key_like_js_nullish()
+    {
+        var def = new TechniqueDef(
+            "technique.qi.site_probe", "cultivation.qi", "test.site", "internal", 0,
+            new[] { Effect("yield", 1.1, 1.2) },
+            Requirements: new[] { new TechniqueRequirement("environment", SiteTag: "spirit_spring") });
+        RequirementState Eval(IReadOnlyDictionary<string, double> siteTags) =>
+            CultivationTechniques.EvaluateTechniqueRequirements(def, new RequirementContext(
+                new Dictionary<string, double>(), new Dictionary<string, double>(),
+                Standing: new StandingContext(SiteTags: siteTags)));
+
+        Assert.True(Eval(new Dictionary<string, double> { ["site:spirit_spring"] = 1 }).EnvironmentMet);
+        Assert.True(Eval(new Dictionary<string, double> { ["spirit_spring"] = 1 }).EnvironmentMet);
+        // Present prefixed zero blocks the bare-key fallback (JS `??` only falls on absent).
+        Assert.False(Eval(new Dictionary<string, double>
+        {
+            ["site:spirit_spring"] = 0,
+            ["spirit_spring"] = 1,
+        }).EnvironmentMet);
+    }
+
+    [Fact]
     public void Resolve_effect_value_falls_back_to_midpoint_for_legacy_saves()
     {
         var tech = Tech("technique.qi.breathing_flow");
