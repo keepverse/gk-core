@@ -10,6 +10,11 @@
     <ProjectReference Include="..\FusionRpg.Contracts\FusionRpg.Contracts.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- W7 cultivation fixture data extracted verbatim from Studio
+         cultivation-engine/src/data/qi-pack.json (do not hand-edit). -->
+    <EmbeddedResource Include="Cultivation\Data\qi-pack.json" LogicalName="FusionRpg.Core.Cultivation.Data.qi-pack.json" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- Timeline kernel instrumentation (EventQueue comparison/probe counters) is internal: it
          lets tests assert complexity by counting rather than by stopwatch, without putting a
          test-only counter in the public contract. Mirrors the data-layer project's setup.

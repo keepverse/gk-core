@@ -1,0 +1,6702 @@
+{
+ "generated": "cultivation-engine/scripts/extract-qi-content.mjs — do not hand-edit; regenerate",
+ "track": {
+  "id": "cultivation.qi",
+  "labelKey": "cultivation.track.qi",
+  "channels": [
+   {
+    "name": "stat.qi_reservoir",
+    "powerPoint": 10
+   },
+   {
+    "name": "stat.qi_output",
+    "powerPoint": 10
+   },
+   {
+    "name": "stat.qi_refine",
+    "powerPoint": 10
+   },
+   {
+    "name": "stat.qi_flow",
+    "powerPoint": 10
+   },
+   {
+    "name": "stat.qi_renewal",
+    "powerPoint": 10
+   }
+  ],
+  "magnitudes": {
+   "stat.qi_reservoir": 5,
+   "stat.qi_output": 3,
+   "stat.qi_refine": 2,
+   "stat.qi_flow": 1.5,
+   "stat.qi_renewal": 2.5
+  },
+  "activities": [
+   {
+    "id": "cultivation_activity.qi.absorb_qi",
+    "trackId": "cultivation.qi",
+    "yieldLabour": 1,
+    "timeCost": 1,
+    "requires": []
+   }
+  ]
+ },
+ "realms": [
+  {
+   "id": "cultivation_realm.qi.qi_refining",
+   "labelKey": "cultivation.realm.qi_refining",
+   "order": 0,
+   "stageIds": [
+    "cultivation_stage.qi.qi_sensing",
+    "cultivation_stage.qi.breath_held",
+    "cultivation_stage.qi.first_meridian",
+    "cultivation_stage.qi.second_meridian",
+    "cultivation_stage.qi.third_meridian",
+    "cultivation_stage.qi.fourth_meridian",
+    "cultivation_stage.qi.fifth_meridian",
+    "cultivation_stage.qi.sixth_meridian",
+    "cultivation_stage.qi.qi_sea_opened"
+   ],
+   "artThemeKey": "qi.qi_refining"
+  },
+  {
+   "id": "cultivation_realm.qi.foundation",
+   "labelKey": "cultivation.realm.foundation",
+   "order": 1,
+   "stageIds": [
+    "cultivation_stage.qi.earth_root_planted",
+    "cultivation_stage.qi.earth_root_deepened",
+    "cultivation_stage.qi.earth_root_bound",
+    "cultivation_stage.qi.spirit_root_woken",
+    "cultivation_stage.qi.spirit_root_fed",
+    "cultivation_stage.qi.spirit_root_bound",
+    "cultivation_stage.qi.heaven_root_grasped",
+    "cultivation_stage.qi.heaven_root_held",
+    "cultivation_stage.qi.foundation_set"
+   ],
+   "artThemeKey": "qi.foundation"
+  },
+  {
+   "id": "cultivation_realm.qi.core_formation",
+   "labelKey": "cultivation.realm.core_formation",
+   "order": 2,
+   "stageIds": [
+    "cultivation_stage.qi.core_seeded",
+    "cultivation_stage.qi.core_warmed",
+    "cultivation_stage.qi.core_spun",
+    "cultivation_stage.qi.core_bound",
+    "cultivation_stage.qi.core_polished",
+    "cultivation_stage.qi.core_turned",
+    "cultivation_stage.qi.core_bright",
+    "cultivation_stage.qi.core_whole",
+    "cultivation_stage.qi.core_sealed"
+   ],
+   "artThemeKey": "qi.core_formation"
+  },
+  {
+   "id": "cultivation_realm.qi.nascent_soul",
+   "labelKey": "cultivation.realm.nascent_soul",
+   "order": 3,
+   "stageIds": [
+    "cultivation_stage.qi.soul_quickened",
+    "cultivation_stage.qi.soul_stirred",
+    "cultivation_stage.qi.soul_drawn",
+    "cultivation_stage.qi.soul_breathed",
+    "cultivation_stage.qi.soul_wandering",
+    "cultivation_stage.qi.soul_returned",
+    "cultivation_stage.qi.soul_anchored",
+    "cultivation_stage.qi.soul_still",
+    "cultivation_stage.qi.soul_sovereign"
+   ],
+   "artThemeKey": "qi.nascent_soul"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_transformation",
+   "labelKey": "cultivation.realm.spirit_transformation",
+   "order": 4,
+   "stageIds": [
+    "cultivation_stage.qi.spirit_quickening",
+    "cultivation_stage.qi.spirit_lifting",
+    "cultivation_stage.qi.spirit_ascending",
+    "cultivation_stage.qi.spirit_hovering",
+    "cultivation_stage.qi.spirit_settling",
+    "cultivation_stage.qi.spirit_whole"
+   ],
+   "artThemeKey": "qi.spirit_transformation"
+  },
+  {
+   "id": "cultivation_realm.qi.void_refinement",
+   "labelKey": "cultivation.realm.void_refinement",
+   "order": 5,
+   "stageIds": [
+    "cultivation_stage.qi.void_touched",
+    "cultivation_stage.qi.void_traced",
+    "cultivation_stage.qi.void_entered",
+    "cultivation_stage.qi.void_walked",
+    "cultivation_stage.qi.void_dwelt",
+    "cultivation_stage.qi.void_left"
+   ],
+   "artThemeKey": "qi.void_refinement"
+  },
+  {
+   "id": "cultivation_realm.qi.body_integration",
+   "labelKey": "cultivation.realm.body_integration",
+   "order": 6,
+   "stageIds": [
+    "cultivation_stage.qi.flesh_concord",
+    "cultivation_stage.qi.sinew_concord",
+    "cultivation_stage.qi.bone_concord",
+    "cultivation_stage.qi.marrow_concord",
+    "cultivation_stage.qi.blood_concord",
+    "cultivation_stage.qi.whole_concord"
+   ],
+   "artThemeKey": "qi.body_integration"
+  },
+  {
+   "id": "cultivation_realm.qi.great_ascension",
+   "labelKey": "cultivation.realm.great_ascension",
+   "order": 7,
+   "stageIds": [
+    "cultivation_stage.qi.rising_breath",
+    "cultivation_stage.qi.rising_step",
+    "cultivation_stage.qi.rising_heart",
+    "cultivation_stage.qi.rising_crown",
+    "cultivation_stage.qi.rising_heaven",
+    "cultivation_stage.qi.ascension_complete"
+   ],
+   "artThemeKey": "qi.great_ascension"
+  },
+  {
+   "id": "cultivation_realm.qi.tribulation",
+   "labelKey": "cultivation.realm.tribulation",
+   "order": 8,
+   "stageIds": [
+    "cultivation_stage.qi.first_bolt",
+    "cultivation_stage.qi.second_bolt",
+    "cultivation_stage.qi.third_bolt",
+    "cultivation_stage.qi.fourth_bolt",
+    "cultivation_stage.qi.heaven_weathered"
+   ],
+   "artThemeKey": "qi.tribulation"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_condensation",
+   "labelKey": "cultivation.realm.spirit_condensation",
+   "order": 9,
+   "stageIds": [
+    "cultivation_stage.qi.mist_gathering",
+    "cultivation_stage.qi.dew_gathering",
+    "cultivation_stage.qi.rain_gathering",
+    "cultivation_stage.qi.flood_gathering",
+    "cultivation_stage.qi.sea_gathering"
+   ],
+   "artThemeKey": "qi.spirit_condensation"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_sea",
+   "labelKey": "cultivation.realm.spirit_sea",
+   "order": 10,
+   "stageIds": [
+    "cultivation_stage.qi.shallow_sea",
+    "cultivation_stage.qi.sounding_sea",
+    "cultivation_stage.qi.deep_sea",
+    "cultivation_stage.qi.unfathomed_sea",
+    "cultivation_stage.qi.boundless_sea"
+   ],
+   "artThemeKey": "qi.spirit_sea"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_palace",
+   "labelKey": "cultivation.realm.spirit_palace",
+   "order": 11,
+   "stageIds": [
+    "cultivation_stage.qi.gate_raised",
+    "cultivation_stage.qi.court_raised",
+    "cultivation_stage.qi.hall_raised",
+    "cultivation_stage.qi.inner_hall_raised",
+    "cultivation_stage.qi.throne_raised"
+   ],
+   "artThemeKey": "qi.spirit_palace"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_manifestation",
+   "labelKey": "cultivation.realm.spirit_manifestation",
+   "order": 12,
+   "stageIds": [
+    "cultivation_stage.qi.likeness",
+    "cultivation_stage.qi.shadow",
+    "cultivation_stage.qi.presence",
+    "cultivation_stage.qi.word"
+   ],
+   "artThemeKey": "qi.spirit_manifestation"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_severing",
+   "labelKey": "cultivation.realm.spirit_severing",
+   "order": 13,
+   "stageIds": [
+    "cultivation_stage.qi.severing_doubt",
+    "cultivation_stage.qi.severing_fear",
+    "cultivation_stage.qi.severing_bond",
+    "cultivation_stage.qi.severing_self"
+   ],
+   "artThemeKey": "qi.spirit_severing"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_unity",
+   "labelKey": "cultivation.realm.spirit_unity",
+   "order": 14,
+   "stageIds": [
+    "cultivation_stage.qi.two_as_one",
+    "cultivation_stage.qi.few_as_one",
+    "cultivation_stage.qi.many_as_one",
+    "cultivation_stage.qi.all_as_one"
+   ],
+   "artThemeKey": "qi.spirit_unity"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_domain",
+   "labelKey": "cultivation.realm.spirit_domain",
+   "order": 15,
+   "stageIds": [
+    "cultivation_stage.qi.field_claimed",
+    "cultivation_stage.qi.word_claimed",
+    "cultivation_stage.qi.law_claimed",
+    "cultivation_stage.qi.domain_claimed"
+   ],
+   "artThemeKey": "qi.spirit_domain"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_sovereign",
+   "labelKey": "cultivation.realm.spirit_sovereign",
+   "order": 16,
+   "stageIds": [
+    "cultivation_stage.qi.banner_raised",
+    "cultivation_stage.qi.crowned",
+    "cultivation_stage.qi.enthroned",
+    "cultivation_stage.qi.sovereign"
+   ],
+   "artThemeKey": "qi.spirit_sovereign"
+  },
+  {
+   "id": "cultivation_realm.qi.spirit_ascension",
+   "labelKey": "cultivation.realm.spirit_ascension",
+   "order": 17,
+   "stageIds": [
+    "cultivation_stage.qi.ladder_seen",
+    "cultivation_stage.qi.ladder_grasped",
+    "cultivation_stage.qi.ladder_climbed"
+   ],
+   "artThemeKey": "qi.spirit_ascension"
+  },
+  {
+   "id": "cultivation_realm.qi.earth_immortal",
+   "labelKey": "cultivation.realm.earth_immortal",
+   "order": 18,
+   "stageIds": [
+    "cultivation_stage.qi.earth_bound",
+    "cultivation_stage.qi.earth_wrought",
+    "cultivation_stage.qi.earth_whole"
+   ],
+   "artThemeKey": "qi.earth_immortal"
+  },
+  {
+   "id": "cultivation_realm.qi.heaven_immortal",
+   "labelKey": "cultivation.realm.heaven_immortal",
+   "order": 19,
+   "stageIds": [
+    "cultivation_stage.qi.heaven_touched",
+    "cultivation_stage.qi.heaven_wrought",
+    "cultivation_stage.qi.heaven_whole"
+   ],
+   "artThemeKey": "qi.heaven_immortal"
+  },
+  {
+   "id": "cultivation_realm.qi.golden_immortal",
+   "labelKey": "cultivation.realm.golden_immortal",
+   "order": 20,
+   "stageIds": [
+    "cultivation_stage.qi.gilded",
+    "cultivation_stage.qi.golden_body",
+    "cultivation_stage.qi.golden_breath"
+   ],
+   "artThemeKey": "qi.golden_immortal"
+  },
+  {
+   "id": "cultivation_realm.qi.mystic_immortal",
+   "labelKey": "cultivation.realm.mystic_immortal",
+   "order": 21,
+   "stageIds": [
+    "cultivation_stage.qi.mystery_opened",
+    "cultivation_stage.qi.mystery_read",
+    "cultivation_stage.qi.mystery_kept"
+   ],
+   "artThemeKey": "qi.mystic_immortal"
+  },
+  {
+   "id": "cultivation_realm.qi.true_immortal",
+   "labelKey": "cultivation.realm.true_immortal",
+   "order": 22,
+   "stageIds": [
+    "cultivation_stage.qi.true_name",
+    "cultivation_stage.qi.true_word",
+    "cultivation_stage.qi.true_immortal"
+   ],
+   "artThemeKey": "qi.true_immortal"
+  },
+  {
+   "id": "cultivation_realm.qi.primordial_immortal",
+   "labelKey": "cultivation.realm.primordial_immortal",
+   "order": 23,
+   "stageIds": [
+    "cultivation_stage.qi.first_breath",
+    "cultivation_stage.qi.first_word",
+    "cultivation_stage.qi.first_age"
+   ],
+   "artThemeKey": "qi.primordial_immortal"
+  },
+  {
+   "id": "cultivation_realm.qi.great_luo",
+   "labelKey": "cultivation.realm.great_luo",
+   "order": 24,
+   "stageIds": [
+    "cultivation_stage.qi.net_cast",
+    "cultivation_stage.qi.net_held"
+   ],
+   "artThemeKey": "qi.great_luo"
+  },
+  {
+   "id": "cultivation_realm.qi.dao_fruit",
+   "labelKey": "cultivation.realm.dao_fruit",
+   "order": 25,
+   "stageIds": [
+    "cultivation_stage.qi.flower",
+    "cultivation_stage.qi.fruit_set"
+   ],
+   "artThemeKey": "qi.dao_fruit"
+  },
+  {
+   "id": "cultivation_realm.qi.immortal_sovereign",
+   "labelKey": "cultivation.realm.immortal_sovereign",
+   "order": 26,
+   "stageIds": [
+    "cultivation_stage.qi.rule_begun",
+    "cultivation_stage.qi.rule_held"
+   ],
+   "artThemeKey": "qi.immortal_sovereign"
+  },
+  {
+   "id": "cultivation_realm.qi.transcendent",
+   "labelKey": "cultivation.realm.transcendent",
+   "order": 27,
+   "stageIds": [
+    "cultivation_stage.qi.beyond_form",
+    "cultivation_stage.qi.beyond_name"
+   ],
+   "artThemeKey": "qi.transcendent"
+  },
+  {
+   "id": "cultivation_realm.qi.dao_ancestor",
+   "labelKey": "cultivation.realm.dao_ancestor",
+   "order": 28,
+   "stageIds": [
+    "cultivation_stage.qi.root_of_the_way"
+   ],
+   "artThemeKey": "qi.dao_ancestor"
+  },
+  {
+   "id": "cultivation_realm.qi.primordial_origin",
+   "labelKey": "cultivation.realm.primordial_origin",
+   "order": 29,
+   "stageIds": [
+    "cultivation_stage.qi.origin_attained"
+   ],
+   "artThemeKey": "qi.primordial_origin"
+  }
+ ],
+ "stages": [
+  {
+   "id": "cultivation_stage.qi.qi_sensing",
+   "labelKey": "cultivation.stage.qi_sensing",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 1,
+   "toStep": 2,
+   "labour": 10,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 20,
+     "max": 60
+    },
+    "stat.qi_output": {
+     "min": 24,
+     "max": 72
+    },
+    "stat.qi_refine": {
+     "min": 16,
+     "max": 48
+    },
+    "stat.qi_flow": {
+     "min": 8,
+     "max": 24
+    },
+    "stat.qi_renewal": {
+     "min": 12,
+     "max": 36
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 180,
+    "stat.qi_output": 216,
+    "stat.qi_refine": 144,
+    "stat.qi_flow": 72,
+    "stat.qi_renewal": 108
+   },
+   "requires": [],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.breath_held",
+   "labelKey": "cultivation.stage.breath_held",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 2,
+   "toStep": 3.129830963909753,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2.59662,
+     "max": 7.78986
+    },
+    "stat.qi_output": {
+     "min": 3.11594,
+     "max": 9.34783
+    },
+    "stat.qi_refine": {
+     "min": 2.0773,
+     "max": 6.23189
+    },
+    "stat.qi_flow": {
+     "min": 1.03865,
+     "max": 3.11594
+    },
+    "stat.qi_renewal": {
+     "min": 1.55797,
+     "max": 4.67391
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 23.3696,
+    "stat.qi_output": 28.0435,
+    "stat.qi_refine": 18.6957,
+    "stat.qi_flow": 9.34783,
+    "stat.qi_renewal": 14.0217
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 20
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.first_meridian",
+   "labelKey": "cultivation.stage.first_meridian",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 3.129830963909753,
+   "toStep": 4.259661927819506,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2.93374,
+     "max": 8.80122
+    },
+    "stat.qi_output": {
+     "min": 3.52049,
+     "max": 10.5615
+    },
+    "stat.qi_refine": {
+     "min": 2.34699,
+     "max": 7.04098
+    },
+    "stat.qi_flow": {
+     "min": 1.1735,
+     "max": 3.52049
+    },
+    "stat.qi_renewal": {
+     "min": 1.76024,
+     "max": 5.28073
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 26.4037,
+    "stat.qi_output": 31.6844,
+    "stat.qi_refine": 21.1229,
+    "stat.qi_flow": 10.5615,
+    "stat.qi_renewal": 15.8422
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 3.11594
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.second_meridian",
+   "labelKey": "cultivation.stage.second_meridian",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 4.259661927819506,
+   "toStep": 5.389492891729259,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.31463,
+     "max": 9.94389
+    },
+    "stat.qi_output": {
+     "min": 3.97756,
+     "max": 11.9327
+    },
+    "stat.qi_refine": {
+     "min": 2.65171,
+     "max": 7.95512
+    },
+    "stat.qi_flow": {
+     "min": 1.32585,
+     "max": 3.97756
+    },
+    "stat.qi_renewal": {
+     "min": 1.98878,
+     "max": 5.96634
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 29.8317,
+    "stat.qi_output": 35.798,
+    "stat.qi_refine": 23.8653,
+    "stat.qi_flow": 11.9327,
+    "stat.qi_renewal": 17.899
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 2.34699
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.third_meridian",
+   "labelKey": "cultivation.stage.third_meridian",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 5.389492891729259,
+   "toStep": 6.519323855639012,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.74497,
+     "max": 11.2349
+    },
+    "stat.qi_output": {
+     "min": 4.49397,
+     "max": 13.4819
+    },
+    "stat.qi_refine": {
+     "min": 2.99598,
+     "max": 8.98794
+    },
+    "stat.qi_flow": {
+     "min": 1.49799,
+     "max": 4.49397
+    },
+    "stat.qi_renewal": {
+     "min": 2.24698,
+     "max": 6.74095
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 33.7048,
+    "stat.qi_output": 40.4457,
+    "stat.qi_refine": 26.9638,
+    "stat.qi_flow": 13.4819,
+    "stat.qi_renewal": 20.2229
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 1.32585
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.fourth_meridian",
+   "labelKey": "cultivation.stage.fourth_meridian",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 6.519323855639012,
+   "toStep": 7.649154819548765,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4.23119,
+     "max": 12.6936
+    },
+    "stat.qi_output": {
+     "min": 5.07742,
+     "max": 15.2323
+    },
+    "stat.qi_refine": {
+     "min": 3.38495,
+     "max": 10.1548
+    },
+    "stat.qi_flow": {
+     "min": 1.69247,
+     "max": 5.07742
+    },
+    "stat.qi_renewal": {
+     "min": 2.53871,
+     "max": 7.61614
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 38.0807,
+    "stat.qi_output": 45.6968,
+    "stat.qi_refine": 30.4645,
+    "stat.qi_flow": 15.2323,
+    "stat.qi_renewal": 22.8484
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 2.24698
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.fifth_meridian",
+   "labelKey": "cultivation.stage.fifth_meridian",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 7.649154819548765,
+   "toStep": 8.77898578345852,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4.78053,
+     "max": 14.3416
+    },
+    "stat.qi_output": {
+     "min": 5.73663,
+     "max": 17.2099
+    },
+    "stat.qi_refine": {
+     "min": 3.82442,
+     "max": 11.4733
+    },
+    "stat.qi_flow": {
+     "min": 1.91221,
+     "max": 5.73663
+    },
+    "stat.qi_renewal": {
+     "min": 2.86832,
+     "max": 8.60495
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 43.0247,
+    "stat.qi_output": 51.6297,
+    "stat.qi_refine": 34.4198,
+    "stat.qi_flow": 17.2099,
+    "stat.qi_renewal": 25.8148
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 4.23119
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.sixth_meridian",
+   "labelKey": "cultivation.stage.sixth_meridian",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 8.77898578345852,
+   "toStep": 9.908816747368272,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 5.40119,
+     "max": 16.2036
+    },
+    "stat.qi_output": {
+     "min": 6.48142,
+     "max": 19.4443
+    },
+    "stat.qi_refine": {
+     "min": 4.32095,
+     "max": 12.9628
+    },
+    "stat.qi_flow": {
+     "min": 2.16047,
+     "max": 6.48142
+    },
+    "stat.qi_renewal": {
+     "min": 3.24071,
+     "max": 9.72213
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 48.6107,
+    "stat.qi_output": 58.3328,
+    "stat.qi_refine": 38.8885,
+    "stat.qi_flow": 19.4443,
+    "stat.qi_renewal": 29.1664
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 5.73663
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.qi_sea_opened",
+   "labelKey": "cultivation.stage.qi_sea_opened",
+   "realmId": "cultivation_realm.qi.qi_refining",
+   "fromStep": 9.908816747368272,
+   "toStep": 11.038647711278024,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.10243,
+     "max": 18.3073
+    },
+    "stat.qi_output": {
+     "min": 7.32291,
+     "max": 21.9687
+    },
+    "stat.qi_refine": {
+     "min": 4.88194,
+     "max": 14.6458
+    },
+    "stat.qi_flow": {
+     "min": 2.44097,
+     "max": 7.32291
+    },
+    "stat.qi_renewal": {
+     "min": 3.66146,
+     "max": 10.9844
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 54.9218,
+    "stat.qi_output": 65.9062,
+    "stat.qi_refine": 43.9375,
+    "stat.qi_flow": 21.9687,
+    "stat.qi_renewal": 32.9531
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 4.32095
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.earth_root_planted",
+   "labelKey": "cultivation.stage.earth_root_planted",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 11.038647711278024,
+   "toStep": 12.168478675187778,
+   "labour": 11.2983,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.89471,
+     "max": 20.6841
+    },
+    "stat.qi_output": {
+     "min": 8.27365,
+     "max": 24.821
+    },
+    "stat.qi_refine": {
+     "min": 5.51577,
+     "max": 16.5473
+    },
+    "stat.qi_flow": {
+     "min": 2.75788,
+     "max": 8.27365
+    },
+    "stat.qi_renewal": {
+     "min": 4.13683,
+     "max": 12.4105
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 62.0524,
+    "stat.qi_output": 74.4629,
+    "stat.qi_refine": 49.6419,
+    "stat.qi_flow": 24.821,
+    "stat.qi_renewal": 37.2314
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 2.44097
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.earth_root_deepened",
+   "labelKey": "cultivation.stage.earth_root_deepened",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 12.168478675187778,
+   "toStep": 13.321480915490858,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 9.18013,
+     "max": 27.5404
+    },
+    "stat.qi_output": {
+     "min": 11.0162,
+     "max": 33.0485
+    },
+    "stat.qi_refine": {
+     "min": 7.34411,
+     "max": 22.0323
+    },
+    "stat.qi_flow": {
+     "min": 3.67205,
+     "max": 11.0162
+    },
+    "stat.qi_renewal": {
+     "min": 5.50808,
+     "max": 16.5242
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 82.6212,
+    "stat.qi_output": 99.1455,
+    "stat.qi_refine": 66.097,
+    "stat.qi_flow": 33.0485,
+    "stat.qi_renewal": 49.5727
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 4.13683
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.earth_root_bound",
+   "labelKey": "cultivation.stage.earth_root_bound",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 13.321480915490858,
+   "toStep": 14.474483155793937,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 10.5847,
+     "max": 31.7541
+    },
+    "stat.qi_output": {
+     "min": 12.7017,
+     "max": 38.105
+    },
+    "stat.qi_refine": {
+     "min": 8.46777,
+     "max": 25.4033
+    },
+    "stat.qi_flow": {
+     "min": 4.23389,
+     "max": 12.7017
+    },
+    "stat.qi_renewal": {
+     "min": 6.35083,
+     "max": 19.0525
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 95.2624,
+    "stat.qi_output": 114.315,
+    "stat.qi_refine": 76.21,
+    "stat.qi_flow": 38.105,
+    "stat.qi_renewal": 57.1575
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 9.18013
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_root_woken",
+   "labelKey": "cultivation.stage.spirit_root_woken",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 14.474483155793937,
+   "toStep": 15.627485396097017,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 12.2042,
+     "max": 36.6126
+    },
+    "stat.qi_output": {
+     "min": 14.645,
+     "max": 43.9351
+    },
+    "stat.qi_refine": {
+     "min": 9.76336,
+     "max": 29.2901
+    },
+    "stat.qi_flow": {
+     "min": 4.88168,
+     "max": 14.645
+    },
+    "stat.qi_renewal": {
+     "min": 7.32252,
+     "max": 21.9676
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 109.838,
+    "stat.qi_output": 131.805,
+    "stat.qi_refine": 87.8702,
+    "stat.qi_flow": 43.9351,
+    "stat.qi_renewal": 65.9027
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 12.7017
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_root_fed",
+   "labelKey": "cultivation.stage.spirit_root_fed",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 15.627485396097017,
+   "toStep": 16.780487636400096,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 14.0715,
+     "max": 42.2144
+    },
+    "stat.qi_output": {
+     "min": 16.8858,
+     "max": 50.6573
+    },
+    "stat.qi_refine": {
+     "min": 11.2572,
+     "max": 33.7715
+    },
+    "stat.qi_flow": {
+     "min": 5.62859,
+     "max": 16.8858
+    },
+    "stat.qi_renewal": {
+     "min": 8.44288,
+     "max": 25.3286
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 126.643,
+    "stat.qi_output": 151.972,
+    "stat.qi_refine": 101.315,
+    "stat.qi_flow": 50.6573,
+    "stat.qi_renewal": 75.9859
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 9.76336
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_root_bound",
+   "labelKey": "cultivation.stage.spirit_root_bound",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 16.780487636400096,
+   "toStep": 17.933489876703177,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 16.2244,
+     "max": 48.6733
+    },
+    "stat.qi_output": {
+     "min": 19.4693,
+     "max": 58.408
+    },
+    "stat.qi_refine": {
+     "min": 12.9795,
+     "max": 38.9386
+    },
+    "stat.qi_flow": {
+     "min": 6.48977,
+     "max": 19.4693
+    },
+    "stat.qi_renewal": {
+     "min": 9.73466,
+     "max": 29.204
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 146.02,
+    "stat.qi_output": 175.224,
+    "stat.qi_refine": 116.816,
+    "stat.qi_flow": 58.408,
+    "stat.qi_renewal": 87.612
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 5.62859
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.heaven_root_grasped",
+   "labelKey": "cultivation.stage.heaven_root_grasped",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 17.933489876703177,
+   "toStep": 19.08649211700626,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 18.7068,
+     "max": 56.1204
+    },
+    "stat.qi_output": {
+     "min": 22.4482,
+     "max": 67.3445
+    },
+    "stat.qi_refine": {
+     "min": 14.9655,
+     "max": 44.8964
+    },
+    "stat.qi_flow": {
+     "min": 7.48273,
+     "max": 22.4482
+    },
+    "stat.qi_renewal": {
+     "min": 11.2241,
+     "max": 33.6723
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 168.361,
+    "stat.qi_output": 202.034,
+    "stat.qi_refine": 134.689,
+    "stat.qi_flow": 67.3445,
+    "stat.qi_renewal": 101.017
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 9.73466
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.heaven_root_held",
+   "labelKey": "cultivation.stage.heaven_root_held",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 19.08649211700626,
+   "toStep": 20.239494357309336,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 21.569,
+     "max": 64.707
+    },
+    "stat.qi_output": {
+     "min": 25.8828,
+     "max": 77.6484
+    },
+    "stat.qi_refine": {
+     "min": 17.2552,
+     "max": 51.7656
+    },
+    "stat.qi_flow": {
+     "min": 8.6276,
+     "max": 25.8828
+    },
+    "stat.qi_renewal": {
+     "min": 12.9414,
+     "max": 38.8242
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 194.121,
+    "stat.qi_output": 232.945,
+    "stat.qi_refine": 155.297,
+    "stat.qi_flow": 77.6484,
+    "stat.qi_renewal": 116.473
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 18.7068
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.foundation_set",
+   "labelKey": "cultivation.stage.foundation_set",
+   "realmId": "cultivation_realm.qi.foundation",
+   "fromStep": 20.239494357309336,
+   "toStep": 21.392496597612414,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 24.8691,
+     "max": 74.6073
+    },
+    "stat.qi_output": {
+     "min": 29.8429,
+     "max": 89.5288
+    },
+    "stat.qi_refine": {
+     "min": 19.8953,
+     "max": 59.6858
+    },
+    "stat.qi_flow": {
+     "min": 9.94764,
+     "max": 29.8429
+    },
+    "stat.qi_renewal": {
+     "min": 14.9215,
+     "max": 44.7644
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 223.822,
+    "stat.qi_output": 268.586,
+    "stat.qi_refine": 179.058,
+    "stat.qi_flow": 89.5288,
+    "stat.qi_renewal": 134.293
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 25.8828
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_seeded",
+   "labelKey": "cultivation.stage.core_seeded",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 21.392496597612414,
+   "toStep": 22.545498837915495,
+   "labour": 11.53,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 28.6741,
+     "max": 86.0224
+    },
+    "stat.qi_output": {
+     "min": 34.409,
+     "max": 103.227
+    },
+    "stat.qi_refine": {
+     "min": 22.9393,
+     "max": 68.8179
+    },
+    "stat.qi_flow": {
+     "min": 11.4697,
+     "max": 34.409
+    },
+    "stat.qi_renewal": {
+     "min": 17.2045,
+     "max": 51.6134
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 258.067,
+    "stat.qi_output": 309.681,
+    "stat.qi_refine": 206.454,
+    "stat.qi_flow": 103.227,
+    "stat.qi_renewal": 154.84
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 19.8953
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_warmed",
+   "labelKey": "cultivation.stage.core_warmed",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 22.545498837915495,
+   "toStep": 23.722148816198754,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 38.1712,
+     "max": 114.514
+    },
+    "stat.qi_output": {
+     "min": 45.8055,
+     "max": 137.416
+    },
+    "stat.qi_refine": {
+     "min": 30.537,
+     "max": 91.611
+    },
+    "stat.qi_flow": {
+     "min": 15.2685,
+     "max": 45.8055
+    },
+    "stat.qi_renewal": {
+     "min": 22.9027,
+     "max": 68.7082
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 343.541,
+    "stat.qi_output": 412.249,
+    "stat.qi_refine": 274.833,
+    "stat.qi_flow": 137.416,
+    "stat.qi_renewal": 206.125
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 11.4697
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_spun",
+   "labelKey": "cultivation.stage.core_spun",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 23.722148816198754,
+   "toStep": 24.898798794482012,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 44.9142,
+     "max": 134.743
+    },
+    "stat.qi_output": {
+     "min": 53.897,
+     "max": 161.691
+    },
+    "stat.qi_refine": {
+     "min": 35.9313,
+     "max": 107.794
+    },
+    "stat.qi_flow": {
+     "min": 17.9657,
+     "max": 53.897
+    },
+    "stat.qi_renewal": {
+     "min": 26.9485,
+     "max": 80.8455
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 404.228,
+    "stat.qi_output": 485.073,
+    "stat.qi_refine": 323.382,
+    "stat.qi_flow": 161.691,
+    "stat.qi_renewal": 242.537
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 22.9027
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_bound",
+   "labelKey": "cultivation.stage.core_bound",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 24.898798794482012,
+   "toStep": 26.07544877276527,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 52.8483,
+     "max": 158.545
+    },
+    "stat.qi_output": {
+     "min": 63.4179,
+     "max": 190.254
+    },
+    "stat.qi_refine": {
+     "min": 42.2786,
+     "max": 126.836
+    },
+    "stat.qi_flow": {
+     "min": 21.1393,
+     "max": 63.4179
+    },
+    "stat.qi_renewal": {
+     "min": 31.709,
+     "max": 95.1269
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 475.634,
+    "stat.qi_output": 570.761,
+    "stat.qi_refine": 380.508,
+    "stat.qi_flow": 190.254,
+    "stat.qi_renewal": 285.381
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 44.9142
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_polished",
+   "labelKey": "cultivation.stage.core_polished",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 26.07544877276527,
+   "toStep": 27.252098751048532,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 62.1839,
+     "max": 186.552
+    },
+    "stat.qi_output": {
+     "min": 74.6207,
+     "max": 223.862
+    },
+    "stat.qi_refine": {
+     "min": 49.7471,
+     "max": 149.241
+    },
+    "stat.qi_flow": {
+     "min": 24.8736,
+     "max": 74.6207
+    },
+    "stat.qi_renewal": {
+     "min": 37.3103,
+     "max": 111.931
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 559.655,
+    "stat.qi_output": 671.586,
+    "stat.qi_refine": 447.724,
+    "stat.qi_flow": 223.862,
+    "stat.qi_renewal": 335.793
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 63.4179
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_turned",
+   "labelKey": "cultivation.stage.core_turned",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 27.252098751048532,
+   "toStep": 28.42874872933179,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 73.1687,
+     "max": 219.506
+    },
+    "stat.qi_output": {
+     "min": 87.8024,
+     "max": 263.407
+    },
+    "stat.qi_refine": {
+     "min": 58.535,
+     "max": 175.605
+    },
+    "stat.qi_flow": {
+     "min": 29.2675,
+     "max": 87.8024
+    },
+    "stat.qi_renewal": {
+     "min": 43.9012,
+     "max": 131.704
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 658.518,
+    "stat.qi_output": 790.222,
+    "stat.qi_refine": 526.815,
+    "stat.qi_flow": 263.407,
+    "stat.qi_renewal": 395.111
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 49.7471
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_bright",
+   "labelKey": "cultivation.stage.core_bright",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 28.42874872933179,
+   "toStep": 29.605398707615052,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 86.094,
+     "max": 258.282
+    },
+    "stat.qi_output": {
+     "min": 103.313,
+     "max": 309.938
+    },
+    "stat.qi_refine": {
+     "min": 68.8752,
+     "max": 206.625
+    },
+    "stat.qi_flow": {
+     "min": 34.4376,
+     "max": 103.313
+    },
+    "stat.qi_renewal": {
+     "min": 51.6564,
+     "max": 154.969
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 774.846,
+    "stat.qi_output": 929.815,
+    "stat.qi_refine": 619.876,
+    "stat.qi_flow": 309.938,
+    "stat.qi_renewal": 464.907
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 29.2675
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_whole",
+   "labelKey": "cultivation.stage.core_whole",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 29.605398707615052,
+   "toStep": 30.78204868589831,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 101.302,
+     "max": 303.907
+    },
+    "stat.qi_output": {
+     "min": 121.563,
+     "max": 364.689
+    },
+    "stat.qi_refine": {
+     "min": 81.042,
+     "max": 243.126
+    },
+    "stat.qi_flow": {
+     "min": 40.521,
+     "max": 121.563
+    },
+    "stat.qi_renewal": {
+     "min": 60.7815,
+     "max": 182.344
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 911.722,
+    "stat.qi_output": 1094.07,
+    "stat.qi_refine": 729.378,
+    "stat.qi_flow": 364.689,
+    "stat.qi_renewal": 547.033
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 51.6564
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.core_sealed",
+   "labelKey": "cultivation.stage.core_sealed",
+   "realmId": "cultivation_realm.qi.core_formation",
+   "fromStep": 30.78204868589831,
+   "toStep": 31.95869866418157,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 119.198,
+     "max": 357.593
+    },
+    "stat.qi_output": {
+     "min": 143.037,
+     "max": 429.111
+    },
+    "stat.qi_refine": {
+     "min": 95.358,
+     "max": 286.074
+    },
+    "stat.qi_flow": {
+     "min": 47.679,
+     "max": 143.037
+    },
+    "stat.qi_renewal": {
+     "min": 71.5185,
+     "max": 214.556
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1072.78,
+    "stat.qi_output": 1287.33,
+    "stat.qi_refine": 858.222,
+    "stat.qi_flow": 429.111,
+    "stat.qi_renewal": 643.667
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 101.302
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_quickened",
+   "labelKey": "cultivation.stage.soul_quickened",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 31.95869866418157,
+   "toStep": 33.135348642464834,
+   "labour": 11.7665,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 140.254,
+     "max": 420.761
+    },
+    "stat.qi_output": {
+     "min": 168.305,
+     "max": 504.914
+    },
+    "stat.qi_refine": {
+     "min": 112.203,
+     "max": 336.609
+    },
+    "stat.qi_flow": {
+     "min": 56.1015,
+     "max": 168.305
+    },
+    "stat.qi_renewal": {
+     "min": 84.1523,
+     "max": 252.457
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1262.28,
+    "stat.qi_output": 1514.74,
+    "stat.qi_refine": 1009.83,
+    "stat.qi_flow": 504.914,
+    "stat.qi_renewal": 757.37
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 143.037
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_stirred",
+   "labelKey": "cultivation.stage.soul_stirred",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 33.135348642464834,
+   "toStep": 34.3361299573884,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 187.574,
+     "max": 562.721
+    },
+    "stat.qi_output": {
+     "min": 225.088,
+     "max": 675.265
+    },
+    "stat.qi_refine": {
+     "min": 150.059,
+     "max": 450.176
+    },
+    "stat.qi_flow": {
+     "min": 75.0294,
+     "max": 225.088
+    },
+    "stat.qi_renewal": {
+     "min": 112.544,
+     "max": 337.632
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1688.16,
+    "stat.qi_output": 2025.79,
+    "stat.qi_refine": 1350.53,
+    "stat.qi_flow": 675.265,
+    "stat.qi_renewal": 1012.9
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 112.203
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_drawn",
+   "labelKey": "cultivation.stage.soul_drawn",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 34.3361299573884,
+   "toStep": 35.53691127231197,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 225.235,
+     "max": 675.704
+    },
+    "stat.qi_output": {
+     "min": 270.282,
+     "max": 810.845
+    },
+    "stat.qi_refine": {
+     "min": 180.188,
+     "max": 540.563
+    },
+    "stat.qi_flow": {
+     "min": 90.0939,
+     "max": 270.282
+    },
+    "stat.qi_renewal": {
+     "min": 135.141,
+     "max": 405.423
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2027.11,
+    "stat.qi_output": 2432.54,
+    "stat.qi_refine": 1621.69,
+    "stat.qi_flow": 810.845,
+    "stat.qi_renewal": 1216.27
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 75.0294
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_breathed",
+   "labelKey": "cultivation.stage.soul_breathed",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 35.53691127231197,
+   "toStep": 36.737692587235536,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 270.458,
+     "max": 811.373
+    },
+    "stat.qi_output": {
+     "min": 324.549,
+     "max": 973.648
+    },
+    "stat.qi_refine": {
+     "min": 216.366,
+     "max": 649.099
+    },
+    "stat.qi_flow": {
+     "min": 108.183,
+     "max": 324.549
+    },
+    "stat.qi_renewal": {
+     "min": 162.275,
+     "max": 486.824
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2434.12,
+    "stat.qi_output": 2920.94,
+    "stat.qi_refine": 1947.3,
+    "stat.qi_flow": 973.648,
+    "stat.qi_renewal": 1460.47
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 135.141
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_wandering",
+   "labelKey": "cultivation.stage.soul_wandering",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 36.737692587235536,
+   "toStep": 37.9384739021591,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 324.761,
+     "max": 974.282
+    },
+    "stat.qi_output": {
+     "min": 389.713,
+     "max": 1169.14
+    },
+    "stat.qi_refine": {
+     "min": 259.808,
+     "max": 779.425
+    },
+    "stat.qi_flow": {
+     "min": 129.904,
+     "max": 389.713
+    },
+    "stat.qi_renewal": {
+     "min": 194.856,
+     "max": 584.569
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2922.85,
+    "stat.qi_output": 3507.41,
+    "stat.qi_refine": 2338.28,
+    "stat.qi_flow": 1169.14,
+    "stat.qi_renewal": 1753.71
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 270.458
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_returned",
+   "labelKey": "cultivation.stage.soul_returned",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 37.9384739021591,
+   "toStep": 39.13925521708268,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 389.966,
+     "max": 1169.9
+    },
+    "stat.qi_output": {
+     "min": 467.96,
+     "max": 1403.88
+    },
+    "stat.qi_refine": {
+     "min": 311.973,
+     "max": 935.919
+    },
+    "stat.qi_flow": {
+     "min": 155.987,
+     "max": 467.96
+    },
+    "stat.qi_renewal": {
+     "min": 233.98,
+     "max": 701.94
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3509.7,
+    "stat.qi_output": 4211.64,
+    "stat.qi_refine": 2807.76,
+    "stat.qi_flow": 1403.88,
+    "stat.qi_renewal": 2105.82
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 389.713
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_anchored",
+   "labelKey": "cultivation.stage.soul_anchored",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 39.13925521708268,
+   "toStep": 40.340036532006245,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 468.264,
+     "max": 1404.79
+    },
+    "stat.qi_output": {
+     "min": 561.917,
+     "max": 1685.75
+    },
+    "stat.qi_refine": {
+     "min": 374.612,
+     "max": 1123.83
+    },
+    "stat.qi_flow": {
+     "min": 187.306,
+     "max": 561.917
+    },
+    "stat.qi_renewal": {
+     "min": 280.959,
+     "max": 842.876
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 4214.38,
+    "stat.qi_output": 5057.26,
+    "stat.qi_refine": 3371.5,
+    "stat.qi_flow": 1685.75,
+    "stat.qi_renewal": 2528.63
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 311.973
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_still",
+   "labelKey": "cultivation.stage.soul_still",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 40.340036532006245,
+   "toStep": 41.54081784692981,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 562.283,
+     "max": 1686.85
+    },
+    "stat.qi_output": {
+     "min": 674.74,
+     "max": 2024.22
+    },
+    "stat.qi_refine": {
+     "min": 449.827,
+     "max": 1349.48
+    },
+    "stat.qi_flow": {
+     "min": 224.913,
+     "max": 674.74
+    },
+    "stat.qi_renewal": {
+     "min": 337.37,
+     "max": 1012.11
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5060.55,
+    "stat.qi_output": 6072.66,
+    "stat.qi_refine": 4048.44,
+    "stat.qi_flow": 2024.22,
+    "stat.qi_renewal": 3036.33
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 187.306
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.soul_sovereign",
+   "labelKey": "cultivation.stage.soul_sovereign",
+   "realmId": "cultivation_realm.qi.nascent_soul",
+   "fromStep": 41.54081784692981,
+   "toStep": 42.74159916185339,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 675.179,
+     "max": 2025.54
+    },
+    "stat.qi_output": {
+     "min": 810.215,
+     "max": 2430.64
+    },
+    "stat.qi_refine": {
+     "min": 540.143,
+     "max": 1620.43
+    },
+    "stat.qi_flow": {
+     "min": 270.072,
+     "max": 810.215
+    },
+    "stat.qi_renewal": {
+     "min": 405.107,
+     "max": 1215.32
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 6076.61,
+    "stat.qi_output": 7291.93,
+    "stat.qi_refine": 4861.29,
+    "stat.qi_flow": 2430.64,
+    "stat.qi_renewal": 3645.97
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 337.37
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_quickening",
+   "labelKey": "cultivation.stage.spirit_quickening",
+   "realmId": "cultivation_realm.qi.spirit_transformation",
+   "fromStep": 42.74159916185339,
+   "toStep": 43.942380476776954,
+   "labour": 12.0078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 810.742,
+     "max": 2432.23
+    },
+    "stat.qi_output": {
+     "min": 972.891,
+     "max": 2918.67
+    },
+    "stat.qi_refine": {
+     "min": 648.594,
+     "max": 1945.78
+    },
+    "stat.qi_flow": {
+     "min": 324.297,
+     "max": 972.891
+    },
+    "stat.qi_renewal": {
+     "min": 486.445,
+     "max": 1459.34
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 7296.68,
+    "stat.qi_output": 8756.02,
+    "stat.qi_refine": 5837.35,
+    "stat.qi_flow": 2918.67,
+    "stat.qi_renewal": 4378.01
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 675.179
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_lifting",
+   "labelKey": "cultivation.stage.spirit_lifting",
+   "realmId": "cultivation_realm.qi.spirit_transformation",
+   "fromStep": 43.942380476776954,
+   "toStep": 45.298883360109805,
+   "labour": 13.565,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1728.57,
+     "max": 5185.71
+    },
+    "stat.qi_output": {
+     "min": 2074.28,
+     "max": 6222.85
+    },
+    "stat.qi_refine": {
+     "min": 1382.85,
+     "max": 4148.56
+    },
+    "stat.qi_flow": {
+     "min": 691.427,
+     "max": 2074.28
+    },
+    "stat.qi_renewal": {
+     "min": 1037.14,
+     "max": 3111.42
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 15557.1,
+    "stat.qi_output": 18668.5,
+    "stat.qi_refine": 12445.7,
+    "stat.qi_flow": 6222.85,
+    "stat.qi_renewal": 9334.27
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 972.891
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_ascending",
+   "labelKey": "cultivation.stage.spirit_ascending",
+   "realmId": "cultivation_realm.qi.spirit_transformation",
+   "fromStep": 45.298883360109805,
+   "toStep": 46.65538624344266,
+   "labour": 13.565,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2344.81,
+     "max": 7034.42
+    },
+    "stat.qi_output": {
+     "min": 2813.77,
+     "max": 8441.31
+    },
+    "stat.qi_refine": {
+     "min": 1875.85,
+     "max": 5627.54
+    },
+    "stat.qi_flow": {
+     "min": 937.923,
+     "max": 2813.77
+    },
+    "stat.qi_renewal": {
+     "min": 1406.88,
+     "max": 4220.65
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 21103.3,
+    "stat.qi_output": 25323.9,
+    "stat.qi_refine": 16882.6,
+    "stat.qi_flow": 8441.31,
+    "stat.qi_renewal": 12662
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 1382.85
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_hovering",
+   "labelKey": "cultivation.stage.spirit_hovering",
+   "realmId": "cultivation_realm.qi.spirit_transformation",
+   "fromStep": 46.65538624344266,
+   "toStep": 48.011889126775515,
+   "labour": 13.565,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3180.74,
+     "max": 9542.22
+    },
+    "stat.qi_output": {
+     "min": 3816.89,
+     "max": 11450.7
+    },
+    "stat.qi_refine": {
+     "min": 2544.59,
+     "max": 7633.77
+    },
+    "stat.qi_flow": {
+     "min": 1272.3,
+     "max": 3816.89
+    },
+    "stat.qi_renewal": {
+     "min": 1908.44,
+     "max": 5725.33
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 28626.6,
+    "stat.qi_output": 34352,
+    "stat.qi_refine": 22901.3,
+    "stat.qi_flow": 11450.7,
+    "stat.qi_renewal": 17176
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 937.923
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_settling",
+   "labelKey": "cultivation.stage.spirit_settling",
+   "realmId": "cultivation_realm.qi.spirit_transformation",
+   "fromStep": 48.011889126775515,
+   "toStep": 49.36839201010837,
+   "labour": 13.565,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4314.68,
+     "max": 12944
+    },
+    "stat.qi_output": {
+     "min": 5177.62,
+     "max": 15532.9
+    },
+    "stat.qi_refine": {
+     "min": 3451.75,
+     "max": 10355.2
+    },
+    "stat.qi_flow": {
+     "min": 1725.87,
+     "max": 5177.62
+    },
+    "stat.qi_renewal": {
+     "min": 2588.81,
+     "max": 7766.43
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 38832.1,
+    "stat.qi_output": 46598.6,
+    "stat.qi_refine": 31065.7,
+    "stat.qi_flow": 15532.9,
+    "stat.qi_renewal": 23299.3
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 1908.44
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.spirit_whole",
+   "labelKey": "cultivation.stage.spirit_whole",
+   "realmId": "cultivation_realm.qi.spirit_transformation",
+   "fromStep": 49.36839201010837,
+   "toStep": 50.72489489344123,
+   "labour": 13.565,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 5852.88,
+     "max": 17558.6
+    },
+    "stat.qi_output": {
+     "min": 7023.45,
+     "max": 21070.4
+    },
+    "stat.qi_refine": {
+     "min": 4682.3,
+     "max": 14046.9
+    },
+    "stat.qi_flow": {
+     "min": 2341.15,
+     "max": 7023.45
+    },
+    "stat.qi_renewal": {
+     "min": 3511.73,
+     "max": 10535.2
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 52675.9,
+    "stat.qi_output": 63211.1,
+    "stat.qi_refine": 42140.7,
+    "stat.qi_flow": 21070.4,
+    "stat.qi_renewal": 31605.5
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 4314.68
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.void_touched",
+   "labelKey": "cultivation.stage.void_touched",
+   "realmId": "cultivation_realm.qi.void_refinement",
+   "fromStep": 50.72489489344123,
+   "toStep": 52.08139777677408,
+   "labour": 13.565,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 7939.45,
+     "max": 23818.3
+    },
+    "stat.qi_output": {
+     "min": 9527.33,
+     "max": 28582
+    },
+    "stat.qi_refine": {
+     "min": 6351.56,
+     "max": 19054.7
+    },
+    "stat.qi_flow": {
+     "min": 3175.78,
+     "max": 9527.33
+    },
+    "stat.qi_renewal": {
+     "min": 4763.67,
+     "max": 14291
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 71455,
+    "stat.qi_output": 85746,
+    "stat.qi_refine": 57164,
+    "stat.qi_flow": 28582,
+    "stat.qi_renewal": 42873
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 7023.45
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.void_traced",
+   "labelKey": "cultivation.stage.void_traced",
+   "realmId": "cultivation_realm.qi.void_refinement",
+   "fromStep": 52.08139777677408,
+   "toStep": 53.479842691345056,
+   "labour": 13.9844,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 12036.9,
+     "max": 36110.8
+    },
+    "stat.qi_output": {
+     "min": 14444.3,
+     "max": 43333
+    },
+    "stat.qi_refine": {
+     "min": 9629.55,
+     "max": 28888.7
+    },
+    "stat.qi_flow": {
+     "min": 4814.78,
+     "max": 14444.3
+    },
+    "stat.qi_renewal": {
+     "min": 7222.16,
+     "max": 21666.5
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 108332,
+    "stat.qi_output": 129999,
+    "stat.qi_refine": 86666,
+    "stat.qi_flow": 43333,
+    "stat.qi_renewal": 64999.5
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 6351.56
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.void_entered",
+   "labelKey": "cultivation.stage.void_entered",
+   "realmId": "cultivation_realm.qi.void_refinement",
+   "fromStep": 53.479842691345056,
+   "toStep": 54.87828760591603,
+   "labour": 13.9844,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 16833,
+     "max": 50499
+    },
+    "stat.qi_output": {
+     "min": 20199.6,
+     "max": 60598.8
+    },
+    "stat.qi_refine": {
+     "min": 13466.4,
+     "max": 40399.2
+    },
+    "stat.qi_flow": {
+     "min": 6733.2,
+     "max": 20199.6
+    },
+    "stat.qi_renewal": {
+     "min": 10099.8,
+     "max": 30299.4
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 151497,
+    "stat.qi_output": 181796,
+    "stat.qi_refine": 121198,
+    "stat.qi_flow": 60598.8,
+    "stat.qi_renewal": 90898.2
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 4814.78
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.void_walked",
+   "labelKey": "cultivation.stage.void_walked",
+   "realmId": "cultivation_realm.qi.void_refinement",
+   "fromStep": 54.87828760591603,
+   "toStep": 56.276732520487,
+   "labour": 13.9844,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 23540,
+     "max": 70620.1
+    },
+    "stat.qi_output": {
+     "min": 28248,
+     "max": 84744.1
+    },
+    "stat.qi_refine": {
+     "min": 18832,
+     "max": 56496.1
+    },
+    "stat.qi_flow": {
+     "min": 9416.01,
+     "max": 28248
+    },
+    "stat.qi_renewal": {
+     "min": 14124,
+     "max": 42372
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 211860,
+    "stat.qi_output": 254232,
+    "stat.qi_refine": 169488,
+    "stat.qi_flow": 84744.1,
+    "stat.qi_renewal": 127116
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 10099.8
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.void_dwelt",
+   "labelKey": "cultivation.stage.void_dwelt",
+   "realmId": "cultivation_realm.qi.void_refinement",
+   "fromStep": 56.276732520487,
+   "toStep": 57.675177435057975,
+   "labour": 13.9844,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 32919.4,
+     "max": 98758.3
+    },
+    "stat.qi_output": {
+     "min": 39503.3,
+     "max": 118510
+    },
+    "stat.qi_refine": {
+     "min": 26335.5,
+     "max": 79006.6
+    },
+    "stat.qi_flow": {
+     "min": 13167.8,
+     "max": 39503.3
+    },
+    "stat.qi_renewal": {
+     "min": 19751.7,
+     "max": 59255
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 296275,
+    "stat.qi_output": 355530,
+    "stat.qi_refine": 237020,
+    "stat.qi_flow": 118510,
+    "stat.qi_renewal": 177765
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 23540
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.void_left",
+   "labelKey": "cultivation.stage.void_left",
+   "realmId": "cultivation_realm.qi.void_refinement",
+   "fromStep": 57.675177435057975,
+   "toStep": 59.07362234962895,
+   "labour": 13.9844,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 46036,
+     "max": 138108
+    },
+    "stat.qi_output": {
+     "min": 55243.2,
+     "max": 165730
+    },
+    "stat.qi_refine": {
+     "min": 36828.8,
+     "max": 110486
+    },
+    "stat.qi_flow": {
+     "min": 18414.4,
+     "max": 55243.2
+    },
+    "stat.qi_renewal": {
+     "min": 27621.6,
+     "max": 82864.8
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 414324,
+    "stat.qi_output": 497189,
+    "stat.qi_refine": 331459,
+    "stat.qi_flow": 165730,
+    "stat.qi_renewal": 248594
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 39503.3
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.flesh_concord",
+   "labelKey": "cultivation.stage.flesh_concord",
+   "realmId": "cultivation_realm.qi.body_integration",
+   "fromStep": 59.07362234962895,
+   "toStep": 60.47206726419992,
+   "labour": 13.9844,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 64378.8,
+     "max": 193136
+    },
+    "stat.qi_output": {
+     "min": 77254.6,
+     "max": 231764
+    },
+    "stat.qi_refine": {
+     "min": 51503,
+     "max": 154509
+    },
+    "stat.qi_flow": {
+     "min": 25751.5,
+     "max": 77254.6
+    },
+    "stat.qi_renewal": {
+     "min": 38627.3,
+     "max": 115882
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 579409,
+    "stat.qi_output": 695291,
+    "stat.qi_refine": 463527,
+    "stat.qi_flow": 231764,
+    "stat.qi_renewal": 347646
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 36828.8
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.sinew_concord",
+   "labelKey": "cultivation.stage.sinew_concord",
+   "realmId": "cultivation_realm.qi.body_integration",
+   "fromStep": 60.47206726419992,
+   "toStep": 61.91375529919449,
+   "labour": 14.4169,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 99801.2,
+     "max": 299404
+    },
+    "stat.qi_output": {
+     "min": 119761,
+     "max": 359284
+    },
+    "stat.qi_refine": {
+     "min": 79840.9,
+     "max": 239523
+    },
+    "stat.qi_flow": {
+     "min": 39920.5,
+     "max": 119761
+    },
+    "stat.qi_renewal": {
+     "min": 59880.7,
+     "max": 179642
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 898211,
+    "stat.qi_output": 1077850,
+    "stat.qi_refine": 718568,
+    "stat.qi_flow": 359284,
+    "stat.qi_renewal": 538926
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 25751.5
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.bone_concord",
+   "labelKey": "cultivation.stage.bone_concord",
+   "realmId": "cultivation_realm.qi.body_integration",
+   "fromStep": 61.91375529919449,
+   "toStep": 63.35544333418906,
+   "labour": 14.4169,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 143882,
+     "max": 431646
+    },
+    "stat.qi_output": {
+     "min": 172659,
+     "max": 517976
+    },
+    "stat.qi_refine": {
+     "min": 115106,
+     "max": 345317
+    },
+    "stat.qi_flow": {
+     "min": 57552.9,
+     "max": 172659
+    },
+    "stat.qi_renewal": {
+     "min": 86329.3,
+     "max": 258988
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1294940,
+    "stat.qi_output": 1553930,
+    "stat.qi_refine": 1035950,
+    "stat.qi_flow": 517976,
+    "stat.qi_renewal": 776964
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 59880.7
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.marrow_concord",
+   "labelKey": "cultivation.stage.marrow_concord",
+   "realmId": "cultivation_realm.qi.body_integration",
+   "fromStep": 63.35544333418906,
+   "toStep": 64.79713136918363,
+   "labour": 14.4169,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 207433,
+     "max": 622300
+    },
+    "stat.qi_output": {
+     "min": 248920,
+     "max": 746760
+    },
+    "stat.qi_refine": {
+     "min": 165947,
+     "max": 497840
+    },
+    "stat.qi_flow": {
+     "min": 82973.3,
+     "max": 248920
+    },
+    "stat.qi_renewal": {
+     "min": 124460,
+     "max": 373380
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1866900,
+    "stat.qi_output": 2240280,
+    "stat.qi_refine": 1493520,
+    "stat.qi_flow": 746760,
+    "stat.qi_renewal": 1120140
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 143882
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.blood_concord",
+   "labelKey": "cultivation.stage.blood_concord",
+   "realmId": "cultivation_realm.qi.body_integration",
+   "fromStep": 64.79713136918363,
+   "toStep": 66.2388194041782,
+   "labour": 14.4169,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 299054,
+     "max": 897162
+    },
+    "stat.qi_output": {
+     "min": 358865,
+     "max": 1076590
+    },
+    "stat.qi_refine": {
+     "min": 239243,
+     "max": 717729
+    },
+    "stat.qi_flow": {
+     "min": 119622,
+     "max": 358865
+    },
+    "stat.qi_renewal": {
+     "min": 179432,
+     "max": 538297
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2691490,
+    "stat.qi_output": 3229780,
+    "stat.qi_refine": 2153190,
+    "stat.qi_flow": 1076590,
+    "stat.qi_renewal": 1614890
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 248920
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.whole_concord",
+   "labelKey": "cultivation.stage.whole_concord",
+   "realmId": "cultivation_realm.qi.body_integration",
+   "fromStep": 66.2388194041782,
+   "toStep": 67.68050743917277,
+   "labour": 14.4169,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 431143,
+     "max": 1293430
+    },
+    "stat.qi_output": {
+     "min": 517371,
+     "max": 1552110
+    },
+    "stat.qi_refine": {
+     "min": 344914,
+     "max": 1034740
+    },
+    "stat.qi_flow": {
+     "min": 172457,
+     "max": 517371
+    },
+    "stat.qi_renewal": {
+     "min": 258686,
+     "max": 776057
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3880280,
+    "stat.qi_output": 4656340,
+    "stat.qi_refine": 3104230,
+    "stat.qi_flow": 1552110,
+    "stat.qi_renewal": 2328170
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 239243
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rising_breath",
+   "labelKey": "cultivation.stage.rising_breath",
+   "realmId": "cultivation_realm.qi.great_ascension",
+   "fromStep": 67.68050743917277,
+   "toStep": 69.12219547416734,
+   "labour": 14.4169,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 621573,
+     "max": 1864720
+    },
+    "stat.qi_output": {
+     "min": 745888,
+     "max": 2237660
+    },
+    "stat.qi_refine": {
+     "min": 497258,
+     "max": 1491780
+    },
+    "stat.qi_flow": {
+     "min": 248629,
+     "max": 745888
+    },
+    "stat.qi_renewal": {
+     "min": 372944,
+     "max": 1118830
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5594160,
+    "stat.qi_output": 6712990,
+    "stat.qi_refine": 4475330,
+    "stat.qi_flow": 2237660,
+    "stat.qi_renewal": 3356490
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 172457
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rising_step",
+   "labelKey": "cultivation.stage.rising_step",
+   "realmId": "cultivation_realm.qi.great_ascension",
+   "fromStep": 69.12219547416734,
+   "toStep": 70.60846027436979,
+   "labour": 14.8626,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 986553,
+     "max": 2959660
+    },
+    "stat.qi_output": {
+     "min": 1183860,
+     "max": 3551590
+    },
+    "stat.qi_refine": {
+     "min": 789243,
+     "max": 2367730
+    },
+    "stat.qi_flow": {
+     "min": 394621,
+     "max": 1183860
+    },
+    "stat.qi_renewal": {
+     "min": 591932,
+     "max": 1775800
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 8878980,
+    "stat.qi_output": 10654800,
+    "stat.qi_refine": 7103190,
+    "stat.qi_flow": 3551590,
+    "stat.qi_renewal": 5327390
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 372944
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rising_heart",
+   "labelKey": "cultivation.stage.rising_heart",
+   "realmId": "cultivation_realm.qi.great_ascension",
+   "fromStep": 70.60846027436979,
+   "toStep": 72.09472507457224,
+   "labour": 14.8626,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1466280,
+     "max": 4398840
+    },
+    "stat.qi_output": {
+     "min": 1759540,
+     "max": 5278610
+    },
+    "stat.qi_refine": {
+     "min": 1173020,
+     "max": 3519070
+    },
+    "stat.qi_flow": {
+     "min": 586512,
+     "max": 1759540
+    },
+    "stat.qi_renewal": {
+     "min": 879768,
+     "max": 2639300
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 13196500,
+    "stat.qi_output": 15835800,
+    "stat.qi_refine": 10557200,
+    "stat.qi_flow": 5278610,
+    "stat.qi_renewal": 7917910
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 986553
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rising_crown",
+   "labelKey": "cultivation.stage.rising_crown",
+   "realmId": "cultivation_realm.qi.great_ascension",
+   "fromStep": 72.09472507457224,
+   "toStep": 73.58098987477469,
+   "labour": 14.8626,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2179280,
+     "max": 6537840
+    },
+    "stat.qi_output": {
+     "min": 2615140,
+     "max": 7845410
+    },
+    "stat.qi_refine": {
+     "min": 1743420,
+     "max": 5230270
+    },
+    "stat.qi_flow": {
+     "min": 871712,
+     "max": 2615140
+    },
+    "stat.qi_renewal": {
+     "min": 1307570,
+     "max": 3922700
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 19613500,
+    "stat.qi_output": 23536200,
+    "stat.qi_refine": 15690800,
+    "stat.qi_flow": 7845410,
+    "stat.qi_renewal": 11768100
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 1759540
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rising_heaven",
+   "labelKey": "cultivation.stage.rising_heaven",
+   "realmId": "cultivation_realm.qi.great_ascension",
+   "fromStep": 73.58098987477469,
+   "toStep": 75.06725467497712,
+   "labour": 14.8626,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3238990,
+     "max": 9716960
+    },
+    "stat.qi_output": {
+     "min": 3886780,
+     "max": 11660400
+    },
+    "stat.qi_refine": {
+     "min": 2591190,
+     "max": 7773570
+    },
+    "stat.qi_flow": {
+     "min": 1295590,
+     "max": 3886780
+    },
+    "stat.qi_renewal": {
+     "min": 1943390,
+     "max": 5830180
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 29150900,
+    "stat.qi_output": 34981100,
+    "stat.qi_refine": 23320700,
+    "stat.qi_flow": 11660400,
+    "stat.qi_renewal": 17490500
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 1743420
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.ascension_complete",
+   "labelKey": "cultivation.stage.ascension_complete",
+   "realmId": "cultivation_realm.qi.great_ascension",
+   "fromStep": 75.06725467497712,
+   "toStep": 76.55351947517957,
+   "labour": 14.8626,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4813990,
+     "max": 14442000
+    },
+    "stat.qi_output": {
+     "min": 5776790,
+     "max": 17330400
+    },
+    "stat.qi_refine": {
+     "min": 3851190,
+     "max": 11553600
+    },
+    "stat.qi_flow": {
+     "min": 1925600,
+     "max": 5776790
+    },
+    "stat.qi_renewal": {
+     "min": 2888400,
+     "max": 8665190
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 43325900,
+    "stat.qi_output": 51991100,
+    "stat.qi_refine": 34660700,
+    "stat.qi_flow": 17330400,
+    "stat.qi_renewal": 25995600
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 1295590
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.first_bolt",
+   "labelKey": "cultivation.stage.first_bolt",
+   "realmId": "cultivation_realm.qi.tribulation",
+   "fromStep": 76.55351947517957,
+   "toStep": 78.03978427538202,
+   "labour": 14.8626,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 7154870,
+     "max": 21464600
+    },
+    "stat.qi_output": {
+     "min": 8585840,
+     "max": 25757500
+    },
+    "stat.qi_refine": {
+     "min": 5723890,
+     "max": 17171700
+    },
+    "stat.qi_flow": {
+     "min": 2861950,
+     "max": 8585840
+    },
+    "stat.qi_renewal": {
+     "min": 4292920,
+     "max": 12878800
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 64393800,
+    "stat.qi_output": 77272600,
+    "stat.qi_refine": 51515000,
+    "stat.qi_flow": 25757500,
+    "stat.qi_renewal": 38636300
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 2888400
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.second_bolt",
+   "labelKey": "cultivation.stage.second_bolt",
+   "realmId": "cultivation_realm.qi.tribulation",
+   "fromStep": 78.03978427538202,
+   "toStep": 79.70851224027604,
+   "labour": 16.6873,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 14624300,
+     "max": 43872800
+    },
+    "stat.qi_output": {
+     "min": 17549100,
+     "max": 52647400
+    },
+    "stat.qi_refine": {
+     "min": 11699400,
+     "max": 35098300
+    },
+    "stat.qi_flow": {
+     "min": 5849710,
+     "max": 17549100
+    },
+    "stat.qi_renewal": {
+     "min": 8774570,
+     "max": 26323700
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 131619000,
+    "stat.qi_output": 157942000,
+    "stat.qi_refine": 105295000,
+    "stat.qi_flow": 52647400,
+    "stat.qi_renewal": 78971100
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 7154870
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.third_bolt",
+   "labelKey": "cultivation.stage.third_bolt",
+   "realmId": "cultivation_realm.qi.tribulation",
+   "fromStep": 79.70851224027604,
+   "toStep": 81.37724020517005,
+   "labour": 16.6873,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 24403900,
+     "max": 73211800
+    },
+    "stat.qi_output": {
+     "min": 29284700,
+     "max": 87854200
+    },
+    "stat.qi_refine": {
+     "min": 19523200,
+     "max": 58569500
+    },
+    "stat.qi_flow": {
+     "min": 9761580,
+     "max": 29284700
+    },
+    "stat.qi_renewal": {
+     "min": 14642400,
+     "max": 43927100
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 219635000,
+    "stat.qi_output": 263563000,
+    "stat.qi_refine": 175708000,
+    "stat.qi_flow": 87854200,
+    "stat.qi_renewal": 131781000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 17549100
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.fourth_bolt",
+   "labelKey": "cultivation.stage.fourth_bolt",
+   "realmId": "cultivation_realm.qi.tribulation",
+   "fromStep": 81.37724020517005,
+   "toStep": 83.04596817006407,
+   "labour": 16.6873,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 40723500,
+     "max": 122171000
+    },
+    "stat.qi_output": {
+     "min": 48868200,
+     "max": 146605000
+    },
+    "stat.qi_refine": {
+     "min": 32578800,
+     "max": 97736500
+    },
+    "stat.qi_flow": {
+     "min": 16289400,
+     "max": 48868200
+    },
+    "stat.qi_renewal": {
+     "min": 24434100,
+     "max": 73302400
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 366512000,
+    "stat.qi_output": 439814000,
+    "stat.qi_refine": 293209000,
+    "stat.qi_flow": 146605000,
+    "stat.qi_renewal": 219907000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 19523200
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.heaven_weathered",
+   "labelKey": "cultivation.stage.heaven_weathered",
+   "realmId": "cultivation_realm.qi.tribulation",
+   "fromStep": 83.04596817006407,
+   "toStep": 84.71469613495809,
+   "labour": 16.6873,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 67956500,
+     "max": 203870000
+    },
+    "stat.qi_output": {
+     "min": 81547800,
+     "max": 244643000
+    },
+    "stat.qi_refine": {
+     "min": 54365200,
+     "max": 163096000
+    },
+    "stat.qi_flow": {
+     "min": 27182600,
+     "max": 81547800
+    },
+    "stat.qi_renewal": {
+     "min": 40773900,
+     "max": 122322000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 611609000,
+    "stat.qi_output": 733930000,
+    "stat.qi_refine": 489287000,
+    "stat.qi_flow": 244643000,
+    "stat.qi_renewal": 366965000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 16289400
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.mist_gathering",
+   "labelKey": "cultivation.stage.mist_gathering",
+   "realmId": "cultivation_realm.qi.spirit_condensation",
+   "fromStep": 84.71469613495809,
+   "toStep": 86.38342409985212,
+   "labour": 16.6873,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 113401000,
+     "max": 340203000
+    },
+    "stat.qi_output": {
+     "min": 136081000,
+     "max": 408243000
+    },
+    "stat.qi_refine": {
+     "min": 90720700,
+     "max": 272162000
+    },
+    "stat.qi_flow": {
+     "min": 45360400,
+     "max": 136081000
+    },
+    "stat.qi_renewal": {
+     "min": 68040600,
+     "max": 204122000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1020610000,
+    "stat.qi_output": 1224730000,
+    "stat.qi_refine": 816487000,
+    "stat.qi_flow": 408243000,
+    "stat.qi_renewal": 612365000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 40773900
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.dew_gathering",
+   "labelKey": "cultivation.stage.dew_gathering",
+   "realmId": "cultivation_realm.qi.spirit_condensation",
+   "fromStep": 86.38342409985212,
+   "toStep": 88.11425830643324,
+   "labour": 17.3083,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 206810000,
+     "max": 620430000
+    },
+    "stat.qi_output": {
+     "min": 248172000,
+     "max": 744516000
+    },
+    "stat.qi_refine": {
+     "min": 165448000,
+     "max": 496344000
+    },
+    "stat.qi_flow": {
+     "min": 82724000,
+     "max": 248172000
+    },
+    "stat.qi_renewal": {
+     "min": 124086000,
+     "max": 372258000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1861290000,
+    "stat.qi_output": 2233550000,
+    "stat.qi_refine": 1489030000,
+    "stat.qi_flow": 744516000,
+    "stat.qi_renewal": 1116770000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 113401000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rain_gathering",
+   "labelKey": "cultivation.stage.rain_gathering",
+   "realmId": "cultivation_realm.qi.spirit_condensation",
+   "fromStep": 88.11425830643324,
+   "toStep": 89.84509251301436,
+   "labour": 17.3083,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 357954000,
+     "max": 1073860000
+    },
+    "stat.qi_output": {
+     "min": 429545000,
+     "max": 1288630000
+    },
+    "stat.qi_refine": {
+     "min": 286363000,
+     "max": 859089000
+    },
+    "stat.qi_flow": {
+     "min": 143182000,
+     "max": 429545000
+    },
+    "stat.qi_renewal": {
+     "min": 214772000,
+     "max": 644317000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3221580000,
+    "stat.qi_output": 3865900000,
+    "stat.qi_refine": 2577270000,
+    "stat.qi_flow": 1288630000,
+    "stat.qi_renewal": 1932950000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 248172000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.flood_gathering",
+   "labelKey": "cultivation.stage.flood_gathering",
+   "realmId": "cultivation_realm.qi.spirit_condensation",
+   "fromStep": 89.84509251301436,
+   "toStep": 91.5759267195955,
+   "labour": 17.3083,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 619559000,
+     "max": 1858680000
+    },
+    "stat.qi_output": {
+     "min": 743470000,
+     "max": 2230410000
+    },
+    "stat.qi_refine": {
+     "min": 495647000,
+     "max": 1486940000
+    },
+    "stat.qi_flow": {
+     "min": 247823000,
+     "max": 743470000
+    },
+    "stat.qi_renewal": {
+     "min": 371735000,
+     "max": 1115210000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5576030000,
+    "stat.qi_output": 6691230000,
+    "stat.qi_refine": 4460820000,
+    "stat.qi_flow": 2230410000,
+    "stat.qi_renewal": 3345620000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 286363000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.sea_gathering",
+   "labelKey": "cultivation.stage.sea_gathering",
+   "realmId": "cultivation_realm.qi.spirit_condensation",
+   "fromStep": 91.5759267195955,
+   "toStep": 93.30676092617662,
+   "labour": 17.3083,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1072350000,
+     "max": 3217060000
+    },
+    "stat.qi_output": {
+     "min": 1286820000,
+     "max": 3860470000
+    },
+    "stat.qi_refine": {
+     "min": 857883000,
+     "max": 2573650000
+    },
+    "stat.qi_flow": {
+     "min": 428941000,
+     "max": 1286820000
+    },
+    "stat.qi_renewal": {
+     "min": 643412000,
+     "max": 1930240000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 9651180000,
+    "stat.qi_output": 11581400000,
+    "stat.qi_refine": 7720940000,
+    "stat.qi_flow": 3860470000,
+    "stat.qi_renewal": 5790710000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 247823000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.shallow_sea",
+   "labelKey": "cultivation.stage.shallow_sea",
+   "realmId": "cultivation_realm.qi.spirit_sea",
+   "fromStep": 93.30676092617662,
+   "toStep": 95.03759513275776,
+   "labour": 17.3083,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1856070000,
+     "max": 5568200000
+    },
+    "stat.qi_output": {
+     "min": 2227280000,
+     "max": 6681840000
+    },
+    "stat.qi_refine": {
+     "min": 1484850000,
+     "max": 4454560000
+    },
+    "stat.qi_flow": {
+     "min": 742426000,
+     "max": 2227280000
+    },
+    "stat.qi_renewal": {
+     "min": 1113640000,
+     "max": 3340920000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 16704600000,
+    "stat.qi_output": 20045500000,
+    "stat.qi_refine": 13363700000,
+    "stat.qi_flow": 6681840000,
+    "stat.qi_renewal": 10022800000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 643412000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.sounding_sea",
+   "labelKey": "cultivation.stage.sounding_sea",
+   "realmId": "cultivation_realm.qi.spirit_sea",
+   "fromStep": 95.03759513275776,
+   "toStep": 96.83285058521794,
+   "labour": 17.9526,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3495720000,
+     "max": 10487200000
+    },
+    "stat.qi_output": {
+     "min": 4194860000,
+     "max": 12584600000
+    },
+    "stat.qi_refine": {
+     "min": 2796580000,
+     "max": 8389730000
+    },
+    "stat.qi_flow": {
+     "min": 1398290000,
+     "max": 4194860000
+    },
+    "stat.qi_renewal": {
+     "min": 2097430000,
+     "max": 6292300000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 31461500000,
+    "stat.qi_output": 37753800000,
+    "stat.qi_refine": 25169200000,
+    "stat.qi_flow": 12584600000,
+    "stat.qi_renewal": 18876900000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 1856070000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.deep_sea",
+   "labelKey": "cultivation.stage.deep_sea",
+   "realmId": "cultivation_realm.qi.spirit_sea",
+   "fromStep": 96.83285058521794,
+   "toStep": 98.62810603767812,
+   "labour": 17.9526,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6275710000,
+     "max": 18827100000
+    },
+    "stat.qi_output": {
+     "min": 7530850000,
+     "max": 22592600000
+    },
+    "stat.qi_refine": {
+     "min": 5020570000,
+     "max": 15061700000
+    },
+    "stat.qi_flow": {
+     "min": 2510280000,
+     "max": 7530850000
+    },
+    "stat.qi_renewal": {
+     "min": 3765430000,
+     "max": 11296300000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 56481400000,
+    "stat.qi_output": 67777700000,
+    "stat.qi_refine": 45185100000,
+    "stat.qi_flow": 22592600000,
+    "stat.qi_renewal": 33888800000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 4194860000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.unfathomed_sea",
+   "labelKey": "cultivation.stage.unfathomed_sea",
+   "realmId": "cultivation_realm.qi.spirit_sea",
+   "fromStep": 98.62810603767812,
+   "toStep": 100.4233614901383,
+   "labour": 17.9526,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 11266500000,
+     "max": 33799500000
+    },
+    "stat.qi_output": {
+     "min": 13519800000,
+     "max": 40559400000
+    },
+    "stat.qi_refine": {
+     "min": 9013200000,
+     "max": 27039600000
+    },
+    "stat.qi_flow": {
+     "min": 4506600000,
+     "max": 13519800000
+    },
+    "stat.qi_renewal": {
+     "min": 6759900000,
+     "max": 20279700000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 101399000000,
+    "stat.qi_output": 121678000000,
+    "stat.qi_refine": 81118800000,
+    "stat.qi_flow": 40559400000,
+    "stat.qi_renewal": 60839100000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 5020570000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.boundless_sea",
+   "labelKey": "cultivation.stage.boundless_sea",
+   "realmId": "cultivation_realm.qi.spirit_sea",
+   "fromStep": 100.4233614901383,
+   "toStep": 102.21861694259849,
+   "labour": 17.9526,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 20226300000,
+     "max": 60678800000
+    },
+    "stat.qi_output": {
+     "min": 24271500000,
+     "max": 72814500000
+    },
+    "stat.qi_refine": {
+     "min": 16181000000,
+     "max": 48543000000
+    },
+    "stat.qi_flow": {
+     "min": 8090500000,
+     "max": 24271500000
+    },
+    "stat.qi_renewal": {
+     "min": 12135800000,
+     "max": 36407300000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 182036000000,
+    "stat.qi_output": 218444000000,
+    "stat.qi_refine": 145629000000,
+    "stat.qi_flow": 72814500000,
+    "stat.qi_renewal": 109222000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 4506600000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.gate_raised",
+   "labelKey": "cultivation.stage.gate_raised",
+   "realmId": "cultivation_realm.qi.spirit_palace",
+   "fromStep": 102.21861694259849,
+   "toStep": 104.01387239505867,
+   "labour": 17.9526,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 36311300000,
+     "max": 108934000000
+    },
+    "stat.qi_output": {
+     "min": 43573500000,
+     "max": 130721000000
+    },
+    "stat.qi_refine": {
+     "min": 29049000000,
+     "max": 87147100000
+    },
+    "stat.qi_flow": {
+     "min": 14524500000,
+     "max": 43573500000
+    },
+    "stat.qi_renewal": {
+     "min": 21786800000,
+     "max": 65360300000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 326802000000,
+    "stat.qi_output": 392162000000,
+    "stat.qi_refine": 261441000000,
+    "stat.qi_flow": 130721000000,
+    "stat.qi_renewal": 196081000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 12135800000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.court_raised",
+   "labelKey": "cultivation.stage.court_raised",
+   "realmId": "cultivation_realm.qi.spirit_palace",
+   "fromStep": 104.01387239505867,
+   "toStep": 105.87594236630517,
+   "labour": 18.6207,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 70664900000,
+     "max": 211995000000
+    },
+    "stat.qi_output": {
+     "min": 84797900000,
+     "max": 254394000000
+    },
+    "stat.qi_refine": {
+     "min": 56531900000,
+     "max": 169596000000
+    },
+    "stat.qi_flow": {
+     "min": 28266000000,
+     "max": 84797900000
+    },
+    "stat.qi_renewal": {
+     "min": 42398900000,
+     "max": 127197000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 635984000000,
+    "stat.qi_output": 763181000000,
+    "stat.qi_refine": 508787000000,
+    "stat.qi_flow": 254394000000,
+    "stat.qi_renewal": 381591000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 36311300000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.hall_raised",
+   "labelKey": "cultivation.stage.hall_raised",
+   "realmId": "cultivation_realm.qi.spirit_palace",
+   "fromStep": 105.87594236630517,
+   "toStep": 107.73801233755168,
+   "labour": 18.6207,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 131583000000,
+     "max": 394749000000
+    },
+    "stat.qi_output": {
+     "min": 157900000000,
+     "max": 473699000000
+    },
+    "stat.qi_refine": {
+     "min": 105266000000,
+     "max": 315799000000
+    },
+    "stat.qi_flow": {
+     "min": 52633200000,
+     "max": 157900000000
+    },
+    "stat.qi_renewal": {
+     "min": 78949800000,
+     "max": 236849000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1184250000000,
+    "stat.qi_output": 1421100000000,
+    "stat.qi_refine": 947398000000,
+    "stat.qi_flow": 473699000000,
+    "stat.qi_renewal": 710548000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 84797900000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.inner_hall_raised",
+   "labelKey": "cultivation.stage.inner_hall_raised",
+   "realmId": "cultivation_realm.qi.spirit_palace",
+   "fromStep": 107.73801233755168,
+   "toStep": 109.60008230879818,
+   "labour": 18.6207,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 245017000000,
+     "max": 735050000000
+    },
+    "stat.qi_output": {
+     "min": 294020000000,
+     "max": 882060000000
+    },
+    "stat.qi_refine": {
+     "min": 196013000000,
+     "max": 588040000000
+    },
+    "stat.qi_flow": {
+     "min": 98006700000,
+     "max": 294020000000
+    },
+    "stat.qi_renewal": {
+     "min": 147010000000,
+     "max": 441030000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2205150000000,
+    "stat.qi_output": 2646180000000,
+    "stat.qi_refine": 1764120000000,
+    "stat.qi_flow": 882060000000,
+    "stat.qi_renewal": 1323090000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 105266000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.throne_raised",
+   "labelKey": "cultivation.stage.throne_raised",
+   "realmId": "cultivation_realm.qi.spirit_palace",
+   "fromStep": 109.60008230879818,
+   "toStep": 111.46215228004468,
+   "labour": 18.6207,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 456238000000,
+     "max": 1368720000000
+    },
+    "stat.qi_output": {
+     "min": 547486000000,
+     "max": 1642460000000
+    },
+    "stat.qi_refine": {
+     "min": 364991000000,
+     "max": 1094970000000
+    },
+    "stat.qi_flow": {
+     "min": 182495000000,
+     "max": 547486000000
+    },
+    "stat.qi_renewal": {
+     "min": 273743000000,
+     "max": 821229000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 4106150000000,
+    "stat.qi_output": 4927370000000,
+    "stat.qi_refine": 3284920000000,
+    "stat.qi_flow": 1642460000000,
+    "stat.qi_renewal": 2463690000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 98006700000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.likeness",
+   "labelKey": "cultivation.stage.likeness",
+   "realmId": "cultivation_realm.qi.spirit_manifestation",
+   "fromStep": 111.46215228004468,
+   "toStep": 113.32422225129118,
+   "labour": 18.6207,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 849548000000,
+     "max": 2548640000000
+    },
+    "stat.qi_output": {
+     "min": 1019460000000,
+     "max": 3058370000000
+    },
+    "stat.qi_refine": {
+     "min": 679638000000,
+     "max": 2038910000000
+    },
+    "stat.qi_flow": {
+     "min": 339819000000,
+     "max": 1019460000000
+    },
+    "stat.qi_renewal": {
+     "min": 509729000000,
+     "max": 1529190000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 7645930000000,
+    "stat.qi_output": 9175120000000,
+    "stat.qi_refine": 6116740000000,
+    "stat.qi_flow": 3058370000000,
+    "stat.qi_renewal": 4587560000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 273743000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.shadow",
+   "labelKey": "cultivation.stage.shadow",
+   "realmId": "cultivation_realm.qi.spirit_manifestation",
+   "fromStep": 113.32422225129118,
+   "toStep": 115.60106312481739,
+   "labour": 22.7684,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2343030000000,
+     "max": 7029090000000
+    },
+    "stat.qi_output": {
+     "min": 2811640000000,
+     "max": 8434910000000
+    },
+    "stat.qi_refine": {
+     "min": 1874420000000,
+     "max": 5623270000000
+    },
+    "stat.qi_flow": {
+     "min": 937212000000,
+     "max": 2811640000000
+    },
+    "stat.qi_renewal": {
+     "min": 1405820000000,
+     "max": 4217460000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 21087300000000,
+    "stat.qi_output": 25304700000000,
+    "stat.qi_refine": 16869800000000,
+    "stat.qi_flow": 8434910000000,
+    "stat.qi_renewal": 12652400000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 849548000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.presence",
+   "labelKey": "cultivation.stage.presence",
+   "realmId": "cultivation_realm.qi.spirit_manifestation",
+   "fromStep": 115.60106312481739,
+   "toStep": 117.8779039983436,
+   "labour": 22.7684,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 5334710000000,
+     "max": 16004100000000
+    },
+    "stat.qi_output": {
+     "min": 6401650000000,
+     "max": 19205000000000
+    },
+    "stat.qi_refine": {
+     "min": 4267770000000,
+     "max": 12803300000000
+    },
+    "stat.qi_flow": {
+     "min": 2133880000000,
+     "max": 6401650000000
+    },
+    "stat.qi_renewal": {
+     "min": 3200830000000,
+     "max": 9602480000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 48012400000000,
+    "stat.qi_output": 57614900000000,
+    "stat.qi_refine": 38409900000000,
+    "stat.qi_flow": 19205000000000,
+    "stat.qi_renewal": 28807400000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 2811640000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.word",
+   "labelKey": "cultivation.stage.word",
+   "realmId": "cultivation_realm.qi.spirit_manifestation",
+   "fromStep": 117.8779039983436,
+   "toStep": 120.15474487186981,
+   "labour": 22.7684,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 12146300000000,
+     "max": 36438900000000
+    },
+    "stat.qi_output": {
+     "min": 14575500000000,
+     "max": 43726600000000
+    },
+    "stat.qi_refine": {
+     "min": 9717030000000,
+     "max": 29151100000000
+    },
+    "stat.qi_flow": {
+     "min": 4858510000000,
+     "max": 14575500000000
+    },
+    "stat.qi_renewal": {
+     "min": 7287770000000,
+     "max": 21863300000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 109317000000000,
+    "stat.qi_output": 131180000000000,
+    "stat.qi_refine": 87453200000000,
+    "stat.qi_flow": 43726600000000,
+    "stat.qi_renewal": 65589900000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 4267770000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.severing_doubt",
+   "labelKey": "cultivation.stage.severing_doubt",
+   "realmId": "cultivation_realm.qi.spirit_severing",
+   "fromStep": 120.15474487186981,
+   "toStep": 122.431585745396,
+   "labour": 22.7684,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 27655200000000,
+     "max": 82965500000000
+    },
+    "stat.qi_output": {
+     "min": 33186200000000,
+     "max": 99558600000000
+    },
+    "stat.qi_refine": {
+     "min": 22124100000000,
+     "max": 66372400000000
+    },
+    "stat.qi_flow": {
+     "min": 11062100000000,
+     "max": 33186200000000
+    },
+    "stat.qi_renewal": {
+     "min": 16593100000000,
+     "max": 49779300000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 248896000000000,
+    "stat.qi_output": 298676000000000,
+    "stat.qi_refine": 199117000000000,
+    "stat.qi_flow": 99558600000000,
+    "stat.qi_renewal": 149338000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 4858510000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.severing_fear",
+   "labelKey": "cultivation.stage.severing_fear",
+   "realmId": "cultivation_realm.qi.spirit_severing",
+   "fromStep": 122.431585745396,
+   "toStep": 124.81484041293618,
+   "labour": 23.8325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 68214100000000,
+     "max": 204642000000000
+    },
+    "stat.qi_output": {
+     "min": 81856900000000,
+     "max": 245571000000000
+    },
+    "stat.qi_refine": {
+     "min": 54571300000000,
+     "max": 163714000000000
+    },
+    "stat.qi_flow": {
+     "min": 27285600000000,
+     "max": 81856900000000
+    },
+    "stat.qi_renewal": {
+     "min": 40928500000000,
+     "max": 122785000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 613927000000000,
+    "stat.qi_output": 736712000000000,
+    "stat.qi_refine": 491142000000000,
+    "stat.qi_flow": 245571000000000,
+    "stat.qi_renewal": 368356000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 16593100000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.severing_bond",
+   "labelKey": "cultivation.stage.severing_bond",
+   "realmId": "cultivation_realm.qi.spirit_severing",
+   "fromStep": 124.81484041293618,
+   "toStep": 127.19809508047635,
+   "labour": 23.8325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 162572000000000,
+     "max": 487715000000000
+    },
+    "stat.qi_output": {
+     "min": 195086000000000,
+     "max": 585258000000000
+    },
+    "stat.qi_refine": {
+     "min": 130057000000000,
+     "max": 390172000000000
+    },
+    "stat.qi_flow": {
+     "min": 65028600000000,
+     "max": 195086000000000
+    },
+    "stat.qi_renewal": {
+     "min": 97542900000000,
+     "max": 292629000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1463140000000000,
+    "stat.qi_output": 1755770000000000,
+    "stat.qi_refine": 1170520000000000,
+    "stat.qi_flow": 585258000000000,
+    "stat.qi_renewal": 877886000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 68214100000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.severing_self",
+   "labelKey": "cultivation.stage.severing_self",
+   "realmId": "cultivation_realm.qi.spirit_severing",
+   "fromStep": 127.19809508047635,
+   "toStep": 129.58134974801655,
+   "labour": 23.8325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 387449000000000,
+     "max": 1162350000000000
+    },
+    "stat.qi_output": {
+     "min": 464939000000000,
+     "max": 1394820000000000
+    },
+    "stat.qi_refine": {
+     "min": 309960000000000,
+     "max": 929879000000000
+    },
+    "stat.qi_flow": {
+     "min": 154980000000000,
+     "max": 464939000000000
+    },
+    "stat.qi_renewal": {
+     "min": 232470000000000,
+     "max": 697409000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3487040000000000,
+    "stat.qi_output": 4184450000000000,
+    "stat.qi_refine": 2789640000000000,
+    "stat.qi_flow": 1394820000000000,
+    "stat.qi_renewal": 2092230000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 195086000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.two_as_one",
+   "labelKey": "cultivation.stage.two_as_one",
+   "realmId": "cultivation_realm.qi.spirit_unity",
+   "fromStep": 129.58134974801655,
+   "toStep": 131.96460441555672,
+   "labour": 23.8325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 923391000000000,
+     "max": 2770170000000000
+    },
+    "stat.qi_output": {
+     "min": 1108070000000000,
+     "max": 3324210000000000
+    },
+    "stat.qi_refine": {
+     "min": 738713000000000,
+     "max": 2216140000000000
+    },
+    "stat.qi_flow": {
+     "min": 369356000000000,
+     "max": 1108070000000000
+    },
+    "stat.qi_renewal": {
+     "min": 554034000000000,
+     "max": 1662100000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 8310520000000000,
+    "stat.qi_output": 9972620000000000,
+    "stat.qi_refine": 6648410000000000,
+    "stat.qi_flow": 3324210000000000,
+    "stat.qi_renewal": 4986310000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 309960000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.few_as_one",
+   "labelKey": "cultivation.stage.few_as_one",
+   "realmId": "cultivation_realm.qi.spirit_unity",
+   "fromStep": 131.96460441555672,
+   "toStep": 134.45924603084498,
+   "labour": 24.9464,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2377890000000000,
+     "max": 7133660000000000
+    },
+    "stat.qi_output": {
+     "min": 2853460000000000,
+     "max": 8560390000000000
+    },
+    "stat.qi_refine": {
+     "min": 1902310000000000,
+     "max": 5706920000000000
+    },
+    "stat.qi_flow": {
+     "min": 951154000000000,
+     "max": 2853460000000000
+    },
+    "stat.qi_renewal": {
+     "min": 1426730000000000,
+     "max": 4280190000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 21401000000000000,
+    "stat.qi_output": 25681200000000000,
+    "stat.qi_refine": 17120800000000000,
+    "stat.qi_flow": 8560390000000000,
+    "stat.qi_renewal": 12840600000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 369356000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.many_as_one",
+   "labelKey": "cultivation.stage.many_as_one",
+   "realmId": "cultivation_realm.qi.spirit_unity",
+   "fromStep": 134.45924603084498,
+   "toStep": 136.95388764613324,
+   "labour": 24.9464,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 5931970000000000,
+     "max": 17795900000000000
+    },
+    "stat.qi_output": {
+     "min": 7118370000000000,
+     "max": 21355100000000000
+    },
+    "stat.qi_refine": {
+     "min": 4745580000000000,
+     "max": 14236700000000000
+    },
+    "stat.qi_flow": {
+     "min": 2372790000000000,
+     "max": 7118370000000000
+    },
+    "stat.qi_renewal": {
+     "min": 3559180000000000,
+     "max": 10677500000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 53387700000000000,
+    "stat.qi_output": 64065300000000000,
+    "stat.qi_refine": 42710200000000000,
+    "stat.qi_flow": 21355100000000000,
+    "stat.qi_renewal": 32032600000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 1426730000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.all_as_one",
+   "labelKey": "cultivation.stage.all_as_one",
+   "realmId": "cultivation_realm.qi.spirit_unity",
+   "fromStep": 136.95388764613324,
+   "toStep": 139.4485292614215,
+   "labour": 24.9464,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 14798100000000000,
+     "max": 44394400000000000
+    },
+    "stat.qi_output": {
+     "min": 17757800000000000,
+     "max": 53273300000000000
+    },
+    "stat.qi_refine": {
+     "min": 11838500000000000,
+     "max": 35515500000000000
+    },
+    "stat.qi_flow": {
+     "min": 5919260000000000,
+     "max": 17757800000000000
+    },
+    "stat.qi_renewal": {
+     "min": 8878890000000000,
+     "max": 26636700000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 133183000000000000,
+    "stat.qi_output": 159820000000000000,
+    "stat.qi_refine": 106547000000000000,
+    "stat.qi_flow": 53273300000000000,
+    "stat.qi_renewal": 79910000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 5931970000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.field_claimed",
+   "labelKey": "cultivation.stage.field_claimed",
+   "realmId": "cultivation_realm.qi.spirit_domain",
+   "fromStep": 139.4485292614215,
+   "toStep": 141.94317087670976,
+   "labour": 24.9464,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 36916100000000000,
+     "max": 110748000000000000
+    },
+    "stat.qi_output": {
+     "min": 44299300000000000,
+     "max": 132898000000000000
+    },
+    "stat.qi_refine": {
+     "min": 29532800000000000,
+     "max": 88598500000000000
+    },
+    "stat.qi_flow": {
+     "min": 14766400000000000,
+     "max": 44299300000000000
+    },
+    "stat.qi_renewal": {
+     "min": 22149600000000000,
+     "max": 66448900000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 332245000000000000,
+    "stat.qi_output": 398693000000000000,
+    "stat.qi_refine": 265796000000000000,
+    "stat.qi_flow": 132898000000000000,
+    "stat.qi_renewal": 199347000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 17757800000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.word_claimed",
+   "labelKey": "cultivation.stage.word_claimed",
+   "realmId": "cultivation_realm.qi.spirit_domain",
+   "fromStep": 141.94317087670976,
+   "toStep": 144.55440552512397,
+   "labour": 26.1123,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 99276200000000000,
+     "max": 297829000000000000
+    },
+    "stat.qi_output": {
+     "min": 119131000000000000,
+     "max": 357394000000000000
+    },
+    "stat.qi_refine": {
+     "min": 79421000000000000,
+     "max": 238263000000000000
+    },
+    "stat.qi_flow": {
+     "min": 39710500000000000,
+     "max": 119131000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 59565700000000000,
+     "max": 178697000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 893486000000000000,
+    "stat.qi_output": 1072180000000000000,
+    "stat.qi_refine": 714789000000000000,
+    "stat.qi_flow": 357394000000000000,
+    "stat.qi_renewal": 536092000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 29532800000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.law_claimed",
+   "labelKey": "cultivation.stage.law_claimed",
+   "realmId": "cultivation_realm.qi.spirit_domain",
+   "fromStep": 144.55440552512397,
+   "toStep": 147.16564017353812,
+   "labour": 26.1123,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 259234000000000000,
+     "max": 777701000000000000
+    },
+    "stat.qi_output": {
+     "min": 311080000000000000,
+     "max": 933241000000000000
+    },
+    "stat.qi_refine": {
+     "min": 207387000000000000,
+     "max": 622160000000000000
+    },
+    "stat.qi_flow": {
+     "min": 103693000000000000,
+     "max": 311080000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 155540000000000000,
+     "max": 466620000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2333100000000000000,
+    "stat.qi_output": 2799720000000000000,
+    "stat.qi_refine": 1866480000000000000,
+    "stat.qi_flow": 933241000000000000,
+    "stat.qi_renewal": 1399860000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 39710500000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.domain_claimed",
+   "labelKey": "cultivation.stage.domain_claimed",
+   "realmId": "cultivation_realm.qi.spirit_domain",
+   "fromStep": 147.16564017353812,
+   "toStep": 149.7768748219523,
+   "labour": 26.1123,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 676920000000000000,
+     "max": 2030760000000000000
+    },
+    "stat.qi_output": {
+     "min": 812303000000000000,
+     "max": 2436910000000000000
+    },
+    "stat.qi_refine": {
+     "min": 541536000000000000,
+     "max": 1624610000000000000
+    },
+    "stat.qi_flow": {
+     "min": 270768000000000000,
+     "max": 812303000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 406152000000000000,
+     "max": 1218460000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 6092280000000000000,
+    "stat.qi_output": 7310730000000000000,
+    "stat.qi_refine": 4873820000000000000,
+    "stat.qi_flow": 2436910000000000000,
+    "stat.qi_renewal": 3655370000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 155540000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.banner_raised",
+   "labelKey": "cultivation.stage.banner_raised",
+   "realmId": "cultivation_realm.qi.spirit_sovereign",
+   "fromStep": 149.7768748219523,
+   "toStep": 152.38810947036646,
+   "labour": 26.1123,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1767600000000000000,
+     "max": 5302790000000000000
+    },
+    "stat.qi_output": {
+     "min": 2121110000000000000,
+     "max": 6363340000000000000
+    },
+    "stat.qi_refine": {
+     "min": 1414080000000000000,
+     "max": 4242230000000000000
+    },
+    "stat.qi_flow": {
+     "min": 707038000000000000,
+     "max": 2121110000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 1060560000000000000,
+     "max": 3181670000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 15908400000000000000,
+    "stat.qi_output": 19090000000000000000,
+    "stat.qi_refine": 12726700000000000000,
+    "stat.qi_flow": 6363340000000000000,
+    "stat.qi_renewal": 9545020000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 676920000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.crowned",
+   "labelKey": "cultivation.stage.crowned",
+   "realmId": "cultivation_realm.qi.spirit_sovereign",
+   "fromStep": 152.38810947036646,
+   "toStep": 155.12138448136886,
+   "labour": 27.3328,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4965210000000000000,
+     "max": 14895600000000000000
+    },
+    "stat.qi_output": {
+     "min": 5958250000000000000,
+     "max": 17874800000000000000
+    },
+    "stat.qi_refine": {
+     "min": 3972170000000000000,
+     "max": 11916500000000000000
+    },
+    "stat.qi_flow": {
+     "min": 1986080000000000000,
+     "max": 5958250000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 2979130000000000000,
+     "max": 8937380000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 44686900000000000000,
+    "stat.qi_output": 53624300000000000000,
+    "stat.qi_refine": 35749500000000000000,
+    "stat.qi_flow": 17874800000000000000,
+    "stat.qi_renewal": 26812100000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 2121110000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.enthroned",
+   "labelKey": "cultivation.stage.enthroned",
+   "realmId": "cultivation_realm.qi.spirit_sovereign",
+   "fromStep": 155.12138448136886,
+   "toStep": 157.85465949237124,
+   "labour": 27.3328,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 13571300000000000000,
+     "max": 40713800000000000000
+    },
+    "stat.qi_output": {
+     "min": 16285500000000000000,
+     "max": 48856600000000000000
+    },
+    "stat.qi_refine": {
+     "min": 10857000000000000000,
+     "max": 32571100000000000000
+    },
+    "stat.qi_flow": {
+     "min": 5428510000000000000,
+     "max": 16285500000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 8142770000000000000,
+     "max": 24428300000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 122142000000000000000,
+    "stat.qi_output": 146570000000000000000,
+    "stat.qi_refine": 97713200000000000000,
+    "stat.qi_flow": 48856600000000000000,
+    "stat.qi_renewal": 73284900000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 3972170000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.sovereign",
+   "labelKey": "cultivation.stage.sovereign",
+   "realmId": "cultivation_realm.qi.spirit_sovereign",
+   "fromStep": 157.85465949237124,
+   "toStep": 160.58793450337365,
+   "labour": 27.3328,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 37094000000000000000,
+     "max": 111282000000000000000
+    },
+    "stat.qi_output": {
+     "min": 44512900000000000000,
+     "max": 133539000000000000000
+    },
+    "stat.qi_refine": {
+     "min": 29675200000000000000,
+     "max": 89025700000000000000
+    },
+    "stat.qi_flow": {
+     "min": 14837600000000000000,
+     "max": 44512900000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 22256400000000000000,
+     "max": 66769300000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 333846000000000000000,
+    "stat.qi_output": 400616000000000000000,
+    "stat.qi_refine": 267077000000000000000,
+    "stat.qi_flow": 133539000000000000000,
+    "stat.qi_renewal": 200308000000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 5428510000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.ladder_seen",
+   "labelKey": "cultivation.stage.ladder_seen",
+   "realmId": "cultivation_realm.qi.spirit_ascension",
+   "fromStep": 160.58793450337365,
+   "toStep": 163.32120951437605,
+   "labour": 27.3328,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 101388000000000000000,
+     "max": 304165000000000000000
+    },
+    "stat.qi_output": {
+     "min": 121666000000000000000,
+     "max": 364998000000000000000
+    },
+    "stat.qi_refine": {
+     "min": 81110600000000000000,
+     "max": 243332000000000000000
+    },
+    "stat.qi_flow": {
+     "min": 40555300000000000000,
+     "max": 121666000000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 60832900000000000000,
+     "max": 182499000000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 912494000000000000000,
+    "stat.qi_output": 1.09499e+21,
+    "stat.qi_refine": 729995000000000000000,
+    "stat.qi_flow": 364998000000000000000,
+    "stat.qi_renewal": 547496000000000000000
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 22256400000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.ladder_grasped",
+   "labelKey": "cultivation.stage.ladder_grasped",
+   "realmId": "cultivation_realm.qi.spirit_ascension",
+   "fromStep": 163.32120951437605,
+   "toStep": 167.38278948862163,
+   "labour": 40.6158,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 489496000000000000000,
+     "max": 1.46849e+21
+    },
+    "stat.qi_output": {
+     "min": 587395000000000000000,
+     "max": 1.76218e+21
+    },
+    "stat.qi_refine": {
+     "min": 391597000000000000000,
+     "max": 1.17479e+21
+    },
+    "stat.qi_flow": {
+     "min": 195798000000000000000,
+     "max": 587395000000000000000
+    },
+    "stat.qi_renewal": {
+     "min": 293697000000000000000,
+     "max": 881092000000000000000
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 4.40546e+21,
+    "stat.qi_output": 5.28655e+21,
+    "stat.qi_refine": 3.52437e+21,
+    "stat.qi_flow": 1.76218e+21,
+    "stat.qi_renewal": 2.64328e+21
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 101388000000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.ladder_climbed",
+   "labelKey": "cultivation.stage.ladder_climbed",
+   "realmId": "cultivation_realm.qi.spirit_ascension",
+   "fromStep": 167.38278948862163,
+   "toStep": 171.44436946286723,
+   "labour": 40.6158,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.98813e+21,
+     "max": 5.96438e+21
+    },
+    "stat.qi_output": {
+     "min": 2.38575e+21,
+     "max": 7.15726e+21
+    },
+    "stat.qi_refine": {
+     "min": 1.5905e+21,
+     "max": 4.7715e+21
+    },
+    "stat.qi_flow": {
+     "min": 795251000000000000000,
+     "max": 2.38575e+21
+    },
+    "stat.qi_renewal": {
+     "min": 1.19288e+21,
+     "max": 3.57863e+21
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.78931e+22,
+    "stat.qi_output": 2.14718e+22,
+    "stat.qi_refine": 1.43145e+22,
+    "stat.qi_flow": 7.15726e+21,
+    "stat.qi_renewal": 1.07359e+22
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 587395000000000000000
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.earth_bound",
+   "labelKey": "cultivation.stage.earth_bound",
+   "realmId": "cultivation_realm.qi.earth_immortal",
+   "fromStep": 171.44436946286723,
+   "toStep": 175.50594943711286,
+   "labour": 40.6158,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 8.07493e+21,
+     "max": 2.42248e+22
+    },
+    "stat.qi_output": {
+     "min": 9.68992e+21,
+     "max": 2.90698e+22
+    },
+    "stat.qi_refine": {
+     "min": 6.45995e+21,
+     "max": 1.93798e+22
+    },
+    "stat.qi_flow": {
+     "min": 3.22997e+21,
+     "max": 9.68992e+21
+    },
+    "stat.qi_renewal": {
+     "min": 4.84496e+21,
+     "max": 1.45349e+22
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 7.26744e+22,
+    "stat.qi_output": 8.72093e+22,
+    "stat.qi_refine": 5.81395e+22,
+    "stat.qi_flow": 2.90698e+22,
+    "stat.qi_renewal": 4.36046e+22
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 1.5905e+21
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.earth_wrought",
+   "labelKey": "cultivation.stage.earth_wrought",
+   "realmId": "cultivation_realm.qi.earth_immortal",
+   "fromStep": 175.50594943711286,
+   "toStep": 179.82258595550084,
+   "labour": 43.1664,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.55293e+22,
+     "max": 1.06588e+23
+    },
+    "stat.qi_output": {
+     "min": 4.26351e+22,
+     "max": 1.27905e+23
+    },
+    "stat.qi_refine": {
+     "min": 2.84234e+22,
+     "max": 8.52702e+22
+    },
+    "stat.qi_flow": {
+     "min": 1.42117e+22,
+     "max": 4.26351e+22
+    },
+    "stat.qi_renewal": {
+     "min": 2.13176e+22,
+     "max": 6.39527e+22
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3.19763e+23,
+    "stat.qi_output": 3.83716e+23,
+    "stat.qi_refine": 2.55811e+23,
+    "stat.qi_flow": 1.27905e+23,
+    "stat.qi_renewal": 1.91858e+23
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 3.22997e+21
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.earth_whole",
+   "labelKey": "cultivation.stage.earth_whole",
+   "realmId": "cultivation_realm.qi.earth_immortal",
+   "fromStep": 179.82258595550084,
+   "toStep": 184.13922247388885,
+   "labour": 43.1664,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.53367e+23,
+     "max": 4.60101e+23
+    },
+    "stat.qi_output": {
+     "min": 1.8404e+23,
+     "max": 5.52121e+23
+    },
+    "stat.qi_refine": {
+     "min": 1.22694e+23,
+     "max": 3.68081e+23
+    },
+    "stat.qi_flow": {
+     "min": 6.13468e+22,
+     "max": 1.8404e+23
+    },
+    "stat.qi_renewal": {
+     "min": 9.20202e+22,
+     "max": 2.7606e+23
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.3803e+24,
+    "stat.qi_output": 1.65636e+24,
+    "stat.qi_refine": 1.10424e+24,
+    "stat.qi_flow": 5.52121e+23,
+    "stat.qi_renewal": 8.28181e+23
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 2.13176e+22
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.heaven_touched",
+   "labelKey": "cultivation.stage.heaven_touched",
+   "realmId": "cultivation_realm.qi.heaven_immortal",
+   "fromStep": 184.13922247388885,
+   "toStep": 188.45585899227683,
+   "labour": 43.1664,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.62029e+23,
+     "max": 1.98609e+24
+    },
+    "stat.qi_output": {
+     "min": 7.94435e+23,
+     "max": 2.38331e+24
+    },
+    "stat.qi_refine": {
+     "min": 5.29623e+23,
+     "max": 1.58887e+24
+    },
+    "stat.qi_flow": {
+     "min": 2.64812e+23,
+     "max": 7.94435e+23
+    },
+    "stat.qi_renewal": {
+     "min": 3.97218e+23,
+     "max": 1.19165e+24
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5.95826e+24,
+    "stat.qi_output": 7.14992e+24,
+    "stat.qi_refine": 4.76661e+24,
+    "stat.qi_flow": 2.38331e+24,
+    "stat.qi_renewal": 3.57496e+24
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 1.53367e+23
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.heaven_wrought",
+   "labelKey": "cultivation.stage.heaven_wrought",
+   "realmId": "cultivation_realm.qi.heaven_immortal",
+   "fromStep": 188.45585899227683,
+   "toStep": 193.0435622402095,
+   "labour": 45.877,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.0913e+24,
+     "max": 9.2739e+24
+    },
+    "stat.qi_output": {
+     "min": 3.70956e+24,
+     "max": 1.11287e+25
+    },
+    "stat.qi_refine": {
+     "min": 2.47304e+24,
+     "max": 7.41912e+24
+    },
+    "stat.qi_flow": {
+     "min": 1.23652e+24,
+     "max": 3.70956e+24
+    },
+    "stat.qi_renewal": {
+     "min": 1.85478e+24,
+     "max": 5.56434e+24
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2.78217e+25,
+    "stat.qi_output": 3.33861e+25,
+    "stat.qi_refine": 2.22574e+25,
+    "stat.qi_flow": 1.11287e+25,
+    "stat.qi_renewal": 1.6693e+25
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 7.94435e+23
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.heaven_whole",
+   "labelKey": "cultivation.stage.heaven_whole",
+   "realmId": "cultivation_realm.qi.heaven_immortal",
+   "fromStep": 193.0435622402095,
+   "toStep": 197.63126548814216,
+   "labour": 45.877,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.4182e+25,
+     "max": 4.25459e+25
+    },
+    "stat.qi_output": {
+     "min": 1.70184e+25,
+     "max": 5.10551e+25
+    },
+    "stat.qi_refine": {
+     "min": 1.13456e+25,
+     "max": 3.40367e+25
+    },
+    "stat.qi_flow": {
+     "min": 5.67279e+24,
+     "max": 1.70184e+25
+    },
+    "stat.qi_renewal": {
+     "min": 8.50918e+24,
+     "max": 2.55276e+25
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.27638e+26,
+    "stat.qi_output": 1.53165e+26,
+    "stat.qi_refine": 1.0211e+26,
+    "stat.qi_flow": 5.10551e+25,
+    "stat.qi_renewal": 7.65827e+25
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 2.47304e+24
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.gilded",
+   "labelKey": "cultivation.stage.gilded",
+   "realmId": "cultivation_realm.qi.golden_immortal",
+   "fromStep": 197.63126548814216,
+   "toStep": 202.21896873607486,
+   "labour": 45.877,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.50627e+25,
+     "max": 1.95188e+26
+    },
+    "stat.qi_output": {
+     "min": 7.80752e+25,
+     "max": 2.34226e+26
+    },
+    "stat.qi_refine": {
+     "min": 5.20501e+25,
+     "max": 1.5615e+26
+    },
+    "stat.qi_flow": {
+     "min": 2.60251e+25,
+     "max": 7.80752e+25
+    },
+    "stat.qi_renewal": {
+     "min": 3.90376e+25,
+     "max": 1.17113e+26
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5.85564e+26,
+    "stat.qi_output": 7.02677e+26,
+    "stat.qi_refine": 4.68451e+26,
+    "stat.qi_flow": 2.34226e+26,
+    "stat.qi_renewal": 3.51339e+26
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 5.67279e+24
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.golden_body",
+   "labelKey": "cultivation.stage.golden_body",
+   "realmId": "cultivation_realm.qi.golden_immortal",
+   "fromStep": 202.21896873607486,
+   "toStep": 207.09476779162307,
+   "labour": 48.758,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.22457e+26,
+     "max": 9.67372e+26
+    },
+    "stat.qi_output": {
+     "min": 3.86949e+26,
+     "max": 1.16085e+27
+    },
+    "stat.qi_refine": {
+     "min": 2.57966e+26,
+     "max": 7.73897e+26
+    },
+    "stat.qi_flow": {
+     "min": 1.28983e+26,
+     "max": 3.86949e+26
+    },
+    "stat.qi_renewal": {
+     "min": 1.93474e+26,
+     "max": 5.80423e+26
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2.90211e+27,
+    "stat.qi_output": 3.48254e+27,
+    "stat.qi_refine": 2.32169e+27,
+    "stat.qi_flow": 1.16085e+27,
+    "stat.qi_renewal": 1.74127e+27
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 3.90376e+25
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.golden_breath",
+   "labelKey": "cultivation.stage.golden_breath",
+   "realmId": "cultivation_realm.qi.golden_immortal",
+   "fromStep": 207.09476779162307,
+   "toStep": 211.9705668471713,
+   "labour": 48.758,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.57224e+27,
+     "max": 4.71671e+27
+    },
+    "stat.qi_output": {
+     "min": 1.88668e+27,
+     "max": 5.66005e+27
+    },
+    "stat.qi_refine": {
+     "min": 1.25779e+27,
+     "max": 3.77337e+27
+    },
+    "stat.qi_flow": {
+     "min": 6.28895e+26,
+     "max": 1.88668e+27
+    },
+    "stat.qi_renewal": {
+     "min": 9.43342e+26,
+     "max": 2.83003e+27
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.41501e+28,
+    "stat.qi_output": 1.69802e+28,
+    "stat.qi_refine": 1.13201e+28,
+    "stat.qi_flow": 5.66005e+27,
+    "stat.qi_renewal": 8.49008e+27
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 3.22457e+26
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.mystery_opened",
+   "labelKey": "cultivation.stage.mystery_opened",
+   "realmId": "cultivation_realm.qi.mystic_immortal",
+   "fromStep": 211.9705668471713,
+   "toStep": 216.84636590271953,
+   "labour": 48.758,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 7.66591e+27,
+     "max": 2.29977e+28
+    },
+    "stat.qi_output": {
+     "min": 9.19909e+27,
+     "max": 2.75973e+28
+    },
+    "stat.qi_refine": {
+     "min": 6.13273e+27,
+     "max": 1.83982e+28
+    },
+    "stat.qi_flow": {
+     "min": 3.06636e+27,
+     "max": 9.19909e+27
+    },
+    "stat.qi_renewal": {
+     "min": 4.59955e+27,
+     "max": 1.37986e+28
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 6.89932e+28,
+    "stat.qi_output": 8.27918e+28,
+    "stat.qi_refine": 5.51945e+28,
+    "stat.qi_flow": 2.75973e+28,
+    "stat.qi_renewal": 4.13959e+28
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 1.88668e+27
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.mystery_read",
+   "labelKey": "cultivation.stage.mystery_read",
+   "realmId": "cultivation_realm.qi.mystic_immortal",
+   "fromStep": 216.84636590271953,
+   "toStep": 222.02834964987292,
+   "labour": 51.8198,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4.03302e+28,
+     "max": 1.20991e+29
+    },
+    "stat.qi_output": {
+     "min": 4.83963e+28,
+     "max": 1.45189e+29
+    },
+    "stat.qi_refine": {
+     "min": 3.22642e+28,
+     "max": 9.67925e+28
+    },
+    "stat.qi_flow": {
+     "min": 1.61321e+28,
+     "max": 4.83963e+28
+    },
+    "stat.qi_renewal": {
+     "min": 2.41981e+28,
+     "max": 7.25944e+28
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3.62972e+29,
+    "stat.qi_output": 4.35566e+29,
+    "stat.qi_refine": 2.90378e+29,
+    "stat.qi_flow": 1.45189e+29,
+    "stat.qi_renewal": 2.17783e+29
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 6.13273e+27
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.mystery_kept",
+   "labelKey": "cultivation.stage.mystery_kept",
+   "realmId": "cultivation_realm.qi.mystic_immortal",
+   "fromStep": 222.02834964987292,
+   "toStep": 227.21033339702635,
+   "labour": 51.8198,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2.08991e+29,
+     "max": 6.26972e+29
+    },
+    "stat.qi_output": {
+     "min": 2.50789e+29,
+     "max": 7.52366e+29
+    },
+    "stat.qi_refine": {
+     "min": 1.67192e+29,
+     "max": 5.01577e+29
+    },
+    "stat.qi_flow": {
+     "min": 8.35962e+28,
+     "max": 2.50789e+29
+    },
+    "stat.qi_renewal": {
+     "min": 1.25394e+29,
+     "max": 3.76183e+29
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.88091e+30,
+    "stat.qi_output": 2.2571e+30,
+    "stat.qi_refine": 1.50473e+30,
+    "stat.qi_flow": 7.52366e+29,
+    "stat.qi_renewal": 1.12855e+30
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 1.61321e+28
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.true_name",
+   "labelKey": "cultivation.stage.true_name",
+   "realmId": "cultivation_realm.qi.true_immortal",
+   "fromStep": 227.21033339702635,
+   "toStep": 232.39231714417974,
+   "labour": 51.8198,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.08299e+30,
+     "max": 3.24896e+30
+    },
+    "stat.qi_output": {
+     "min": 1.29958e+30,
+     "max": 3.89875e+30
+    },
+    "stat.qi_refine": {
+     "min": 8.66388e+29,
+     "max": 2.59917e+30
+    },
+    "stat.qi_flow": {
+     "min": 4.33194e+29,
+     "max": 1.29958e+30
+    },
+    "stat.qi_renewal": {
+     "min": 6.49791e+29,
+     "max": 1.94937e+30
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 9.74687e+30,
+    "stat.qi_output": 1.16962e+31,
+    "stat.qi_refine": 7.7975e+30,
+    "stat.qi_flow": 3.89875e+30,
+    "stat.qi_renewal": 5.84812e+30
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 1.25394e+29
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.true_word",
+   "labelKey": "cultivation.stage.true_word",
+   "realmId": "cultivation_realm.qi.true_immortal",
+   "fromStep": 232.39231714417974,
+   "toStep": 237.8997062455993,
+   "labour": 55.0739,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.04869e+30,
+     "max": 1.81461e+31
+    },
+    "stat.qi_output": {
+     "min": 7.25843e+30,
+     "max": 2.17753e+31
+    },
+    "stat.qi_refine": {
+     "min": 4.83895e+30,
+     "max": 1.45169e+31
+    },
+    "stat.qi_flow": {
+     "min": 2.41948e+30,
+     "max": 7.25843e+30
+    },
+    "stat.qi_renewal": {
+     "min": 3.62921e+30,
+     "max": 1.08876e+31
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5.44382e+31,
+    "stat.qi_output": 6.53259e+31,
+    "stat.qi_refine": 4.35506e+31,
+    "stat.qi_flow": 2.17753e+31,
+    "stat.qi_renewal": 3.26629e+31
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 1.08299e+30
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.true_immortal",
+   "labelKey": "cultivation.stage.true_immortal",
+   "realmId": "cultivation_realm.qi.true_immortal",
+   "fromStep": 237.8997062455993,
+   "toStep": 243.40709534701887,
+   "labour": 55.0739,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.33125e+31,
+     "max": 9.99375e+31
+    },
+    "stat.qi_output": {
+     "min": 3.9975e+31,
+     "max": 1.19925e+32
+    },
+    "stat.qi_refine": {
+     "min": 2.665e+31,
+     "max": 7.995e+31
+    },
+    "stat.qi_flow": {
+     "min": 1.3325e+31,
+     "max": 3.9975e+31
+    },
+    "stat.qi_renewal": {
+     "min": 1.99875e+31,
+     "max": 5.99625e+31
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2.99812e+32,
+    "stat.qi_output": 3.59775e+32,
+    "stat.qi_refine": 2.3985e+32,
+    "stat.qi_flow": 1.19925e+32,
+    "stat.qi_renewal": 1.79887e+32
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 7.25843e+30
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.first_breath",
+   "labelKey": "cultivation.stage.first_breath",
+   "realmId": "cultivation_realm.qi.primordial_immortal",
+   "fromStep": 243.40709534701887,
+   "toStep": 248.91448444843843,
+   "labour": 55.0739,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.83465e+32,
+     "max": 5.50395e+32
+    },
+    "stat.qi_output": {
+     "min": 2.20158e+32,
+     "max": 6.60474e+32
+    },
+    "stat.qi_refine": {
+     "min": 1.46772e+32,
+     "max": 4.40316e+32
+    },
+    "stat.qi_flow": {
+     "min": 7.33859e+31,
+     "max": 2.20158e+32
+    },
+    "stat.qi_renewal": {
+     "min": 1.10079e+32,
+     "max": 3.30237e+32
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.65118e+33,
+    "stat.qi_output": 1.98142e+33,
+    "stat.qi_refine": 1.32095e+33,
+    "stat.qi_flow": 6.60474e+32,
+    "stat.qi_renewal": 9.9071e+32
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 2.665e+31
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.first_word",
+   "labelKey": "cultivation.stage.first_word",
+   "realmId": "cultivation_realm.qi.primordial_immortal",
+   "fromStep": 248.91448444843843,
+   "toStep": 254.76773282382734,
+   "labour": 58.5325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.08794e+33,
+     "max": 3.26383e+33
+    },
+    "stat.qi_output": {
+     "min": 1.30553e+33,
+     "max": 3.91659e+33
+    },
+    "stat.qi_refine": {
+     "min": 8.70354e+32,
+     "max": 2.61106e+33
+    },
+    "stat.qi_flow": {
+     "min": 4.35177e+32,
+     "max": 1.30553e+33
+    },
+    "stat.qi_renewal": {
+     "min": 6.52766e+32,
+     "max": 1.9583e+33
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 9.79149e+33,
+    "stat.qi_output": 1.17498e+34,
+    "stat.qi_refine": 7.83319e+33,
+    "stat.qi_flow": 3.91659e+33,
+    "stat.qi_renewal": 5.87489e+33
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 7.33859e+31
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.first_age",
+   "labelKey": "cultivation.stage.first_age",
+   "realmId": "cultivation_realm.qi.primordial_immortal",
+   "fromStep": 254.76773282382734,
+   "toStep": 260.6209811992163,
+   "labour": 58.5325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.368e+33,
+     "max": 1.9104e+34
+    },
+    "stat.qi_output": {
+     "min": 7.6416e+33,
+     "max": 2.29248e+34
+    },
+    "stat.qi_refine": {
+     "min": 5.0944e+33,
+     "max": 1.52832e+34
+    },
+    "stat.qi_flow": {
+     "min": 2.5472e+33,
+     "max": 7.6416e+33
+    },
+    "stat.qi_renewal": {
+     "min": 3.8208e+33,
+     "max": 1.14624e+34
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5.7312e+34,
+    "stat.qi_output": 6.87744e+34,
+    "stat.qi_refine": 4.58496e+34,
+    "stat.qi_flow": 2.29248e+34,
+    "stat.qi_renewal": 3.43872e+34
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 6.52766e+32
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.net_cast",
+   "labelKey": "cultivation.stage.net_cast",
+   "realmId": "cultivation_realm.qi.great_luo",
+   "fromStep": 260.6209811992163,
+   "toStep": 266.47422957460526,
+   "labour": 58.5325,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 3.72735e+34,
+     "max": 1.1182e+35
+    },
+    "stat.qi_output": {
+     "min": 4.47282e+34,
+     "max": 1.34185e+35
+    },
+    "stat.qi_refine": {
+     "min": 2.98188e+34,
+     "max": 8.94564e+34
+    },
+    "stat.qi_flow": {
+     "min": 1.49094e+34,
+     "max": 4.47282e+34
+    },
+    "stat.qi_renewal": {
+     "min": 2.23641e+34,
+     "max": 6.70923e+34
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3.35461e+35,
+    "stat.qi_output": 4.02554e+35,
+    "stat.qi_refine": 2.68369e+35,
+    "stat.qi_flow": 1.34185e+35,
+    "stat.qi_renewal": 2.01277e+35
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 6.368e+33
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.net_held",
+   "labelKey": "cultivation.stage.net_held",
+   "realmId": "cultivation_realm.qi.great_luo",
+   "fromStep": 266.47422957460526,
+   "toStep": 281.9899063499595,
+   "labour": 155.157,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 6.52532e+35,
+     "max": 1.9576e+36
+    },
+    "stat.qi_output": {
+     "min": 7.83038e+35,
+     "max": 2.34911e+36
+    },
+    "stat.qi_refine": {
+     "min": 5.22026e+35,
+     "max": 1.56608e+36
+    },
+    "stat.qi_flow": {
+     "min": 2.61013e+35,
+     "max": 7.83038e+35
+    },
+    "stat.qi_renewal": {
+     "min": 3.91519e+35,
+     "max": 1.17456e+36
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 5.87279e+36,
+    "stat.qi_output": 7.04734e+36,
+    "stat.qi_refine": 4.69823e+36,
+    "stat.qi_flow": 2.34911e+36,
+    "stat.qi_renewal": 3.52367e+36
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 4.47282e+34
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.flower",
+   "labelKey": "cultivation.stage.flower",
+   "realmId": "cultivation_realm.qi.dao_fruit",
+   "fromStep": 281.9899063499595,
+   "toStep": 297.5055831253137,
+   "labour": 155.157,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.01245e+37,
+     "max": 3.03734e+37
+    },
+    "stat.qi_output": {
+     "min": 1.21494e+37,
+     "max": 3.64481e+37
+    },
+    "stat.qi_refine": {
+     "min": 8.09958e+36,
+     "max": 2.42987e+37
+    },
+    "stat.qi_flow": {
+     "min": 4.04979e+36,
+     "max": 1.21494e+37
+    },
+    "stat.qi_renewal": {
+     "min": 6.07468e+36,
+     "max": 1.82241e+37
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 9.11203e+37,
+    "stat.qi_output": 1.09344e+38,
+    "stat.qi_refine": 7.28962e+37,
+    "stat.qi_flow": 3.64481e+37,
+    "stat.qi_renewal": 5.46722e+37
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 5.22026e+35
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.fruit_set",
+   "labelKey": "cultivation.stage.fruit_set",
+   "realmId": "cultivation_realm.qi.dao_fruit",
+   "fromStep": 297.5055831253137,
+   "toStep": 314.505456910892,
+   "labour": 169.999,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.7315e+38,
+     "max": 5.1945e+38
+    },
+    "stat.qi_output": {
+     "min": 2.0778e+38,
+     "max": 6.2334e+38
+    },
+    "stat.qi_refine": {
+     "min": 1.3852e+38,
+     "max": 4.1556e+38
+    },
+    "stat.qi_flow": {
+     "min": 6.926e+37,
+     "max": 2.0778e+38
+    },
+    "stat.qi_renewal": {
+     "min": 1.0389e+38,
+     "max": 3.1167e+38
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.55835e+39,
+    "stat.qi_output": 1.87002e+39,
+    "stat.qi_refine": 1.24668e+39,
+    "stat.qi_flow": 6.2334e+38,
+    "stat.qi_renewal": 9.3501e+38
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 4.04979e+36
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rule_begun",
+   "labelKey": "cultivation.stage.rule_begun",
+   "realmId": "cultivation_realm.qi.immortal_sovereign",
+   "fromStep": 314.505456910892,
+   "toStep": 331.5053306964702,
+   "labour": 169.999,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2.94353e+39,
+     "max": 8.83058e+39
+    },
+    "stat.qi_output": {
+     "min": 3.53223e+39,
+     "max": 1.05967e+40
+    },
+    "stat.qi_refine": {
+     "min": 2.35482e+39,
+     "max": 7.06447e+39
+    },
+    "stat.qi_flow": {
+     "min": 1.17741e+39,
+     "max": 3.53223e+39
+    },
+    "stat.qi_renewal": {
+     "min": 1.76612e+39,
+     "max": 5.29835e+39
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2.64918e+40,
+    "stat.qi_output": 3.17901e+40,
+    "stat.qi_refine": 2.11934e+40,
+    "stat.qi_flow": 1.05967e+40,
+    "stat.qi_renewal": 1.58951e+40
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 1.0389e+38
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.rule_held",
+   "labelKey": "cultivation.stage.rule_held",
+   "realmId": "cultivation_realm.qi.immortal_sovereign",
+   "fromStep": 331.5053306964702,
+   "toStep": 350.1313913613367,
+   "labour": 186.261,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 5.51255e+40,
+     "max": 1.65377e+41
+    },
+    "stat.qi_output": {
+     "min": 6.61506e+40,
+     "max": 1.98452e+41
+    },
+    "stat.qi_refine": {
+     "min": 4.41004e+40,
+     "max": 1.32301e+41
+    },
+    "stat.qi_flow": {
+     "min": 2.20502e+40,
+     "max": 6.61506e+40
+    },
+    "stat.qi_renewal": {
+     "min": 3.30753e+40,
+     "max": 9.92259e+40
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 4.9613e+41,
+    "stat.qi_output": 5.95355e+41,
+    "stat.qi_refine": 3.96904e+41,
+    "stat.qi_flow": 1.98452e+41,
+    "stat.qi_renewal": 2.97678e+41
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_reservoir",
+     "amount": 2.94353e+39
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.beyond_form",
+   "labelKey": "cultivation.stage.beyond_form",
+   "realmId": "cultivation_realm.qi.transcendent",
+   "fromStep": 350.1313913613367,
+   "toStep": 368.7574520262032,
+   "labour": 186.261,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 1.02677e+42,
+     "max": 3.08031e+42
+    },
+    "stat.qi_output": {
+     "min": 1.23213e+42,
+     "max": 3.69638e+42
+    },
+    "stat.qi_refine": {
+     "min": 8.21417e+41,
+     "max": 2.46425e+42
+    },
+    "stat.qi_flow": {
+     "min": 4.10708e+41,
+     "max": 1.23213e+42
+    },
+    "stat.qi_renewal": {
+     "min": 6.16063e+41,
+     "max": 1.84819e+42
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 9.24094e+42,
+    "stat.qi_output": 1.10891e+43,
+    "stat.qi_refine": 7.39275e+42,
+    "stat.qi_flow": 3.69638e+42,
+    "stat.qi_renewal": 5.54456e+42
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_output",
+     "amount": 6.61506e+40
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.beyond_name",
+   "labelKey": "cultivation.stage.beyond_name",
+   "realmId": "cultivation_realm.qi.transcendent",
+   "fromStep": 368.7574520262032,
+   "toStep": 389.1652756930733,
+   "labour": 204.078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2.1058e+43,
+     "max": 6.31739e+43
+    },
+    "stat.qi_output": {
+     "min": 2.52695e+43,
+     "max": 7.58086e+43
+    },
+    "stat.qi_refine": {
+     "min": 1.68464e+43,
+     "max": 5.05391e+43
+    },
+    "stat.qi_flow": {
+     "min": 8.42318e+42,
+     "max": 2.52695e+43
+    },
+    "stat.qi_renewal": {
+     "min": 1.26348e+43,
+     "max": 3.79043e+43
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 1.89522e+44,
+    "stat.qi_output": 2.27426e+44,
+    "stat.qi_refine": 1.51617e+44,
+    "stat.qi_flow": 7.58086e+43,
+    "stat.qi_renewal": 1.13713e+44
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_refine",
+     "amount": 8.21417e+41
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.root_of_the_way",
+   "labelKey": "cultivation.stage.root_of_the_way",
+   "realmId": "cultivation_realm.qi.dao_ancestor",
+   "fromStep": 389.1652756930733,
+   "toStep": 409.57309935994334,
+   "labour": 204.078,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 4.29747e+44,
+     "max": 1.28924e+45
+    },
+    "stat.qi_output": {
+     "min": 5.15696e+44,
+     "max": 1.54709e+45
+    },
+    "stat.qi_refine": {
+     "min": 3.43798e+44,
+     "max": 1.03139e+45
+    },
+    "stat.qi_flow": {
+     "min": 1.71899e+44,
+     "max": 5.15696e+44
+    },
+    "stat.qi_renewal": {
+     "min": 2.57848e+44,
+     "max": 7.73545e+44
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 3.86772e+45,
+    "stat.qi_output": 4.64127e+45,
+    "stat.qi_refine": 3.09418e+45,
+    "stat.qi_flow": 1.54709e+45,
+    "stat.qi_renewal": 2.32063e+45
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_flow",
+     "amount": 8.42318e+42
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  },
+  {
+   "id": "cultivation_stage.qi.origin_attained",
+   "labelKey": "cultivation.stage.origin_attained",
+   "realmId": "cultivation_realm.qi.primordial_origin",
+   "fromStep": 409.57309935994334,
+   "toStep": 909.5443312969192,
+   "labour": 4999.71,
+   "grant": {
+    "stat.qi_reservoir": {
+     "min": 2.2548e+47,
+     "max": 6.7644e+47
+    },
+    "stat.qi_output": {
+     "min": 2.70576e+47,
+     "max": 8.11728e+47
+    },
+    "stat.qi_refine": {
+     "min": 1.80384e+47,
+     "max": 5.41152e+47
+    },
+    "stat.qi_flow": {
+     "min": 9.0192e+46,
+     "max": 2.70576e+47
+    },
+    "stat.qi_renewal": {
+     "min": 1.35288e+47,
+     "max": 4.05864e+47
+    }
+   },
+   "perfect": {
+    "stat.qi_reservoir": 2.02932e+48,
+    "stat.qi_output": 2.43519e+48,
+    "stat.qi_refine": 1.62346e+48,
+    "stat.qi_flow": 8.11728e+47,
+    "stat.qi_renewal": 1.21759e+48
+   },
+   "requires": [
+    {
+     "kind": "channel",
+     "channel": "stat.qi_renewal",
+     "amount": 2.57848e+44
+    }
+   ],
+   "breakthrough": {
+    "chance": 1,
+    "failureLabourLossPct": 0.25
+   }
+  }
+ ]
+}
