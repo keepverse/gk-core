@@ -129,7 +129,7 @@ public sealed class VerificationBoundaryWorkflowTests
     public void Planner_selects_only_the_socket_group_for_source_and_its_test()
     {
         var (exit, stdout, stderr) = RunPlanner(
-            "--paths \"src/FusionRpg.Data/Sqlite/RpgStore.Sockets.cs\" \"tests/FusionRpg.Data.Tests/Items/ItemSocketStoreTests.cs\" --allow-unscoped --plan-only --format json");
+            "--paths \"src/FusionRpg.Data/Sqlite/RpgStore.Sockets.cs\" \"tests/FusionRpg.DataSlow.Tests/Items/ItemSocketStoreTests.cs\" --allow-unscoped --plan-only --format json");
 
         Assert.True(exit == 0, $"plan failed exit={exit}\nstdout:\n{stdout}\nstderr:\n{stderr}");
         Assert.Contains("data.item-socket", stdout, StringComparison.Ordinal);

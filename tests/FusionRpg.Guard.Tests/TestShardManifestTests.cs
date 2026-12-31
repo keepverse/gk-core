@@ -27,8 +27,9 @@ public sealed class TestShardManifestTests
         new(@"^namespace\s+([A-Za-z0-9_.]+)\s*;", RegexOptions.Multiline | RegexOptions.Compiled);
 
     static readonly Regex TypeDeclaration = new(
-        @"^\s*(?:\[[^\]]*\]\s*)*(?:public|internal|private|protected|static|sealed|abstract|partial|readonly|\s)*\b(?:class|record|struct)\s+([A-Za-z_][A-Za-z0-9_]*)",
-        RegexOptions.Multiline | RegexOptions.Compiled);
+        @"(?:public|internal|private|protected|static|sealed|abstract|partial|readonly)+\s+(?:class|record|struct)\s+([A-Za-z_][A-Za-z0-9_]*)",
+        RegexOptions.Compiled);
+
 
     static string RepoRoot()
     {
@@ -196,6 +197,13 @@ public sealed class TestShardManifestTests
         // prefixes — e.g. ServerSlow.Tests classes are not visible from FusionRpg.Data.Tests.
         using var cross = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Server.Tests.DelveRoomEncounterTests."]},{"id":"rest","remainder":true}]}}}""");
         Assert.Single(HT3Violations(root, cross.RootElement, registry.RootElement));
+
+        // Positive sibling case (round-2 re-audit F3): a namespace that exists ONLY in the
+        // Slow sibling's tree satisfies the base project's prefix — and, mirrored, a
+        // base-only namespace satisfies the slow project's prefix. Both directions must scan.
+        // CacheDecay lives only in DataSlow; Delve.Domains only in Data.Tests.
+        using var siblingPositive = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.CacheDecay."]},{"id":"rest","remainder":true}]},"data-slow":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.Delve.Domains."]},{"id":"rest","remainder":true}]}}}""");
+        Assert.Empty(HT3Violations(root, siblingPositive.RootElement, registry.RootElement));
     }
 
     static List<string> HT3Violations(string root, JsonElement manifestRoot, JsonElement registryRoot)
@@ -214,17 +222,20 @@ public sealed class TestShardManifestTests
             // Split slow projects keep the original project's namespaces (FusionRpg.DataSlow.Tests
             // still declares FusionRpg.Data.Tests.*), so a prefix may legitimately name a namespace
             // that now lives only in the sibling slow project's tree — and vice versa. Scan both.
-            // Sibling math, symmetric: FusionRpg.Data.Tests <-> FusionRpg.DataSlow.Tests.
+            // Sibling math, symmetric on the last path segment:
+            // "FusionRpg.Data.Tests" <-> "FusionRpg.DataSlow.Tests" (insert/remove "Slow"
+            // immediately before ".Tests" — note there is NO dot before Slow on the slow side).
             var scanDirs = new List<string> { projectDir };
-            if (projectDir.EndsWith(".Slow.Tests", StringComparison.Ordinal))
+            var leaf = Path.GetFileName(projectDir);
+            string? siblingLeaf = null;
+            if (leaf.EndsWith("Slow.Tests", StringComparison.Ordinal))
+                siblingLeaf = leaf[..^"Slow.Tests".Length] + "Tests";
+            else if (leaf.EndsWith(".Tests", StringComparison.Ordinal))
+                siblingLeaf = leaf[..^".Tests".Length] + "Slow.Tests";
+            if (siblingLeaf is not null)
             {
-                var baseDir = projectDir[..^"Slow.Tests".Length] + "Tests";
-                if (Directory.Exists(baseDir)) scanDirs.Add(baseDir);
-            }
-            else if (projectDir.EndsWith(".Tests", StringComparison.Ordinal))
-            {
-                var slowDir = projectDir[..^"Tests".Length] + "Slow.Tests";
-                if (Directory.Exists(slowDir)) scanDirs.Add(slowDir);
+                var siblingDir = Path.Combine(Path.GetDirectoryName(projectDir)!, siblingLeaf);
+                if (Directory.Exists(siblingDir)) scanDirs.Add(siblingDir);
             }
 
             var namespaces = new HashSet<string>(StringComparer.Ordinal);
