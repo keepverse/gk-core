@@ -81,6 +81,7 @@ public sealed class InventoryItemRules
     public List<InventoryItemRule> Items { get; set; } = new();
     public HashSet<string>? HiddenItems { get; set; }
     public string PlainMode { get; set; } = "allow";
+    public bool HasBearer { get; set; } = true;
     public List<InventorySlotDef>? Slots { get; set; }
     public Dictionary<string, InventoryBearer> Bearers { get; set; } = new(StringComparer.Ordinal);
     public string? WeightUnit { get; set; }
@@ -111,7 +112,7 @@ public sealed class InventoryItemRules
 /// totals/fight lines/effects, bags, counts and inspection marks. Mutation ops stay
 /// for T8.4-6c-2/c-3; rules model is plain data (host loads ruleset content).
 /// </summary>
-public static class InventoryRulesCore
+public static partial class InventoryRulesCore
 {
     const double LoadSlack = 1e-9;
 
