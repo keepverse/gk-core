@@ -244,6 +244,63 @@ public class RewardBattlefieldQiTests
     }
 
     [Fact]
+    public async Task Audit_fixes_hostile_shapes_refuse_cells_return_theme_autofills()
+    {
+        // Major-1: wrong-typed title must refuse readably, never throw.
+        var hostile = new JsonObject
+        {
+            ["id"] = "biome:bad",
+            ["title"] = 123,
+            ["aliases"] = new JsonArray(),
+            ["tags"] = new JsonArray(),
+            ["defaultDangerTier"] = "low",
+            ["defaultLevelRange"] = new JsonObject { ["min"] = 1, ["max"] = 2 },
+            ["battlefieldTemplateRef"] = new JsonObject { ["kind"] = "battlefieldTemplate", ["id"] = "battlefieldTemplate:generic_field", ["version"] = "0.1.0" },
+            ["mapProfileRefs"] = new JsonArray(),
+            ["encounterZoneRefs"] = new JsonArray(),
+        };
+        var errors = ContentValidation.ValidateDocument("biome", "biome:bad", hostile);
+        Assert.Contains(errors, e => e.Contains("title: required non-empty string"));
+
+        // Authoring title edit with numeric value refuses by name.
+        var engine = WorldForgeContentEngine.Create();
+        var pin = ContentStore.FixturePackPin;
+        var badPlan = new ContentEditPlan(pin, pin.Digest, new[]
+        {
+            new ContentEdit("replace", "/documents/biome/biome:temperate_forest/title", JsonValue.Create(42)),
+        });
+        var badPreview = await engine.PreviewEditAsync(badPlan, new OperationContext("req:audit-1", OperationSource.GmMachine));
+        Assert.False(badPreview.Ok);
+        Assert.Equal("invalid_content_edit", badPreview.Refusal!.Code);
+
+        // Major-2: forest_clearing template cells survive into the resolution.
+        var version = pin.Version;
+        var battlefield = await engine.ResolveBattlefieldAsync(new BattlefieldResolutionRequest(
+            "req:audit-bf", 2, 4, EncounterId: "encounter:1",
+            ZoneRef: new ContentRef("encounterZone", "encounterZone:forest_deep", version),
+            SeedRef: "seed:bf-fixed"));
+        Assert.True(battlefield.Ok, battlefield.Refusal?.Message);
+        Assert.Equal(4, battlefield.Value!.Grid.Cells!.Count);
+        Assert.Contains(battlefield.Value.Grid.Cells, c => c.Terrain == "difficult" && c.Cover == "standard");
+
+        // Minor-3: whitespace theme auto-fills generic-fantasy instead of refusing.
+        var themed = await engine.ResolveWorldAsync(
+            new WorldPreset("ThemeLess March", "  "),
+            new ContentResolutionContext("req:audit-theme", CampaignId: "campaign:1", SeedRef: "seed:theme"));
+        Assert.True(themed.Ok, themed.Refusal?.Message);
+        Assert.Contains(themed.Value!.AutoFilled, a => a.Path == "theme" && a.Strategy == AutoFillStrategy.RulesDefault);
+
+        // Minor-4: observation without mapRef auto-fills and resolves via fallback profile.
+        var encounter = await engine.ResolveAsync(new ForgeEncounterResolutionRequest(
+            "req:audit-obs", "event_trigger",
+            new FsmSnapshot(SchemaVersion: 1, CampaignId: "campaign:1", CampaignState: FsmCampaignState.Active),
+            Party(),
+            MapObservation: new MapObservation(1, null, "fixture")));
+        Assert.True(encounter.Ok, encounter.Refusal?.Message);
+        Assert.Contains(encounter.Value!.AutoFilled, a => a.Path == "mapObservation.mapRef");
+    }
+
+    [Fact]
     public async Task Authoring_preview_apply_undo_roundtrip()
     {
         var engine = WorldForgeContentEngine.Create();

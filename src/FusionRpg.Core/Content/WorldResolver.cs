@@ -34,10 +34,7 @@ public static class WorldResolver
             return Refused("world_name_required",
                 "WorldPreset.name is required so the compiled world has a stable ref/title; provide a non-empty name.");
         }
-        if (preset.Theme is not null && string.IsNullOrWhiteSpace(preset.Theme))
-        {
-            return Refused("invalid_world_preset", "WorldPreset.theme must be a string when provided.");
-        }
+        // Whitespace theme is treated as missing and auto-filled below (blueprint parity).
         if (preset.BiomeHints is not null && preset.BiomeHints.Any(h => h is null))
         {
             return Refused("invalid_world_preset",
@@ -201,7 +198,7 @@ public static class WorldResolver
         foreach (var profile in lookup.DocsOfKind("mapProfile"))
         {
             var data = SnapshotLookup.DocData(profile);
-            if (data["fallback"]?.GetValue<bool>() == true) continue;
+            if (ContentGuards.Bool(data, "fallback")) continue;
             if (data["biomeRefs"] is not JsonArray refs) continue;
             if (refs.Any(r => r is JsonObject ro && selectedBiomeIds.Contains(ContentGuards.Str(ro, "id") ?? "")))
                 AddProfile(profile);
@@ -210,7 +207,7 @@ public static class WorldResolver
         if (profileRefs.Count == 0)
         {
             var fallback = lookup.DocsOfKind("mapProfile")
-                .FirstOrDefault(p => SnapshotLookup.DocData(p)["fallback"]?.GetValue<bool>() == true);
+                .FirstOrDefault(p => ContentGuards.Bool(SnapshotLookup.DocData(p), "fallback"));
             if (fallback is null)
             {
                 var biomeIds = new JsonArray();

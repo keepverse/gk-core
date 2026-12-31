@@ -29,7 +29,7 @@ public static class EncounterZoneSelector
             foreach (var profile in profiles)
             {
                 var data = SnapshotLookup.DocData(profile);
-                if (data["fallback"]?.GetValue<bool>() == true) continue;
+                if (ContentGuards.Bool(data, "fallback")) continue;
                 var candidates = new List<string?> { ContentGuards.Str(data, "mapRef") };
                 if (ContentGuards.IsStringArray(data["mapRefAliases"]))
                     candidates.AddRange(ContentGuards.StringArray(data["mapRefAliases"]));
@@ -37,7 +37,7 @@ public static class EncounterZoneSelector
                     return ReadResult<(StoredDocument, bool)>.Success((profile, false));
             }
         }
-        var fallback = profiles.FirstOrDefault(p => SnapshotLookup.DocData(p)["fallback"]?.GetValue<bool>() == true);
+        var fallback = profiles.FirstOrDefault(p => ContentGuards.Bool(SnapshotLookup.DocData(p), "fallback"));
         if (fallback is null)
         {
             return ReadResult<(StoredDocument, bool)>.Refused(new Refusal(

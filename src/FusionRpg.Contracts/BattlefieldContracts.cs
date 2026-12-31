@@ -20,8 +20,11 @@ public sealed record BattlefieldResolutionRequest(
     IReadOnlyList<ContentPackPin>? ContentPackPins = null,
     ContentRef? TemplateRef = null);
 
-/// <summary>Resolved grid (blueprint inline grid on `BattlefieldResolution`).</summary>
-public sealed record BattlefieldGrid(int Width, int Height, double CellSizeFeet);
+/// <summary>One template cell override (blueprint grid cells pass-through).</summary>
+public sealed record BattlefieldCell(int X, int Y, string? Terrain = null, string? Cover = null);
+
+/// <summary>Resolved grid (blueprint inline grid on `BattlefieldResolution`, cells included).</summary>
+public sealed record BattlefieldGrid(int Width, int Height, double CellSizeFeet, IReadOnlyList<BattlefieldCell>? Cells = null);
 
 /// <summary>Battlefield resolution (blueprint `BattlefieldResolution`).</summary>
 public sealed record BattlefieldResolution(

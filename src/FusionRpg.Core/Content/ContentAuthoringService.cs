@@ -350,7 +350,7 @@ public sealed class ContentAuthoringService : ContentAuthoringPort
                 }
                 else
                 {
-                    var title = value?.GetValue<string>();
+                    var title = value is not null && CanonicalJson.KindOfPublic(value) == System.Text.Json.JsonValueKind.String ? value.GetValue<string>() : null;
                     if (string.IsNullOrWhiteSpace(title))
                     {
                         return Refuse("invalid_content_edit",
@@ -440,7 +440,7 @@ public sealed class ContentAuthoringService : ContentAuthoringPort
             return Refuse("invalid_content_edit",
                 $"Whole document edit for {kind}/{id} requires an object value {{ title?, schemaVersion?, data: {{...}} }}.");
         }
-        var title = record["title"]?.GetValue<string>();
+        var title = record["title"] is not null && CanonicalJson.KindOfPublic(record["title"]) == System.Text.Json.JsonValueKind.String ? record["title"]!.GetValue<string>() : null;
         if (record["title"] is not null && string.IsNullOrWhiteSpace(title))
             return Refuse("invalid_content_edit", $"Whole document edit for {kind}/{id} title must be a non-empty string.");
         var schemaVersionNode = record["schemaVersion"];

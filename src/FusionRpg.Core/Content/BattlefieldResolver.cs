@@ -129,6 +129,7 @@ public static class BattlefieldResolver
             ["height"] = baseHeight + growth,
             ["cellSizeFeet"] = resolvedCellSize,
         };
+        var resolvedCells = new List<BattlefieldCell>();
         if (gridData["cells"] is JsonArray rawCells)
         {
             var cellsNode = new JsonArray();
@@ -139,10 +140,13 @@ public static class BattlefieldResolver
                 var y = ContentGuards.FiniteNumber(c["y"]);
                 if (x is null || y is null || x.Value != Math.Truncate(x.Value) || y.Value != Math.Truncate(y.Value)) continue;
                 if (x < 0 || y < 0 || x >= baseWidth || y >= baseHeight) continue;
+                var terrain = ContentGuards.Str(c, "terrain");
+                var cover = ContentGuards.Str(c, "cover");
                 var cellNode = new JsonObject { ["x"] = (int)x.Value, ["y"] = (int)y.Value };
-                if (ContentGuards.Str(c, "terrain") is { } terrain) cellNode["terrain"] = terrain;
-                if (ContentGuards.Str(c, "cover") is { } cover) cellNode["cover"] = cover;
+                if (terrain is not null) cellNode["terrain"] = terrain;
+                if (cover is not null) cellNode["cover"] = cover;
                 cellsNode.Add(cellNode);
+                resolvedCells.Add(new BattlefieldCell((int)x.Value, (int)y.Value, terrain, cover));
             }
             if (cellsNode.Count > 0) gridNode["cells"] = cellsNode;
         }
@@ -180,7 +184,8 @@ public static class BattlefieldResolver
         });
 
         return ReadResult<BattlefieldResolution>.Success(new BattlefieldResolution(
-            new BattlefieldGrid(baseWidth + growth, baseHeight + growth, resolvedCellSize),
+            new BattlefieldGrid(baseWidth + growth, baseHeight + growth, resolvedCellSize,
+                resolvedCells.Count > 0 ? resolvedCells : null),
             digest,
             autoFilled,
             templateRef,

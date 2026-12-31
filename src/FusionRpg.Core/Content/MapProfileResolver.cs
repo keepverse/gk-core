@@ -43,7 +43,7 @@ public static class MapProfileResolver
         foreach (var profile in profiles)
         {
             var data = SnapshotLookup.DocData(profile);
-            if (data["fallback"]?.GetValue<bool>() == true) continue;
+            if (ContentGuards.Bool(data, "fallback")) continue;
             var candidates = new List<string?>();
             if (ContentGuards.Str(data, "mapRef") is { } mr) candidates.Add(mr);
             if (ContentGuards.IsStringArray(data["mapRefAliases"]))
@@ -58,7 +58,7 @@ public static class MapProfileResolver
                 Array.Empty<AutoFilledField>()));
         }
 
-        var fallback = profiles.FirstOrDefault(p => SnapshotLookup.DocData(p)["fallback"]?.GetValue<bool>() == true);
+        var fallback = profiles.FirstOrDefault(p => ContentGuards.Bool(SnapshotLookup.DocData(p), "fallback"));
         if (fallback is null)
         {
             return ReadResult<MapProfileResolution>.Refused(new Refusal(
@@ -85,7 +85,10 @@ public static class MapProfileResolver
     {
         var profile = ResolveMapProfileContent(store, mapRef, context);
         if (!profile.Ok) return ReadResult<MapTimeScale>.Refused(profile.Refusal!);
-        var doc = new SnapshotLookup(store.CurrentSnapshot)
+        // Read through the pinned snapshot the profile was resolved from, not current.
+        var pinned = ContentStore.ResolvePinnedSnapshot(store, context.PackPins);
+        var snapshot = pinned.Ok ? pinned.Value!.Snapshot : store.CurrentSnapshot;
+        var doc = new SnapshotLookup(snapshot)
             .Document("mapProfile", profile.Value!.ProfileRef.Id);
         if (doc is null)
         {

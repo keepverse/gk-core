@@ -224,7 +224,7 @@ public static class ContentModel
             return Refuse("invalid_snapshot_state", "Snapshot state must be a JSON object.");
         foreach (var field in new[] { "id", "version", "license", "provenance", "digest", "integrity" })
         {
-            if (string.IsNullOrWhiteSpace(obj[field]?.GetValue<string>()))
+            if (string.IsNullOrWhiteSpace(StrOf(obj, field)))
             {
                 return Refuse("invalid_snapshot_state",
                     $"Snapshot state field \"{field}\" must be a non-empty string.");
@@ -269,7 +269,7 @@ public static class ContentModel
                             ["id"] = JsonValue.Create(docId),
                         });
                 }
-                var title = record["title"]?.GetValue<string>();
+                var title = StrOf(record, "title");
                 if (record["title"] is not null && string.IsNullOrWhiteSpace(title))
                 {
                     return Refuse("invalid_snapshot_state",
@@ -301,6 +301,14 @@ public static class ContentModel
                 });
         }
         return ReadResult<ContentPackSnapshot>.Success(snapshot);
+    }
+
+    static string? StrOf(JsonObject node, string field)
+    {
+        var value = node[field];
+        return value is not null && CanonicalJson.KindOfPublic(value) == System.Text.Json.JsonValueKind.String
+            ? value.GetValue<string>()
+            : null;
     }
 
     /// <summary>Patch bump (blueprint `bumpPatchVersion`): `x.y.z` → `x.y.z+1`, else append `.1`.</summary>

@@ -8,7 +8,18 @@ internal static class ContentGuards
 {
     public static bool IsRecord(JsonNode? node) => node is JsonObject;
 
-    public static string? Str(JsonObject node, string field) => node[field]?.GetValue<string>();
+    /// <summary>Kind-checked string read: non-string kinds read as null (never throws on hostile shapes).</summary>
+    public static string? Str(JsonObject node, string field)
+    {
+        var value = node[field];
+        return value is not null && CanonicalJson.KindOfPublic(value) == System.Text.Json.JsonValueKind.String
+            ? value.GetValue<string>()
+            : null;
+    }
+
+    /// <summary>Kind-checked bool read (true only for JSON true).</summary>
+    public static bool Bool(JsonObject node, string field) =>
+        CanonicalJson.KindOfPublic(node[field]) == System.Text.Json.JsonValueKind.True;
 
     public static bool IsNonEmptyString(string? value) => !string.IsNullOrWhiteSpace(value);
 
@@ -17,7 +28,9 @@ internal static class ContentGuards
 
     public static IReadOnlyList<string> StringArray(JsonNode? node) =>
         node is JsonArray arr
-            ? arr.Select(item => item?.GetValue<string>() ?? "").ToArray()
+            ? arr.Select(item => item is not null && CanonicalJson.KindOfPublic(item) == System.Text.Json.JsonValueKind.String
+                ? item.GetValue<string>()
+                : "").ToArray()
             : Array.Empty<string>();
 
     public static double? FiniteNumber(JsonNode? node)

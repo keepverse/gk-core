@@ -21,9 +21,9 @@ public sealed record MapHeroObservation(string HeroId, GridPosition? Position = 
 
 /// <summary>Partial map observation; no authority/encounter/GM-owned state (blueprint `MapObservation`).</summary>
 public sealed record MapObservation(
-    int SchemaVersion,
-    string MapRef,
-    string Source,
+    int? SchemaVersion,
+    string? MapRef,
+    string? Source,
     string? MapInstanceId = null,
     MapHeroObservation? Hero = null,
     MapObjectObservation? SourceObject = null,

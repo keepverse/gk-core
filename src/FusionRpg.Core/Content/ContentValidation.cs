@@ -11,7 +11,7 @@ namespace FusionRpg.Core.Content;
 public static class ContentValidation
 {
     static bool NonEmpty(string? value) => !string.IsNullOrWhiteSpace(value);
-    static string? Str(JsonObject o, string f) => o[f]?.GetValue<string>();
+    static string? Str(JsonObject o, string f) => ContentGuards.Str(o, f);
     static bool RefShape(JsonNode? node, out ContentRef? r) => ContentGuards.IsContentRefShape(node, out r);
     static bool IsPositiveInteger(JsonNode? node) => ContentGuards.IsPositiveInteger(node);
     static bool IsPositiveNumber(JsonNode? node) => ContentGuards.FiniteNumber(node) is > 0;
@@ -84,7 +84,7 @@ public static class ContentValidation
                 if (!NonEmpty(Str(obj, "mapRef"))) Push("mapRef: required non-empty string");
                 if (obj["fallback"] is not null && CanonicalJson.KindOfPublic(obj["fallback"]) is not (System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False))
                     Push("fallback: must be boolean when present");
-                var fallbackTrue = obj["fallback"]?.GetValue<bool>() == true;
+                var fallbackTrue = ContentGuards.Bool(obj, "fallback");
                 if (fallbackTrue && Str(obj, "mapRef") != "*" && !NonEmpty(Str(obj, "mapRef")))
                     Push("mapRef: fallback profiles need mapRef \"*\" or a non-empty mapRef");
                 CheckRefArray(obj["biomeRefs"], "biomeRefs", new[] { "biome" }, Push);

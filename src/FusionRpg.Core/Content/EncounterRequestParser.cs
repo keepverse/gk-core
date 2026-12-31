@@ -116,18 +116,16 @@ public static class EncounterRequestParser
         var hadMapObservation = request.MapObservation is not null;
         if (request.MapObservation is { } obs)
         {
-            if (string.IsNullOrWhiteSpace(obs.MapRef))
-            {
-                return Refuse("invalid_map_observation", "mapObservation.mapRef must be a non-empty string.");
-            }
-            if (obs.Source is not ("vcmi" or "content" or "fixture"))
+            // Missing mapRef auto-fills downstream (policy-fallback audit), matching
+            // blueprint encounter-request tolerance for partial observations.
+            if (!string.IsNullOrWhiteSpace(obs.Source) && obs.Source is not ("vcmi" or "content" or "fixture"))
             {
                 return Refuse("invalid_map_observation", "mapObservation.source must be vcmi, content or fixture.");
             }
             var so = obs.SourceObject;
             var terrain = obs.Terrain;
             observation = new ParsedObservation(
-                MapRef: obs.MapRef,
+                MapRef: string.IsNullOrWhiteSpace(obs.MapRef) ? null : obs.MapRef,
                 SourceObjectRef: string.IsNullOrWhiteSpace(so?.ObjectRef) ? null : so!.ObjectRef,
                 MonsterId: string.IsNullOrWhiteSpace(so?.MonsterId) ? null : so!.MonsterId,
                 BiomeHint: (string.IsNullOrWhiteSpace(so?.BiomeHint) ? null : so!.BiomeHint)
