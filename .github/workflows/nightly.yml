@@ -85,3 +85,8 @@ jobs:
           # so the Heavy/DiskSemantics classes still get their nightly disk-semantics pass.
           python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
           if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Data slow suite failed — a disk test broke or leaked" }
+          # Slow Server/Guard suites split out 2026-12-31: same unfiltered full-profile runs.
+          python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
+          if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Server slow suite failed" }
+          python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
+          if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Guard slow suite failed" }

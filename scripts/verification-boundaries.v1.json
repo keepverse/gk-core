@@ -594,7 +594,9 @@
     "core-drop-tables-tests": [
       "tests/FusionRpg.Core.Items.Tests/FusionRpg.Core.Items.Tests.csproj",
       "tests/FusionRpg.Core.Tests/FusionRpg.Core.Tests.csproj"
-    ]
+    ],
+    "server-slow": "tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj",
+    "guard-slow": "tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj"
   },
   "boundaries": [
     {
@@ -2129,6 +2131,16 @@
       "guards": []
     },
     {
+      "id": "guard-slow-tests-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.GuardSlow.Tests/**"
+      ],
+      "project": "guard-slow",
+      "level": "module",
+      "guards": []
+    },
+    {
       "id": "guard-verification-boundary-tests",
       "kind": "owner",
       "paths": [
@@ -2136,7 +2148,7 @@
         "scripts/lib/verification_boundaries.*",
         "scripts/verify-change.*",
         "scripts/verification-boundaries.v1.json",
-        "tests/FusionRpg.Guard.Tests/VerificationBoundaryWorkflowTests.cs",
+        "tests/FusionRpg.GuardSlow.Tests/VerificationBoundaryWorkflowTests.cs",
         "tests/FusionRpg.Guard.Tests/SplitCoreVerificationMappingTests.cs",
         "tests/FusionRpg.Guard.Tests/VerificationBoundaryMappingRepairTests.cs",
         "tests/tools/test_guard_verification_boundaries.py",
@@ -3373,6 +3385,26 @@
       "kind": "owner",
       "paths": [
         "tests/FusionRpg.Server.Tests/**"
+      ],
+      "project": "server",
+      "level": "module",
+      "guards": []
+    },
+    {
+      "id": "server-slow-tests-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.ServerSlow.Tests/**"
+      ],
+      "project": "server-slow",
+      "level": "module",
+      "guards": []
+    },
+    {
+      "id": "server-slow-shared-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.ServerSlow.Tests.Shared/**"
       ],
       "project": "server",
       "level": "module",
@@ -7316,6 +7348,17 @@
         "actor-hub"
       ],
       "level": "module"
+    },
+    {
+      "id": "server-lawn-quick-start",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.ServerSlow.Tests/LawnQuickStartEndpointTests.cs"
+      ],
+      "project": "server-slow",
+      "verificationId": "server.lawn-quick-start",
+      "guards": [],
+      "level": "focused"
     }
   ],
   "knownRed": []

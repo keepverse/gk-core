@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- SpeciesCatalogSwap collection definition compiles from FusionRpg.ServerSlow.Tests.Shared;
+       the three slowest classes moved to FusionRpg.ServerSlow.Tests on 2026-12-31. -->
+  <Import Project="..\FusionRpg.ServerSlow.Tests.Shared\ServerSlowShared.props" />
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

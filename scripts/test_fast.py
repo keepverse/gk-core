@@ -201,6 +201,13 @@ DECLARED_EXCLUSIONS: dict[str, str] = {
         "slow Data suite split out of FusionRpg.Data.Tests 2026-12-31 (owner directive: slow "
         "cases never in the dev loop); runs sharded-unfiltered in ci.yml and full-profile in "
         "nightly.yml only",
+    "tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj":
+        "slow Server suite split out of FusionRpg.Server.Tests 2026-12-31 (real-corpus "
+        "imports + ack-timeout polls); runs unfiltered in ci.yml and nightly.yml only",
+    "tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj":
+        "slow Guard suite split out of FusionRpg.Guard.Tests 2026-12-31 (workflow tests "
+        "running the real guard/planner on the live registry); runs in ci.yml and "
+        "nightly.yml only",
     "tests/FusionRpg.Bench/FusionRpg.Bench.csproj":
         "not a test project: an Exe with no Microsoft.NET.Test.Sdk and no test files, so its absence "
         "from a test list is correct rather than a gap",

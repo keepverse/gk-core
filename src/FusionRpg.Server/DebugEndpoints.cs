@@ -590,12 +590,21 @@ public static class DebugEndpoints
         // MatchPhase FSM) and reports exactly what it found, synchronously, no history involved. Use
         // this when the injector is connected and you need ground truth; fall back to /lawn/state when
         // it is not (or when you need "since when" duration context this probe does not carry).
-        g.MapPost("/game-state", async (RpgStore store, IHubContext<RpgHub> hub, InjectorCommandInbox inbox) =>
+        g.MapPost("/game-state", async (RpgStore store, IHubContext<RpgHub> hub, InjectorCommandInbox inbox, JsonElement? body = null) =>
         {
             if (!store.InjectorConnected)
                 return Results.Conflict(new { ok = false, error = "injector not connected — start the game with the FusionRpg injector loaded" });
 
-            const int timeoutSec = 10; // structural acknowledgement wait, not a balance value
+            // Structural acknowledgement wait (default 10s); callers/tests may pass
+            // {"timeoutSec": N} clamped to [1, 30] — same shape as quick-start.
+            var timeoutSec = 10;
+            if (body is { ValueKind: JsonValueKind.Object } b
+                && b.TryGetProperty("timeoutSec", out var t)
+                && t.ValueKind == JsonValueKind.Number
+                && t.TryGetInt32(out var requested))
+            {
+                timeoutSec = Math.Clamp(requested, 1, 30);
+            }
             var before = store.GetMaxEventId();
             await Send(hub, inbox, "debug.game-state", new { });
             var ack = await PollForKind(store, before, "debug.game-state", TimeSpan.FromSeconds(timeoutSec));
