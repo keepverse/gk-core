@@ -457,6 +457,30 @@ public static class SimCore
 
     public static string ReceiptDigest(SimReceipt receipt) => ReceiptDigestOfJson(ReceiptToJson(receipt));
 
+    /// <summary>Digest of a raw receipt JSON object (existing digest key ignored).</summary>
+    public static string ReceiptDigestJson(JsonObject receipt) => ReceiptDigestOfJson(receipt);
+
+    /// <summary>Raw-JSON equivalent of <see cref="PlayerClockEvents"/> for stored receipt events.</summary>
+    public static JsonArray PlayerClockEventsJson(JsonArray events)
+    {
+        var output = new JsonArray();
+        foreach (var item in events)
+        {
+            if (item is not JsonObject ev)
+            {
+                output.Add(CloneNode(item));
+                continue;
+            }
+            var kind = ev["kind"] is JsonValue kv && kv.TryGetValue<string>(out var ks) ? ks : "";
+            var data = ev["data"] as JsonObject;
+            var visibility = data?["visibility"] is JsonValue vv && vv.TryGetValue<string>(out var vs) ? vs : null;
+            if (kind == "agenda.expired" && visibility != "public") continue;
+            if (kind == "thread.expired" && visibility != "revealed") continue;
+            output.Add(CloneNode(ev));
+        }
+        return output;
+    }
+
     public static GameSimState CloneSim(GameSimState sim) => sim.Clone();
 
     /// <summary>Split metadata pointer (small) from engine-state receipt history.</summary>
