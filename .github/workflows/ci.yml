@@ -436,9 +436,10 @@ jobs:
           # data-tests-sharding H3 (TVB1.4): the process-global SQLite in-memory VFS mutex means one
           # process cannot parallelise Data.Tests' stores at all; this runs the manifest's shards as
           # separate dotnet test processes instead of a thread cap. The partition is complete by
-          # construction (the remainder shard's filter is the exact complement of the named ones), so
-          # this still runs every test, unfiltered, same as every other line in this step.
-          python scripts/test_sharded.py --project tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj
+          # construction (the remainder shard's filter is the exact complement of the named ones).
+          # --unfiltered is REQUIRED here: the runner's bare default applies the local
+          # DiskSemantics/Heavy profile filter; CI is the full profile, so opt out explicitly.
+          python scripts/test_sharded.py --project tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj --unfiltered
           if ($LASTEXITCODE -ne 0) { throw "FusionRpg.Data.Tests failed (sharded)" }
           dotnet test tests/FusionRpg.CheatCore.Tests/FusionRpg.CheatCore.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 10min
           if ($LASTEXITCODE -ne 0) { throw "FusionRpg.CheatCore.Tests failed" }
