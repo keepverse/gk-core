@@ -6,6 +6,8 @@ using Xunit;
 
 namespace FusionRpg.Data.Tests;
 
+// File-backed store (DataTestStore.CreateFileBacked): DiskSemantics by the substrate guard.
+[Trait("Category", "DiskSemantics")]
 public class StudioWorldBagStoreTests
 {
     static StudioKeepversePack Pack()

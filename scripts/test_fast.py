@@ -192,11 +192,25 @@ DECLARED_EXCLUSIONS: dict[str, str] = {
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.Guard.Tests/FusionRpg.Guard.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28) -- the largest "
-        "asymmetry found; Guard spawns many Python guard processes",
+        "asymmetry found; Guard spawns many Python guard processes. Owner cadence ruling "
+        "2026-12-31: the whole Guard plane runs only at big-feature/finally gates (ci.yml "
+        "push/PR + nightly full profile), never in the routine dev loop",
     "tests/FusionRpg.SquadHarness.Tests/FusionRpg.SquadHarness.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.TestSplitAnalyzer.Tests/FusionRpg.TestSplitAnalyzer.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
+    "tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj":
+        "slow Data suite split out of FusionRpg.Data.Tests 2026-12-31 (owner directive: slow "
+        "cases never in the dev loop); runs sharded-unfiltered in ci.yml and full-profile in "
+        "nightly.yml only",
+    "tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj":
+        "slow Server suite split out of FusionRpg.Server.Tests 2026-12-31 (real-corpus "
+        "imports + ack-timeout polls); runs unfiltered in ci.yml and nightly.yml only",
+    "tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj":
+        "slow Guard suite split out of FusionRpg.Guard.Tests 2026-12-31 (workflow tests "
+        "running the real guard/planner on the live registry); runs in ci.yml and "
+        "nightly.yml only -- same big-feature/finally cadence as the whole Guard plane "
+        "(owner ruling 2026-12-31)",
     "tests/FusionRpg.Bench/FusionRpg.Bench.csproj":
         "not a test project: an Exe with no Microsoft.NET.Test.Sdk and no test files, so its absence "
         "from a test list is correct rather than a gap",

@@ -5,9 +5,9 @@
 tests/FusionRpg.AtomImporter.Tests/RealColdProcessTests.cs : swallowed-delete
 tests/FusionRpg.AtomImporter.Tests/SeedScannerTests.cs : swallowed-delete
 tests/FusionRpg.AtomImporter.Tests/ValidateGateCiTests.cs : swallowed-delete
-tests/FusionRpg.Data.Tests/CreatureSpeciesImportCliTests.cs : swallowed-delete, temp-store
-tests/FusionRpg.Data.Tests/LegacyMonoMigratorTests.cs : temp-store
-tests/FusionRpg.Data.Tests/RpgStoreDalSmokeTests.cs : temp-store
+tests/FusionRpg.DataSlow.Tests/CreatureSpeciesImportCliTests.cs : swallowed-delete, temp-store
+tests/FusionRpg.DataSlow.Tests/LegacyMonoMigratorTests.cs : temp-store
+tests/FusionRpg.DataSlow.Tests/RpgStoreDalSmokeTests.cs : temp-store
 tests/FusionRpg.Guard.Tests/ActorHubGuardTests.cs : swallowed-delete
 tests/FusionRpg.Guard.Tests/ClassSystemGuardTests.cs : swallowed-delete
 tests/FusionRpg.Guard.Tests/DalGuardTests.cs : swallowed-delete

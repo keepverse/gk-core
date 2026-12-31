@@ -75,7 +75,9 @@ public class GameStateEndpointTests : IAsyncLifetime
     public async Task Connected_timesOutHonestlyWhenNoUnityAckArrives()
     {
         _store.Heartbeat(RpgConstants.SourceInjector);
-        var resp = await _http.PostAsJsonAsync("/api/debug/game-state", new { });
+        // timeoutSec=1: this test proves the timeout path, not the duration — the endpoint
+        // default stays 10s for live probing (2026-12-31 slow-test investigation).
+        var resp = await _http.PostAsJsonAsync("/api/debug/game-state", new { timeoutSec = 1 });
         Assert.Equal(HttpStatusCode.Conflict, resp.StatusCode);
         var body = await resp.Content.ReadFromJsonAsync<Dictionary<string, object>>();
         Assert.Contains("debug.game-state did not ack", body!["error"].ToString());

@@ -443,6 +443,17 @@ jobs:
           # DiskSemantics/Heavy profile filter; CI is the full profile, so opt out explicitly.
           python scripts/test_sharded.py --project tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj --unfiltered
           if ($LASTEXITCODE -ne 0) { throw "FusionRpg.Data.Tests failed (sharded)" }
+          # Slow suite split out of Data.Tests 2026-12-31 (Heavy/DiskSemantics classes):
+          # same sharded unfiltered treatment for CI completeness; the local dev loop
+          # (test_fast.py default + raw dotnet test on Data.Tests) never runs it.
+          python scripts/test_sharded.py --project tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj --unfiltered
+          if ($LASTEXITCODE -ne 0) { throw "FusionRpg.DataSlow.Tests failed (sharded)" }
+          # Slow Server suite split out 2026-12-31 (real-corpus + ack-poll classes).
+          dotnet test tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 10min
+          if ($LASTEXITCODE -ne 0) { throw "FusionRpg.ServerSlow.Tests failed" }
+          # Slow Guard suite split out 2026-12-31 (live-registry workflow tests).
+          dotnet test tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 10min
+          if ($LASTEXITCODE -ne 0) { throw "FusionRpg.GuardSlow.Tests failed" }
           dotnet test tests/FusionRpg.CheatCore.Tests/FusionRpg.CheatCore.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 10min
           if ($LASTEXITCODE -ne 0) { throw "FusionRpg.CheatCore.Tests failed" }
           dotnet test tests/FusionRpg.Guard.Tests/FusionRpg.Guard.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 10min

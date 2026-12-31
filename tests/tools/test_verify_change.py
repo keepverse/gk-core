@@ -1147,5 +1147,34 @@ def _normalise(text: str) -> str:
     return "\n".join(line.rstrip() for line in text.replace("\r\n", "\n").splitlines()).strip()
 
 
+class DefaultDotnetFilterMirrorTests(unittest.TestCase):
+    """The bare `dotnet test` default in Directory.Build.props must carry the SAME category filter as
+    the single owned test_fast.py FILTER (the props copy is a mirror for developers who type dotnet
+    directly; CI evaluates with GITHUB_ACTIONS=true so its PropertyGroup stays empty/full)."""
+
+    ROOT = Path(__file__).resolve().parents[2]
+
+    def test_props_default_filter_matches_test_fast_filter(self) -> None:
+        import re
+        from pathlib import Path as _Path
+
+        fast = (_Path(self.ROOT) / "scripts" / "test_fast.py").read_text(encoding="utf-8")
+        m_fast = re.search(r'^FILTER\s*=\s*"([^"]+)"', fast, re.MULTILINE)
+        self.assertIsNotNone(m_fast, "test_fast.py must declare the module-level FILTER literal")
+        expected = m_fast.group(1)
+
+        props = (_Path(self.ROOT) / "Directory.Build.props").read_text(encoding="utf-8")
+        m_props = re.search(r"<VSTestTestCaseFilter>([^<]+)</VSTestTestCaseFilter>", props)
+        self.assertIsNotNone(m_props, "Directory.Build.props must mirror the default filter")
+        actual = m_props.group(1).replace("&amp;", "&")
+        self.assertEqual(actual, expected)
+
+    def test_props_filter_is_disabled_on_ci(self) -> None:
+        props = (Path(self.ROOT) / "Directory.Build.props").read_text(encoding="utf-8")
+        block = props[props.index("Fast dev-loop default"):props.index("</PropertyGroup>", props.index("Fast dev-loop default"))]
+        self.assertIn("GITHUB_ACTIONS", block)
+        self.assertIn("FastTestFilterDisabled", block)
+
+
 if __name__ == "__main__":
     unittest.main()

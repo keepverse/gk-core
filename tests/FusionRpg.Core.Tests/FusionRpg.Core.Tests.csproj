@@ -111,7 +111,7 @@
          DLLs (FUSIONRPG_GAME_DIR) to build at all. Same pattern as FusionRpg.Launcher.Tests' link
          of FileRpgConfig.cs. PatronAuraOverlay.cs itself was removed 2026-09-06 (patron-absorption,
          `seed-to-concrete` T6.2) — its combat math moved to the compiled-atom grant path. -->
-    <Compile Include="..\FusionRpg.Data.Tests\DataTestStore.cs" Link="TestSupport\DataTestStore.cs" />
+    <Compile Include="..\FusionRpg.Data.Tests.Shared\DataTestStore.cs" Link="TestSupport\DataTestStore.cs" />
   </ItemGroup>
   <ItemGroup>
     <!--

@@ -1,4 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- SpeciesCatalogSwap collection definition compiles from FusionRpg.ServerSlow.Tests.Shared;
+       the three slowest classes moved to FusionRpg.ServerSlow.Tests on 2026-12-31. -->
+  <Import Project="..\FusionRpg.ServerSlow.Tests.Shared\ServerSlowShared.props" />
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -28,6 +31,6 @@
     <!-- The shared store test helper. It lives in FusionRpg.Data.Tests; linking the source is the
          repo's existing cross-test-project seam (see FusionRpg.Core.Tests.csproj's Injector links),
          and it is what lets a Server test build its store in memory instead of on disk. -->
-    <Compile Include="..\FusionRpg.Data.Tests\DataTestStore.cs" Link="TestSupport\DataTestStore.cs" />
+    <Compile Include="..\FusionRpg.Data.Tests.Shared\DataTestStore.cs" Link="TestSupport\DataTestStore.cs" />
   </ItemGroup>
 </Project>

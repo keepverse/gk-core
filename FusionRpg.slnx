@@ -12,6 +12,9 @@
     <Project Path="tests/FusionRpg.Bench/FusionRpg.Bench.csproj" />
     <Project Path="tests/FusionRpg.CheatCore.Tests/FusionRpg.CheatCore.Tests.csproj" />
     <Project Path="tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj" />
+    <Project Path="tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj" />
+    <Project Path="tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj" />
+    <Project Path="tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj" />
     <Project Path="tests/FusionRpg.FileMove.Tests/FusionRpg.FileMove.Tests.csproj" />
     <Project Path="tests/FusionRpg.Guard.Tests/FusionRpg.Guard.Tests.csproj" />
     <Project Path="tests/FusionRpg.SquadHarness.Tests/FusionRpg.SquadHarness.Tests.csproj" />

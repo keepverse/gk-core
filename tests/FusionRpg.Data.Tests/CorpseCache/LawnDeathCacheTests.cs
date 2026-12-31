@@ -13,7 +13,7 @@ namespace FusionRpg.Data.Tests.CorpseCache;
 /// real and its rolled gear moves into a lawn cache in the same transaction. Survivors still walk
 /// home through <c>board.end</c>/<c>match.result</c> with gear worn (recover rule unchanged).
 /// In-memory stores only (<c>DataTestStore.Create()</c>).</summary>
-[Collection(FusionRpg.Data.Tests.CorpseCache.LawnAttritionTuningCollection.Name)]
+[Collection(ProcessHubSwapCollection.Name)]
 public class LawnDeathCacheTests : IDisposable
 {
     readonly DataTestStore _testStore;

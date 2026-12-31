@@ -27,8 +27,9 @@ public sealed class TestShardManifestTests
         new(@"^namespace\s+([A-Za-z0-9_.]+)\s*;", RegexOptions.Multiline | RegexOptions.Compiled);
 
     static readonly Regex TypeDeclaration = new(
-        @"^\s*(?:\[[^\]]*\]\s*)*(?:public|internal|private|protected|static|sealed|abstract|partial|readonly|\s)*\b(?:class|record|struct)\s+([A-Za-z_][A-Za-z0-9_]*)",
-        RegexOptions.Multiline | RegexOptions.Compiled);
+        @"(?:public|internal|private|protected|static|sealed|abstract|partial|readonly)+\s+(?:class|record|struct)\s+([A-Za-z_][A-Za-z0-9_]*)",
+        RegexOptions.Compiled);
+
 
     static string RepoRoot()
     {
@@ -83,7 +84,7 @@ public sealed class TestShardManifestTests
         var root = RepoRoot();
         using var manifest = LoadManifest(root);
         using var registry = LoadRegistry(root);
-        var violations = HT2Violations(manifest.RootElement, registry.RootElement);
+        var violations = HT2Violations(root, manifest.RootElement, registry.RootElement);
         Assert.True(violations.Count == 0, "H-T2: " + Join(violations));
     }
 
@@ -93,16 +94,51 @@ public sealed class TestShardManifestTests
         using var registry = JsonDocument.Parse("""{"projects":{"p":"tests/Fake.Tests/Fake.Tests.csproj"}}""");
 
         using var unrooted = JsonDocument.Parse("""{"projects":{"p":{"shards":[{"id":"a","prefixes":["Other.Thing."]},{"id":"rest","remainder":true}]}}}""");
-        Assert.Single(HT2Violations(unrooted.RootElement, registry.RootElement));
+        Assert.Single(HT2Violations(RepoRoot(), unrooted.RootElement, registry.RootElement));
 
         using var noDot = JsonDocument.Parse("""{"projects":{"p":{"shards":[{"id":"a","prefixes":["Fake.Tests.Thing"]},{"id":"rest","remainder":true}]}}}""");
-        Assert.Single(HT2Violations(noDot.RootElement, registry.RootElement));
+        Assert.Single(HT2Violations(RepoRoot(), noDot.RootElement, registry.RootElement));
 
         using var collide = JsonDocument.Parse("""{"projects":{"p":{"shards":[{"id":"a","prefixes":["Fake.Tests.Items."]},{"id":"b","prefixes":["Fake.Tests.Items.Sub."]},{"id":"rest","remainder":true}]}}}""");
-        Assert.Single(HT2Violations(collide.RootElement, registry.RootElement));
+        Assert.Single(HT2Violations(RepoRoot(), collide.RootElement, registry.RootElement));
+
+        // Real-project falsifier (round-2 audit F2): a bogus prefix under the shared
+        // "FusionRpg." stem must be refused for a project that exists on disk — the
+        // Fake.Tests project above cannot cover this, because its roots come from the
+        // csproj name alone and no source tree is scanned for it.
+        using var realRegistry = LoadRegistry(RepoRoot());
+        using var bogus = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Bogus.Thing."]},{"id":"rest","remainder":true}]}}}""");
+        Assert.Single(HT2Violations(RepoRoot(), bogus.RootElement, realRegistry.RootElement));
     }
 
-    static List<string> HT2Violations(JsonElement manifestRoot, JsonElement registryRoot)
+    // Root namespaces a shard prefix may start with: the project's own csproj-derived root
+    // PLUS the FULL namespaces actually declared in its source tree (each as a prefix).
+    // Split slow projects (FusionRpg.DataSlow.Tests, ServerSlow, GuardSlow) deliberately
+    // keep the ORIGINAL test namespaces (FusionRpg.Data.Tests.*, ...) so filters and
+    // VerificationIds survive the move — deriving the root from the csproj file name alone
+    // refused every such prefix (2026-12-31). Deliberately NO first-segment roots
+    // ("FusionRpg."): they rooted every project identically and let bogus prefixes
+    // through (round-2 audit F2); HT3 verifies against real namespaces/classes as backup.
+    static HashSet<string> RootNamespacesFor(string root, string csprojRel)
+    {
+        var roots = new HashSet<string>(StringComparer.Ordinal)
+        {
+            Path.GetFileNameWithoutExtension(csprojRel) + ".",
+        };
+        var dir = Path.GetDirectoryName(Path.Combine(root, csprojRel.Replace('/', Path.DirectorySeparatorChar)))!;
+        if (!Directory.Exists(dir)) return roots;
+        foreach (var file in Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories))
+        {
+            if (file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
+                file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
+            var text = File.ReadAllText(file);
+            foreach (Match m in NamespaceDeclaration.Matches(text))
+                roots.Add(m.Groups[1].Value + ".");
+        }
+        return roots;
+    }
+
+    static List<string> HT2Violations(string root, JsonElement manifestRoot, JsonElement registryRoot)
     {
         var violations = new List<string>();
         foreach (var project in manifestRoot.GetProperty("projects").EnumerateObject())
@@ -112,8 +148,7 @@ public sealed class TestShardManifestTests
                 violations.Add($"{project.Name}: not a registered verification-boundaries project id");
                 continue;
             }
-            var rootNamespace = Path.GetFileNameWithoutExtension(csprojEl.GetString()!) + ".";
-
+            var rootNamespaces = RootNamespacesFor(root, csprojEl.GetString()!);
             var prefixes = new List<string>();
             foreach (var shard in project.Value.GetProperty("shards").EnumerateArray())
                 if (shard.TryGetProperty("prefixes", out var arr))
@@ -123,8 +158,8 @@ public sealed class TestShardManifestTests
             foreach (var prefix in prefixes)
             {
                 if (!prefix.EndsWith('.')) violations.Add($"{project.Name}: prefix '{prefix}' does not end with '.'");
-                if (!prefix.StartsWith(rootNamespace, StringComparison.Ordinal))
-                    violations.Add($"{project.Name}: prefix '{prefix}' does not start with root namespace '{rootNamespace}'");
+                if (!rootNamespaces.Any(rn => prefix.StartsWith(rn, StringComparison.Ordinal)))
+                    violations.Add($"{project.Name}: prefix '{prefix}' does not start with any root namespace of its project ({string.Join(", ", rootNamespaces.OrderBy(r => r, StringComparer.Ordinal))})");
             }
             for (var i = 0; i < prefixes.Count; i++)
             for (var j = 0; j < prefixes.Count; j++)
@@ -156,6 +191,21 @@ public sealed class TestShardManifestTests
         using var registry = LoadRegistry(root);
         using var manifest = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.NoSuchNamespace."]},{"id":"rest","remainder":true}]}}}""");
         Assert.Single(HT3Violations(root, manifest.RootElement, registry.RootElement));
+
+        // Cross-project falsifier (round-2 audit F4): a namespace that exists only in a
+        // DIFFERENT project's tree (not its Slow sibling) must not satisfy this project's
+        // prefixes — e.g. ServerSlow.Tests classes are not visible from FusionRpg.Data.Tests.
+        using var cross = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Server.Tests.DelveRoomEncounterTests."]},{"id":"rest","remainder":true}]}}}""");
+        Assert.Single(HT3Violations(root, cross.RootElement, registry.RootElement));
+
+        // Positive sibling case (round-2 re-audit F3): a namespace that exists ONLY in the
+        // Slow sibling's tree satisfies the base project's prefix — and, mirrored, a
+        // base-only (namespace, class) pair satisfies the slow project's prefix. Both
+        // directions must scan. CacheDecay lives only in DataSlow; ContractGateTests
+        // (FusionRpg.Data.Tests root namespace) only in Data.Tests. Delve.Domains is NOT
+        // usable here: it exists in both trees, so it proves nothing about the scan.
+        using var siblingPositive = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.CacheDecay."]},{"id":"rest","remainder":true}]},"data-slow":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.ContractGateTests."]},{"id":"rest","remainder":true}]}}}""");
+        Assert.Empty(HT3Violations(root, siblingPositive.RootElement, registry.RootElement));
     }
 
     static List<string> HT3Violations(string root, JsonElement manifestRoot, JsonElement registryRoot)
@@ -171,9 +221,28 @@ public sealed class TestShardManifestTests
             var csprojPath = Path.Combine(root, csprojEl.GetString()!.Replace('/', Path.DirectorySeparatorChar));
             var projectDir = Path.GetDirectoryName(csprojPath)!;
 
+            // Split slow projects keep the original project's namespaces (FusionRpg.DataSlow.Tests
+            // still declares FusionRpg.Data.Tests.*), so a prefix may legitimately name a namespace
+            // that now lives only in the sibling slow project's tree — and vice versa. Scan both.
+            // Sibling math, symmetric on the last path segment:
+            // "FusionRpg.Data.Tests" <-> "FusionRpg.DataSlow.Tests" (insert/remove "Slow"
+            // immediately before ".Tests" — note there is NO dot before Slow on the slow side).
+            var scanDirs = new List<string> { projectDir };
+            var leaf = Path.GetFileName(projectDir);
+            string? siblingLeaf = null;
+            if (leaf.EndsWith("Slow.Tests", StringComparison.Ordinal))
+                siblingLeaf = leaf[..^"Slow.Tests".Length] + ".Tests";
+            else if (leaf.EndsWith(".Tests", StringComparison.Ordinal))
+                siblingLeaf = leaf[..^".Tests".Length] + "Slow.Tests";
+            if (siblingLeaf is not null)
+            {
+                var siblingDir = Path.Combine(Path.GetDirectoryName(projectDir)!, siblingLeaf);
+                if (Directory.Exists(siblingDir)) scanDirs.Add(siblingDir);
+            }
+
             var namespaces = new HashSet<string>(StringComparer.Ordinal);
             var classesByNamespace = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-            foreach (var file in Directory.GetFiles(projectDir, "*.cs", SearchOption.AllDirectories))
+            foreach (var file in scanDirs.SelectMany(d => Directory.GetFiles(d, "*.cs", SearchOption.AllDirectories)))
             {
                 if (file.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
                     file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;

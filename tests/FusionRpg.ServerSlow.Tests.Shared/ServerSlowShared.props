@@ -1,0 +1,15 @@
+<Project>
+  <!-- Shared compile items for FusionRpg.Server.Tests + FusionRpg.ServerSlow.Tests:
+       the SpeciesCatalogSwap collection definition must exist in BOTH assemblies
+       (WorldMarchCostProjectionTests stays in Server.Tests; DelveRoomEncounterTests
+       moved to ServerSlow). Same pattern as FusionRpg.Data.Tests.Shared. -->
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)SpeciesCatalogSwapCollection.cs" Link="SpeciesCatalogSwapCollection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)DelveBattleTuningTestFixture.cs" Link="DelveBattleTuningTestFixture.cs" />
+    <!-- Assembly module initializers (tuning/commander hubs) the moved classes rely on;
+         linked from Server.Tests, compiled into both assemblies. -->
+    <Compile Include="..\FusionRpg.Server.Tests\PowerAndAptitudeTuningTestBootstrap.cs" Link="PowerAndAptitudeTuningTestBootstrap.cs" />
+    <Compile Include="..\FusionRpg.Server.Tests\CommanderDirectoryTestBootstrap.cs" Link="CommanderDirectoryTestBootstrap.cs" />
+    <Compile Include="..\FusionRpg.Server.Tests\WorldPolicyTestBootstrap.cs" Link="WorldPolicyTestBootstrap.cs" />
+  </ItemGroup>
+</Project>

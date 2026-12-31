@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Slow Server suite, split out of FusionRpg.Server.Tests 2026-12-31 (same structural
+       rule as FusionRpg.DataSlow.Tests: exclusion from the dev loop must not depend on the
+       runner knowing a Category filter). Members: classes that read the real species
+       corpus/import (DelveRoomEncounterTests), poll real ack timeouts
+       (LawnQuickStartEndpointTests), or run long live-push scenarios
+       (DelveBattleSessionTests). Absent from the test_fast.py default profile
+       (DECLARED_EXCLUSIONS); runs in ci.yml and nightly.yml only.
+       Namespaces stay FusionRpg.Server.Tests.* so filters stay stable. -->
+  <Import Project="..\FusionRpg.ServerSlow.Tests.Shared\ServerSlowShared.props" />
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>FusionRpg.ServerSlow.Tests</RootNamespace>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.11" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FusionRpg.Server\FusionRpg.Server.csproj" />
+    <ProjectReference Include="..\..\src\FusionRpg.Contracts\FusionRpg.Contracts.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\FusionRpg.Data.Tests.Shared\DataTestStore.cs" Link="TestSupport\DataTestStore.cs" />
+  </ItemGroup>
+</Project>

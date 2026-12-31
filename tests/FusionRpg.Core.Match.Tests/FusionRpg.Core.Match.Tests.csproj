@@ -13,6 +13,6 @@
     <ProjectReference Include="..\..\src\FusionRpg.Data\FusionRpg.Data.csproj" />
     <Compile Include="..\FusionRpg.Core.Tests\Match\ModsAbsorptionTests.cs" Link="Match\ModsAbsorptionTests.cs" />
     <Compile Include="..\FusionRpg.Core.Tests\Match\UniqueEquipmentAtomMappingTests.cs" Link="Match\UniqueEquipmentAtomMappingTests.cs" />
-    <Compile Include="..\FusionRpg.Data.Tests\DataTestStore.cs" Link="FusionRpg.Data.Tests\DataTestStore.cs" />
+    <Compile Include="..\FusionRpg.Data.Tests.Shared\DataTestStore.cs" Link="FusionRpg.Data.Tests\DataTestStore.cs" />
   </ItemGroup>
 </Project>

@@ -150,6 +150,7 @@
     "core-vocabulary": "tests/FusionRpg.Core.Vocabulary.Tests/FusionRpg.Core.Vocabulary.Tests.csproj",
     "core-workspace": "tests/FusionRpg.Core.Workspace.Tests/FusionRpg.Core.Workspace.Tests.csproj",
     "data": "tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj",
+    "data-slow": "tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj",
     "server": "tests/FusionRpg.Server.Tests/FusionRpg.Server.Tests.csproj",
     "guard": "tests/FusionRpg.Guard.Tests/FusionRpg.Guard.Tests.csproj",
     "elementenumgen": "tests/FusionRpg.ElementEnumGen.Tests/FusionRpg.ElementEnumGen.Tests.csproj",
@@ -593,7 +594,9 @@
     "core-drop-tables-tests": [
       "tests/FusionRpg.Core.Items.Tests/FusionRpg.Core.Items.Tests.csproj",
       "tests/FusionRpg.Core.Tests/FusionRpg.Core.Tests.csproj"
-    ]
+    ],
+    "server-slow": "tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj",
+    "guard-slow": "tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj"
   },
   "boundaries": [
     {
@@ -1585,7 +1588,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.AlmanacSeed.cs",
         "tools/AlmanacSeedBackfill/**",
-        "tests/FusionRpg.Data.Tests/AlmanacSeedTests.cs",
+        "tests/FusionRpg.DataSlow.Tests/AlmanacSeedTests.cs",
         "tests/FusionRpg.Data.Tests/AlmanacSeedEnrichmentTests.cs"
       ],
       "project": "data",
@@ -1618,7 +1621,7 @@
         "src/FusionRpg.Data/Sqlite/RpgStore.CacheFieldAccessDelve.cs",
         "src/FusionRpg.Data/Sqlite/RpgStore.CacheRetrieval.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.cache-field-access",
       "guards": [
         "dal",
@@ -1632,7 +1635,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.CargoTransfer.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.cargo-transfer",
       "guards": [
         "dal",
@@ -1646,7 +1649,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.ChannelPolicy.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.channel-policy",
       "guards": [
         "dal",
@@ -1660,7 +1663,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.Charms.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.charm-carry",
       "guards": [
         "dal",
@@ -1687,9 +1690,9 @@
       "kind": "owner",
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.BuildPresets.cs",
-        "tests/FusionRpg.Data.Tests/BuildPresets/BuildPresetStoreTests.cs"
+        "tests/FusionRpg.DataSlow.Tests/BuildPresets/BuildPresetStoreTests.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.build-preset",
       "guards": [
         "dal",
@@ -1732,7 +1735,7 @@
         "src/FusionRpg.Data/Sqlite/RpgStore.ItemCard.cs",
         "src/FusionRpg.Data/Sqlite/RpgStore.ItemDisplay.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-card",
       "guards": [
         "dal",
@@ -1746,7 +1749,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.ItemPower.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-power-budget",
       "guards": [
         "dal",
@@ -1760,7 +1763,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.Sockets.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-socket",
       "guards": [
         "dal",
@@ -1772,9 +1775,9 @@
       "id": "data-item-socket-test",
       "kind": "owner",
       "paths": [
-        "tests/FusionRpg.Data.Tests/Items/ItemSocketStoreTests.cs"
+        "tests/FusionRpg.DataSlow.Tests/Items/ItemSocketStoreTests.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-socket",
       "guards": [
         "test-substrate"
@@ -1787,7 +1790,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.Loadouts.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.loadout",
       "guards": [
         "dal",
@@ -1843,9 +1846,9 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.SaveEmpires.cs",
         "tests/FusionRpg.Data.Tests/Saves/SaveEmpiresStoreTests.cs",
-        "tests/FusionRpg.Data.Tests/Saves/SpecimenOwnershipTests.cs",
+        "tests/FusionRpg.DataSlow.Tests/Saves/SpecimenOwnershipTests.cs",
         "tests/FusionRpg.Data.Tests/Saves/SaveOfRunTests.cs",
-        "tests/FusionRpg.Data.Tests/Saves/NewSaveEmpiresHostWiringTests.cs"
+        "tests/FusionRpg.DataSlow.Tests/Saves/NewSaveEmpiresHostWiringTests.cs"
       ],
       "project": "data",
       "verificationId": "data.save-empires",
@@ -1859,11 +1862,11 @@
       "kind": "owner",
       "paths": [
         "src/FusionRpg.Data/Sqlite/Migrations/SaveIdentity.cs",
-        "tests/FusionRpg.Data.Tests/Saves/SaveIdentityMigrationTests.cs",
-        "tests/FusionRpg.Data.Tests/Saves/SaveIdentityBackupDiskTests.cs",
-        "tests/FusionRpg.Data.Tests/Saves/SaveIdentityFixtures.cs"
+        "tests/FusionRpg.DataSlow.Tests/Saves/SaveIdentityMigrationTests.cs",
+        "tests/FusionRpg.DataSlow.Tests/Saves/SaveIdentityBackupDiskTests.cs",
+        "tests/FusionRpg.Data.Tests.Shared/SaveIdentityFixtures.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.save-identity",
       "guards": [
         "dal",
@@ -1891,7 +1894,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.SpeciesRespec.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.species-respec",
       "guards": [
         "dal",
@@ -1904,6 +1907,26 @@
       "kind": "owner",
       "paths": [
         "tests/FusionRpg.Data.Tests/**"
+      ],
+      "project": "data",
+      "level": "module",
+      "guards": []
+    },
+    {
+      "id": "data-slow-tests-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.DataSlow.Tests/**"
+      ],
+      "project": "data-slow",
+      "level": "module",
+      "guards": []
+    },
+    {
+      "id": "data-tests-shared-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.Data.Tests.Shared/**"
       ],
       "project": "data",
       "level": "module",
@@ -1945,7 +1968,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.WonderReach.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.wonder-reach",
       "guards": [
         "dal",
@@ -2108,6 +2131,16 @@
       "guards": []
     },
     {
+      "id": "guard-slow-tests-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.GuardSlow.Tests/**"
+      ],
+      "project": "guard-slow",
+      "level": "module",
+      "guards": []
+    },
+    {
       "id": "guard-verification-boundary-tests",
       "kind": "owner",
       "paths": [
@@ -2115,13 +2148,23 @@
         "scripts/lib/verification_boundaries.*",
         "scripts/verify-change.*",
         "scripts/verification-boundaries.v1.json",
-        "tests/FusionRpg.Guard.Tests/VerificationBoundaryWorkflowTests.cs",
         "tests/FusionRpg.Guard.Tests/SplitCoreVerificationMappingTests.cs",
         "tests/FusionRpg.Guard.Tests/VerificationBoundaryMappingRepairTests.cs",
         "tests/tools/test_guard_verification_boundaries.py",
         "tests/tools/test_lib_verification_boundaries.py"
       ],
       "project": "guard",
+      "verificationId": "guard.verification-boundaries",
+      "guards": [],
+      "level": "focused"
+    },
+    {
+      "id": "guard-slow-verification-boundary-tests",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.GuardSlow.Tests/VerificationBoundaryWorkflowTests.cs"
+      ],
+      "project": "guard-slow",
       "verificationId": "guard.verification-boundaries",
       "guards": [],
       "level": "focused"
@@ -3348,6 +3391,26 @@
       "guards": []
     },
     {
+      "id": "server-slow-tests-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.ServerSlow.Tests/**"
+      ],
+      "project": "server-slow",
+      "level": "module",
+      "guards": []
+    },
+    {
+      "id": "server-slow-shared-fallback",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.ServerSlow.Tests.Shared/**"
+      ],
+      "project": "server",
+      "level": "module",
+      "guards": []
+    },
+    {
       "id": "server-world-warden",
       "kind": "owner",
       "paths": [
@@ -3949,9 +4012,9 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.Notifications.cs",
         "src/FusionRpg.Data/Notifications/**",
-        "tests/FusionRpg.Data.Tests/Notifications/**"
+        "tests/FusionRpg.DataSlow.Tests/Notifications/**"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.notify-store",
       "level": "focused",
       "guards": [
@@ -4004,7 +4067,7 @@
       "paths": [
         "data/tuning/action-corpus-cost-templates.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-socket",
       "guards": [],
       "level": "focused"
@@ -4075,7 +4138,7 @@
       "paths": [
         "data/tuning/action-rungs.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.action-budget-live",
       "guards": [],
       "level": "focused"
@@ -4249,7 +4312,7 @@
       "paths": [
         "data/tuning/charm-attunement.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.charm-carry",
       "guards": [],
       "level": "focused"
@@ -4476,7 +4539,7 @@
       "paths": [
         "data/tuning/enhancement.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-socket",
       "guards": [],
       "level": "focused"
@@ -4548,7 +4611,7 @@
       "paths": [
         "data/tuning/item-rarity.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-power-budget",
       "guards": [],
       "level": "focused"
@@ -4559,7 +4622,7 @@
       "paths": [
         "data/tuning/item-surfaces.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-socket",
       "guards": [],
       "level": "focused"
@@ -4780,7 +4843,7 @@
       "paths": [
         "data/tuning/sockets.v*.json"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.item-socket",
       "guards": [],
       "level": "focused"
@@ -5833,9 +5896,9 @@
       "kind": "owner",
       "paths": [
         "tools/CreatureSpeciesImport/**",
-        "tests/FusionRpg.Data.Tests/CreatureSpeciesImportCliTests.cs"
+        "tests/FusionRpg.DataSlow.Tests/CreatureSpeciesImportCliTests.cs"
       ],
-      "project": "data",
+      "project": "data-slow",
       "verificationId": "data.species-import-cli",
       "guards": [
         "dal",
@@ -7180,7 +7243,7 @@
       "paths": [
         "src/FusionRpg.Data/Sqlite/RpgStore.UniqueActors.cs",
         "tests/FusionRpg.Data.Tests/LawnUniqueDeployCapWiringTests.cs",
-        "tests/FusionRpg.Data.Tests/LawnUniqueDeployLimitsTuningCollection.cs"
+        "tests/FusionRpg.Data.Tests.Shared/LawnUniqueDeployLimitsTuningCollection.cs"
       ],
       "project": "data",
       "verificationId": "data.lawn-unique-deploy-cap",
@@ -7207,6 +7270,17 @@
         "actor-hub"
       ],
       "level": "module"
+    },
+    {
+      "id": "server-lawn-quick-start",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.ServerSlow.Tests/LawnQuickStartEndpointTests.cs"
+      ],
+      "project": "server-slow",
+      "verificationId": "server.lawn-quick-start",
+      "guards": [],
+      "level": "focused"
     }
   ],
   "knownRed": []

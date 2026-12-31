@@ -6,6 +6,9 @@ using Xunit;
 
 namespace FusionRpg.Data.Tests;
 
+// File-backed store (DataTestStore.CreateFileBacked + direct SQLite path): DiskSemantics by the
+// substrate guard, so the local fast profile excludes it; CI/full still runs it.
+[Trait("Category", "DiskSemantics")]
 public class StudioSheetLegacyMigrationTests
 {
     static CharacterAttributeRules Rules() =>
