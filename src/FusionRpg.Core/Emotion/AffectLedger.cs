@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using FusionRpg.Core.Checkpoint;
+using FusionRpg.Core.Hashing;
 using FusionRpg.Core.Time;
 
 namespace FusionRpg.Core.Emotion;
@@ -105,25 +106,8 @@ public static class AffectLedger
         return patch;
     }
 
-    /// <summary>Deterministic 32-bit string hash (FNV-1a + final avalanche, JS unsigned shifts).</summary>
-    public static uint SimHashString(string text)
-    {
-        unchecked
-        {
-            uint h = 0x811c9dc5;
-            foreach (char ch in text)
-            {
-                h ^= ch;
-                h *= 0x01000193;
-            }
-            h ^= h >> 16;
-            h *= 0x85ebca6b;
-            h ^= h >> 13;
-            h *= 0xc2b2ae35;
-            h ^= h >> 16;
-            return h;
-        }
-    }
+    /// <summary>Deterministic 32-bit string hash (single implementation: <see cref="SimHash.String"/>).</summary>
+    public static uint SimHashString(string text) => SimHash.String(text);
 
     /// <summary>Local change detector for manual prose edits: length + content hash (no text copy).</summary>
     public static string AffectSource(string content) => $"{content.Length}:{SimHashString(content)}";

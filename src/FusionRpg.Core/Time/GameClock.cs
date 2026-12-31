@@ -106,6 +106,21 @@ public static class GameClock
 
     public static bool IsTimeOfDayLabel(string action) => TimeOfDayLabels.Contains(action);
 
+    /// <summary><c>gameTimeMinutes((meta.gameTime as GameTime) ?? createInitialTime())</c>: object fields must all be numbers; absent/null uses initial.</summary>
+    public static double GameTimeMinutesFromMeta(JsonObject meta)
+    {
+        if (!meta.TryGetPropertyValue("gameTime", out var node) || node is null)
+            return GameTimeMinutes(CreateInitialTime());
+        if (node is not JsonObject gt) return double.NaN;
+        double Read(string key)
+        {
+            if (!gt.TryGetPropertyValue(key, out var n) || n is null) return double.NaN;
+            if (n is JsonValue v && TryFiniteNumber(v, out var d)) return d;
+            return double.NaN;
+        }
+        return Read("day") * 1440 + Read("hour") * 60 + Read("minute");
+    }
+
     /// <summary>Snapshot <c>currentWorldMinute</c>: <c>gameSim.appliedMinute</c> if finite, else gameTime (initial Day 1 08:00 when absent).</summary>
     public static double WorldMinute(JsonObject meta)
     {
