@@ -88,7 +88,14 @@ public sealed record SimulationCommitRequest(
     string RequestId,
     SimulationSnapshot Snapshot,
     IReadOnlyList<SimulationEvent> Events,
-    long? ExpectedRevision = null);
+    long? ExpectedRevision = null)
+{
+    /// <summary>
+    /// Optional caller intent hash (blueprint `SimulationCommitIntentRequest.intentHash`):
+    /// when set the store uses it for idempotency instead of deriving one from the payload.
+    /// </summary>
+    public string? IntentHashOverride { get; init; }
+}
 
 /// <summary>Persistence boundary for simulation-owned state; single writer in the store.</summary>
 public interface SimulationStorePort
