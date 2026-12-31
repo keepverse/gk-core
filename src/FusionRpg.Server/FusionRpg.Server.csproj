@@ -23,6 +23,10 @@
     <ProjectReference Include="..\FusionRpg.Core\FusionRpg.Core.csproj" />
     <ProjectReference Include="..\FusionRpg.CheatCore\FusionRpg.CheatCore.csproj" />
     <ProjectReference Include="..\FusionRpg.Data\FusionRpg.Data.csproj" />
+    <!-- gk-vcmi (sibling repo): the VCMI asset-stream bridge (same-origin
+         /assets/vcmi proxy + player-side cache), extracted from this project
+         2026-12-31. Clone keepverse/gk-vcmi beside gk-core to build. -->
+    <ProjectReference Include="..\..\..\gk-vcmi\src\Keepverse.VcmiBridge\Keepverse.VcmiBridge.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- tunables-ssot.md §7.2: the server loads data/tuning/ and injects it; Core never reads a file.

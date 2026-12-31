@@ -9,6 +9,7 @@ using FusionRpg.Data.Abstractions;
 using FusionRpg.Data.Seed;
 using FusionRpg.Server;
 using FusionRpg.Server.Gates;
+using Keepverse.VcmiBridge;
 using Microsoft.AspNetCore.SignalR;
 using FusionRpg.Core.Time;
 
