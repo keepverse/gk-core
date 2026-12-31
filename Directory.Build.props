@@ -67,11 +67,14 @@
     VSTestTestCaseFilter; and a developer can force the full plane locally with the
     FastTestFilterDisabled=true property (or run scripts/test_fast.py / verify-change.py).
 
-    FusionRpg.DataSlow.Tests is EXCLUDED from this default: that project exists precisely to hold the
-    Heavy/DiskSemantics/real-data classes split out of FusionRpg.Data.Tests (2026-12-31), so a bare
-    `dotnet test DataSlow.Tests` must run them rather than filter its own membership away.
+    Every *Slow.Tests project is EXCLUDED from this default (generalized 2026-12-31 from the
+    DataSlow-only name check): those projects exist precisely to hold the slow membership split
+    out of the fast loop, so a bare `dotnet test <Slow>` must run them rather than filter its own
+    membership away. The whole Guard plane (Guard.Tests + GuardSlow.Tests) follows the same
+    exclusion-by-structure rule in the opposite direction: it is absent from the test_fast.py
+    default profile entirely and runs only at big-feature/finally gates (ci.yml, nightly).
   -->
-  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND !$(MSBuildProjectName.Contains('DataSlow')) AND '$(GITHUB_ACTIONS)' != 'true' AND '$(CI)' != 'true' AND '$(FastTestFilterDisabled)' != 'true' AND '$(VSTestTestCaseFilter)' == ''">
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND !$(MSBuildProjectName.EndsWith('Slow.Tests')) AND '$(GITHUB_ACTIONS)' != 'true' AND '$(CI)' != 'true' AND '$(FastTestFilterDisabled)' != 'true' AND '$(VSTestTestCaseFilter)' == ''">
     <VSTestTestCaseFilter>Category!=DiskSemantics&amp;Category!=Heavy&amp;Category!=ContentVerdict</VSTestTestCaseFilter>
   </PropertyGroup>
 
