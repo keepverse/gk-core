@@ -66,8 +66,12 @@
     the unfiltered full profile by policy; an explicit dotnet-test filter argument wins because it sets
     VSTestTestCaseFilter; and a developer can force the full plane locally with the
     FastTestFilterDisabled=true property (or run scripts/test_fast.py / verify-change.py).
+
+    FusionRpg.DataSlow.Tests is EXCLUDED from this default: that project exists precisely to hold the
+    Heavy/DiskSemantics/real-data classes split out of FusionRpg.Data.Tests (2026-12-31), so a bare
+    `dotnet test DataSlow.Tests` must run them rather than filter its own membership away.
   -->
-  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND '$(GITHUB_ACTIONS)' != 'true' AND '$(CI)' != 'true' AND '$(FastTestFilterDisabled)' != 'true' AND '$(VSTestTestCaseFilter)' == ''">
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND !$(MSBuildProjectName.Contains('DataSlow')) AND '$(GITHUB_ACTIONS)' != 'true' AND '$(CI)' != 'true' AND '$(FastTestFilterDisabled)' != 'true' AND '$(VSTestTestCaseFilter)' == ''">
     <VSTestTestCaseFilter>Category!=DiskSemantics&amp;Category!=Heavy&amp;Category!=ContentVerdict</VSTestTestCaseFilter>
   </PropertyGroup>
 
