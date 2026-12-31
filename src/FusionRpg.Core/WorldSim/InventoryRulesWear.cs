@@ -412,7 +412,7 @@ public static partial class InventoryRulesCore
             if (Str(s["id"]) == firstId) first = i;
             if (Str(s["id"]) == secondId) second = i;
         }
-        if (first < 0 || second < 0 || first == second) return CloneArr(stacks);
+        if (first < 0 || second < 0 || first == second) return stacks;
         var next = CloneArr(stacks);
         var firstNode = Clone(next[first]);
         var secondNode = Clone(next[second]);
@@ -430,12 +430,12 @@ public static partial class InventoryRulesCore
         var index = -1;
         for (var i = 0; i < stacks.Count; i++)
             if (stacks[i] is JsonObject s && Str(s["id"]) == id) { index = i; break; }
-        if (index < 0 || !double.IsFinite(quantity)) return CloneArr(stacks);
+        if (index < 0 || !double.IsFinite(quantity)) return stacks;
         var stack = (JsonObject)stacks[index]!;
         var next = ClampQuantity(quantity);
         double stackQty = TryNum(stack["quantity"], out var q) ? q : 1;
-        if (next == stackQty) return CloneArr(stacks);
-        if (next < stackQty && KeptByCurse(stack, rules)) return CloneArr(stacks);
+        if (next == stackQty) return stacks;
+        if (next < stackQty && KeptByCurse(stack, rules)) return stacks;
         if (next == 0)
         {
             var filtered = new JsonArray();
@@ -444,7 +444,7 @@ public static partial class InventoryRulesCore
             return filtered;
         }
         var single = IsWorn(stack) || Truthy(stack["on"]);
-        if (next > 1 && HasItemConditionFields(stack)) return CloneArr(stacks);
+        if (next > 1 && HasItemConditionFields(stack)) return stacks;
         var itemId = InventoryCore.GameInventoryItemId(stack);
         var limit = single ? 1 : StackLimit(itemId, rules);
         if (next <= limit)
@@ -458,7 +458,7 @@ public static partial class InventoryRulesCore
             return mapped;
         }
         var beside = single ? StackLimit(itemId, rules) : limit;
-        if (Math.Ceiling((next - limit) / beside) > InventoryCore.GameInventoryMaxNewStacks) return CloneArr(stacks);
+        if (Math.Ceiling((next - limit) / beside) > InventoryCore.GameInventoryMaxNewStacks) return stacks;
         var off = Unworn(stack);
         foreach (var field in new[] { "on", "loaded", "charges", "corroded", "absorbedEver", "callRoll", "form", "usesLeft", "waits", "storedEntries", "condition", "conditionMax", "broken" })
             off.Remove(field);
@@ -488,10 +488,10 @@ public static partial class InventoryRulesCore
         var index = -1;
         for (var i = 0; i < stacks.Count; i++)
             if (stacks[i] is JsonObject s && Str(s["id"]) == id) { index = i; break; }
-        if (index < 0 || !double.IsFinite(size) || size != Math.Floor(size)) return CloneArr(stacks);
+        if (index < 0 || !double.IsFinite(size) || size != Math.Floor(size)) return stacks;
         var stack = (JsonObject)stacks[index]!;
         double qty = TryNum(stack["quantity"], out var q) ? q : 1;
-        if (HasItemConditionFields(stack) || size < 1 || size >= qty) return CloneArr(stacks);
+        if (HasItemConditionFields(stack) || size < 1 || size >= qty) return stacks;
         var makeId = newId ?? (() => InventoryCore.NextGameInventoryStackId(stacks));
         var output = new JsonArray();
         for (var i = 0; i < stacks.Count; i++)
@@ -530,9 +530,9 @@ public static partial class InventoryRulesCore
     {
         var from = stacks.OfType<JsonObject>().FirstOrDefault(s => Str(s["id"]) == fromId);
         var into = stacks.OfType<JsonObject>().FirstOrDefault(s => Str(s["id"]) == intoId);
-        if (from is null || into is null) return CloneArr(stacks);
+        if (from is null || into is null) return stacks;
         var moved = MergeAmount(from, into, rules);
-        if (moved < 1 || GameInventoryMergeOverloads(stacks, from, into, rules)) return CloneArr(stacks);
+        if (moved < 1 || GameInventoryMergeOverloads(stacks, from, into, rules)) return stacks;
         var output = new JsonArray();
         foreach (var node in stacks)
         {
