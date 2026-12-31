@@ -33,25 +33,42 @@ public class DelveAttritionSettlementTests : IDisposable
     readonly DungeonTuning _tuning;
     int _worldSeq;
 
+    // The shipped dungeon registry and dungeon.v3.json are READ-ONLY process-wide data. The old
+    // constructor re-parsed all of them for every one of the 44 xUnit instances. xUnit runs the tests
+    // of one class sequentially, and the per-test MUTABLE state is the store/world id below, so the
+    // catalogs/tuning are shared through one Lazy while every test still gets its own DataTestStore.
+    // If a future test needs to mutate a catalog, it must construct a private copy rather than mutate
+    // this shared instance.
+    static readonly Lazy<DungeonCatalog> SharedCatalog = new(LoadCatalog);
+
+    sealed record DungeonCatalog(RoomTypeCatalog Rooms, DoorTypeCatalog Doors, DungeonTuning Tuning);
+
+    static DungeonCatalog LoadCatalog()
+    {
+        var repoRoot = KeepverseRoots.Core();
+        var registries = DungeonRegistryLoader.LoadAll(
+            Path.Combine(KeepverseRoots.Content(), "data", "seed", "dungeon", "_registry"));
+        return new DungeonCatalog(
+            new RoomTypeCatalog(registries.RoomKinds),
+            new DoorTypeCatalog(registries.DoorKinds),
+            DungeonTuningLoader.Parse(
+                File.ReadAllText(Path.Combine(repoRoot, "data", "tuning", "dungeon.v3.json")),
+                registries));
+    }
+
     public DelveAttritionSettlementTests()
     {
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;
         _store.AwardSouls(1, 1_000_000, "seed", "attrition-bank");
 
-        var repoRoot = FindRepoRoot();
-        var registries = DungeonRegistryLoader.LoadAll(Path.Combine(KeepverseRoots.Content(), "data", "seed", "dungeon", "_registry"));
-        _rooms = new RoomTypeCatalog(registries.RoomKinds);
-        _doors = new DoorTypeCatalog(registries.DoorKinds);
-        _tuning = DungeonTuningLoader.Parse(File.ReadAllText(Path.Combine(repoRoot, "data", "tuning", "dungeon.v3.json")), registries);
+        var catalog = SharedCatalog.Value;
+        _rooms = catalog.Rooms;
+        _doors = catalog.Doors;
+        _tuning = catalog.Tuning;
     }
 
     public void Dispose() => _testStore.Dispose();
-
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
-    }
 
     // ---- fixtures ----
 
