@@ -13,6 +13,8 @@
     <!-- W7 cultivation fixture data extracted verbatim from Studio
          cultivation-engine/src/data/qi-pack.json (do not hand-edit). -->
     <EmbeddedResource Include="Cultivation\Data\qi-pack.json" LogicalName="FusionRpg.Core.Cultivation.Data.qi-pack.json" />
+    <EmbeddedResource Include="Cultivation\Data\techniques.json" LogicalName="FusionRpg.Core.Cultivation.Data.techniques.json" />
+    <EmbeddedResource Include="Cultivation\Data\technique-names-cache.json" LogicalName="FusionRpg.Core.Cultivation.Data.technique-names-cache.json" />
   </ItemGroup>
   <ItemGroup>
     <!-- Timeline kernel instrumentation (EventQueue comparison/probe counters) is internal: it

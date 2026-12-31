@@ -1,0 +1,1343 @@
+{
+ "provider": "llm:strata-kerberos",
+ "entries": {
+  "school:demonic": {
+   "vi": "Vô Ngã Ma Cung",
+   "en": "Selfless Demon Palace",
+   "loreVi": "Phá vỡ luân thường, dùng dục vọng và huyết khí để đạt tới cảnh giới tối cao.",
+   "loreEn": "Breaking all conventions, using desire and blood essence to reach the supreme realm."
+  },
+  "school:righteous": {
+   "vi": "Thanh Huyền Thánh Địa",
+   "en": "Azure Profound Holy Land",
+   "loreVi": "Nơi ánh sáng chính đạo ngự trị, thanh tẩy mọi tạp niệm để tìm về bản ngã nguyên thủy.",
+   "loreEn": "A place where righteous light reigns, purifying all distractions to find one's original self."
+  },
+  "school:unaffiliated": {
+   "vi": "Vạn Đạo Tán Tiên",
+   "en": "Ten Thousand Dao Vagabonds",
+   "loreVi": "Không ràng buộc danh môn, tự do tự tại giữa nhân gian tìm kiếm chân lý riêng.",
+   "loreEn": "Unbound by sects, wandering freely through the mortal world to seek their own truth."
+  },
+  "technique.qi.abyss_return_flow": {
+   "vi": "Vực Thẳm Quy Nguyên Lưu Chuyển",
+   "en": "Abyssal Return Flow",
+   "loreVi": "Khiến bóng tối luân hồi không ngừng trong cơ thể.",
+   "loreEn": "Causing the darkness to revolve endlessly within the body."
+  },
+  "technique.qi.abyss_return_output": {
+   "vi": "Vực Thẳm Quy Nguyên Phóng Thích",
+   "en": "Abyssal Return Discharge",
+   "loreVi": "Giải phóng năng lượng hắc ám từ các huyệt đạo ra ngoài.",
+   "loreEn": "Discharging dark energy from the acupoints outward."
+  },
+  "technique.qi.abyss_return_refine": {
+   "vi": "Vực Thẳm Quy Nguyên Tinh Luyện",
+   "en": "Abyssal Return Refinement",
+   "loreVi": "Chưng cất u khí thành loại năng lượng đậm đặc nhất.",
+   "loreEn": "Distilling abyssal qi into the most concentrated form of energy."
+  },
+  "technique.qi.abyss_return_renewal": {
+   "vi": "Vực Thẳm Quy Nguyên Tái Sinh",
+   "en": "Abyssal Return Rebirth",
+   "loreVi": "Sử dụng u khí để lấp đầy những khiếm khuyết của đan điền.",
+   "loreEn": "Using abyssal qi to fill the deficiencies within the dantian."
+  },
+  "technique.qi.abyss_return_reservoir": {
+   "vi": "Vực Thẳm Quy Nguyên Tâm Pháp",
+   "en": "Abyssal Return Heart Method",
+   "loreVi": "Gom góp u minh khí vào sâu trong biển thức.",
+   "loreEn": "Gathering abyssal qi deep within the sea of consciousness."
+  },
+  "technique.qi.ascension_flow": {
+   "vi": "Ma Hỏa Lưu Thủy",
+   "en": "Demonic Fire Liquid Flow",
+   "loreVi": "Điều khiển hỏa diễm lỏng chảy trôi như dòng nước cuồng loạn.",
+   "loreEn": "Controlling liquid flames to flow like a chaotic river."
+  },
+  "technique.qi.ascension_output": {
+   "vi": "Ma Hỏa Phá Cổng",
+   "en": "Demonic Fire Gate Breaker",
+   "loreVi": "Bùng nổ hỏa lực qua cánh cổng để đạt đến cảnh giới cao hơn.",
+   "loreEn": "Exploding fire force through the gate to reach higher realms."
+  },
+  "technique.qi.ascension_refine": {
+   "vi": "Ma Hỏa Tinh Luyện",
+   "en": "Demonic Fire Refinement Method",
+   "loreVi": "Dùng ngọn lửa ma đạo rèn luyện thân thể đến cực hạn.",
+   "loreEn": "Using demonic flames to hone the body to its limits."
+  },
+  "technique.qi.ascension_renewal": {
+   "vi": "Ma Hỏa Phục Sinh",
+   "en": "Demonic Fire Resurrection",
+   "loreVi": "Tận dụng sức nóng của lửa ma đạo để hồi sinh linh lực.",
+   "loreEn": "Utilizing the heat of demonic fires to resurrect spiritual energy."
+  },
+  "technique.qi.ascension_reservoir": {
+   "vi": "Ma Hỏa Tàng Ma",
+   "en": "Demonic Fire Hoarding Art",
+   "loreVi": "Nén hỏa diễm ma đạo vào sâu trong đan điền để tích trữ.",
+   "loreEn": "Compressing demonic flames deep within the dantian for hoarding."
+  },
+  "technique.qi.axe_art_flow": {
+   "vi": "Thiết Rìu Lưu Chuyển",
+   "en": "Flowing Metal Sweep",
+   "loreVi": "Động tác vung rìu mượt mà như dòng chảy kim loại lấp lánh.",
+   "loreEn": "The axe swing moves smoothly like a flowing stream of liquid metal."
+  },
+  "technique.qi.axe_art_output": {
+   "vi": "Thiết Rìu Phá Giáp",
+   "en": "Iron Breaker Strike",
+   "loreVi": "Nhát chém mang theo kình lực bùng nổ phá tan mọi lớp phòng ngự.",
+   "loreEn": "A strike carrying explosive force that shatters all layers of defense."
+  },
+  "technique.qi.axe_art_refine": {
+   "vi": "Thiết Rìu Sắc Lẹm",
+   "en": "Razor Metal Arc",
+   "loreVi": "Lưỡi rìu mỏng như tờ giấy chém ngọt qua da thịt đối phương.",
+   "loreEn": "The axe blade as thin as paper slices cleanly through the opponent's flesh."
+  },
+  "technique.qi.axe_art_renewal": {
+   "vi": "Thiết Rìu Tái Sinh",
+   "en": "Rebirth Iron Blow",
+   "loreVi": "Cú đập mạnh mẽ mang lại chấn động kinh hồn cho kẻ trúng đòn.",
+   "loreEn": "A powerful blow that delivers a soul-shaking shock to the victim."
+  },
+  "technique.qi.axe_art_reservoir": {
+   "vi": "Thiết Rìu Trọng Kích",
+   "en": "Heavy Iron Cleave",
+   "loreVi": "Một cú bổ nặng nề như ngàn cân kim loại đè ép lên mục tiêu.",
+   "loreEn": "A heavy cleave that presses down on the target like a thousand pounds of metal."
+  },
+  "technique.qi.blade_path_flow": {
+   "vi": "Kiếm Đạo Lưu Chuyển Quyết",
+   "en": "Blade Path Flowing Essence Art",
+   "loreVi": "Luân chuyển khí sắc lẹm đi khắp tứ chi như dòng chảy thép.",
+   "loreEn": "Circulating razor-sharp energy through limbs like a flowing stream of liquid metal."
+  },
+  "technique.qi.blade_path_output": {
+   "vi": "Kiếm Đạo Phóng Quang Quyết",
+   "en": "Blade Path Radiance Release Art",
+   "loreVi": "Khai mở linh khiếu để bộc phát kiếm khí sắc bén như lôi đình.",
+   "loreEn": "Opening the spiritual gates to unleash blade qi as sharp as a lightning strike."
+  },
+  "technique.qi.blade_path_refine": {
+   "vi": "Kiếm Đạo Rèn Thân Quyết",
+   "en": "Blade Path Body Tempering Art",
+   "loreVi": "Dùng khí kim loại rèn luyện kinh mạch trở nên cứng cáp hơn.",
+   "loreEn": "Using metallic energy to temper the meridians until they become as sturdy as steel."
+  },
+  "technique.qi.blade_path_renewal": {
+   "vi": "Kiếm Đạo Tái Sinh Quyết",
+   "en": "Blade Path Rebirth Art",
+   "loreVi": "Hấp thụ khoáng khí để phục hồi thương tổn và tái tạo kinh mạch.",
+   "loreEn": "Absorbing metallic essence to heal wounds and regenerate the spiritual meridians."
+  },
+  "technique.qi.blade_path_reservoir": {
+   "vi": "Kiếm Đạo Tàng Khí Quyết",
+   "en": "Blade Path Qi Treasury Art",
+   "loreVi": "Tích tụ linh khí trong cơ thể như gươm báu chờ ngày xuất thế.",
+   "loreEn": "Accumulating spiritual energy within the body like a fine blade awaiting its moment of release."
+  },
+  "technique.qi.bow_art_flow": {
+   "vi": "Mộc Cung Linh Hoạt",
+   "en": "Whirling Wood Stream",
+   "loreVi": "Mũi tên bay lượn như một dải lụa mềm mại nhưng đầy sát khí.",
+   "loreEn": "The arrow flies in a curved path like a soft but deadly ribbon."
+  },
+  "technique.qi.bow_art_output": {
+   "vi": "Mộc Cung Xuyên Phá",
+   "en": "Piercing Wood Shaft",
+   "loreVi": "Mũi tên lao vút đi xé toạc không gian để xuyên thấu mục tiêu.",
+   "loreEn": "The arrow streaks through the air to pierce straight through the target."
+  },
+  "technique.qi.bow_art_refine": {
+   "vi": "Mộc Cung Linh Tiễn",
+   "en": "Finesse Wood Arrow",
+   "loreVi": "Mũi tên nhỏ bé nhưng cực kỳ sắc bén cắm sâu vào tim.",
+   "loreEn": "A tiny but incredibly sharp arrow that embeds itself deep in the heart."
+  },
+  "technique.qi.bow_art_renewal": {
+   "vi": "Mộc Cung Tái Sinh",
+   "en": "Verdant Wood Shot",
+   "loreVi": "Mũi tên mang theo sức sống bùng nổ phá tan mọi rào cản.",
+   "loreEn": "An arrow bursting with life force that shatters all barriers."
+  },
+  "technique.qi.bow_art_reservoir": {
+   "vi": "Mộc Cung Trọng Tiễn",
+   "en": "Heavy Wood Bolt",
+   "loreVi": "Mũi tên gỗ nặng trĩu bắn ra như một tảng đá lớn.",
+   "loreEn": "A heavy wooden arrow shot forth like a massive stone."
+  },
+  "technique.qi.breathing_flow": {
+   "vi": "Địa Mạch Lưu Chuyển Quyết",
+   "en": "Earth Vein Circulation Art",
+   "loreVi": "Dẫn dắt linh khí luân chuyển theo dòng chảy của mạch đất.",
+   "loreEn": "Guiding spiritual energy to circulate along the natural veins of the earth."
+  },
+  "technique.qi.breathing_output": {
+   "vi": "Thổ Long Khai Khiếu Quyết",
+   "en": "Earth Dragon Aperture Art",
+   "loreVi": "Mở ra các huyệt đạo để giải phóng linh khí như núi lửa phun trào.",
+   "loreEn": "Opening acupoints to release spiritual energy like a volcanic eruption."
+  },
+  "technique.qi.breathing_refine": {
+   "vi": "Trấn Thổ Tinh Hoa Quyết",
+   "en": "Earth Suppressing Essence Art",
+   "loreVi": "Nén linh khí vào trong cơ thể, mài giũa chúng thành tinh chất rắn rỏi.",
+   "loreEn": "Compressing qi within the body, grinding it into solid essence."
+  },
+  "technique.qi.breathing_renewal": {
+   "vi": "Thổ Sinh Phục Nguyên Quyết",
+   "en": "Earth Rebirth Restoration Art",
+   "loreVi": "Sử dụng hơi thở để hồi phục linh khí đã tiêu hao.",
+   "loreEn": "Using breath to restore depleted spiritual energy."
+  },
+  "technique.qi.breathing_reservoir": {
+   "vi": "Hậu Thổ Tàng Khí Quyết",
+   "en": "Earthen Breath Reservoir Art",
+   "loreVi": "Hơi thở nặng nề như đá tảng, tích tụ linh khí sâu trong đan điền.",
+   "loreEn": "Heavy breaths like boulders, accumulating spiritual energy deep within the dantian."
+  },
+  "technique.qi.chaos_cycle_flow": {
+   "vi": "Hỗn Độn Hắc Luân Lưu Quyết",
+   "en": "Chaos Black Cycle Flow",
+   "loreVi": "Để bóng tối luân chuyển như cơn gió hắc ám vô tận.",
+   "loreEn": "Allowing darkness to circulate like an endless black wind."
+  },
+  "technique.qi.chaos_cycle_output": {
+   "vi": "Hỗn Độn Hắc Luân Phóng Quyết",
+   "en": "Chaos Black Cycle Release",
+   "loreVi": "Giải phóng lôi hắc ám từ vòng quay hỗn độn để tấn công.",
+   "loreEn": "Releasing dark thunder from the chaotic cycle for assault."
+  },
+  "technique.qi.chaos_cycle_refine": {
+   "vi": "Hỗn Độn Hắc Luân Tinh Quyết",
+   "en": "Chaos Black Cycle Refinement",
+   "loreVi": "Mài giũa hắc ám thành sức mạnh ma đạo tinh túy nhất.",
+   "loreEn": "Sharpening darkness into the most refined demonic power."
+  },
+  "technique.qi.chaos_cycle_renewal": {
+   "vi": "Hỗn Độn Hắc Luân Hoàn Quyết",
+   "en": "Chaos Black Cycle Renewal",
+   "loreVi": "Tái sinh nguồn năng lượng bóng tối qua vòng lặp hỗn độn.",
+   "loreEn": "Regenerating dark energy through the chaotic loop."
+  },
+  "technique.qi.chaos_cycle_reservoir": {
+   "vi": "Hỗn Độn Hắc Luân Tàng Quyết",
+   "en": "Chaos Black Cycle Reservoir",
+   "loreVi": "Giam cầm bóng tối sâu thẳm vào vòng quay hỗn độn của ma đạo.",
+   "loreEn": "Imprisoning deep darkness within a chaotic demonic cycle."
+  },
+  "technique.qi.dao_heart_flow": {
+   "vi": "Đạo Tâm Thổ Lưu",
+   "en": "Dao Heart Earth Flow",
+   "loreVi": "Dòng chảy năng lượng đất đai luân chuyển qua các kinh mạch.",
+   "loreEn": "The flowing currents of earth energy circulating through the meridians."
+  },
+  "technique.qi.dao_heart_output": {
+   "vi": "Đạo Tâm Thổ Phóng",
+   "en": "Dao Heart Earth Release",
+   "loreVi": "Phóng thích năng lượng đất đá nặng nề như núi thái sơn.",
+   "loreEn": "Releases earth energy as heavy as Mount Tai."
+  },
+  "technique.qi.dao_heart_refine": {
+   "vi": "Đạo Tâm Thổ Tẩy",
+   "en": "Dao Heart Earth Cleansing",
+   "loreVi": "Dùng sức nặng của đất để rèn giũa tâm tính.",
+   "loreEn": "Uses the weight of the earth to forge the mind."
+  },
+  "technique.qi.dao_heart_renewal": {
+   "vi": "Đạo Tâm Thổ Hoàn",
+   "en": "Dao Heart Earth Cycle",
+   "loreVi": "Sự luân hồi của đất mẹ giúp phục hồi linh lực.",
+   "loreEn": "The cycle of Mother Earth helping to restore spiritual power."
+  },
+  "technique.qi.dao_heart_reservoir": {
+   "vi": "Đạo Tâm Thổ Khố",
+   "en": "Dao Heart Earth Treasury",
+   "loreVi": "Lấy sự vững chãi của đại địa làm nơi tích trữ chân khí.",
+   "loreEn": "Uses the stability of the earth as a reservoir for true qi."
+  },
+  "technique.qi.deep_trench_flow": {
+   "vi": "Thâm Trì Lưu Thủy Pháp",
+   "en": "Deep Trench Flow Method",
+   "loreVi": "Điều khiển linh lực luân chuyển mềm mại nhưng mạnh mẽ như dòng chảy ngầm.",
+   "loreEn": "Controls the flow of qi with the smoothness and strength of an undercurrent."
+  },
+  "technique.qi.deep_trench_output": {
+   "vi": "Thâm Trì Thủy Triều Pháp",
+   "en": "Deep Trench Tide Method",
+   "loreVi": "Kích phát linh lực cuồn cuộn như thủy triều từ vực thẳm tràn ra ngoài.",
+   "loreEn": "Triggers a surge of spiritual energy like a tide erupting from the abyss."
+  },
+  "technique.qi.deep_trench_refine": {
+   "vi": "Thâm Trì Khiết Thủy Quyết",
+   "en": "Deep Trench Purification Method",
+   "loreVi": "Tinh luyện linh lực thành dòng nước trong vắt, thanh tẩy mọi dấu vết hỗn tạp.",
+   "loreEn": "Refines spiritual energy into a clear stream, cleansing all impurities."
+  },
+  "technique.qi.deep_trench_renewal": {
+   "vi": "Thâm Trì Tái Sinh Quyết",
+   "en": "Deep Trench Rebirth Method",
+   "loreVi": "Sử dụng linh lực tinh túy để hồi sinh các khiếu huyệt đã cạn kiệt.",
+   "loreEn": "Uses pure spiritual energy to revive exhausted acupuncture points."
+  },
+  "technique.qi.deep_trench_reservoir": {
+   "vi": "Thâm Trì Tàng Khí Pháp",
+   "en": "Deep Trench Qi Storage Method",
+   "loreVi": "Tích trữ linh khí sâu thẳm dưới đáy vực, rộng lớn và khó nắm bắt.",
+   "loreEn": "Stores qi deep beneath the abyss, vast and elusive."
+  },
+  "technique.qi.demonic_path_flow": {
+   "vi": "Hắc Phong Ma Lưu Quyết",
+   "en": "Black Wind Demonic Flow Art",
+   "loreVi": "Điều khiển dòng khí đen uốn lượn như rắn độc.",
+   "loreEn": "Controlling the dark currents as they twist like venomous serpents."
+  },
+  "technique.qi.demonic_path_output": {
+   "vi": "Hắc Phong Phá Phá Quyết",
+   "en": "Black Wind Rupture Art",
+   "loreVi": "Khai mở cửa hắc ám, phóng ra luồng khí cuồng bạo.",
+   "loreEn": "Opening the dark gates to release a violent surge of energy."
+  },
+  "technique.qi.demonic_path_refine": {
+   "vi": "Hắc Phong Luyện Ma Quyết",
+   "en": "Black Wind Demon Refinement Art",
+   "loreVi": "Mài giũa sức mạnh hắc ám để trở nên sắc bén hơn.",
+   "loreEn": "Grinding the dark power to make it sharper and deadlier."
+  },
+  "technique.qi.demonic_path_renewal": {
+   "vi": "Hắc Phong Luân Hồi Quyết",
+   "en": "Black Wind Reincarnation Art",
+   "loreVi": "Hấp thụ u khí để tái sinh sức mạnh từ bóng tối.",
+   "loreEn": "Absorbing dark miasma to rebirth power from the shadows."
+  },
+  "technique.qi.demonic_path_reservoir": {
+   "vi": "Hắc Phong Ám Hải Quyết",
+   "en": "Black Wind Dark Sea Art",
+   "loreVi": "Nén khí đen vào sâu tận đáy linh hồn như biển đêm.",
+   "loreEn": "Compressing dark energy into the depths of the soul like a midnight sea."
+  },
+  "technique.qi.dwarf_stone_flow": {
+   "vi": "Thạch Trọng Lưu Thạch Thuật",
+   "en": "Stone Heavy Flow Art",
+   "loreVi": "Dẫn dắt linh lực chảy trôi như dòng nham thạch ngầm.",
+   "loreEn": "Guiding spiritual energy to flow like underground magma."
+  },
+  "technique.qi.dwarf_stone_output": {
+   "vi": "Thạch Trọng Phóng Khí Pháp",
+   "en": "Stone Heavy Release Method",
+   "loreVi": "Phóng thích linh lực bùng nổ như đá lở từ vách núi.",
+   "loreEn": "Releasing spiritual power explosively like rockslides from a cliff."
+  },
+  "technique.qi.dwarf_stone_refine": {
+   "vi": "Thạch Trọng Tinh Luyện Pháp",
+   "en": "Stone Heavy Refining Method",
+   "loreVi": "Rèn luyện linh khí cứng cáp như tinh thạch dưới lòng đất.",
+   "loreEn": "Tempering spiritual energy to be as hard as crystals deep underground."
+  },
+  "technique.qi.dwarf_stone_renewal": {
+   "vi": "Thạch Trọng Phục Hồi Pháp",
+   "en": "Stone Heavy Recovery Method",
+   "loreVi": "Khôi phục linh khí bền bỉ như sự chuyển động của địa mạch.",
+   "loreEn": "Restoring spiritual energy durably like the movement of ley lines."
+  },
+  "technique.qi.dwarf_stone_reservoir": {
+   "vi": "Thạch Trọng Tụ Khí Quyết",
+   "en": "Stone Heavy Gathering Art",
+   "loreVi": "Tích trữ linh khí vững chãi như núi đá ngàn năm.",
+   "loreEn": "Storing spiritual energy as steadily as a thousand-year stone mountain."
+  },
+  "technique.qi.elf_grace_flow": {
+   "vi": "Linh Phong Lưu Chuyển Pháp",
+   "en": "Spiritual Wind Circulation Method",
+   "loreVi": "Luân chuyển linh lực mềm mại như dòng gió tự do.",
+   "loreEn": "Circulating spiritual energy softly like free-flowing wind."
+  },
+  "technique.qi.elf_grace_output": {
+   "vi": "Linh Phong Xuất Khiếu Pháp",
+   "en": "Spiritual Wind Release Method",
+   "loreVi": "Giải phóng linh lực nhanh như một cơn gió lốc.",
+   "loreEn": "Releasing spiritual power as swiftly as a whirlwind."
+  },
+  "technique.qi.elf_grace_refine": {
+   "vi": "Linh Phong Tinh Chế Thuật",
+   "en": "Spiritual Wind Refining Art",
+   "loreVi": "Gạn lọc linh khí thanh khiết tựa như gió thoảng qua rừng trúc.",
+   "loreEn": "Filtering pure spiritual energy like a breeze passing through bamboo forests."
+  },
+  "technique.qi.elf_grace_renewal": {
+   "vi": "Linh Phong Phục Nguyên Quyết",
+   "en": "Spiritual Wind Restoration Art",
+   "loreVi": "Tái tạo linh khí nhanh chóng bằng sự luân chuyển của gió.",
+   "loreEn": "Rapidly regenerating spiritual energy through the movement of wind."
+  },
+  "technique.qi.elf_grace_reservoir": {
+   "vi": "Linh Phong Tụ Khí Quyết",
+   "en": "Spiritual Wind Gathering Art",
+   "loreVi": "Tích tụ linh khí như gió cuộn trong hồ nước tĩnh lặng.",
+   "loreEn": "Accumulating spiritual energy like wind swirling in a still lake."
+  },
+  "technique.qi.eternal_return_flow": {
+   "vi": "Vĩnh Hằng Phong Lưu",
+   "en": "Eternal Wind Flow",
+   "loreVi": "Luân chuyển khí lưu một cách tự nhiên như gió trời.",
+   "loreEn": "Circulating air currents naturally like the wind."
+  },
+  "technique.qi.eternal_return_output": {
+   "vi": "Vĩnh Hằng Phong Phóng",
+   "en": "Eternal Wind Release",
+   "loreVi": "Giải phóng luồng gió xoáy mạnh mẽ ra xung quanh.",
+   "loreEn": "Releases a powerful vortex of wind into the surroundings."
+  },
+  "technique.qi.eternal_return_refine": {
+   "vi": "Vĩnh Hằng Phong Luyện",
+   "en": "Eternal Wind Refinement",
+   "loreVi": "Sử dụng khí lưu để thanh tẩy tạp chất.",
+   "loreEn": "Uses air currents to cleanse impurities."
+  },
+  "technique.qi.eternal_return_renewal": {
+   "vi": "Vĩnh Hằng Phong Hoàn",
+   "en": "Eternal Wind Cycle",
+   "loreVi": "Phục hồi thể chất bằng sự luân chuyển vô tận của gió.",
+   "loreEn": "Restoring the body through the endless cycle of wind."
+  },
+  "technique.qi.eternal_return_reservoir": {
+   "vi": "Vĩnh Hằng Phong Khố",
+   "en": "Eternal Wind Treasury",
+   "loreVi": "Tích trữ sức mạnh cuồng phong vào trong hư không.",
+   "loreEn": "Stores the power of gale winds within the void."
+  },
+  "technique.qi.great_luo_flow": {
+   "vi": "Đại La Vô Cực Quyết",
+   "en": "Great Luo Infinity Flow Art",
+   "loreVi": "Linh khí luân chuyển không ngừng như sự vận động của thiên địa.",
+   "loreEn": "Spiritual energy flows endlessly like the eternal motion of heaven and earth."
+  },
+  "technique.qi.great_luo_output": {
+   "vi": "Đại La Phóng Khí Quyết",
+   "en": "Great Luo Qi Release Art",
+   "loreVi": "Khai mở cổng trời, phóng ra luồng gió mạnh mẽ vô tận.",
+   "loreEn": "Opening the heavenly gates to release an endless, powerful gale."
+  },
+  "technique.qi.great_luo_refine": {
+   "vi": "Đại La Thiên Khiết Quyết",
+   "en": "Great Luo Heavenly Purity Art",
+   "loreVi": "Rèn luyện linh hồn đạt đến cảnh giới thanh khiết tuyệt đối.",
+   "loreEn": "Tempering the soul to reach a state of absolute heavenly purity."
+  },
+  "technique.qi.great_luo_renewal": {
+   "vi": "Đại La Hoán Nguyên Quyết",
+   "en": "Great Luo Origin Exchange Art",
+   "loreVi": "Thay đổi căn cơ để tái sinh sức mạnh từ gốc rễ.",
+   "loreEn": "Transforming the foundation to rebirth power from the very roots of existence."
+  },
+  "technique.qi.great_luo_reservoir": {
+   "vi": "Đại La Tàng Khí Quyết",
+   "en": "Great Luo Qi Treasury Art",
+   "loreVi": "Chứa đựng cả tinh tú vào trong linh hải rộng lớn.",
+   "loreEn": "Containing the power of the stars within a vast spiritual sea."
+  },
+  "technique.qi.heaven_fall_flow": {
+   "vi": "Lôi Thiên Lưu Chuyển Kích",
+   "en": "Heavenly Thunder Flowing Strike",
+   "loreVi": "Tấn công theo luồng sấm sét cuộn trào không thể né tránh.",
+   "loreEn": "An attack following a swirling torrent of lightning that cannot be dodged."
+  },
+  "technique.qi.heaven_fall_output": {
+   "vi": "Lôi Thiên Phóng Khí Kích",
+   "en": "Heavenly Thunder Output Strike",
+   "loreVi": "Giải phóng lôi khí nổ tung tạo ra sức công phá cực đại.",
+   "loreEn": "Releases exploding lightning qi to create maximum destructive force."
+  },
+  "technique.qi.heaven_fall_refine": {
+   "vi": "Lôi Thiên Tinh Chế Kích",
+   "en": "Heavenly Thunder Refined Strike",
+   "loreVi": "Cú đánh tích hợp lôi điện tinh khiết tập trung vào một điểm duy nhất.",
+   "loreEn": "A strike concentrating pure lightning electricity into a single point."
+  },
+  "technique.qi.heaven_fall_renewal": {
+   "vi": "Lôi Thiên Tái Sinh Kích",
+   "en": "Heavenly Thunder Renewal Strike",
+   "loreVi": "Cú đánh lôi đình như sấm sét tái sinh từ hư không.",
+   "loreEn": "A thunderous hit like lightning reborn from the void."
+  },
+  "technique.qi.heaven_fall_reservoir": {
+   "vi": "Lôi Thiên Trữ Khí Kích",
+   "en": "Heavenly Thunder Reservoir Strike",
+   "loreVi": "Một cú đấm chứa đầy sấm sét tích tụ sẵn sẵn sàng phá tan mọi thứ.",
+   "loreEn": "A punch brimming with stored lightning ready to shatter everything."
+  },
+  "technique.qi.heaven_seal_flow": {
+   "vi": "Thiên Ấn Lôi Lưu Quyết",
+   "en": "Heavenly Seal Thunder Flow",
+   "loreVi": "Điều khiển dòng chảy lôi điện luân chuyển nhịp nhàng trong kinh mạch.",
+   "loreEn": "Directing the flow of thunder to circulate rhythmically through meridians."
+  },
+  "technique.qi.heaven_seal_output": {
+   "vi": "Thiên Ấn Lôi Phóng Quyết",
+   "en": "Heavenly Seal Thunder Release",
+   "loreVi": "Mở ra ấn chú để giải phóng luồng lôi điện cuồn cuộn ra ngoài.",
+   "loreEn": "Opening the seal to release surging currents of thunderous energy."
+  },
+  "technique.qi.heaven_seal_refine": {
+   "vi": "Thiên Ấn Lôi Tinh Quyết",
+   "en": "Heavenly Seal Thunder Refinement",
+   "loreVi": "Tinh lọc tạp chất để chuyển hóa lôi điện thành thuần khiết nhất.",
+   "loreEn": "Purifying impurities to transform thunder into its most potent form."
+  },
+  "technique.qi.heaven_seal_renewal": {
+   "vi": "Thiên Ấn Lôi Hoàn Quyết",
+   "en": "Heavenly Seal Thunder Renewal",
+   "loreVi": "Khôi phục lại lượng lôi điện đã mất bằng ấn chú luân hồi.",
+   "loreEn": "Restoring lost thunder energy through the cycle of divine seals."
+  },
+  "technique.qi.heaven_seal_reservoir": {
+   "vi": "Thiên Ấn Lôi Tàng Quyết",
+   "en": "Heavenly Seal Thunder Repository",
+   "loreVi": "Tích tụ lôi điện cuồng bạo bên trong kho chứa linh hồn bằng ấn chú thần thánh.",
+   "loreEn": "Accumulating violent thunder within the soul repository through divine seals."
+  },
+  "technique.qi.human_heritage_flow": {
+   "vi": "Địa Khí Lưu Thủy",
+   "en": "Earth Qi Liquid Flow",
+   "loreVi": "Dẫn dắt năng lượng đất chảy trôi qua cơ thể.",
+   "loreEn": "Guiding earth energy to flow through the body."
+  },
+  "technique.qi.human_heritage_output": {
+   "vi": "Địa Khí Trấn Cổng",
+   "en": "Earth Qi Gate Suppression",
+   "loreVi": "Mở cổng địa mạch để giải phóng sức mạnh thô sơ.",
+   "loreEn": "Opening earth veins to release primal power."
+  },
+  "technique.qi.human_heritage_refine": {
+   "vi": "Địa Khí Trúc Hồn",
+   "en": "Earth Qi Soul Forging",
+   "loreVi": "Rèn giũa linh hồn bằng sự vững chãi của đại địa.",
+   "loreEn": "Forging the soul with the stability of the great earth."
+  },
+  "technique.qi.human_heritage_renewal": {
+   "vi": "Địa Khí Phục Nguyên",
+   "en": "Earth Qi Restoration",
+   "loreVi": "Dùng sức mạnh đất đai để khôi phục sinh mệnh.",
+   "loreEn": "Using the power of the earth to restore life."
+  },
+  "technique.qi.human_heritage_reservoir": {
+   "vi": "Địa Khí Tàng Phù",
+   "en": "Earth Qi Talisman Vault",
+   "loreVi": "Tích trữ linh khí đất trời vào các phù chú bí mật.",
+   "loreEn": "Storing earth energy into secret talismanic sigils."
+  },
+  "technique.qi.immortal_gate_flow": {
+   "vi": "Tiên Môn Quang Lưu Quyết",
+   "en": "Immortal Gate Light Flow",
+   "loreVi": "Vận hành hào quang luân chuyển qua các linh môn.",
+   "loreEn": "Operating the aura to circulate through the spiritual gates."
+  },
+  "technique.qi.immortal_gate_output": {
+   "vi": "Tiên Môn Quang Phóng Quyết",
+   "en": "Immortal Gate Light Release",
+   "loreVi": "Mở cánh cửa tiên môn để tỏa lan hào quang rực rỡ.",
+   "loreEn": "Opening the immortal gate to radiate brilliant aura."
+  },
+  "technique.qi.immortal_gate_refine": {
+   "vi": "Tiên Môn Quang Tinh Quyết",
+   "en": "Immortal Gate Light Refinement",
+   "loreVi": "Trầm tư để thanh lọc ánh sáng thành chân lý tối cao.",
+   "loreEn": "Meditating to purify light into supreme truth."
+  },
+  "technique.qi.immortal_gate_renewal": {
+   "vi": "Tiên Môn Quang Hoàn Quyết",
+   "en": "Immortal Gate Light Renewal",
+   "loreVi": "Khôi phục linh quang bằng sự tái sinh của ánh sáng.",
+   "loreEn": "Restoring spiritual radiance through the rebirth of light."
+  },
+  "technique.qi.immortal_gate_reservoir": {
+   "vi": "Tiên Môn Quang Tàng Quyết",
+   "en": "Immortal Gate Light Reservoir",
+   "loreVi": "Tích trữ ánh sáng thánh khiết vào cõi tiên môn vĩnh cửu.",
+   "loreEn": "Storing pure holy light within the eternal immortal gate."
+  },
+  "technique.qi.iron_body_flow": {
+   "vi": "Thiết Thân Lưu Thủy Bộ",
+   "en": "Iron Body Flowing Stride",
+   "loreVi": "Thân pháp uyển chuyển như dòng chảy ngầm dưới lớp vỏ bọc cứng cáp.",
+   "loreEn": "Movement as fluid as an underground stream beneath a rigid shell."
+  },
+  "technique.qi.iron_body_output": {
+   "vi": "Thiết Thân Phóng Khí Bộ",
+   "en": "Iron Body Qi Discharge Stride",
+   "loreVi": "Từng bước di chuyển như nổ tung kình lực, đẩy cơ thể lướt đi nhanh chóng.",
+   "loreEn": "Every step erupts with kinetic force, propelling the body forward rapidly."
+  },
+  "technique.qi.iron_body_refine": {
+   "vi": "Thiết Thân Mài Kính Bộ",
+   "en": "Iron Body Polishing Stride",
+   "loreVi": "Di chuyển mượt mà như mài lên đá quý, biến cơ thể thành một khối láng mịn.",
+   "loreEn": "Moving smoothly as if grinding precious jade, turning the body into a polished mass."
+  },
+  "technique.qi.iron_body_renewal": {
+   "vi": "Thiết Thân Hoán Cốt Bộ",
+   "en": "Iron Body Renewal Stride",
+   "loreVi": "Bước chân mang theo sức mạnh tái sinh, làm mới lại trạng thái cơ thể.",
+   "loreEn": "Footwork carrying the power of rebirth, refreshing the body's current state."
+  },
+  "technique.qi.iron_body_reservoir": {
+   "vi": "Thiết Thân Trì Khí Bộ",
+   "en": "Iron Body Qi Reservoir Stride",
+   "loreVi": "Thân pháp vững chãi như núi đá, tích tụ linh lực vào từng bước chân.",
+   "loreEn": "Footwork as stable as a mountain, accumulating spiritual energy with every step."
+  },
+  "technique.qi.meridian_flow": {
+   "vi": "Thanh Mộc Lưu Chuyển Quyết",
+   "en": "Green Wood Circulation Art",
+   "loreVi": "Dẫn khí chảy trôi trong kinh mạch như nhựa cây luân chuyển.",
+   "loreEn": "Directing qi to flow through meridians like sap moving through a tree."
+  },
+  "technique.qi.meridian_output": {
+   "vi": "Linh Mộc Khai Hoa Quyết",
+   "en": "Spiritual Wood Blooming Art",
+   "loreVi": "Giải phóng linh lực qua kinh mạch như hoa cỏ nở rộ.",
+   "loreEn": "Releasing spiritual force through meridians like flowers in full bloom."
+  },
+  "technique.qi.meridian_refine": {
+   "vi": "Mộc Linh Tinh Chế Quyết",
+   "en": "Wood Spirit Refining Art",
+   "loreVi": "Mài giũa linh lực bên trong kinh mạch trở nên dẻo dai.",
+   "loreEn": "Refining the qi within the meridians to become flexible and strong."
+  },
+  "technique.qi.meridian_renewal": {
+   "vi": "Mộc Diệp Phục Sinh Quyết",
+   "en": "Wood Leaf Rebirth Art",
+   "loreVi": "Tái tạo linh khí qua kinh mạch như lá cây xanh tươi trở lại.",
+   "loreEn": "Regenerating spiritual energy through meridians like leaves turning green again."
+  },
+  "technique.qi.meridian_reservoir": {
+   "vi": "Mộc Kinh Tàng Linh Quyết",
+   "en": "Wood Meridian Spirit Storage Art",
+   "loreVi": "Nuôi dưỡng linh khí trong kinh mạch như rễ cây bám sâu vào đất.",
+   "loreEn": "Nurturing qi within meridians like roots clinging deep into the soil."
+  },
+  "technique.qi.mist_step_flow": {
+   "vi": "Phong Sương Lưu Chuyển Bộ",
+   "en": "Wind Mist Flowing Step",
+   "loreVi": "Di chuyển uyển chuyển theo dòng khí như sương mù trôi lững lờ.",
+   "loreEn": "Moving fluidly with the air currents like drifting mist."
+  },
+  "technique.qi.mist_step_output": {
+   "vi": "Phong Sương Phóng Khí Bộ",
+   "en": "Wind Mist Output Step",
+   "loreVi": "Bộc phát gió mạnh mẽ giúp cơ thể lướt đi với tốc độ kinh hồn.",
+   "loreEn": "Explodes powerful wind to propel the body forward at terrifying speeds."
+  },
+  "technique.qi.mist_step_refine": {
+   "vi": "Phong Sương Tinh Chế Bộ",
+   "en": "Wind Mist Refined Step",
+   "loreVi": "Bước chân tinh tế lướt đi nhẹ nhàng như sương mù trong gió.",
+   "loreEn": "A refined footwork that glides light as mist in the wind."
+  },
+  "technique.qi.mist_step_renewal": {
+   "vi": "Phong Sương Tái Sinh Bộ",
+   "en": "Wind Mist Renewal Step",
+   "loreVi": "Một bước nhảy lướt đi như gió thổi làm mới lại vị trí.",
+   "loreEn": "A leaping step that moves like a fresh gust of wind."
+  },
+  "technique.qi.mist_step_reservoir": {
+   "vi": "Phong Sương Tụ Khí Bộ",
+   "en": "Wind Mist Accumulation Step",
+   "loreVi": "Tích tụ gió xung quanh chân để tạo ra bước nhảy đầy sức nặng.",
+   "loreEn": "Accumulates wind around the feet to create a heavy-impact jump."
+  },
+  "technique.qi.monk_body_flow": {
+   "vi": "Kim Cang Lưu Chuyển Quyết",
+   "en": "Diamond Body Circulation Art",
+   "loreVi": "Dẫn dắt linh lực chảy qua các kinh mạch vững chãi.",
+   "loreEn": "Guiding spiritual energy through steady and unshakable meridians."
+  },
+  "technique.qi.monk_body_output": {
+   "vi": "Kim Cang Phóng Khí Pháp",
+   "en": "Diamond Body Release Method",
+   "loreVi": "Bộc phát linh lực mạnh mẽ như sấm sét đánh vào đá.",
+   "loreEn": "Bursting spiritual power forcefully like thunder striking stone."
+  },
+  "technique.qi.monk_body_refine": {
+   "vi": "Kim Cang Tinh Thể Pháp",
+   "en": "Diamond Body Crystallization Method",
+   "loreVi": "Rèn giũa thân thể trở nên cứng cáp như thạch anh.",
+   "loreEn": "Forging the body to become as hard as quartz."
+  },
+  "technique.qi.monk_body_renewal": {
+   "vi": "Kim Cang Phục Nguyên Pháp",
+   "en": "Diamond Body Restoration Method",
+   "loreVi": "Hồi phục thể chất bằng sức mạnh của đất đá.",
+   "loreEn": "Restoring physical form with the enduring power of earth."
+  },
+  "technique.qi.monk_body_reservoir": {
+   "vi": "Kim Cang Tụ Khí Quyết",
+   "en": "Diamond Body Gathering Art",
+   "loreVi": "Gom góp linh khí vào thân thể vững như kim cương.",
+   "loreEn": "Gathering spiritual energy into a body as solid as diamond."
+  },
+  "technique.qi.output_flow": {
+   "vi": "Ma Hỏa Lưu Chuyển Pháp",
+   "en": "Demonical Flame Flow Method",
+   "loreVi": "Điều khiển hỏa khí luân chuyển không ngừng để tạo ra luồng áp lực kinh người.",
+   "loreEn": "Commands the continuous flow of demonic flames to generate overwhelming pressure."
+  },
+  "technique.qi.output_output": {
+   "vi": "Xích Ma Liên Hoàn Quyết",
+   "en": "Crimson Demon Chain Decisiveness",
+   "loreVi": "Mở ra những con đường dẫn lửa liên tục để tung ra những đòn tấn công dồn dập.",
+   "loreEn": "Opens successive fiery channels to unleash relentless and cascading strikes."
+  },
+  "technique.qi.output_refine": {
+   "vi": "Hỏa Ma Luyện Huyết Thuật",
+   "en": "Demonical Flame Blood Refinement Art",
+   "loreVi": "Rèn luyện linh khí qua lửa nóng để tạo ra những dòng chảy năng lượng sắc bén.",
+   "loreEn": "Forges spiritual energy through intense heat to create razor-sharp currents of power."
+  },
+  "technique.qi.output_renewal": {
+   "vi": "Hỏa Ma Tái Sinh Quyết",
+   "en": "Demonical Flame Rebirth Decisiveness",
+   "loreVi": "Dùng hỏa khí bùng nổ để tái thiết lập các mạch máu sau khi xuất chiêu.",
+   "loreEn": "Uses explosive flames to rapidly reset meridians after a burst of power."
+  },
+  "technique.qi.output_reservoir": {
+   "vi": "Hỏa Ma Tụ Khí Pháp",
+   "en": "Demonical Flame Accumulation Method",
+   "loreVi": "Khởi tạo một bể lửa cuồn cuộn bên trong đan điền để giải phóng linh khí cực đại.",
+   "loreEn": "Creates a swirling cauldron of fire within the dantian to release massive amounts of spiritual energy."
+  },
+  "technique.qi.power_attack_flow": {
+   "vi": "Kim Lực Lưu Chuyển Kích",
+   "en": "Metallic Power Flowing Strike",
+   "loreVi": "Đòn đánh mượt mà như dòng kim loại nóng chảy.",
+   "loreEn": "A strike as smooth as molten metal flowing."
+  },
+  "technique.qi.power_attack_output": {
+   "vi": "Kim Lực Phóng Khí Kích",
+   "en": "Metallic Power Output Strike",
+   "loreVi": "Đòn đánh bộc phát kim khí mạnh mẽ nghiền nát mục tiêu.",
+   "loreEn": "A strike that explodes with metallic energy to crush the target."
+  },
+  "technique.qi.power_attack_refine": {
+   "vi": "Kim Lực Tinh Chế Kích",
+   "en": "Metallic Power Refined Strike",
+   "loreVi": "Đòn tấn công cực kỳ sắc bén và tinh khiết từ khí kim loại.",
+   "loreEn": "An attack extremely sharp and pure from metallic qi."
+  },
+  "technique.qi.power_attack_renewal": {
+   "vi": "Kim Lực Tái Sinh Kích",
+   "en": "Metallic Power Renewal Strike",
+   "loreVi": "Cú đấm mang sức mạnh tái kiến tạo từ kim loại.",
+   "loreEn": "A punch carrying the power of metal to reconstruct."
+  },
+  "technique.qi.power_attack_reservoir": {
+   "vi": "Kim Lực Trữ Khí Kích",
+   "en": "Metallic Power Reservoir Strike",
+   "loreVi": "Tập trung khí kim loại vào đòn đánh để tăng sức nặng.",
+   "loreEn": "Concentrates metallic qi into the strike to increase weight."
+  },
+  "technique.qi.primordial_flame_flow": {
+   "vi": "Thái Cổ Chân Hỏa Luân Chuyển",
+   "en": "Primordial True Flame Circulation",
+   "loreVi": "Dẫn dắt ngọn lửa thiêu đốt luân hồi trong kinh mạch.",
+   "loreEn": "Guiding the flame to burn through the circulation of meridians."
+  },
+  "technique.qi.primordial_flame_output": {
+   "vi": "Thái Cổ Chân Hỏa Phóng Thích",
+   "en": "Primordial True Flame Discharge",
+   "loreVi": "Bùng nổ hỏa khí từ các khiếu huyệt ra ngoài.",
+   "loreEn": "Exploding fire qi from the acupoints outward."
+  },
+  "technique.qi.primordial_flame_refine": {
+   "vi": "Thái Cổ Chân Hỏa Tinh Luyện",
+   "en": "Primordial True Flame Refinement",
+   "loreVi": "Nung kết hỏa lực trở nên vô cùng tinh khiết.",
+   "loreEn": "Smelting the fire energy until it becomes incredibly pure."
+  },
+  "technique.qi.primordial_flame_renewal": {
+   "vi": "Thái Cổ Chân Hỏa Tái Sinh",
+   "en": "Primordial True Flame Rebirth",
+   "loreVi": "Dùng lửa nguyên thủy để thiêu rụi sự suy kiệt.",
+   "loreEn": "Using primordial fire to burn away exhaustion."
+  },
+  "technique.qi.primordial_flame_reservoir": {
+   "vi": "Thái Cổ Chân Hỏa Tàng Pháp",
+   "en": "Primordial True Flame Storage Method",
+   "loreVi": "Gom giữ hỏa diễm nguyên thủy vào sâu trong cơ thể.",
+   "loreEn": "Gathering primordial flames deep within the body."
+  },
+  "technique.qi.primordial_seed_flow": {
+   "vi": "Hỗn Độn Ma Chủng Lưu",
+   "en": "Chaos Demonic Seed Flow",
+   "loreVi": "Dòng chảy bóng tối tuần hoàn trong cơ thể.",
+   "loreEn": "The circulation of dark energy throughout the body."
+  },
+  "technique.qi.primordial_seed_output": {
+   "vi": "Hỗn Độn Ma Chủng Phóng",
+   "en": "Chaos Demonic Seed Release",
+   "loreVi": "Phát tán luồng hắc ám từ hạt giống nguyên thủy.",
+   "loreEn": "Disperses the darkness from the primordial seed."
+  },
+  "technique.qi.primordial_seed_refine": {
+   "vi": "Hỗn Độn Ma Chủng Luyện",
+   "en": "Chaos Demonic Seed Refinement",
+   "loreVi": "Rèn giũa chân khí thông qua bóng tối nguyên sơ.",
+   "loreEn": "Refining true qi through primordial darkness."
+  },
+  "technique.qi.primordial_seed_renewal": {
+   "vi": "Hỗn Độn Ma Chủng Tái",
+   "en": "Chaos Demonic Seed Renewal",
+   "loreVi": "Sự hồi sinh của bóng tối từ hạt giống hỗn độn.",
+   "loreEn": "The rebirth of darkness from the chaotic seed."
+  },
+  "technique.qi.primordial_seed_reservoir": {
+   "vi": "Hỗn Độn Ma Chủng Trì",
+   "en": "Chaos Demonic Seed Reservoir",
+   "loreVi": "Nuôi dưỡng hạt giống bóng tối sâu thẳm trong đan điền.",
+   "loreEn": "Nurtures the seed of deep darkness within the dantian."
+  },
+  "technique.qi.refine_flow": {
+   "vi": "Kim Luân Lưu Chuyển Quyết",
+   "en": "Golden Wheel Circulation Art",
+   "loreVi": "Điều khiển linh lực xoay chuyển không ngừng như bánh xe vàng.",
+   "loreEn": "Controlling the qi to rotate endlessly like a golden wheel."
+  },
+  "technique.qi.refine_output": {
+   "vi": "Kim Cương Khai Khiếu Quyết",
+   "en": "Diamond Aperture Opening Art",
+   "loreVi": "Phá vỡ phong ấn kinh mạch, giải phóng linh lực sắc bén như kiếm.",
+   "loreEn": "Breaking meridian seals, releasing qi as sharp as a blade."
+  },
+  "technique.qi.refine_refine": {
+   "vi": "Kim Thân Tịnh Hóa Quyết",
+   "en": "Golden Body Purification Art",
+   "loreVi": "Mài giũa linh thức, làm cho linh khí trở nên tinh khiết tuyệt đối.",
+   "loreEn": "Grinding the consciousness, making the spiritual energy absolutely pure."
+  },
+  "technique.qi.refine_renewal": {
+   "vi": "Kim Thân Phục Nguyên Quyết",
+   "en": "Golden Body Restorative Art",
+   "loreVi": "Dùng tinh hoa kim khí để tái tạo và tích trữ linh lực.",
+   "loreEn": "Using the essence of metal to regenerate and store spiritual force."
+  },
+  "technique.qi.refine_reservoir": {
+   "vi": "Kim Thân Tàng Kim Quyết",
+   "en": "Golden Body Metal Treasury Art",
+   "loreVi": "Thanh tẩy linh hồn, tích trữ linh lực vững chãi như kim loại quý.",
+   "loreEn": "Purifying the soul, storing qi as steadfast as precious metals."
+  },
+  "technique.qi.renewal_flow": {
+   "vi": "Mộc Linh Lưu Chuyển Pháp",
+   "en": "Wood Spirit Flow Method",
+   "loreVi": "Dẫn dắt sức sống luân chuyển mượt mà qua các kinh mạch như dòng suối.",
+   "loreEn": "Guides the flow of vitality smoothly through meridians like a mountain stream."
+  },
+  "technique.qi.renewal_output": {
+   "vi": "Thanh Mộc Xuất Linh Quyết",
+   "en": "Green Wood Spirit Release Decisiveness",
+   "loreVi": "Giải phóng dòng nhựa cây dạt dào để bùng phát sức mạnh từ bên trong.",
+   "loreEn": "Releases a surging sap-like energy to burst forth with inner strength."
+  },
+  "technique.qi.renewal_refine": {
+   "vi": "Mộc Linh Tinh Luyện Thuật",
+   "en": "Wood Spirit Refinement Art",
+   "loreVi": "Gọt giũa năng lượng mộc hệ thành những sợi tơ linh lực vô cùng dẻo dai.",
+   "loreEn": "Shapes wood-based energy into incredibly resilient strands of spiritual silk."
+  },
+  "technique.qi.renewal_renewal": {
+   "vi": "Thanh Mộc Hồi Sinh Quyết",
+   "en": "Green Wood Revival Decisiveness",
+   "loreVi": "Tự chữa lành cơ thể bằng cách luân chuyển nguồn năng lượng xanh thuần khiết.",
+   "loreEn": "Heals the body by circulating pure, verdant life energy."
+  },
+  "technique.qi.renewal_reservoir": {
+   "vi": "Mộc Linh Tụ Nguyên Pháp",
+   "en": "Wood Spirit Source Accumulation Method",
+   "loreVi": "Tích trữ sinh mệnh lực vào các tế bào xanh mướt như rễ cây đại thụ.",
+   "loreEn": "Stores life force into verdant cells like the deep roots of a great tree."
+  },
+  "technique.qi.reservoir_flow": {
+   "vi": "Linh Hải Lưu Hà Quyết",
+   "en": "Spiritual Sea River Flow Art",
+   "loreVi": "Điều hòa linh khí trôi chảy êm đềm như dòng sông chảy qua thung lũng.",
+   "loreEn": "Regulating the flow of qi smoothly like a river through a valley."
+  },
+  "technique.qi.reservoir_output": {
+   "vi": "Thủy Triều Khai Môn Quyết",
+   "en": "Tidal Gate Opening Art",
+   "loreVi": "Mở cửa linh hải, tuôn trào linh khí như thủy triều dâng.",
+   "loreEn": "Opening the spiritual sea, letting qi flow out like a rising tide."
+  },
+  "technique.qi.reservoir_refine": {
+   "vi": "Ngưng Thủy Tinh Khiết Quyết",
+   "en": "Condensed Water Purification Art",
+   "loreVi": "Lọc sạch linh khí qua dòng nước chảy, đạt đến độ thuần khiết nhất.",
+   "loreEn": "Filtering qi through flowing water to achieve ultimate purity."
+  },
+  "technique.qi.reservoir_renewal": {
+   "vi": "Thủy Lộ Sinh Mệnh Quyết",
+   "en": "Water Path Life Renewal Art",
+   "loreVi": "Sử dụng sức mạnh của nước để duy trì và tích trữ linh lực.",
+   "loreEn": "Utilizing the power of water to maintain and store spiritual force."
+  },
+  "technique.qi.reservoir_reservoir": {
+   "vi": "Thủy Tàng Linh Nguyên Quyết",
+   "en": "Water Spirit Source Reservoir Art",
+   "loreVi": "Linh khí tụ lại như hồ nước tĩnh lặng, tích trữ vô tận.",
+   "loreEn": "Spiritual energy gathers like a still lake, storing endless capacity."
+  },
+  "technique.qi.righteous_path_flow": {
+   "vi": "Phạn Phong Lưu Chuyển Quyết",
+   "en": "Brahma Wind Circulation Art",
+   "loreVi": "Dẫn dắt linh khí luân chuyển nhẹ nhàng như gió lướt mặt hồ.",
+   "loreEn": "Guiding the qi to flow gently like wind skating across a lake."
+  },
+  "technique.qi.righteous_path_output": {
+   "vi": "Phạn Phong Xuất Thế Quyết",
+   "en": "Brahma Wind Release Art",
+   "loreVi": "Mở ra cửa kinh phong ấn, đẩy luồng khí thanh thoát ra ngoài.",
+   "loreEn": "Opening the gate of scriptures to release a refined breeze."
+  },
+  "technique.qi.righteous_path_refine": {
+   "vi": "Phạn Phong Tịnh Hóa Quyết",
+   "en": "Brahma Wind Purification Art",
+   "loreVi": "Dùng gió thanh tẩy tạp chất, làm sáng tỏ chân tâm.",
+   "loreEn": "Using the wind to cleanse impurities and brighten the true heart."
+  },
+  "technique.qi.righteous_path_renewal": {
+   "vi": "Phạn Phong Tái Sinh Quyết",
+   "en": "Brahma Wind Rejuvenation Art",
+   "loreVi": "Lấy gió dưỡng thân, phục hồi linh lực đã tiêu hao.",
+   "loreEn": "Nurturing the body with wind to restore depleted spiritual energy."
+  },
+  "technique.qi.righteous_path_reservoir": {
+   "vi": "Phạn Phong Tàng Khí Quyết",
+   "en": "Brahma Wind Storage Art",
+   "loreVi": "Tích tụ linh khí thanh khiết như gió ngàn trong tâm thức tĩnh lặng.",
+   "loreEn": "Accumulating pure spiritual energy like the mountain winds within a silent mind."
+  },
+  "technique.qi.spear_art_flow": {
+   "vi": "Thiết Thương Lôi Lưu",
+   "en": "Flowing Metal Lightning",
+   "loreVi": "Tia sét uốn lượn quanh mũi giáo rồi bắn thẳng vào mục tiêu.",
+   "loreEn": "Lightning coils around the spearhead before striking straight into the target."
+  },
+  "technique.qi.spear_art_output": {
+   "vi": "Thiết Thương Lôi Phá",
+   "en": "Lightning Metal Spear Strike",
+   "loreVi": "Luồng điện từ ngọn giáo đánh tan mọi sự kháng cự của kẻ địch.",
+   "loreEn": "Electricity from the spear shatters the enemy's every resistance."
+  },
+  "technique.qi.spear_art_refine": {
+   "vi": "Thiết Thương Lôi Sát",
+   "en": "Sharp Lightning Thrust",
+   "loreVi": "Ngọn thương thanh mảnh phóng ra tia sét sắc lẹm như dao.",
+   "loreEn": "The slender spear thrusts out a lightning bolt as sharp as a knife."
+  },
+  "technique.qi.spear_art_renewal": {
+   "vi": "Thiết Thương Lôi Tái",
+   "en": "Renewing Metal Thunderbolt",
+   "loreVi": "Cú đâm mang theo sức mạnh sấm sét bùng phát cực đại.",
+   "loreEn": "A thrust carrying a massive burst of thunderous lightning power."
+  },
+  "technique.qi.spear_art_reservoir": {
+   "vi": "Thiết Thương Lôi Kích",
+   "en": "Metal Spear Lightning Bolt",
+   "loreVi": "Ngọn giáo phóng ra một tia chớp kim loại cực mạnh.",
+   "loreEn": "The spear launches a powerful bolt of metallic lightning."
+  },
+  "technique.qi.spirit_return_flow": {
+   "vi": "Phật Quang Lưu Chuyển Pháp",
+   "en": "Buddha Light Flow Method",
+   "loreVi": "Điều khiển ánh sáng luân chuyển êm ái như dòng chảy của thời gian.",
+   "loreEn": "Guides the light to circulate as smoothly as the flow of time."
+  },
+  "technique.qi.spirit_return_output": {
+   "vi": "Phật Quang Phổ Chiếu Quyết",
+   "en": "Buddha Light Radiance Decisiveness",
+   "loreVi": "Lan tỏa hào quang rạng ngời nhằm giải phóng năng lượng ánh sáng tinh khiết nhất.",
+   "loreEn": "Spreads a brilliant aura to unleash the purest light energy."
+  },
+  "technique.qi.spirit_return_refine": {
+   "vi": "Phật Quang Tịnh Hóa Thuật",
+   "en": "Buddha Light Purification Art",
+   "loreVi": "Luyện hóa linh khí ánh sáng để tẩy rửa bụi trần và tăng cường nội lực.",
+   "loreEn": "Refines light energy to cleanse worldly impurities and strengthen inner power."
+  },
+  "technique.qi.spirit_return_renewal": {
+   "vi": "Phật Quang Luân Hồi Quyết",
+   "en": "Buddha Light Samsara Decisiveness",
+   "loreVi": "Dùng ánh sáng thánh khiết để phục hồi lại nguồn linh khí đã tiêu hao.",
+   "loreEn": "Uses sacred light to restore spent spiritual reserves through cyclic purification."
+  },
+  "technique.qi.spirit_return_reservoir": {
+   "vi": "Phật Quang Tụ Thần Pháp",
+   "en": "Buddha Light Spirit Accumulation Method",
+   "loreVi": "Thu thập ánh sáng thiêng liêng để tạo thành một kho tàng linh lực bất tận.",
+   "loreEn": "Collects sacred light to form an inexhaustible treasury of spiritual energy."
+  },
+  "technique.qi.star_array_flow": {
+   "vi": "Tinh Trận Phong Lưu Quyết",
+   "en": "Star Array Wind Flow",
+   "loreVi": "Điều khiển gió xoáy của tinh trận theo ý muốn.",
+   "loreEn": "Controlling the swirling winds of the star array at will."
+  },
+  "technique.qi.star_array_output": {
+   "vi": "Tinh Trận Phong Phóng Quyết",
+   "en": "Star Array Wind Release",
+   "loreVi": "Triệu hồi cuồng phong tinh tú từ trận pháp ra ngoài.",
+   "loreEn": "Summoning astral gales from the array to the outside."
+  },
+  "technique.qi.star_array_refine": {
+   "vi": "Tinh Trận Phong Tinh Quyết",
+   "en": "Star Array Wind Refinement",
+   "loreVi": "Gọt giũa phong lực tinh tú trở nên sắc bén hơn.",
+   "loreEn": "Refining astral wind force to become sharper and more precise."
+  },
+  "technique.qi.star_array_renewal": {
+   "vi": "Tinh Trận Phong Hoàn Quyết",
+   "en": "Star Array Wind Renewal",
+   "loreVi": "Làm mới trận pháp bằng sức mạnh của các vì sao.",
+   "loreEn": "Renewing the array with the renewed power of stars."
+  },
+  "technique.qi.star_array_reservoir": {
+   "vi": "Tinh Trận Phong Tàng Quyết",
+   "en": "Star Array Wind Reservoir",
+   "loreVi": "Thu thập linh khí gió từ các chòm sao vào trận pháp.",
+   "loreEn": "Gathering wind spiritual energy from constellations into a formation."
+  },
+  "technique.qi.starforge_body_flow": {
+   "vi": "Tinh Thần Thể Luân Chuyển",
+   "en": "Starforge Body Circulation",
+   "loreVi": "Điều khiển dòng chảy tinh lực chạy dọc cơ thể.",
+   "loreEn": "Controlling the flow of starlight energy along the body."
+  },
+  "technique.qi.starforge_body_output": {
+   "vi": "Tinh Thần Thể Phóng Thích",
+   "en": "Starforge Body Discharge",
+   "loreVi": "Khai mở các khiếu huyệt để giải phóng ánh sao.",
+   "loreEn": "Opening the acupoints to release starlight."
+  },
+  "technique.qi.starforge_body_refine": {
+   "vi": "Tinh Thần Thể Tinh Luyện",
+   "en": "Starforge Body Refinement",
+   "loreVi": "Rèn giũa linh lực như rèn kim loại dưới ánh sao.",
+   "loreEn": "Forging the spiritual energy like metal under starlight."
+  },
+  "technique.qi.starforge_body_renewal": {
+   "vi": "Tinh Thần Thể Tái Tạo",
+   "en": "Starforge Body Regeneration",
+   "loreVi": "Dùng tinh kim khí để vá lại những hư tổn.",
+   "loreEn": "Using starlight metal qi to repair the damages."
+  },
+  "technique.qi.starforge_body_reservoir": {
+   "vi": "Tinh Thần Thể Tàng Pháp",
+   "en": "Starforge Body Storage Method",
+   "loreVi": "Lưu trữ tinh tú chi lực bên trong linh thể.",
+   "loreEn": "Storing starlight energy within the spiritual body."
+  },
+  "technique.qi.stone_womb_flow": {
+   "vi": "Thạch Thai Luân Chuyển Pháp",
+   "en": "Stone Womb Circulation Method",
+   "loreVi": "Dẫn dắt linh lực luân chuyển đều đặn qua các kinh mạch như mạch đất ngầm.",
+   "loreEn": "Guides the spiritual energy to circulate steadily through the meridians like underground veins."
+  },
+  "technique.qi.stone_womb_output": {
+   "vi": "Thạch Thai Xuất Khí Pháp",
+   "en": "Stone Womb Qi Release Method",
+   "loreVi": "Mở ra các huyệt đạo để giải phóng nguồn linh lực nén chặt như dòng nham thạch.",
+   "loreEn": "Opens the meridians to release compressed spiritual energy like flowing lava."
+  },
+  "technique.qi.stone_womb_refine": {
+   "vi": "Thạch Thai Tinh Hoa Quyết",
+   "en": "Stone Womb Essence Refinement",
+   "loreVi": "Gạn lọc tạp chất trong đan điền, khiến linh khí trở nên thuần khiết và rắn chắc.",
+   "loreEn": "Filters impurities from the dantian, making the qi pure and solid."
+  },
+  "technique.qi.stone_womb_renewal": {
+   "vi": "Thạch Thai Hoàn Nguyên Quyết",
+   "en": "Stone Womb Restoration Method",
+   "loreVi": "Tái tạo và phục hồi các kinh mạch bị tổn thương nhờ sức mạnh của thổ nguyên.",
+   "loreEn": "Regenerates and restores damaged meridians through the power of the earth."
+  },
+  "technique.qi.stone_womb_reservoir": {
+   "vi": "Thạch Thai Tàng Khí Quyết",
+   "en": "Stone Womb Qi Reservoir Method",
+   "loreVi": "Tích tụ linh khí vững chãi như lòng đất mẹ, tạo nên nền tảng nội lực thâm hậu.",
+   "loreEn": "Accumulates qi with the stability of the earth, building a profound inner foundation."
+  },
+  "technique.qi.storm_nest_flow": {
+   "vi": "Lôi Sào Lôi Vân Pháp",
+   "en": "Storm Nest Thunder Cloud Method",
+   "loreVi": "Dẫn lôi điện uốn lượn trong kinh mạch như mây đen trước cơn bão.",
+   "loreEn": "Guides lightning qi to coil through meridians like storm clouds."
+  },
+  "technique.qi.storm_nest_output": {
+   "vi": "Lôi Sào Phá Kích Pháp",
+   "en": "Storm Nest Burst Method",
+   "loreVi": "Giải phóng lôi điện mãnh liệt tạo thành một luồng xung kích chấn động.",
+   "loreEn": "Releases intense lightning qi to create a shocking shockwave."
+  },
+  "technique.qi.storm_nest_refine": {
+   "vi": "Lôi Sào Tinh Lôi Quyết",
+   "en": "Storm Nest Lightning Refinement",
+   "loreVi": "Nén lôi điện thành những tia nhỏ sắc bén, cực kỳ đậm đặc.",
+   "loreEn": "Compacts lightning qi into tiny, razor-sharp, and highly concentrated bolts."
+  },
+  "technique.qi.storm_nest_renewal": {
+   "vi": "Lôi Sào Lôi Điện Tái Sinh Pháp",
+   "en": "Storm Nest Lightning Rebirth Method",
+   "loreVi": "Dùng lôi điện kích thích các huyệt đạo, phục hồi sức mạnh thần tốc.",
+   "loreEn": "Uses lightning qi to stimulate meridians, rapidly restoring strength."
+  },
+  "technique.qi.storm_nest_reservoir": {
+   "vi": "Lôi Sào Tàng Khí Pháp",
+   "en": "Storm Nest Qi Gathering Method",
+   "loreVi": "Nén linh khí lôi điện vào trong cơ thể như bão tố đang chờ bùng phát.",
+   "loreEn": "Compresses lightning qi within the body like a gathering storm."
+  },
+  "technique.qi.sword_art_flow": {
+   "vi": "Kim Tiễn Lưu Chuyển Đao",
+   "en": "Metallic Flowing Blade",
+   "loreVi": "Một chiêu thức mượt mà như dòng chảy kim loại lượn sóng quanh mục tiêu.",
+   "loreEn": "A smooth strike like a flowing stream of metal swirling around the target."
+  },
+  "technique.qi.sword_art_output": {
+   "vi": "Kim Tiễn Phóng Khí Đao",
+   "en": "Metallic Output Blade",
+   "loreVi": "Đường kiếm phóng ra một luồng kim khí sắc bén xuyên thấu mọi lớp phòng ngự.",
+   "loreEn": "The blade path releases a sharp metallic current that pierces through all defenses."
+  },
+  "technique.qi.sword_art_refine": {
+   "vi": "Kim Tiễn Mài Lưỡi Đao",
+   "en": "Metallic Polished Blade",
+   "loreVi": "Lưỡi kiếm mài sắc lẹm khí kim loại tạo ra vết cắt cực kỳ tinh vi.",
+   "loreEn": "The blade sharpens the metallic qi to create an incredibly precise cut."
+  },
+  "technique.qi.sword_art_renewal": {
+   "vi": "Kim Tiễn Tái Sinh Đao",
+   "en": "Metallic Renewal Blade",
+   "loreVi": "Nhát chém mang theo sức mạnh của kim loại tái cấu trúc lại vết thương.",
+   "loreEn": "The strike carries the power of metal to restructure the wound."
+  },
+  "technique.qi.sword_art_reservoir": {
+   "vi": "Kim Tiễn Trữ Khí Đao",
+   "en": "Metallic Reservoir Blade",
+   "loreVi": "Một nhát chém nặng nề tích tụ khí kim loại để nghiền nát giáp trụ đối phương.",
+   "loreEn": "A heavy slash that accumulates metallic qi to crush the opponent's armor."
+  },
+  "technique.qi.tribulation_flow": {
+   "vi": "Lôi Phạn Lưu Chuyển",
+   "en": "Thunderous Sutra of Flowing Emptiness",
+   "loreVi": "Dòng chảy lôi điện luân chuyển không ngừng giữa các luân hồi.",
+   "loreEn": "A continuous flow of lightning moving through the cycles of rebirth."
+  },
+  "technique.qi.tribulation_output": {
+   "vi": "Lôi Phạn Giải Thoát",
+   "en": "Thunderous Sutra of Liberation",
+   "loreVi": "Giải phóng sức mạnh lôi đình qua các cổng luân hồi một cách từ bi.",
+   "loreEn": "Releasing thunderous power through the gates of reincarnation with compassion."
+  },
+  "technique.qi.tribulation_refine": {
+   "vi": "Lôi Phạn Chân Ngôn",
+   "en": "Thunderous Sutra of True Mantras",
+   "loreVi": "Dùng lôi điện rèn giũa linh hồn theo những câu chân ngôn cổ xưa.",
+   "loreEn": "Using lightning to forge the soul according to ancient true mantras."
+  },
+  "technique.qi.tribulation_renewal": {
+   "vi": "Lôi Phạn Tái Sinh Quyết",
+   "en": "Thunderous Sutra of Rebirth Decree",
+   "loreVi": "Lôi điện tẩy rửa tạp niệm để tái sinh một linh hồn mới.",
+   "loreEn": "Lightning washing away impurities to rebirth a new soul."
+  },
+  "technique.qi.tribulation_reservoir": {
+   "vi": "Lôi Phạn Tàng Kinh",
+   "en": "Thunderous Sutra of the Monastic Vault",
+   "loreVi": "Tích tụ lôi điện trong tâm pháp Phật giáo như chứa đựng kho tàng vô tận.",
+   "loreEn": "Accumulating lightning within Buddhist scriptures like a limitless treasure vault."
+  },
+  "technique.qi.true_immortal_flow": {
+   "vi": "Thần Quang Lưu Chuyển",
+   "en": "Divine Light Flowing Radiance",
+   "loreVi": "Dẫn dắt ánh sáng tiên giới luân chuyển khắp các kinh mạch.",
+   "loreEn": "Guiding immortal light to flow through all meridian pathways."
+  },
+  "technique.qi.true_immortal_output": {
+   "vi": "Thần Quang Phóng Quang",
+   "en": "Divine Light Radiance Release",
+   "loreVi": "Phóng thích ánh sáng thanh khiết từ đỉnh cao của phật đạo.",
+   "loreEn": "Releasing pure light from the pinnacle of the Buddha's way."
+  },
+  "technique.qi.true_immortal_refine": {
+   "vi": "Thần Quang Trúc Cơ",
+   "en": "Divine Light Foundation Refinement",
+   "loreVi": "Rèn luyện cơ thể bằng ánh sáng vĩnh hằng của tiên giới.",
+   "loreEn": "Refining the body with the eternal light of the immortal realm."
+  },
+  "technique.qi.true_immortal_renewal": {
+   "vi": "Thần Quang Luân Hồi",
+   "en": "Divine Light Reincarnation",
+   "loreVi": "Ánh sáng tiên giới tẩy rửa hết thảy mọi bụi trần.",
+   "loreEn": "Immortal light washing away all traces of worldly dust."
+  },
+  "technique.qi.true_immortal_reservoir": {
+   "vi": "Thần Quang Kim Tháp",
+   "en": "Divine Light Golden Pagoda",
+   "loreVi": "Lưu trữ hào quang Phật pháp trong tòa tháp linh hồn vàng son.",
+   "loreEn": "Storing Buddhist radiance within a golden pagoda of the soul."
+  },
+  "technique.qi.umbral_gate_flow": {
+   "vi": "Uẩn Môn Ám Lưu Pháp",
+   "en": "Umbral Gate Shadow Flow Method",
+   "loreVi": "Điều khiển hắc khí luân chuyển âm thầm như dòng chảy bóng đêm.",
+   "loreEn": "Directs dark qi to flow silently like a current of night."
+  },
+  "technique.qi.umbral_gate_output": {
+   "vi": "Uẩn Môn Hắc Ám Xuất Pháp",
+   "en": "Umbral Gate Dark Release Method",
+   "loreVi": "Tuôn trào bóng tối đặc quánh ra ngoài, nuốt chửng mọi thứ xung quanh.",
+   "loreEn": "Erupts thick darkness outward, swallowing everything in its path."
+  },
+  "technique.qi.umbral_gate_refine": {
+   "vi": "Uẩn Môn Hắc Diệu Quyết",
+   "en": "Umbral Gate Shadow Refinement",
+   "loreVi": "Tinh luyện hắc khí thành những sợi tơ bóng tối sắc lẹm.",
+   "loreEn": "Refines dark qi into razor-sharp threads of shadow."
+  },
+  "technique.qi.umbral_gate_renewal": {
+   "vi": "Uẩn Môn Ám Hồn Quyết",
+   "en": "Umbral Gate Shadow Soul Method",
+   "loreVi": "Dùng hắc khí để vá lại những tổn thương linh hồn và cơ thể.",
+   "loreEn": "Uses dark qi to mend wounds to the soul and body."
+  },
+  "technique.qi.umbral_gate_reservoir": {
+   "vi": "Uẩn Môn Tàng Khí Pháp",
+   "en": "Umbral Gate Qi Reservoir Method",
+   "loreVi": "Giam cầm hắc ám linh lực trong bóng tối của tâm thức.",
+   "loreEn": "Confines dark spiritual energy within the darkness of the mind."
+  },
+  "technique.qi.verdant_court_flow": {
+   "vi": "Bồ Đề Thụ Luân Chuyển Quyết",
+   "en": "Bodhi Tree Circulation Formula",
+   "loreVi": "Dẫn dắt luồng khí luân chuyển nhịp nhàng khắp kinh mạch.",
+   "loreEn": "Guiding the energy flow to circulate rhythmically through the meridians."
+  },
+  "technique.qi.verdant_court_output": {
+   "vi": "Bồ Đề Thụ Phát Khí Quyết",
+   "en": "Bodhi Tree Release Formula",
+   "loreVi": "Khai mở các khiếu huyệt để dẫn dắt mộc khí tuôn trào.",
+   "loreEn": "Opening the acupoints to guide the wood qi to flow forth."
+  },
+  "technique.qi.verdant_court_refine": {
+   "vi": "Bồ Đề Thụ Tinh Pháp",
+   "en": "Bodhi Tree Refinement Method",
+   "loreVi": "Lọc sạch tạp chất trong linh lực để đạt đến độ thuần khiết cao nhất.",
+   "loreEn": "Filtering impurities from the spiritual energy to reach peak purity."
+  },
+  "technique.qi.verdant_court_renewal": {
+   "vi": "Bồ Đề Thụ Phục Sinh Pháp",
+   "en": "Bodhi Tree Rejuvenation Method",
+   "loreVi": "Tái tạo và củng cố nền tảng căn cơ thông qua mộc linh lực.",
+   "loreEn": "Regenerating and strengthening the cultivation foundation through wood spiritual energy."
+  },
+  "technique.qi.verdant_court_reservoir": {
+   "vi": "Bồ Đề Thụ Tàng Pháp",
+   "en": "Bodhi Tree Storage Method",
+   "loreVi": "Tích tụ linh khí trong đan điền như nhựa cây nuôi dưỡng cành lá.",
+   "loreEn": "Accumulating qi within the dantian like sap nourishing branches and leaves."
+  },
+  "technique.qi.void_flow": {
+   "vi": "Hắc Hư Lưu Chuyển Pháp",
+   "en": "Black Void Flow Method",
+   "loreVi": "Điều khiển luồng bóng tối luân chuyển giữa các chiều không gian.",
+   "loreEn": "Commands the flow of darkness to shift between dimensional planes."
+  },
+  "technique.qi.void_output": {
+   "vi": "Hắc Hư Thôn Phệ Quyết",
+   "en": "Black Void Devouring Decisiveness",
+   "loreVi": "Khai mở cổng hư vô để phun trào năng lượng bóng tối ra xung quanh.",
+   "loreEn": "Opens the void gate to erupt with swirling dark energy."
+  },
+  "technique.qi.void_refine": {
+   "vi": "Hắc Hư Luyện Ảnh Thuật",
+   "en": "Black Void Shadow Refinement Art",
+   "loreVi": "Gọt giũa bóng tối thành những lưỡi kiếm sắc lẹm của hư vô.",
+   "loreEn": "Carves shadows into razor-sharp blades of the endless void."
+  },
+  "technique.qi.void_renewal": {
+   "vi": "Hắc Hư Hồi Quy Quyết",
+   "en": "Black Void Return Decisiveness",
+   "loreVi": "Dùng sức mạnh hư vô để bù đắp lại những hao tổn của cơ thể.",
+   "loreEn": "Uses the power of the void to replace lost physical and spiritual vitality."
+  },
+  "technique.qi.void_reservoir": {
+   "vi": "Hắc Hư Tụ Khí Pháp",
+   "en": "Black Void Accumulation Method",
+   "loreVi": "Hấp thụ bóng tối sâu thẳm để tạo ra một khoảng không chứa linh khí.",
+   "loreEn": "Absorbs the deep darkness to create a void of stored spiritual energy."
+  },
+  "technique.qi.void_tribulation_flow": {
+   "vi": "Hư Lôi Luân Chuyển",
+   "en": "Void Thunder Circulation",
+   "loreVi": "Điều khiển dòng chảy lôi điện uốn lượn giữa các huyệt đạo.",
+   "loreEn": "Controls the flowing currents of lightning weaving through the acupoints."
+  },
+  "technique.qi.void_tribulation_output": {
+   "vi": "Hư Lôi Phá Kích",
+   "en": "Void Thunder Burst",
+   "loreVi": "Giải phóng luồng lôi điện cuồng loạn từ hư không để nghiền nát kẻ thù.",
+   "loreEn": "Releases a chaotic surge of lightning from the void to crush enemies."
+  },
+  "technique.qi.void_tribulation_refine": {
+   "vi": "Hư Lôi Ma Luyện",
+   "en": "Void Thunder Demonic Refinement",
+   "loreVi": "Dùng sấm sét hỗn mang để thanh tẩy và rèn giũa linh hồn.",
+   "loreEn": "Uses chaotic lightning to purify and temper the soul."
+  },
+  "technique.qi.void_tribulation_renewal": {
+   "vi": "Hư Lôi Ma Tái Sinh",
+   "en": "Void Thunder Demonic Rebirth",
+   "loreVi": "Tái tạo cơ thể bằng sức mạnh của sấm sét hư không.",
+   "loreEn": "Reconstructs the body using the power of void lightning."
+  },
+  "technique.qi.void_tribulation_reservoir": {
+   "vi": "Hư Lôi Ma Trì",
+   "en": "Abyssal Thunder Demonic Reservoir",
+   "loreVi": "Tích trữ sấm sét cuồng bạo vào hư vô để tạo thành một hồ chứa năng lượng đen tối.",
+   "loreEn": "Stores violent lightning within the void to create a dark energy reservoir."
+  },
+  "technique.qi.wizard_mind_flow": {
+   "vi": "Quang Tâm Luân Chuyển Pháp",
+   "en": "Light Mind Circulation Method",
+   "loreVi": "Để linh lực luân chuyển nhịp nhàng theo nhịp đập ánh sáng.",
+   "loreEn": "Allowing spiritual energy to circulate rhythmically with light pulses."
+  },
+  "technique.qi.wizard_mind_output": {
+   "vi": "Quang Tâm Xuất Quang Pháp",
+   "en": "Light Mind Illumination Method",
+   "loreVi": "Truyền dẫn linh lực rạng rỡ như ánh bình minh.",
+   "loreEn": "Channeling spiritual power brilliantly like the morning sun."
+  },
+  "technique.qi.wizard_mind_refine": {
+   "vi": "Quang Tâm Tinh Quang Pháp",
+   "en": "Light Mind Purifying Method",
+   "loreVi": "Thanh tẩy linh lực rực rỡ bằng ánh sáng tinh khiết.",
+   "loreEn": "Purifying spiritual power with brilliant and pure light."
+  },
+  "technique.qi.wizard_mind_renewal": {
+   "vi": "Quang Tâm Tái Sinh Quyết",
+   "en": "Light Mind Rebirth Art",
+   "loreVi": "Tái tạo linh hồn bằng nguồn sáng vô tận.",
+   "loreEn": "Regenerating the soul through an endless source of light."
+  },
+  "technique.qi.wizard_mind_reservoir": {
+   "vi": "Quang Tâm Tụ Khí Quyết",
+   "en": "Light Mind Gathering Art",
+   "loreVi": "Hấp thụ ánh sáng để làm đầy kho chứa linh hồn.",
+   "loreEn": "Absorbing light to fill the spiritual reservoir of the soul."
+  }
+ }
+}
