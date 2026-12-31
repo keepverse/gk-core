@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using FusionRpg.Core.Checkpoint;
+using FusionRpg.Core.Actions;
 using FusionRpg.Core.Hashing;
 
 namespace FusionRpg.Core.Knowledge;
@@ -39,6 +40,41 @@ public sealed class NpcInfo
     public string? Name { get; set; }
     public string? WorldId { get; set; }
     public IReadOnlyList<string>? Aliases { get; set; }
+    public string? Location { get; set; }
+    public string? PlaceId { get; set; }
+    public string? RegionId { get; set; }
+    public bool? Dead { get; set; }
+    public bool? Hidden { get; set; }
+}
+
+public sealed class KnowledgePresenceView
+{
+    public string? HolderId { get; set; }
+    public string? AgentId { get; set; }
+    public string? PlaceId { get; set; }
+    public bool? Present { get; set; }
+    public bool? Remote { get; set; }
+    public bool? Confirmed { get; set; }
+    public string? Channel { get; set; }
+    public double? SinceDay { get; set; }
+    public double? LastSeenDay { get; set; }
+    public string? LastSeenPlaceId { get; set; }
+
+    public KnowledgePresenceView Clone()
+    {
+        var copy = (KnowledgePresenceView)MemberwiseClone();
+        copy.HolderId = HolderId;
+        copy.AgentId = AgentId;
+        copy.PlaceId = PlaceId;
+        copy.Present = Present;
+        copy.Remote = Remote;
+        copy.Confirmed = Confirmed;
+        copy.Channel = Channel;
+        copy.SinceDay = SinceDay;
+        copy.LastSeenDay = LastSeenDay;
+        copy.LastSeenPlaceId = LastSeenPlaceId;
+        return copy;
+    }
 }
 
 public sealed record HolderResolveResult(bool Ok, string? HolderId = null, SettingRole? Role = null, NpcInfo? Npc = null, string? Code = null);
@@ -175,6 +211,11 @@ public static class KnowledgeHolders
                 Name = Str(npc["name"]),
                 WorldId = Str(npc["worldId"]),
                 Aliases = npc["aliases"] is JsonArray ? StringList(npc["aliases"]) : null,
+                Location = Str(npc["location"]),
+                PlaceId = Str(npc["placeId"]),
+                RegionId = Str(npc["regionId"]),
+                Dead = Bool(npc["dead"]),
+                Hidden = Bool(npc["hidden"]),
             });
         }
         return output;
@@ -503,6 +544,202 @@ public static class KnowledgeHolders
             }
         }
         return facts;
+    }
+
+    // ── buildKnowledgePresence (witness list from confirmed state only) ──────
+
+    static bool Truthy(JsonNode? node) => node switch
+    {
+        null => false,
+        JsonValue v when v.TryGetValue<bool>(out var b) => b,
+        JsonValue v when v.TryGetValue<string>(out var s) => s.Length > 0,
+        JsonValue v when Num(v) is double d => d != 0 && !double.IsNaN(d),
+        _ => true,
+    };
+
+    static double? JsNum(JsonNode? node) => Num(node);
+
+    static bool StrictNumberEquals(JsonNode? a, JsonNode? b)
+    {
+        if (a is null || b is null) return a is null && b is null;
+        var na = JsNum(a);
+        var nb = JsNum(b);
+        return na is not null && nb is not null && na.Value == nb.Value;
+    }
+
+    static string? CurrentPlace(JsonObject? map)
+    {
+        if (map is null) return null;
+        var position = map["partyPosition"];
+        if (!Truthy(position)) return null;
+        if (position is JsonValue pv && pv.TryGetValue<string>(out var posText))
+        {
+            if (map["nodes"] is JsonArray nodes)
+            {
+                foreach (var item in nodes)
+                {
+                    if (item is not JsonObject node) continue;
+                    if (Str(node["id"]) == posText) return Str(node["label"]);
+                }
+            }
+            return null;
+        }
+        if (position is JsonObject pos && map["cells"] is JsonArray cells)
+        {
+            foreach (var item in cells)
+            {
+                if (item is not JsonObject cell) continue;
+                if (StrictNumberEquals(cell["x"], pos["x"]) && StrictNumberEquals(cell["y"], pos["y"]))
+                    return Str(cell["label"]);
+            }
+        }
+        return null;
+    }
+
+    /// <summary><c>scenePlace(meta)</c> from snapshot knowledge.service.ts.</summary>
+    public static string ScenePlace(JsonObject meta)
+    {
+        var map = meta["gameMap"] as JsonObject;
+        var label = CurrentPlace(map);
+        var regionOrPlace = Truthy(meta["gameWorldRegions"]) || Truthy(meta["gameWorldPlaceId"]);
+        var first = regionOrPlace ? Places.HerePlaceId(meta) : label;
+        if (!string.IsNullOrEmpty(first)) return first!;
+        var here = Places.HerePlaceId(meta);
+        return here ?? "";
+    }
+
+    static bool Unavailable(JsonObject meta, NpcInfo npc)
+    {
+        var region = (meta["gameWorldRegions"] as JsonObject)?["current"] is JsonObject cur ? Str(cur["regionId"]) : null;
+        return Truthy(JsonValue.Create(npc.Dead == true)) || Truthy(JsonValue.Create(npc.Hidden == true))
+            || (!string.IsNullOrEmpty(npc.RegionId) && npc.RegionId != region);
+    }
+
+    static void CopyPresenceFields(KnowledgePresenceView target, KnowledgePresenceView source)
+    {
+        if (source.HolderId is not null) target.HolderId = source.HolderId;
+        if (source.AgentId is not null) target.AgentId = source.AgentId;
+        if (source.PlaceId is not null) target.PlaceId = source.PlaceId;
+        if (source.Present is not null) target.Present = source.Present;
+        if (source.Remote is not null) target.Remote = source.Remote;
+        if (source.Confirmed is not null) target.Confirmed = source.Confirmed;
+        if (source.Channel is not null) target.Channel = source.Channel;
+        if (source.SinceDay is not null) target.SinceDay = source.SinceDay;
+        if (source.LastSeenDay is not null) target.LastSeenDay = source.LastSeenDay;
+        if (source.LastSeenPlaceId is not null) target.LastSeenPlaceId = source.LastSeenPlaceId;
+    }
+
+    /// <summary>
+    /// Filtered PresenceView list from confirmed state only: party's current place, setting
+    /// roles at declared places, tracked GameNpcs at last confirmed location; remote roles
+    /// stay unconfirmed unless a real device event exists. Names in prose never add witnesses.
+    /// </summary>
+    public static IReadOnlyList<KnowledgePresenceView> BuildKnowledgePresence(JsonObject meta, SettingData? setting)
+    {
+        var output = new List<KnowledgePresenceView>();
+        void Push(KnowledgePresenceView view)
+        {
+            var holder = (view.HolderId ?? view.AgentId ?? "").Trim();
+            if (holder.Length == 0) return;
+            var existing = output.FirstOrDefault(item => (item.HolderId ?? item.AgentId) == holder);
+            if (existing is not null)
+            {
+                if (existing.Present == false && view.Present != false)
+                {
+                    CopyPresenceFields(existing, view);
+                    existing.HolderId = holder;
+                }
+                return;
+            }
+            var copy = view.Clone();
+            copy.HolderId = holder;
+            output.Add(copy);
+        }
+
+        var partyPlace = ScenePlace(meta);
+        if (partyPlace.Length > 0 && !Truthy(meta["gameTransitStop"]))
+        {
+            Push(new KnowledgePresenceView { HolderId = "pc", PlaceId = partyPlace, Present = true, Confirmed = true, Channel = "scene" });
+            Push(new KnowledgePresenceView { HolderId = "party", PlaceId = partyPlace, Present = true, Confirmed = true, Channel = "scene" });
+        }
+
+        var npcs = NpcsFromMeta(meta);
+        var matchedNpcIds = new HashSet<string>(StringComparer.Ordinal);
+        if (setting?.Roles is not null)
+        {
+            var indexed = IndexStableSettingRoles(setting.Roles);
+            foreach (var role in indexed.Roles)
+            {
+                var names = new List<string> { Keys(role.Name) };
+                if (role.Aliases is not null) names.AddRange(role.Aliases.Select(Keys));
+                names = names.Where(n => n.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+                var tracked = npcs.Where(npc => names.Contains(Keys(npc.Name ?? ""))).ToList();
+                var holderId = tracked.Count == 1 ? NpcHolder(tracked[0].Id) : SettingRoleHolder(role);
+                if (tracked.Count == 1 && tracked[0].Id.Length > 0) matchedNpcIds.Add(tracked[0].Id);
+                var npc = tracked.Count == 1 ? tracked[0] : null;
+                if (tracked.Count > 1 || (npc is not null && Unavailable(meta, npc))) continue;
+                var place = !string.IsNullOrEmpty(npc?.PlaceId) ? npc!.PlaceId
+                    : !string.IsNullOrEmpty(npc?.Location) ? npc!.Location
+                    : !string.IsNullOrEmpty(role.Place) ? role.Place
+                    : "";
+                if (!string.IsNullOrEmpty(place))
+                {
+                    Push(new KnowledgePresenceView
+                    {
+                        HolderId = holderId, PlaceId = place, Present = true, Confirmed = true, Channel = "setting",
+                    });
+                }
+                else if (!string.IsNullOrEmpty(role.Device))
+                {
+                    Push(new KnowledgePresenceView
+                    {
+                        HolderId = holderId, Present = false, Remote = true, Confirmed = false, Channel = "device",
+                    });
+                }
+            }
+        }
+
+        foreach (var npc in npcs)
+        {
+            if (npc.Id.Length == 0 || matchedNpcIds.Contains(npc.Id) || Unavailable(meta, npc)) continue;
+            var place = !string.IsNullOrEmpty(npc.PlaceId) ? npc.PlaceId : npc.Location ?? "";
+            if (string.IsNullOrEmpty(place)) continue;
+            Push(new KnowledgePresenceView
+            {
+                HolderId = NpcHolder(npc.Id), PlaceId = place, Present = true, Confirmed = true, Channel = "npc",
+            });
+        }
+
+        return output
+            .OrderBy(view => view.HolderId ?? "", StringComparer.InvariantCulture)
+            .ToList();
+    }
+
+    public sealed record PersonCardFactLine(string Text, string Stance, string Why);
+
+    /// <summary>
+    /// The card has one relation slot; per-source verdict from pc player view matching the
+    /// npc id/worldId/npc:&lt;id&gt; person. Knows → "true", believes → "rumoured", suspects → "believed".
+    /// </summary>
+    public static PersonCardFactLine? PersonCardFactLines(KnowledgeState state, NpcInfo npc)
+    {
+        var ids = new HashSet<string?>(StringComparer.Ordinal);
+        if (!string.IsNullOrEmpty(npc.Id)) ids.Add(npc.Id);
+        if (!string.IsNullOrEmpty(npc.Id)) ids.Add("npc:" + npc.Id);
+        if (npc.WorldId is not null) ids.Add(npc.WorldId);
+        var facts = KnowledgeCore.HolderKnowledge(state, "pc", "player").Facts;
+        var certainty = new Dictionary<string, string> { ["knows"] = "true", ["believes"] = "rumoured", ["suspects"] = "believed" };
+        foreach (var stance in new[] { "knows", "believes", "suspects" })
+        {
+            foreach (var fact in facts)
+            {
+                if (fact.Stance != stance || string.IsNullOrEmpty(fact.Text)) continue;
+                var def = KnowledgeCore.ResolveKnowledgeFact(state.Definitions, fact.FactId, fact.FactSource);
+                if (!def.Ok || string.IsNullOrEmpty(def.Definition!.Person) || !ids.Contains(def.Definition.Person)) continue;
+                return new PersonCardFactLine(fact.Text!, certainty[stance], fact.Via);
+            }
+        }
+        return null;
     }
 
     public static HolderResolveResult ResolveSettingOrNpcHolder(string? raw, JsonObject meta, SettingData? setting)
