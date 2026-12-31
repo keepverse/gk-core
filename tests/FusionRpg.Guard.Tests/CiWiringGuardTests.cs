@@ -161,13 +161,10 @@ public class CiWiringGuardTests
 
     static string ReadCi()
     {
-        var path = Path.Combine(FindRepoRoot(), ".github", "workflows", "ci.yml");
+        var path = CiLayout.CiWorkflowPath;
         Assert.True(File.Exists(path), "missing " + path);
-        return File.ReadAllText(path);
+        return CiLayout.ReadCiText();
     }
 
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
-    }
+    static string FindRepoRoot() => CiLayout.RepoRoot;
 }

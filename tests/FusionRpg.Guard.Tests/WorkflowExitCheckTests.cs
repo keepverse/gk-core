@@ -32,13 +32,14 @@ public class WorkflowExitCheckTests
 
     [Theory]
     [MemberData(nameof(WorkflowFiles))]
-    public void Every_test_command_is_followed_by_its_exit_check(string relativePath)
+    public void Every_test_command_is_followed_by_its_exit_check(string workflowPath)
     {
-        var lines = File.ReadAllLines(Path.Combine(FindRepoRoot(), relativePath));
+        var lines = CiLayout.ReadWorkflowLines(workflowPath);
+        var label = Path.GetRelativePath(CiLayout.RepoRoot, workflowPath);
         var violations = FindMissingExitChecks(lines);
         Assert.True(
             violations.Count == 0,
-            $"{relativePath}: test command(s) whose failure the step would not see:\n" + string.Join("\n", violations));
+            $"{label}: test command(s) whose failure the step would not see:\n" + string.Join("\n", violations));
     }
 
     [Fact]
@@ -60,13 +61,12 @@ public class WorkflowExitCheckTests
         Assert.Contains("line 3", violations[0], StringComparison.Ordinal);
     }
 
-    /// <summary>Every workflow file, so a new one cannot ship a test command whose failure is silent.</summary>
+    /// <summary>Every workflow file as a full path (sorted by file name via CiLayout), so a new one
+    /// cannot ship a test command whose failure is silent.</summary>
     public static IEnumerable<object[]> WorkflowFiles()
     {
-        var root = FindRepoRoot();
-        var dir = Path.Combine(root, ".github", "workflows");
-        foreach (var file in Directory.GetFiles(dir, "*.yml").OrderBy(p => p, StringComparer.Ordinal))
-            yield return new object[] { Path.GetRelativePath(root, file).Replace('\\', '/') };
+        foreach (var file in CiLayout.WorkflowFilePaths())
+            yield return new object[] { file };
     }
 
     static IReadOnlyList<string> FindMissingExitChecks(IReadOnlyList<string> lines)
@@ -82,10 +82,5 @@ public class WorkflowExitCheckTests
                 violations.Add($"  line {i + 1}: `{trimmed}` is not followed by an exit check");
         }
         return violations;
-    }
-
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
     }
 }

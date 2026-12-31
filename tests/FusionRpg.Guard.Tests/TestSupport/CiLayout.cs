@@ -45,6 +45,28 @@ namespace FusionRpg.Guard.Tests;
 /// </summary>
 static class CiLayout
 {
+    /// <summary>The gk-core repository root that owns the checked-in workflows.</summary>
+    public static string RepoRoot => KeepverseRoots.Core();
+
+    /// <summary>The directory holding the GitHub workflow YAML files.</summary>
+    public static string WorkflowsDirectory => Path.Combine(RepoRoot, ".github", "workflows");
+
+    /// <summary>The single CI workflow the wiring guards read.</summary>
+    public static string CiWorkflowPath => Path.Combine(WorkflowsDirectory, "ci.yml");
+
+    /// <summary>Reads <c>ci.yml</c> as text. Callers that need the named missing-file assertion keep
+    /// their own thin wrapper around <see cref="CiWorkflowPath"/>.</summary>
+    public static string ReadCiText() => File.ReadAllText(CiWorkflowPath);
+
+    /// <summary>Every checked-in workflow YAML as full paths, sorted by file name so Theory data is stable.</summary>
+    public static IReadOnlyList<string> WorkflowFilePaths() =>
+        Directory.GetFiles(WorkflowsDirectory, "*.yml")
+            .OrderBy(p => p, StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>Reads one workflow's lines.</summary>
+    public static string[] ReadWorkflowLines(string path) => File.ReadAllLines(path);
+
     /// <summary>The job's <c>defaults.run.working-directory</c>, or <c>"."</c> when it declares
     /// none. This is the directory a step with no <c>working-directory</c> of its own runs in, and
     /// under a job that declares no default it is the workspace root.</summary>

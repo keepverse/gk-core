@@ -312,13 +312,12 @@ public class CiPytestWiringTests
 
     static string ReadCi(string repoRoot)
     {
-        var path = Path.Combine(repoRoot, ".github", "workflows", "ci.yml");
+        // repoRoot is the gk-core root; CiLayout owns the workflow location. The parameter is kept so
+        // the two call sites read naturally next to PytestProjects(repoRoot).
+        var path = CiLayout.CiWorkflowPath;
         Assert.True(File.Exists(path), "missing " + path);
-        return File.ReadAllText(path);
+        return CiLayout.ReadCiText();
     }
 
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
-    }
+    static string FindRepoRoot() => CiLayout.RepoRoot;
 }
