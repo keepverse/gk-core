@@ -28,6 +28,12 @@ public enum DefeatOutcome { RespawnHero, SuspendMap, EndSession }
 
 public sealed record ProposeDefeatOutcomeArgs(string DefeatEventId, DefeatOutcome Outcome, string? Reason = null) : StoryToolArgs;
 
+/// <summary>World-preset creation tool args (blueprint `create_world_preset: WorldPreset`).</summary>
+public sealed record CreateWorldPresetToolArgs(WorldPreset Preset) : StoryToolArgs;
+
+/// <summary>Content listing tool args (blueprint `list_content_options: ContentListQuery`).</summary>
+public sealed record ListContentOptionsToolArgs(ContentListQuery Query) : StoryToolArgs;
+
 public sealed record StoryToolCall(string ToolName, StoryToolArgs Args);
 
 /// <summary>Host-derived execution scope (blueprint `ToolExecutionContext`): payloads never carry scope.</summary>

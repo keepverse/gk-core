@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FusionRpg.Contracts;
+using FusionRpg.Core.Content;
 using FusionRpg.Core.GameFlow;
 using FusionRpg.Data.Kernel;
 
@@ -14,8 +15,13 @@ namespace FusionRpg.Server.Gateway;
 public sealed class ActionGateway : ActionGatewayPort
 {
     readonly GameFlowStore _flow;
+    readonly WorldForgeContentEngine _forge;
 
-    public ActionGateway(GameFlowStore flow) => _flow = flow ?? throw new ArgumentNullException(nameof(flow));
+    public ActionGateway(GameFlowStore flow, WorldForgeContentEngine? forge = null)
+    {
+        _flow = flow ?? throw new ArgumentNullException(nameof(flow));
+        _forge = forge ?? WorldForgeContentEngine.Create();
+    }
 
     public Task<MutationResult<TResult>> ExecuteAsync<TArgs, TResult>(
         ActionProposal<TArgs, TResult> proposal, ActionGatewayContext context)
@@ -48,8 +54,24 @@ public sealed class ActionGateway : ActionGatewayPort
             ActionName.ManageParty => ManageParty<TResult>(proposal, (PartyCommandEnvelope)(object)proposal.Payload!, context),
             ActionName.RequestEncounter => RequestEncounter<TResult>(proposal, (RequestEncounterArgs)(object)proposal.Payload!, context),
             ActionName.EndEncounter => EndEncounter<TResult>(proposal, (EndEncounterArgs)(object)proposal.Payload!, context),
+            ActionName.CreateWorldPreset => CreateWorldPreset<TResult>(proposal, (WorldPreset)(object)proposal.Payload!, context),
             _ => Refused<TResult>("invalid_request", $"Unknown action \"{ActionNames.Of(proposal.Action)}\""),
         };
+    }
+
+    MutationResult<TResult> CreateWorldPreset<TResult>(ActionProposalBase proposal, WorldPreset preset, ActionGatewayContext context)
+    {
+        // The forge authoring service is synchronous internally (completed tasks);
+        // blocking here keeps the gateway's single-writer switch arm uniform.
+        var result = _forge.CreateWorldPresetAsync(preset, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+        if (!result.Ok)
+        {
+            return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
+        }
+        var value = (object)result.Value!;
+        return result.Status == MutationStatus.Replayed
+            ? MutationResult<TResult>.Replayed((TResult)value, result.Receipt!)
+            : MutationResult<TResult>.Committed((TResult)value, result.Receipt!);
     }
 
     MutationResult<TResult> Attach<TResult>(ActionProposalBase proposal, AttachCharacterArgs args, ActionGatewayContext context)

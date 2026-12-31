@@ -128,14 +128,9 @@ public class ActionGatewayEndToEndTests : IDisposable
         Assert.Equal("action_not_wired", combat.Refusal!.Code);
         Assert.Contains("W6", combat.Refusal.Details!["ownerWave"]!.GetValue<string>());
 
-        var world = await _gateway.ExecuteAsync(
-            new ActionProposal<object, object>(ActionName.CreateWorldPreset)
-            {
-                ProposalId = "p-world",
-                Payload = new object(),
-            }, Ctx("gw-deferred-2"));
-        Assert.Equal("action_not_wired", world.Refusal!.Code);
-        Assert.Contains("W5", world.Refusal.Details!["ownerWave"]!.GetValue<string>());
+        // create_world_preset left the deferred table in W5 (wired through the
+        // forge engine); its live path is covered by
+        // CreateWorldPreset_through_gateway_commits_replays_and_lists.
     }
 
     [Fact]
@@ -269,6 +264,58 @@ public class ActionGatewayEndToEndTests : IDisposable
         Assert.Equal(MutationStatus.Replayed, second.Status);
         Assert.Equal(first.Receipt, second.Receipt);
         Assert.Single(_flow.GetState().ChatSessions["sess-1"].CharacterIds.Where(id => id == "ally-replay"));
+    }
+
+    [Fact]
+    public async Task CreateWorldPreset_through_gateway_commits_replays_and_lists()
+    {
+        var forge = FusionRpg.Core.Content.WorldForgeContentEngine.Create();
+        var gateway = new ActionGateway(_flow, forge);
+        var tools = new StoryToolGateway(gateway, _flow, forge: forge);
+        var preset = new WorldPreset("Gateway March", "temperate forest",
+            BiomeHints: new[] { "temperate forest" }, DangerTierHint: DangerTier.Moderate, Scale: WorldScale.Small);
+
+        var proposal = new ActionProposal<WorldPreset, WorldResolution>(ActionName.CreateWorldPreset)
+        {
+            ProposalId = "p-world-gw",
+            Payload = preset,
+            Source = OperationSource.Tool,
+        };
+        var committed = await gateway.ExecuteAsync(proposal, Ctx("gw-world-1"));
+        Assert.True(committed.Ok, committed.Refusal?.Message);
+        Assert.Equal(MutationStatus.Committed, committed.Status);
+        Assert.Matches(@"^world:gateway-march-[0-9a-f]{8}$", committed.Value!.WorldId);
+
+        // Replay keeps status + receipt identity (ledger semantics surface through gateway).
+        var replayed = await gateway.ExecuteAsync(proposal, Ctx("gw-world-1"));
+        Assert.Equal(MutationStatus.Replayed, replayed.Status);
+        Assert.Equal(committed.Receipt, replayed.Receipt);
+
+        // Compiled world document is readable back through the forge catalog.
+        var read = await forge.ReadDocumentAsync(committed.Value.ContentRef);
+        Assert.True(read.Ok);
+
+        // Tool surface: list_content_options reads the catalog; create via tool replays too.
+        var ctx = new ToolExecutionContext("tool-world-1", OperationSource.Tool, ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1");
+        var viaTool = await tools.ExecuteAsync(
+            new StoryToolCall("create_world_preset", new CreateWorldPresetToolArgs(preset)), ctx);
+        Assert.IsType<StoryToolCallResult.Proposed>(viaTool);
+
+        var listed = await tools.ExecuteAsync(
+            new StoryToolCall("list_content_options", new ListContentOptionsToolArgs(new ContentListQuery(Kind: "biome", Limit: 10))), ctx);
+        var value = Assert.IsType<StoryToolCallResult.Value>(listed);
+        Assert.NotNull(value.Payload);
+
+        // Invalid preset refuses by name and writes no overlay document.
+        var invalid = await gateway.ExecuteAsync(
+            new ActionProposal<WorldPreset, WorldResolution>(ActionName.CreateWorldPreset)
+            {
+                ProposalId = "p-world-bad",
+                Payload = new WorldPreset(""),
+                Source = OperationSource.Tool,
+            }, Ctx("gw-world-bad"));
+        Assert.False(invalid.Ok);
+        Assert.Equal("world_name_required", invalid.Refusal!.Code);
     }
 
     [Fact]

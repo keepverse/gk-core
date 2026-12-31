@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FusionRpg.Contracts;
+using FusionRpg.Core.Content;
 using FusionRpg.Core.GameFlow;
 using FusionRpg.Data.Kernel;
 
@@ -16,12 +17,14 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
     readonly ActionGatewayPort _gateway;
     readonly GameFlowStore _flow;
     readonly Func<string, GameFlowState> _loadState;
+    readonly WorldForgeContentEngine? _forge;
 
-    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null)
+    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null)
     {
         _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         _loadState = loadState ?? (id => _flow.GetState());
+        _forge = forge;
     }
 
     public async Task<StoryToolCallResult> ExecuteAsync(StoryToolCall call, ToolExecutionContext context)
@@ -101,12 +104,44 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                     "propose_encounter resolution lands with the encounter domain (W6)");
             case "create_character":
                 return RefusedTool("action_not_wired", "create_character lands with the character wave");
-            case "create_world_preset":
-                return RefusedTool("action_not_wired", "create_world_preset lands with W5 (world authoring)");
-            case "list_content_options":
-                return RefusedTool("action_not_wired", "list_content_options lands with W5 (world authoring)");
+            case "create_world_preset" when call.Args is CreateWorldPresetToolArgs presetArgs:
+            {
+                // W5: wired through the Action Gateway like every other write tool.
+                var proposal = new ActionProposal<WorldPreset, WorldResolution>(ActionName.CreateWorldPreset)
+                {
+                    ProposalId = $"{context.RequestId}:create-world-preset",
+                    Payload = presetArgs.Preset,
+                    Source = context.Source,
+                };
+                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
+            }
+            case "list_content_options" when call.Args is ListContentOptionsToolArgs listArgs:
+            {
+                if (_forge is null)
+                    return RefusedTool("action_not_wired", "list_content_options needs the content catalog (forge engine not composed)");
+                var listed = await _forge.ListDocumentsAsync(listArgs.Query);
+                if (!listed.Ok) return new StoryToolCallResult.Refused(listed.Refusal!);
+                var arr = new JsonArray();
+                foreach (var info in listed.Value!)
+                {
+                    var node = new JsonObject
+                    {
+                        ["kind"] = info.Ref.Kind,
+                        ["id"] = info.Ref.Id,
+                        ["version"] = info.Ref.Version,
+                        ["schemaVersion"] = info.SchemaVersion,
+                    };
+                    if (info.Ref.Digest is not null) node["digest"] = info.Ref.Digest;
+                    if (info.Title is not null) node["title"] = info.Title;
+                    arr.Add(node);
+                }
+                return new StoryToolCallResult.Value(arr);
+            }
             case "propose_world_patch":
-                return RefusedTool("action_not_wired", "propose_world_patch lands with W5 (world authoring)");
+                return RefusedTool("action_not_wired", "propose_world_patch lands with the W9 map bridge (adventure-map patch ops)");
             case "get_character_projection":
                 return RefusedTool("action_not_wired", "get_character_projection lands with the character wave (projection read port)");
             case "get_story_event":

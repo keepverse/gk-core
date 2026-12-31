@@ -62,7 +62,6 @@ public static class DeferredActions
     public static string? OwnerWaveOf(ActionName action) => action switch
     {
         ActionName.CreateCharacter => "character wave",
-        ActionName.CreateWorldPreset => "W5",
         ActionName.ApplyCombatResult => "W6",
         ActionName.ApplyRewards => "W6/W8",
         ActionName.ApplyMapOutcome => "W9",

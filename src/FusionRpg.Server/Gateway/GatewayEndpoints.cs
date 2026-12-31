@@ -81,6 +81,21 @@ public static class GatewayEndpoints
             return ResultOf(result);
         });
 
+        g.MapPost("/create-world-preset", async (
+            [FromBody] WorldPreset preset,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<WorldPreset, WorldResolution>(ActionName.CreateWorldPreset)
+                {
+                    ProposalId = $"{ctx.RequestId}:create-world-preset",
+                    Payload = preset,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
         g.MapPost("/tool", async (
             [FromBody] ToolCallBody body,
             StoryToolGateway tools, HttpContext http) =>
@@ -137,6 +152,8 @@ public static class GatewayEndpoints
         "list_event_definitions" => Parse<ListEventDefinitionsArgs>(args),
         "propose_event_trigger" => Parse<ProposeEventTriggerArgs>(args),
         "propose_defeat_outcome" => Parse<ProposeDefeatOutcomeArgs>(args),
+        "create_world_preset" => Parse<CreateWorldPresetToolArgs>(args),
+        "list_content_options" => Parse<ListContentOptionsToolArgs>(args),
         "get_fsm_snapshot" => new GetFsmSnapshotToolArgs(),
         "get_party" => new GetPartyToolArgs(),
         "get_map_knowledge" => new GetMapKnowledgeToolArgs(),
@@ -164,12 +181,14 @@ public static class GatewayRegistration
             Path = inMemory ? ":memory:" : System.IO.Path.Combine(dataDir, "gateway-kernel.db"),
         });
         var flow = new GameFlowStore(kernel);
-        var gateway = new ActionGateway(flow);
+        var forge = FusionRpg.Core.Content.WorldForgeContentEngine.Create();
+        var gateway = new ActionGateway(flow, forge);
         services.AddSingleton(kernel);
         services.AddSingleton(flow);
+        services.AddSingleton(forge);
         services.AddSingleton(gateway);
         services.AddSingleton<ActionGatewayPort>(gateway);
-        services.AddSingleton(sp => new StoryToolGateway(gateway, flow));
+        services.AddSingleton(sp => new StoryToolGateway(gateway, flow, forge: forge));
         services.AddSingleton<StoryToolGatewayPort>(sp => sp.GetRequiredService<StoryToolGateway>());
         services.AddSingleton(sp => new Director(gateway));
         services.AddSingleton<EventPolicyPort, DefaultEventPolicy>();
