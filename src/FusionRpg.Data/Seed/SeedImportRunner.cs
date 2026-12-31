@@ -183,8 +183,8 @@ public static class SeedImportRunner
     /// <summary>Pack-generic entry point (fantasy legion slice, Wave 2): when
     /// <paramref name="packId"/> names a pack, the seed tree is that pack's
     /// `data/seed` resolved through its manifest — every declared corpus must exist
-    /// before anything is imported. A null/empty pack id is the original walk-up
-    /// behaviour, unchanged; fusion remains the default control pack.</summary>
+    /// before anything is imported, and nothing is taken from any other pack. A null/empty
+    /// pack id is the original walk-up behaviour, unchanged; fusion remains the default.</summary>
     public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir, string? packId)
     {
         if (store.GetCatalogRevision() != 0)
@@ -212,15 +212,8 @@ public static class SeedImportRunner
                 if (!Directory.Exists(seedRoot))
                     return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
                         $"pack '{packId}' at {packRoot} has no data/seed tree", null);
-                // A slice pack (fantasy) ships legion corpora but no atom corpora; the
-                // atom import must not go empty on its account (downstream boots refuse
-                // an atom-less catalog). Fall back to the walk-up seed tree — the legion
-                // corpora are read through the manifest/catalog paths, not this import.
-                if (Roots(seedRoot, explicitRoot: false).Count == 0)
-                {
-                    var fallback = FindUp(searchStartDir, "data", "seed");
-                    if (fallback is not null) seedRoot = fallback;
-                }
+                // A pack with no atom corpora imports none. It never borrows another pack's tree:
+                // RunImport reports SeedTreeNotFound and the code fallback stays in place.
             }
 
             return RunImport(store, seedRoot);

@@ -17,7 +17,19 @@
     <!-- Player zip: scripts/publish_player.py uses win-x64 self-contained publish -->
     <PublishTrimmed>false</PublishTrimmed>
     <PublishSingleFile>false</PublishSingleFile>
+    <!-- The content pack this build ships. `fusion` copies its corpora to data\ beside the exe, as
+         always. Any other id ships that pack whole under packs\<id>\ with no fusion data, and the
+         server starts on it without any environment variable: dotnet publish -p:KeepversePack=fantasy -->
+    <KeepversePack Condition="'$(KeepversePack)' == ''">fusion</KeepversePack>
   </PropertyGroup>
+  <ItemGroup Condition="'$(KeepversePack)' != 'fusion'">
+    <AssemblyMetadata Include="KeepversePack" Value="$(KeepversePack)" />
+    <Content Include="$(GkDataRoot)packs\$(KeepversePack)\**\*.json">
+      <Link>packs\$(KeepversePack)\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FusionRpg.Contracts\FusionRpg.Contracts.csproj" />
     <ProjectReference Include="..\FusionRpg.Core\FusionRpg.Core.csproj" />
@@ -36,6 +48,17 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
+    <!-- item-content T6 (item-lore): ssot-presentation.md §5.3 N2's string catalog. Program.cs reads
+         it at boot for card block 10's authored flavour sentence; without this rule the file is simply
+         absent next to the exe and every unique/set renders its key with no prose — the same silent
+         missing-copy-rule defect data\seed\items\ above already had. -->
+    <Content Include="$(GkContentRoot)content\display\*.json">
+      <Link>content\display\%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup Condition="'$(KeepversePack)' == 'fusion'">
     <!-- party-dungeon D1.x: Program.cs (8a82cf0) already loads this tree unconditionally at startup
          via DungeonRegistryLoader.LoadAll/dungeon-tuning's own readers, but no content rule ever
          copied it next to the exe, which silently breaks EVERY test that boots the real host
@@ -144,15 +167,6 @@
     </Content>
     <Content Include="$(GkDataRoot)packs\fusion\data\seed\creatures\species-effects\**\*.json">
       <Link>data\seed\creatures\species-effects\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
-    <!-- item-content T6 (item-lore): ssot-presentation.md §5.3 N2's string catalog. Program.cs reads
-         it at boot for card block 10's authored flavour sentence; without this rule the file is simply
-         absent next to the exe and every unique/set renders its key with no prose — the same silent
-         missing-copy-rule defect data\seed\items\ above already had. -->
-    <Content Include="$(GkContentRoot)content\display\*.json">
-      <Link>content\display\%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>

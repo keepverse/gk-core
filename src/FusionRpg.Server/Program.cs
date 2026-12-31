@@ -8,10 +8,32 @@ using FusionRpg.Data;
 using FusionRpg.Data.Abstractions;
 using FusionRpg.Data.Seed;
 using FusionRpg.Server;
+using FusionRpg.Server.ContentPacks;
 using FusionRpg.Server.Gates;
 using Keepverse.VcmiBridge;
 using Microsoft.AspNetCore.SignalR;
 using FusionRpg.Core.Time;
+
+// Which content pack this host runs on. Unset means the default pack copied beside the exe, unchanged.
+var contentPack = ContentPackSelection.Resolve(AppContext.BaseDirectory,
+    Environment.GetEnvironmentVariable("FUSIONRPG_PACK"),
+    Environment.GetEnvironmentVariable("KEEPVERSE_PACK"),
+    BuiltForPack());
+if (!contentPack.IsDefault)
+{
+    // Every shared resolver (KeepverseRoots, SeedImportRunner.FindUp) asks this override first. Without
+    // it they detect the workspace and hand back the default pack's files.
+    Environment.SetEnvironmentVariable("KEEPVERSE_CONTENT_ROOT", contentPack.Root);
+    Console.WriteLine($"[pack] '{contentPack.Id}' from {contentPack.Root}");
+    foreach (var off in PackFeatureGate.Missing(contentPack))
+        Console.WriteLine($"[pack] {off.Id} is OFF — the pack does not declare {off.Corpus}");
+}
+
+// The pack a standalone build was made for (-p:KeepversePack=<id>); null in an ordinary build.
+static string? BuiltForPack() =>
+    System.Reflection.CustomAttributeExtensions
+        .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(PackFeatureGate).Assembly)
+        .FirstOrDefault(a => a.Key == "KeepversePack")?.Value;
 
 var builder = WebApplication.CreateBuilder(args);
 var urls = Environment.GetEnvironmentVariable("FUSIONRPG_URLS");
@@ -134,14 +156,16 @@ FusionRpg.Core.Expeditions.CreatureYieldTuningHub.Configure(
 // EncounterTuningHub configure next, cross-checked against those registries at parse time; then
 // DungeonRegistryHub last -- RoomKindDef.WeightMilli joins DungeonTuningHub at first property
 // read, so the tuning hub must already be configured by the time any catalog row is touched.
-var dungeonRegistryDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "dungeon", "_registry");
-var dungeonRegistries = FusionRpg.Core.Dungeon.Registry.DungeonRegistryLoader.LoadAll(dungeonRegistryDir);
-FusionRpg.Core.Dungeon.Tuning.DungeonTuningHub.Configure(
+var dungeonRegistryDir = Path.Combine(contentPack.Root, "data", "seed", "dungeon", "_registry");
+var dungeonRegistries = contentPack.Declares("data/seed/dungeon")
+    ? FusionRpg.Core.Dungeon.Registry.DungeonRegistryLoader.LoadAll(dungeonRegistryDir)
+    : null;
+if (dungeonRegistries is not null) FusionRpg.Core.Dungeon.Tuning.DungeonTuningHub.Configure(
     FusionRpg.Core.Dungeon.Tuning.DungeonTuningLoader.Parse(
         File.ReadAllText(Path.Combine(tuningDir, "dungeon.v3.json")), dungeonRegistries));
 var creatureThreatTuning = FusionRpg.Core.Creatures.Generation.CreatureThreatTuningLoader.Parse(
     File.ReadAllText(Path.Combine(tuningDir, "creature-threat.v1.json")));
-FusionRpg.Core.Dungeon.Tuning.EncounterTuningHub.Configure(
+if (dungeonRegistries is not null) FusionRpg.Core.Dungeon.Tuning.EncounterTuningHub.Configure(
     FusionRpg.Core.Dungeon.Tuning.EncounterTuningLoader.Parse(
         File.ReadAllText(Path.Combine(tuningDir, "encounter.v1.json")), dungeonRegistries,
         // tier-propagation-contract T-2: the threat ladder is read from its own tuning file, never restated.
@@ -159,13 +183,14 @@ FusionRpg.Core.Creatures.CreatureRankFloors.Configure(
         // tier-propagation-contract T-2: the rarity ladder's ids come from its declaring enum, never restated.
         FusionRpg.Core.Creatures.CreatureRarityLadder.All
             .Select(r => FusionRpg.Core.Creatures.CreatureRarityIds.ToId(r)).ToList()));
-FusionRpg.Core.Dungeon.Registry.DungeonRegistryHub.Configure(dungeonRegistries);
 // LayoutTemplateHub after DungeonRegistryHub -- Load reads BandCatalog.All/RaidModeCatalog.All,
 // both configured by the call above (D4.30's real prerequisite chain, 2026-09-07: closes D4.19/
 // D4.21's own named "no LayoutTemplateCatalog exists" gap now that real content exists).
+if (dungeonRegistries is not null)
 {
+    FusionRpg.Core.Dungeon.Registry.DungeonRegistryHub.Configure(dungeonRegistries);
     var layoutRows = FusionRpg.Core.Delve.Roll.LayoutSeedFile.LoadAll(
-        Path.Combine(AppContext.BaseDirectory, "data", "seed", "dungeon", "layouts"));
+        Path.Combine(contentPack.Root, "data", "seed", "dungeon", "layouts"));
     var layoutLoad = FusionRpg.Core.Delve.Roll.LayoutTemplateCatalog.Load(
         layoutRows, FusionRpg.Core.Dungeon.Registry.BandCatalog.All, FusionRpg.Core.Dungeon.Registry.RaidModeCatalog.All);
     if (layoutLoad.Rejections.Count > 0)
@@ -212,13 +237,13 @@ FusionRpg.Core.Progression.SpeciesProgressionTuningHub.Configure(
                     "species-build.v6.json must carry 'freeRespecsPerEmpireLevel'")));
 }
 // species-build T2.1: the committed, generated plan (gk-forge/tools/CreatureBuildPlanGen owns writing it) —
-// `SpeciesBuildPlanCatalog` is `creature-type-allocation`'s runtime reader for it. `tuningDir`'s parent is
-// ".../data", so "generated/creatures" (not "gk-data/packs/fusion/data/generated/creatures") — same relative shape Program.cs
-// already uses for the generated-tree convention.
-FusionRpg.Core.Creatures.Generation.SpeciesBuildPlanCatalog.Configure(
+// `SpeciesBuildPlanCatalog` is `creature-type-allocation`'s runtime reader for it. It is read from
+// the selected pack, like every other generated tree here.
+var packHasCreatures = contentPack.Declares("data/generated/creatures");
+if (packHasCreatures) FusionRpg.Core.Creatures.Generation.SpeciesBuildPlanCatalog.Configure(
     FusionRpg.Core.Creatures.Generation.SpeciesBuildPlanReader.Parse(
         File.ReadAllText(Path.Combine(
-            Directory.GetParent(tuningDir)!.FullName, "generated", "creatures", "_species-build-plan.json"))));
+            contentPack.Root, "data", "generated", "creatures", "_species-build-plan.json"))));
 // species-build T4.4: ⛔ server-only — the Zomboss exists on battle and expedition surfaces, never the
 // lawn, so wiring this into the injector would be dead weight.
 FusionRpg.Core.Battle.Ai.ZombossAdaptiveTuningHub.Configure(
@@ -357,7 +382,7 @@ FusionRpg.Core.Battle.Board.BattleBoardTuningPolicy.Configure(
 // published build finds it next to the exe, not just in a local dev checkout.
 FusionRpg.Core.World.StructureCatalog.Configure(
     FusionRpg.Core.World.StructureSeed.StructureCorpus.Load(
-        Path.Combine(AppContext.BaseDirectory, "data", "seed", "structures")));
+        Path.Combine(contentPack.Root, "data", "seed", "structures")));
 FusionRpg.Core.Creatures.SummoningTuningHub.Configure(
     FusionRpg.Core.Creatures.SummoningTuningLoader.Parse(
         File.ReadAllText(Path.Combine(tuningDir, "summoning.v1.json"))));
@@ -500,10 +525,11 @@ var materialTuning = FusionRpg.Core.Items.Materials.MaterialTuning.Parse(
 // deterministic seedsmith planner, gk-data/packs/fusion/data/seed/items/materials/trophy-registry.json), not tuning — but
 // it is injected the same way (Core never reads a file, tunables-ssot §7.2). MaterialCatalog.ClassOf
 // resolves a concrete trophy.* id only if this set holds it, and still throws on anything else.
-FusionRpg.Core.Items.Materials.MaterialCatalog.ConfigureTrophyRegistry(
+var packHasItems = contentPack.Declares("data/seed/items");
+if (packHasItems) FusionRpg.Core.Items.Materials.MaterialCatalog.ConfigureTrophyRegistry(
     FusionRpg.Core.Items.Materials.MaterialCatalog.ParseTrophyRegistryIds(
         File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "data", "seed", "items", "materials", "trophy-registry.json"))));
+            contentPack.Root, "data", "seed", "items", "materials", "trophy-registry.json"))));
 // item-ideal.md, enhance-reroll (module 15): the gain asymptote's K, the three risk bands, the craft
 // pity threshold, the transfer ratio and the reroll price's two legs. ⛔ THE soft cap lives in this
 // file — the parser refuses a closed top band, a zero success floor, a lossless transfer ratio and a
@@ -580,7 +606,10 @@ FusionRpg.Core.Notify.NotificationTuningHub.Configure(
 // Default: {ServerExeDir}/data/{rpg-hot,rpg-media}.sqlite — override with FUSIONRPG_DATA only for tests/special runs.
 var dataDir = Environment.GetEnvironmentVariable("FUSIONRPG_DATA");
 if (string.IsNullOrWhiteSpace(dataDir))
-    dataDir = Path.Combine(AppContext.BaseDirectory, "data");
+    // A save holds the ids of the pack it was made on, so each non-default pack keeps its own.
+    dataDir = contentPack.IsDefault
+        ? Path.Combine(AppContext.BaseDirectory, "data")
+        : Path.Combine(AppContext.BaseDirectory, "data", "packs", contentPack.Id);
 
 // memory-storage-plan: FUSIONRPG_DATA may also be a shared-memory URI
 // (`file:{name}?mode=memory&cache=shared`, SqliteConnectionFactory.MemoryUri) instead of a directory.
@@ -736,7 +765,7 @@ var store = app.Services.GetRequiredService<RpgStore>();
 FusionRpg.Core.Saves.NewSaveEmpiresHub.Configure(
     FusionRpg.Core.Saves.NewSaveEmpires.Parse(
         File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "data", "seed", "saves", "_registry", "new-save-empires.v1.json"))));
+            contentPack.Root, "data", "seed", "saves", "_registry", "new-save-empires.v1.json"))));
 // identity-rename T13: the names registry is configured BEFORE store.Init(), because an empty
 // save's player is named from it (`RpgStore`'s onboarding insert) — Core never touches a path.
 // identity-rename T2: the authored lead-names registry (the three leads of owner ruling R11), read by
@@ -744,7 +773,7 @@ FusionRpg.Core.Saves.NewSaveEmpiresHub.Configure(
 // fails the boot loudly, naming the path — never a silent default name. The literal path stays here
 // (not behind a constant) so BootContentCopyRuleTests can see that a <Content> rule covers it.
 FusionRpg.Server.Narrative.LeadNamesBoot.Configure(Path.Combine(
-    AppContext.BaseDirectory, "data", "seed", "narrative", "_registry", "names.en.v1.json"));
+    contentPack.Root, "data", "seed", "narrative", "_registry", "names.en.v1.json"));
 
 store.Init();
 // AE-5.4: one-off legacy Studio sheet → unified actor migration (no-op once the legacy table is
@@ -767,7 +796,7 @@ _ = store.WithdrawLegacyPlayerAuraBindings();
 // store), and the directory is still ONE class (WithSource, not a second directory).
 var authoredCommanders = FusionRpg.Core.Commanders.DataCommanderDirectory.Parse(
     File.ReadAllText(Path.Combine(
-        AppContext.BaseDirectory, "data", "seed", "commanders", "_registry", "default-commanders.v1.json")));
+        contentPack.Root, "data", "seed", "commanders", "_registry", "default-commanders.v1.json")));
 FusionRpg.Core.Commanders.CommanderDirectoryHub.Configure(
     authoredCommanders.WithSource(new FusionRpg.Core.Commanders.UniqueCommanderSource(
         authoredCommanders, store)));
@@ -787,17 +816,20 @@ FusionRpg.Core.Commanders.CommanderDirectoryHub.Configure(
 // uses), and a missing or broken tree is logged loudly here and then left to `Configure`'s own refusal
 // below -- running the compiled 84-species snapshot instead would be exactly the "absence looks like
 // success" defect E46 exists to kill.
-var speciesBoot = FusionRpg.Data.Seed.SpeciesImportRunner.RunSelfHealing(store, AppContext.BaseDirectory);
-Console.WriteLine(speciesBoot switch
+if (packHasCreatures)
 {
-    { Status: FusionRpg.Data.Seed.SpeciesImportStatus.Imported } =>
-        $"[species] imported the roster — {speciesBoot.Outcome!.Written} written, {speciesBoot.Outcome.Unchanged} unchanged, from data/generated/creatures beside the exe",
-    { Status: FusionRpg.Data.Seed.SpeciesImportStatus.AlreadyCurrent } =>
-        "[species] the roster is already imported; no import needed",
-    _ =>
-        $"[species] the roster was NOT imported ({speciesBoot.Status}) — {speciesBoot.Detail}",
-});
-FusionRpg.Core.Creatures.CreatureSpeciesCatalog.Configure(store.BuildCreatureSpeciesSnapshot());
+    var speciesBoot = FusionRpg.Data.Seed.SpeciesImportRunner.RunSelfHealing(store, AppContext.BaseDirectory);
+    Console.WriteLine(speciesBoot switch
+    {
+        { Status: FusionRpg.Data.Seed.SpeciesImportStatus.Imported } =>
+            $"[species] imported the roster — {speciesBoot.Outcome!.Written} written, {speciesBoot.Outcome.Unchanged} unchanged, from data/generated/creatures beside the exe",
+        { Status: FusionRpg.Data.Seed.SpeciesImportStatus.AlreadyCurrent } =>
+            "[species] the roster is already imported; no import needed",
+        _ =>
+            $"[species] the roster was NOT imported ({speciesBoot.Status}) — {speciesBoot.Detail}",
+    });
+    FusionRpg.Core.Creatures.CreatureSpeciesCatalog.Configure(store.BuildCreatureSpeciesSnapshot());
+}
 store.SeedRarityLadder(itemRarityTuning);
 // item-ideal.md, salvage-craft (module 14): `salvage_yield`, the sixth `rarity_budget` key, whose
 // shape ssot-rarity.md §5 recorded as "awaiting I9" until this module decided it. Seeded here rather
@@ -822,7 +854,8 @@ store.SeedUniqueEligible(uniqueTuning);
 // this file's own kill-switch convention (FUSIONRPG_PERF, FUSIONRPG_NO_BROWSER) rather than
 // requiring an opt-in for content that already exists and is safe to re-run every start. Never a
 // live game/injector path -- this runs once, here, before the server accepts any connection.
-if (Environment.GetEnvironmentVariable("FUSIONRPG_ACTION_CORPUS_IMPORT") != "0")
+if (Environment.GetEnvironmentVariable("FUSIONRPG_ACTION_CORPUS_IMPORT") != "0"
+    && contentPack.Declares("data/seed/actions"))
 {
     // v1 -> v2 (lawn-combat-wire T11, spec-lawn-combat-calibration.md, 2026-09-14): kinds.basic
     // baseAmountAtRung1 derived from the pool/regen envelope (20 -> 25), published via
@@ -856,7 +889,7 @@ if (Environment.GetEnvironmentVariable("FUSIONRPG_ACTION_CORPUS_IMPORT") != "0")
             "authored-basics.json",
         })
         {
-            var briefPath = Path.Combine(AppContext.BaseDirectory, "data", "seed", "actions", briefFile);
+            var briefPath = Path.Combine(contentPack.Root, "data", "seed", "actions", briefFile);
             if (File.Exists(briefPath))
                 actionBriefsByFile[briefFile] = FusionRpg.Core.Actions.Corpus.ActionCorpusBriefJson.Parse(File.ReadAllText(briefPath));
             else
@@ -889,7 +922,7 @@ if (Environment.GetEnvironmentVariable("FUSIONRPG_ACTION_CORPUS_IMPORT") != "0")
 // different corpora.
 FusionRpg.Core.Items.Materials.MaterialRecipeCatalog? recipeCatalog = null;
 {
-    var recipesDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "recipes");
+    var recipesDir = Path.Combine(contentPack.Root, "data", "seed", "items", "recipes");
     if (Directory.Exists(recipesDir))
     {
         try
@@ -922,21 +955,22 @@ FusionRpg.Core.Items.Materials.MaterialRecipeCatalog? recipeCatalog = null;
 // workbench (`socket-insert`), the surface routes (`/combinations`) and the card routes each need an
 // insert's real element, and three separate loads would be three chances to disagree about it.
 var gemInserts = FusionRpg.Server.GemInsertCorpus.Load(
-    Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "gems"));
+    Path.Combine(contentPack.Root, "data", "seed", "items", "gems"));
 // ⏸ The same boot-time stopgap, for the same missing table (module 6 shipped the 740-entry base-type
 // corpus as seed JSON and no `item_base_type`). ✅ CORRECTED 2026-09-23: the table exists (it carries
 // `(id, frame, role)` only), so this stopgap's trigger is the missing `socketMax` column. Hoisted above `MapItemSurfaces` by item-content T3 so
 // the armoury row and the item card read ONE corpus: two loads are two chances to disagree about what
 // an item is called, which is exactly the class of defect T2 fixed inside the card.
 var itemBaseTypes = FusionRpg.Server.ItemBaseTypeCorpus.Load(
-    Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types"));
+    Path.Combine(contentPack.Root, "data", "seed", "items", "base-types"));
 
 // item-ideal.md, drop-volume (module 11) — `item_base_type`, the table the two ⏸ comments above
 // already name as their own target. `BuildLiveLootContentView`'s own `BaseTypesFor` reads it (D4.12,
 // party-dungeon-todo.md, 2026-09-07); the two boot-time JSON readers above stay as they are (display /
 // socket-max shape, a different job) rather than being folded into this import.
+if (packHasItems)
 {
-    var baseTypesDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types");
+    var baseTypesDir = Path.Combine(contentPack.Root, "data", "seed", "items", "base-types");
     try
     {
         var baseTypeRows = FusionRpg.Core.Items.Drops.BaseTypeSeedFile.LoadAll(baseTypesDir);
@@ -960,9 +994,10 @@ var itemBaseTypes = FusionRpg.Server.ItemBaseTypeCorpus.Load(
 // it would be once the path question was settled, and it closes the gap before the first reader of
 // the tables lands (none exists yet, which is what made the gap inert rather than visible). Non-fatal,
 // the same rule as every sibling block: a missing registry leaves the tables empty and says so.
+if (packHasItems)
 {
     var roleRegistryPath = Path.Combine(
-        AppContext.BaseDirectory, "data", "seed", "items", "_registry", "core.v1.json");
+        contentPack.Root, "data", "seed", "items", "_registry", "core.v1.json");
     if (File.Exists(roleRegistryPath))
     {
         try
@@ -990,7 +1025,7 @@ FusionRpg.Server.ItemWorkbench? itemWorkbench = null;
 // (2026-09-23) because the card and surface routes need this same lookup and they are mapped at the
 // bottom of this file, outside that block's scope — which is how the stub survived SSH1.3.
 var socketMaxForBaseType = FusionRpg.Server.BaseTypeSocketMaxCorpus.Load(
-    Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types"), socketTuning);
+    Path.Combine(contentPack.Root, "data", "seed", "items", "base-types"), socketTuning);
 // species-gear-chain T13's milestone append — the two lookups `ItemWorkbench` takes and that nothing
 // supplied until now, which is why the whole feature was inert (the workbench's own doc: "`null` (not
 // supplied) means NO milestone append, and the attempt still succeeds"). Both read authored corpus
@@ -999,13 +1034,13 @@ var socketMaxForBaseType = FusionRpg.Server.BaseTypeSocketMaxCorpus.Load(
 // corpus never named is LOUD (`MilestoneUnknownFamily`), a known family the generator could not expand is
 // QUIET (no append, never a failed enhance).
 var baseTypeEnhanceTracks = FusionRpg.Core.Items.Mutation.BaseTypeEnhanceTrackFile.LoadAll(
-    Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types"));
+    Path.Combine(contentPack.Root, "data", "seed", "items", "base-types"));
 Func<string, IReadOnlyList<FusionRpg.Core.Items.Mutation.MilestoneTrackEntry>?> baseTypeEnhanceTrack =
     id => baseTypeEnhanceTracks.TryGetValue(id, out var track) ? track : null;
 var milestoneFamilies = new HashSet<string>(StringComparer.Ordinal);
 {
     var milestonesPath = Path.Combine(
-        AppContext.BaseDirectory, "data", "seed", "items", "enhancement-milestones", "milestones.json");
+        contentPack.Root, "data", "seed", "items", "enhancement-milestones", "milestones.json");
     if (File.Exists(milestonesPath))
         foreach (var family in FusionRpg.Core.Effects.Atoms.Generation.MilestoneFamilyFile.Read(
                      "milestones.json", File.ReadAllText(milestonesPath)))
@@ -1019,7 +1054,7 @@ if (recipeCatalog is { } workbenchRecipes)
     // Hoisted into a local (P8.1): `RoleFamilyTable.Derive` needs the SAME loaded rows, and a second
     // read of the same directory would be two chances to disagree.
     var affixFamilySources = FusionRpg.Core.Items.AffixFamilySeedFile
-        .LoadAll(Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "affix-families"));
+        .LoadAll(Path.Combine(contentPack.Root, "data", "seed", "items", "affix-families"));
     var affixFamilyRoles = affixFamilySources
         .ToDictionary(
             f => f.FamilyId,
@@ -1039,7 +1074,7 @@ if (recipeCatalog is { } workbenchRecipes)
     IReadOnlyList<FusionRpg.Core.Items.RoleFamilyCell>? forgeMintCells;
     try
     {
-        var itemsSeedRoot = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items");
+        var itemsSeedRoot = Path.Combine(contentPack.Root, "data", "seed", "items");
         forgeMintCells = FusionRpg.Core.Items.RoleFamilyTable.Derive(
             affixFamilySources,
             FusionRpg.Core.Items.FamilyOverrides.Parse(File.ReadAllText(
@@ -1058,7 +1093,7 @@ if (recipeCatalog is { } workbenchRecipes)
     // species-gear-chain T37: each base type's own implicit family, off the same seed JSON socketMax
     // and class are read from — the fact the upgrade's card needs and no store table carries.
     var baseTypeImplicitFamily = FusionRpg.Server.BaseTypeSocketMaxCorpus.LoadImplicitFamilyById(
-        Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types"));
+        Path.Combine(contentPack.Root, "data", "seed", "items", "base-types"));
 
     // species-gear-chain T38: the authored upgrade edges, read at boot from the EMITTED CORPUS
     // (`successorOf` on the base-type rows), not from the authoring registry: found 2026-09-21 that the
@@ -1068,7 +1103,7 @@ if (recipeCatalog is { } workbenchRecipes)
     // EMPTY, so every upgrade then refuses `upgrade.no-successor` — never a class-ladder guess.
     try
     {
-        var baseTypesDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types");
+        var baseTypesDir = Path.Combine(contentPack.Root, "data", "seed", "items", "base-types");
         FusionRpg.Core.Items.Mutation.ItemUpgradeEdgeHub.Configure(
             FusionRpg.Core.Items.Mutation.ItemUpgradeEdgeCorpusReader.Parse(
                 Directory.Exists(baseTypesDir)
@@ -1090,7 +1125,7 @@ if (recipeCatalog is { } workbenchRecipes)
     // class is what `DurabilityTable.DeriveMax` needs, the rung comes off the instance's own ladder
     // index, and the rate is the craft-wear key that already ships — never battle wear's.
     var baseTypeClassForId = FusionRpg.Server.BaseTypeSocketMaxCorpus.LoadClassById(
-        Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types"));
+        Path.Combine(contentPack.Root, "data", "seed", "items", "base-types"));
     var deploymentTuning = FusionRpg.Core.Items.Materials.DeploymentHierarchyTuningHub.Tuning;
     var craftWear = new FusionRpg.Server.CraftWearSource(
         (baseTypeId, rungIndex) =>
@@ -1142,7 +1177,7 @@ if (recipeCatalog is { } workbenchRecipes)
 // item-ideal.md, item-card (module 10): N1's item_display_template, seeded from the already-shipped
 // gk-data/packs/fusion/data/seed/items/display-templates/*.json (98 rows, one per affix family) -- never re-authored here.
 {
-    var displayTemplatesDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "display-templates");
+    var displayTemplatesDir = Path.Combine(contentPack.Root, "data", "seed", "items", "display-templates");
     if (Directory.Exists(displayTemplatesDir))
     {
         var rows = Directory.EnumerateFiles(displayTemplatesDir, "*.json")
@@ -1155,8 +1190,9 @@ if (recipeCatalog is { } workbenchRecipes)
 // item-ideal.md, drop-volume (module 11): the runtime drop-table corpus (data/seed/loot/tables*.json).
 // Validated whole and imported in one transaction — E14's all-or-nothing policy. Never fatal: a
 // broken loot corpus must not take the server down, the same rule the content boot below follows.
+if (contentPack.Declares("data/seed/loot"))
 {
-    var lootDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "loot");
+    var lootDir = Path.Combine(contentPack.Root, "data", "seed", "loot");
     if (Directory.Exists(lootDir))
     {
         try
@@ -1194,7 +1230,7 @@ if (recipeCatalog is { } workbenchRecipes)
 // six values and D27's `set` is not one of them (X7, effect-atom's own ask) — so this populates the
 // breakpoint table the evaluator reads and stops there. A wiring gap, named, not a silent drop.
 {
-    var setsDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "sets");
+    var setsDir = Path.Combine(contentPack.Root, "data", "seed", "items", "sets");
     if (Directory.Exists(setsDir))
     {
         try
@@ -1225,7 +1261,7 @@ if (recipeCatalog is { } workbenchRecipes)
 // effect-atom's own ask), so this populates the def and breakpoint tables the gate and the evaluator
 // read, and stops there. A wiring gap, named, not a silent drop.
 {
-    var charmsDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "charms");
+    var charmsDir = Path.Combine(contentPack.Root, "data", "seed", "items", "charms");
     if (Directory.Exists(charmsDir))
     {
         try
@@ -1271,10 +1307,9 @@ if (recipeCatalog is { } workbenchRecipes)
 // for this launcher there is no separate install step, so both happen at the same moment, in the
 // same code path. RunSelfHealing never throws: a broken or missing seed tree must not take the
 // server down with it (§3.2, §4) — the fallback stays playable either way.
-// FUSIONRPG_PACK (fantasy legion slice Wave 6): select a content pack by manifest;
-// unset/empty keeps the original walk-up behaviour (fusion control pack, unchanged).
+// The default pack keeps the original walk-up; any other pack imports only its own atom corpora.
 var contentBoot = SeedImportRunner.RunSelfHealing(store, AppContext.BaseDirectory,
-    Environment.GetEnvironmentVariable("FUSIONRPG_PACK"));
+    contentPack.IsDefault ? null : contentPack.Id);
 store.RecordContentBootOutcome(contentBoot.ContentSource, contentBoot.Detail);
 
 // The eager roster roll that used to sit here is GONE (species-progression SP0.4, owner ruling
@@ -1301,8 +1336,12 @@ Console.WriteLine(contentBoot.Status switch
 // established "a lint, never a gate" pattern for boot-time content checks: H9's corpus is still
 // partial, and a tree-catalog import finding nothing (or failing) must never slow or block anything
 // else in content boot. Never throws, for the identical reason SeedImportRunner.RunSelfHealing doesn't.
-var treeBoot = PassiveTreeImportRunner.RunSelfHealing(store, AppContext.BaseDirectory);
+var treeBoot = contentPack.Declares("data/generated/passive-tree")
+    ? PassiveTreeImportRunner.RunSelfHealing(store, AppContext.BaseDirectory)
+    : new PassiveTreeImportResult(PassiveTreeImportStatus.TreeNotFound,
+        $"pack '{contentPack.Id}' does not declare data/generated/passive-tree", null);
 
+if (packHasItems)
 {
     // item-ideal.md, strain-splice-gen (module 21) + recipe-import (module 3): read the authored
     // `gk-data/packs/fusion/data/seed/items/combinations/*.json` corpus, validate every recipe against the DERIVED grid,
@@ -1315,7 +1354,7 @@ var treeBoot = PassiveTreeImportRunner.RunSelfHealing(store, AppContext.BaseDire
     // atom catalog — read from disk here, because the store's `effect_atom` import runs later in boot
     // and the containers must be written BEFORE the recipe seed (one acceptance set).
     var comboAtomById = new Dictionary<string, FusionRpg.Core.Effects.Atoms.AtomRow>(StringComparer.Ordinal);
-    var comboAtomSeedDir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "atoms");
+    var comboAtomSeedDir = Path.Combine(contentPack.Root, "data", "seed", "atoms");
     if (Directory.Exists(comboAtomSeedDir))
     {
         var comboAtomFiles = Directory.EnumerateFiles(comboAtomSeedDir, "*.json", SearchOption.AllDirectories)
@@ -1341,6 +1380,7 @@ var treeBoot = PassiveTreeImportRunner.RunSelfHealing(store, AppContext.BaseDire
 // provenance is checked BEFORE anything binds. A measurement taken against another revision or
 // another corpus is a start failure that names the field; today's files carry no `comboPricing` at
 // all (one rung, nothing to bind against), so this boots exactly as it did before the check existed.
+if (packHasItems)
 {
     var combinationsDir = Path.Combine(AppContext.BaseDirectory,
         FusionRpg.Server.CombinationBoot.CombinationsRelativeDir);
@@ -1405,14 +1445,14 @@ store.LoadContentIntoRuntime();
 }
 // Fail fast on creature content errors: the catalogs are lazy, and a bad species surfacing on the
 // first request would permanently poison WaveCatalog's static initializer (review I6).
-_ = FusionRpg.Core.Creatures.CreatureSpeciesCatalog.All;
+if (packHasCreatures) _ = FusionRpg.Core.Creatures.CreatureSpeciesCatalog.All;
 // base-defense siege-waves §3.5 (task 12.4, 2026-09-06): wave composition moved out of a hand-written
 // WaveCatalog.cs array into gk-core/data/tuning/waves.v1.json — species selection by rarity band still
 // happens in Core (WaveCatalog.Band/Enemies, reused verbatim by the loader), only WHICH waves exist
 // and their picks are now data. Must run after CreatureSpeciesCatalog.Configure above: Band() reads
 // CreatureSpeciesCatalog.All. Same Loader.Parse(File.ReadAllText(...)) -> Configure(...) shape as every
 // other gk-core/data/tuning/*.json load in this file.
-FusionRpg.Core.Battle.WaveCatalog.Configure(
+if (packHasCreatures) FusionRpg.Core.Battle.WaveCatalog.Configure(
     FusionRpg.Core.Battle.WaveCatalogLoader.Parse(
         File.ReadAllText(Path.Combine(tuningDir, "waves.v1.json"))));
 // ds 18 fusion-recipe-runtime §3 step 4 — THE FLIP, 2026-09-06: recipes now load from the committed
@@ -1424,8 +1464,9 @@ FusionRpg.Core.Battle.WaveCatalog.Configure(
 // other proposal source. A missing/unparseable file fails loudly here rather than falling back to
 // the old live algorithm, matching spec-catalog-runtime.md's own binding rule for the sibling
 // catalog.
+if (packHasCreatures)
 {
-    var fusionRecipesPath = Path.Combine(AppContext.BaseDirectory, "data", "generated", "creatures", "_fusion-recipes.json");
+    var fusionRecipesPath = Path.Combine(contentPack.Root, "data", "generated", "creatures", "_fusion-recipes.json");
     if (!File.Exists(fusionRecipesPath))
         throw new InvalidOperationException(
             $"Fusion recipe seed not found at '{fusionRecipesPath}'. Run 'python tools/seedsmith/seedsmith/" +
@@ -1458,6 +1499,7 @@ if (orphanInstances > 0)
 // a global default). Wiring a real per-actor EquippedBoundAtoms source into battle setups' HubInputs
 // is T7's named scope ("Battle equip path Hub op-aware only"), not re-created here.
 app.UseCors();
+app.UsePackFeatureGate(contentPack);
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
@@ -1554,7 +1596,7 @@ Func<string, FusionRpg.Core.Items.AffixNameSlot?>? affixNameWords = null;
 try
 {
     affixNameWords = FusionRpg.Server.AffixNameWordCorpus.Load(
-        Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "affix-families"));
+        Path.Combine(contentPack.Root, "data", "seed", "items", "affix-families"));
 }
 catch (Exception ex)
 {
@@ -1562,7 +1604,7 @@ catch (Exception ex)
 }
 
 var rareNameDraw = FusionRpg.Server.RareNameCorpus.Load(
-    Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "rare-names", "rare-names.json"));
+    Path.Combine(contentPack.Root, "data", "seed", "items", "rare-names", "rare-names.json"));
 if (affixNameWords is null || rareNameDraw is null)
     Console.WriteLine(
         "[items] item naming is OFF — every card falls back to its base type's authored name. " +

@@ -48,7 +48,8 @@ public class BootContentCopyRuleTests
     static string CsprojSource() =>
         File.ReadAllText(Path.Combine(RepoRoot(), "src", "FusionRpg.Server", "FusionRpg.Server.csproj"));
 
-    /// <summary>Every `Path.Combine(AppContext.BaseDirectory, "a", "b", ...)` literal in `Program.cs`,
+    /// <summary>Every `Path.Combine(AppContext.BaseDirectory, "a", "b", ...)` literal in `Program.cs`
+    /// (or `contentPack.Root`, which IS the exe directory for the default pack these rules copy),
     /// as a repo-relative slash path, restricted to shipped content. Multi-line calls are matched too,
     /// which matters: several of the reads this guards are wrapped across lines.</summary>
     public static IReadOnlyList<string> BootReadPaths(string programSource)
@@ -56,7 +57,7 @@ public class BootContentCopyRuleTests
         var found = new SortedSet<string>(StringComparer.Ordinal);
         foreach (Match call in Regex.Matches(
                      programSource,
-                     @"Path\.Combine\(\s*AppContext\.BaseDirectory\s*(?<segments>(?:,\s*""[^""]*"")+)",
+                     @"Path\.Combine\(\s*(?:AppContext\.BaseDirectory|contentPack\.Root)\s*(?<segments>(?:,\s*""[^""]*"")+)",
                      RegexOptions.Singleline))
         {
             var segments = Regex.Matches(call.Groups["segments"].Value, @"""(?<s>[^""]*)""")
