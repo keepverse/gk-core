@@ -1,7 +1,7 @@
 <Project>
   <!-- Hand-maintained mirror of the FusionRpg.Core.Tests.Shared pattern: the Data test
        helpers live here once and compile into BOTH FusionRpg.Data.Tests (dev loop) and
-       FusionRpg.Data.SlowTests (Heavy/DiskSemantics suite). Not a project of its own:
+       FusionRpg.DataSlow.Tests (Heavy/DiskSemantics suite). Not a project of its own:
        no .csproj, so test_fast.py discovery correctly ignores this folder. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
