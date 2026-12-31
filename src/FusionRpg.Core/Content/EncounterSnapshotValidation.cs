@@ -336,15 +336,18 @@ public static class EncounterSnapshotValidation
         }
     }
 
-    static void ValidateResult(List<string> issues, JsonNode? value, string? encounterId)
+    static void ValidateResult(List<string> issues, JsonNode? value, JsonNode? rawEncounterId)
     {
         if (value is not JsonObject o)
         {
             Issue(issues, "result must be an object when present");
             return;
         }
+        var rawIdText = rawEncounterId is not null
+            && CanonicalJson.KindOfPublic(rawEncounterId) == System.Text.Json.JsonValueKind.String
+            ? rawEncounterId.GetValue<string>() : null;
         if (!NonEmpty(Str(o, "campaignId"))) Issue(issues, "result.campaignId must be non-empty");
-        if (!NonEmpty(Str(o, "encounterId")) || Str(o, "encounterId") != encounterId)
+        if (!NonEmpty(Str(o, "encounterId")) || rawIdText is null || Str(o, "encounterId") != rawIdText)
             Issue(issues, "result.encounterId must match snapshot encounterId");
         var outcome = Str(o, "outcome");
         if (outcome is not ("ended" or "abandoned")) Issue(issues, "result.outcome must be ended or abandoned");
@@ -559,7 +562,7 @@ public static class EncounterSnapshotValidation
         ValidateProcessedRequests(issues, o["processedRequestIds"]);
         ValidatePrompt(issues, o["pendingPrompt"]);
         ValidateLog(issues, o["log"]);
-        if (o.ContainsKey("result")) ValidateResult(issues, o["result"], Str(o, "encounterId"));
+        if (o.ContainsKey("result")) ValidateResult(issues, o["result"], o["encounterId"]);
         ValidateContext(issues, o["context"]);
         return issues;
     }

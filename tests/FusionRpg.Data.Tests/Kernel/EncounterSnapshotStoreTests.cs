@@ -317,4 +317,85 @@ public class EncounterSnapshotStoreTests
         Assert.Equal(Digest, pin.Digest);
         Assert.Equal("sha256-abc", pin.Integrity);
     }
+
+    [Fact]
+    public void Save_replayed_request_returns_replayed_status_and_receipt_revision()
+    {
+        using var temp = new KernelTempDir();
+        var path = temp.Db("snap.db");
+        var snapshot = ValidSnapshot();
+        using (var kernel = new DataKernel(new DataKernelOptions { Path = path }))
+        {
+            var store = new EncounterSnapshotStore(kernel);
+            Assert.True(store.SaveSnapshot(snapshot).Ok);
+        }
+
+        // Remove the record row while keeping the accepted receipt: the next save
+        // computes expectedRevision 0 and hits the stored request id (blueprint replay path).
+        using (var db = new SqliteConnection($"Data Source={path};Pooling=False"))
+        {
+            db.Open();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = "DELETE FROM records WHERE kind = 'encounterSnapshot' AND id = 'snapshot-e'";
+            Assert.Equal(1, cmd.ExecuteNonQuery());
+        }
+
+        using var reopened = new DataKernel(new DataKernelOptions { Path = path });
+        var replayStore = new EncounterSnapshotStore(reopened);
+        var replayed = replayStore.SaveSnapshot(snapshot);
+        Assert.True(replayed.Ok, replayed.Refusal?.Message);
+        Assert.Equal("replayed", replayed.Status);
+        Assert.Equal("snapshot-e", replayed.EncounterId);
+        Assert.Equal(1, replayed.Revision); // revisionOf(replayed) falls back to receipt change revision
+        Assert.Null(reopened.GetRecord(EncounterSnapshotStore.SnapshotKindName, "snapshot-e"));
+    }
+
+    [Fact]
+    public void Save_with_profile_content_pin_without_digest_serializes_like_blueprint_pin()
+    {
+        using var temp = new KernelTempDir();
+        using var kernel = new DataKernel(new DataKernelOptions { Path = temp.Db("snap.db") });
+        var store = new EncounterSnapshotStore(kernel);
+
+        var snapshot = ValidSnapshot();
+        snapshot["profilePin"]!.AsObject()["contentPins"] = new JsonArray
+        {
+            new JsonObject { ["id"] = "pack-a", ["version"] = "1.0.0" },
+        };
+
+        var result = store.SaveSnapshot(snapshot);
+        Assert.True(result.Ok, result.Refusal?.Message);
+        Assert.Equal("committed", result.Status);
+
+        var digest = "sha256:" + FusionRpg.Contracts.CanonicalJson.ComputeIntentHash(snapshot);
+        var receipt = kernel.GetReceipt("rpg", $"encounterSnapshot:snapshot-e:0:{digest}");
+        Assert.NotNull(receipt);
+        Assert.NotNull(receipt!.Profile);
+        var pin = Assert.Single(receipt.Profile!.ContentPins!);
+        Assert.Equal("pack-a", pin.Id);
+        Assert.Equal("1.0.0", pin.Version);
+        Assert.Null(pin.Digest);
+        Assert.Null(pin.Integrity);
+    }
+
+    [Fact]
+    public void Save_refuses_whitespace_only_encounter_id_without_writing()
+    {
+        using var temp = new KernelTempDir();
+        using var kernel = new DataKernel(new DataKernelOptions { Path = temp.Db("snap.db") });
+        var store = new EncounterSnapshotStore(kernel);
+
+        var snapshot = ValidSnapshot();
+        snapshot["encounterId"] = "   ";
+
+        var refused = store.SaveSnapshot(snapshot);
+        Assert.False(refused.Ok);
+        Assert.Equal("refused", refused.Status);
+        var refusal = Assert.IsType<Refusal>(refused.Refusal);
+        Assert.Equal("encounter_snapshot_invalid", refusal.Code);
+        var issues = Assert.IsType<JsonArray>(refusal.Details!["issues"]);
+        Assert.Equal("encounterId must be non-empty", Assert.Single(issues)!.GetValue<string>());
+        Assert.Equal(0, kernel.Stats().RecordCount);
+        Assert.Equal(0, kernel.Stats().ReceiptCount);
+    }
 }

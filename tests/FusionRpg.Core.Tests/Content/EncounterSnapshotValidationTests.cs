@@ -540,6 +540,16 @@ public class EncounterSnapshotValidationTests
         var validResult = ValidSnapshot();
         validResult["result"] = R();
         Assert.Empty(Validate(validResult));
+
+        // Non-string snapshot encounterId must still fail the result match, as TS does
+        var nonStringId = ValidSnapshot();
+        nonStringId["encounterId"] = 123;
+        var r = R();
+        r["encounterId"] = "123";
+        nonStringId["result"] = r;
+        Assert.Equal(
+            new[] { "encounterId must be non-empty", "result.encounterId must match snapshot encounterId" },
+            Validate(nonStringId));
     }
 
     [Fact]

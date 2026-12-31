@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using FusionRpg.Core.Characters;
 using FusionRpg.Core.Stats.Derived;
 
 namespace FusionRpg.Core.Battle;
@@ -389,11 +390,11 @@ public static class BattleRuleset
 
     /// <summary>
     /// ADR-0048 §8: one cultivation stage equals 5 contest levels.
-    /// `contestLevel = rpgLevel + 5 × stageIndex` (stageIndex 0 at the first
-    /// qi stage; mortals with no track use stageIndex 0).
+    /// Single implementation lives in <see cref="CharacterAttributeContest"/> so
+    /// the battle path and sheet subsystem cannot disagree on the RPG-level clamp.
     /// </summary>
     public static int ContestLevel(int rpgLevel, int stageIndex) =>
-        rpgLevel + 5 * Math.Max(0, stageIndex);
+        CharacterAttributeContest.ContestLevel(rpgLevel, stageIndex);
 
     static BattleResourceTuning? _resourceTuning;
 
