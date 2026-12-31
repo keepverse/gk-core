@@ -2148,13 +2148,23 @@
         "scripts/lib/verification_boundaries.*",
         "scripts/verify-change.*",
         "scripts/verification-boundaries.v1.json",
-        "tests/FusionRpg.GuardSlow.Tests/VerificationBoundaryWorkflowTests.cs",
         "tests/FusionRpg.Guard.Tests/SplitCoreVerificationMappingTests.cs",
         "tests/FusionRpg.Guard.Tests/VerificationBoundaryMappingRepairTests.cs",
         "tests/tools/test_guard_verification_boundaries.py",
         "tests/tools/test_lib_verification_boundaries.py"
       ],
       "project": "guard",
+      "verificationId": "guard.verification-boundaries",
+      "guards": [],
+      "level": "focused"
+    },
+    {
+      "id": "guard-slow-verification-boundary-tests",
+      "kind": "owner",
+      "paths": [
+        "tests/FusionRpg.GuardSlow.Tests/VerificationBoundaryWorkflowTests.cs"
+      ],
+      "project": "guard-slow",
       "verificationId": "guard.verification-boundaries",
       "guards": [],
       "level": "focused"

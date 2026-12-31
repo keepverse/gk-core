@@ -100,16 +100,24 @@ public sealed class TestShardManifestTests
 
         using var collide = JsonDocument.Parse("""{"projects":{"p":{"shards":[{"id":"a","prefixes":["Fake.Tests.Items."]},{"id":"b","prefixes":["Fake.Tests.Items.Sub."]},{"id":"rest","remainder":true}]}}}""");
         Assert.Single(HT2Violations(RepoRoot(), collide.RootElement, registry.RootElement));
+
+        // Real-project falsifier (round-2 audit F2): a bogus prefix under the shared
+        // "FusionRpg." stem must be refused for a project that exists on disk — the
+        // Fake.Tests project above cannot cover this, because its roots come from the
+        // csproj name alone and no source tree is scanned for it.
+        using var realRegistry = LoadRegistry(RepoRoot());
+        using var bogus = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Bogus.Thing."]},{"id":"rest","remainder":true}]}}}""");
+        Assert.Single(HT2Violations(RepoRoot(), bogus.RootElement, realRegistry.RootElement));
     }
 
     // Root namespaces a shard prefix may start with: the project's own csproj-derived root
-    // PLUS the namespaces actually declared in its source tree. Split slow projects
-    // (FusionRpg.DataSlow.Tests, ServerSlow, GuardSlow) deliberately keep the ORIGINAL
-    // test namespaces (FusionRpg.Data.Tests.*, ...) so filters/VerificationIds survive the
-    // move — deriving the root from the csproj file name alone refused every such prefix
-    // (2026-12-31). Shared helper folders (compiled into a host assembly) contribute their
-    // namespaces only when the project links them; they declare no test classes of their own
-    // in the common case, and HT3 still verifies prefixes against the project's own source.
+    // PLUS the FULL namespaces actually declared in its source tree (each as a prefix).
+    // Split slow projects (FusionRpg.DataSlow.Tests, ServerSlow, GuardSlow) deliberately
+    // keep the ORIGINAL test namespaces (FusionRpg.Data.Tests.*, ...) so filters and
+    // VerificationIds survive the move — deriving the root from the csproj file name alone
+    // refused every such prefix (2026-12-31). Deliberately NO first-segment roots
+    // ("FusionRpg."): they rooted every project identically and let bogus prefixes
+    // through (round-2 audit F2); HT3 verifies against real namespaces/classes as backup.
     static HashSet<string> RootNamespacesFor(string root, string csprojRel)
     {
         var roots = new HashSet<string>(StringComparer.Ordinal)
@@ -124,12 +132,7 @@ public sealed class TestShardManifestTests
                 file.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)) continue;
             var text = File.ReadAllText(file);
             foreach (Match m in NamespaceDeclaration.Matches(text))
-            {
-                var ns = m.Groups[1].Value;
-                var dot = ns.IndexOf('.');
-                if (dot > 0) roots.Add(ns[..(dot + 1)]);
-                roots.Add(ns + ".");
-            }
+                roots.Add(m.Groups[1].Value + ".");
         }
         return roots;
     }
@@ -187,6 +190,12 @@ public sealed class TestShardManifestTests
         using var registry = LoadRegistry(root);
         using var manifest = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Data.Tests.NoSuchNamespace."]},{"id":"rest","remainder":true}]}}}""");
         Assert.Single(HT3Violations(root, manifest.RootElement, registry.RootElement));
+
+        // Cross-project falsifier (round-2 audit F4): a namespace that exists only in a
+        // DIFFERENT project's tree (not its Slow sibling) must not satisfy this project's
+        // prefixes — e.g. ServerSlow.Tests classes are not visible from FusionRpg.Data.Tests.
+        using var cross = JsonDocument.Parse("""{"projects":{"data":{"shards":[{"id":"a","prefixes":["FusionRpg.Server.Tests.DelveRoomEncounterTests."]},{"id":"rest","remainder":true}]}}}""");
+        Assert.Single(HT3Violations(root, cross.RootElement, registry.RootElement));
     }
 
     static List<string> HT3Violations(string root, JsonElement manifestRoot, JsonElement registryRoot)
@@ -205,11 +214,18 @@ public sealed class TestShardManifestTests
             // Split slow projects keep the original project's namespaces (FusionRpg.DataSlow.Tests
             // still declares FusionRpg.Data.Tests.*), so a prefix may legitimately name a namespace
             // that now lives only in the sibling slow project's tree — and vice versa. Scan both.
+            // Sibling math, symmetric: FusionRpg.Data.Tests <-> FusionRpg.DataSlow.Tests.
             var scanDirs = new List<string> { projectDir };
-            var siblingSlow = projectDir + "Slow.Tests";
-            if (Directory.Exists(siblingSlow)) scanDirs.Add(siblingSlow);
-            if (projectDir.EndsWith("Slow.Tests", StringComparison.Ordinal))
-                scanDirs.Add(projectDir[..^"Slow.Tests".Length] + ".Tests");
+            if (projectDir.EndsWith(".Slow.Tests", StringComparison.Ordinal))
+            {
+                var baseDir = projectDir[..^"Slow.Tests".Length] + "Tests";
+                if (Directory.Exists(baseDir)) scanDirs.Add(baseDir);
+            }
+            else if (projectDir.EndsWith(".Tests", StringComparison.Ordinal))
+            {
+                var slowDir = projectDir[..^"Tests".Length] + "Slow.Tests";
+                if (Directory.Exists(slowDir)) scanDirs.Add(slowDir);
+            }
 
             var namespaces = new HashSet<string>(StringComparer.Ordinal);
             var classesByNamespace = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
