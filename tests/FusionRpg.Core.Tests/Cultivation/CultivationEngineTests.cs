@@ -896,6 +896,100 @@ public class CultivationEngineTests
     }
 
     [Fact]
+    public void Breakthrough_outcome_classifies_minor_vs_major_crossings()
+    {
+        var engine = Engine();
+        // Engine() already registers the qi track; adopt a1 then import a2/a3 at the
+        // boundaries to classify the two crossing kinds.
+        Assert.True(engine.Adopt("a1", Track).Ok);
+        Assert.NotNull(engine.Progress("a1", Track));
+        var qi = CultivationQiPack.QiTrack();
+        var s0 = qi.Stages[0];
+        Assert.True(engine.ImportProfile("a2", Profile(StateAt(s0.Id, s0.Labour))).Ok);
+        var minor = engine.AttemptBreakthrough("a2", Track);
+        Assert.True(minor.Ok, minor.Refusal?.Message);
+        Assert.Equal("minor", minor.Value!.Crossing);
+        Assert.Equal(minor.Value.FromRealmId, minor.Value.ToRealmId);
+
+        var s8 = qi.Stages[8];
+        var banked = qi.Channels.ToDictionary(c => c.Name, _ => 1e30, StringComparer.Ordinal);
+        Assert.True(engine.ImportProfile("a3", Profile(StateAt(s8.Id, s8.Labour, 0, banked))).Ok);
+        var major = engine.AttemptBreakthrough("a3", Track);
+        Assert.True(major.Ok, major.Refusal?.Message);
+        Assert.Equal("major", major.Value!.Crossing);
+        Assert.Equal("cultivation_realm.qi.qi_refining", major.Value.FromRealmId);
+        Assert.Equal("cultivation_realm.qi.foundation", major.Value.ToRealmId);
+        Assert.Equal("cultivation_realm.qi.foundation", engine.RealmProjection("a3", Track)!.Realm.Id);
+    }
+
+    [Fact]
+    public void Combat_smoke_same_raw_hit_scales_early_vs_late_actor_exactly_as_factors_predict()
+    {
+        var engine = Engine();
+        Assert.True(engine.Adopt("early", Track).Ok);
+        for (var i = 0; i < 20; i++) Assert.True(engine.PerformActivity("early", Track, Act).Ok);
+        var qi = CultivationQiPack.QiTrack();
+        var banked = qi.Channels.ToDictionary(c => c.Name, _ => 0.0, StringComparer.Ordinal);
+        for (var r = 0; r < 29; r++)
+        {
+            foreach (var sid in qi.Realms[r].StageIds)
+            {
+                var stage = qi.Stages.First(x => x.Id == sid);
+                foreach (var channel in qi.Channels) banked[channel.Name] += stage.Perfect[channel.Name];
+            }
+        }
+        var lastStage = qi.Stages[^1];
+        Assert.True(engine.ImportProfile("late-npc", Profile(StateAt(
+            lastStage.Id, 0, 0, banked))).Ok);
+        var earlyHit = engine.TransformDelta(new TransformDeltaInput("early", "mortal", 100));
+        var lateHit = engine.TransformDelta(new TransformDeltaInput("late-npc", "mortal", 100));
+        var lateSelf = engine.TransformDelta(new TransformDeltaInput("late-npc", "late-npc", 100));
+        Assert.True(earlyHit > 100 && earlyHit < lateHit, $"early {earlyHit} < late {lateHit}");
+        Assert.Equal(1600, lateHit);
+        Assert.Equal(100, lateSelf);
+    }
+
+    [Fact]
+    public void Learn_inscribes_prefix_and_suffix_deterministically_and_affix_lines_multiply_into_equipped_effects()
+    {
+        CultivationEngine Make()
+        {
+            var e = Engine(withTechniques: true, withAffixes: true);
+            Assert.True(e.ImportProfile("carrier", Profile(StateAt(
+                CultivationQiPack.QiTrack().Stages[0].Id, 30, affinities: NeutralAffinities(), element: "earth"))).Ok);
+            return e;
+        }
+        var engine = Make();
+        Assert.True(engine.LearnTechnique("carrier", Track, "technique.qi.breathing_flow").Ok);
+        var progress = engine.Progress("carrier", Track)!;
+        var ids = progress.TechniqueAffixes["technique.qi.breathing_flow"];
+        Assert.Equal(2, ids.Count);
+        Assert.Equal(new[] { "prefix", "suffix" }, ids.Select(id => engine.Techniques.Affix(id)!.Slot)
+            .OrderBy(s => s, StringComparer.Ordinal).ToArray());
+        Assert.Contains("affix.stoneguard", ids);
+        foreach (var id in ids)
+        {
+            var def = engine.Techniques.Affix(id)!;
+            var tier = CultivationTechniques.AffixTierFor(def, 0)!;
+            var rolled = progress.TechniqueAffixRolls["technique.qi.breathing_flow"][id][tier.Effect.Key];
+            Assert.InRange(rolled, tier.Effect.Min, tier.Effect.Max);
+        }
+        var again = Make();
+        Assert.True(again.LearnTechnique("carrier", Track, "technique.qi.breathing_flow").Ok);
+        Assert.Equal(ids.ToArray(), again.Progress("carrier", Track)!.TechniqueAffixes["technique.qi.breathing_flow"].ToArray());
+
+        Assert.True(engine.EquipTechnique("carrier", Track, "technique.qi.breathing_flow").Ok);
+        var fx = engine.EquippedTechniqueEffects("carrier", Track);
+        var techDef = engine.Techniques.Get("technique.qi.breathing_flow")!;
+        var rolls = engine.Progress("carrier", Track)!.TechniqueRolls["technique.qi.breathing_flow"];
+        var resolved = CultivationTechniques.ResolveTechniqueEffects(
+            techDef, rolls, "earth", engine.TechniqueAffixesOf("carrier", Track, "technique.qi.breathing_flow"));
+        Assert.Equal(resolved.GetValueOrDefault("yield", 1), fx.YieldMultiplier, 9);
+        Assert.Equal(resolved.GetValueOrDefault("bank", 1), fx.BankMultiplier, 9);
+        Assert.Equal(2, engine.TechniqueAffixesOf("carrier", Track, "technique.qi.breathing_flow").Count);
+    }
+
+    [Fact]
     public void Factor_helpers_and_realm_projection()
     {
         var engine = Engine();
