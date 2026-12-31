@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Logging;
+using Keepverse.VcmiBridge;
 using Xunit;
 
 namespace FusionRpg.Server.Tests;
