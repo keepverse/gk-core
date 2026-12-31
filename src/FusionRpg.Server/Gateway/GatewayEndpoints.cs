@@ -110,14 +110,17 @@ public static class GatewayEndpoints
 
     static ToolExecutionContext ToolContextOf(HttpContext http, ToolCallBody body)
     {
-        var argsCampaign = body.Args is { ValueKind: JsonValueKind.Object } a && a.TryGetProperty("campaignId", out var c) ? c.GetString() : null;
-        var argsSession = body.Args is { ValueKind: JsonValueKind.Object } a2 && a2.TryGetProperty("chatSessionId", out var s) ? s.GetString() : null;
+        // Scope comes from headers ONLY (M1 residual): payload campaign/session
+        // fields must never widen the context — the gateway fail-closes on any
+        // payload scope that disagrees with it. `body` is intentionally unused
+        // for scope derivation.
+        _ = body;
         return new ToolExecutionContext(
             Header(http, "X-Request-Id") ?? Guid.NewGuid().ToString("N"),
             OperationSource.Tool,
             Header(http, "X-Chat-Id"),
-            Header(http, "X-Chat-Session-Id") ?? argsSession,
-            Header(http, "X-Campaign-Id") ?? argsCampaign,
+            Header(http, "X-Chat-Session-Id"),
+            Header(http, "X-Campaign-Id"),
             Header(http, "X-Map-Instance-Id"),
             Header(http, "X-Encounter-Id"));
     }

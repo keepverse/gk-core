@@ -186,6 +186,49 @@ public class ActionGatewayEndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task Party_scope_checks_cover_non_create_and_cross_scope_targets()
+    {
+        // Seed party-1 in camp-1 and party-2 in camp-2 directly through the store.
+        Assert.IsType<GameFlowCommitResult.Committed>(_flow.ApplyCommands(
+            new GameFlowCommand[]
+            {
+                new GameFlowCommand.AttachCharacterToSession("sess-1", "ally-1"),
+                new GameFlowCommand.CreateParty("party-1", "camp-1", "sess-1", "hero-1"),
+                new GameFlowCommand.CreateCampaign("camp-2"),
+                new GameFlowCommand.ActivateCampaign("camp-2"),
+                new GameFlowCommand.CreateChatSession("sess-2", "camp-2", new ChatRef("chat-2")),
+                new GameFlowCommand.AttachCharacterToSession("sess-2", "hero-2"),
+                new GameFlowCommand.CreateParty("party-2", "camp-2", "sess-2", "hero-2"),
+            },
+            new GameFlowCommitOptions { RequestId = "req-scope-seed" }));
+
+        // (a) Non-create envelope carrying camp-2 scope under a camp-1 context.
+        var envelopeMismatch = await _gateway.ExecuteAsync(
+            new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+            {
+                ProposalId = "p-party-scope-env",
+                Payload = new PartyCommandEnvelope(null, PartyCommandKind.InviteMember, "party-1",
+                    CampaignId: "camp-2", ChatSessionId: "sess-2", CharacterId: "ally-1"),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-party-scope-1"));
+        Assert.False(envelopeMismatch.Ok);
+        Assert.Equal("scope_mismatch", envelopeMismatch.Refusal!.Code);
+        Assert.Single(_flow.GetParty("party-1")!.Members);
+
+        // (b) Clean envelope but target party-2 belongs to camp-2/sess-2.
+        var targetMismatch = await _gateway.ExecuteAsync(
+            new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+            {
+                ProposalId = "p-party-scope-target",
+                Payload = new PartyCommandEnvelope(null, PartyCommandKind.InviteMember, "party-2", CharacterId: "hero-1"),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-party-scope-2"));
+        Assert.False(targetMismatch.Ok);
+        Assert.Equal("scope_mismatch", targetMismatch.Refusal!.Code);
+        Assert.Single(_flow.GetParty("party-2")!.Members);
+    }
+
+    [Fact]
     public async Task Stale_expected_revision_refuses_with_persisted_receipt()
     {
         var created = await _director.ManagePartyAsync(

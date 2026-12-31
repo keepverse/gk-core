@@ -56,9 +56,13 @@ public sealed class ActionGateway : ActionGatewayPort
     {
         if (string.IsNullOrWhiteSpace(args.ChatSessionId) || string.IsNullOrWhiteSpace(args.CharacterId))
             return Refused<TResult>("invalid_request", "attach_character requires chatSessionId and characterId");
-        // Scope fail-closed (blueprint primitives.ts): payload scope must match context.
+        // Scope fail-closed (blueprint primitives.ts): payload scope must match context,
+        // and the target session's own campaign must match a context campaign too.
         if (context.ChatSessionId is not null && context.ChatSessionId != args.ChatSessionId)
             return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, args.ChatSessionId);
+        if (context.CampaignId is not null && _flow.GetChatSession(args.ChatSessionId) is { } targetSession
+            && targetSession.CampaignId != context.CampaignId)
+            return ScopeMismatch<TResult>("campaignId", context.CampaignId, targetSession.CampaignId);
         var result = _flow.ApplyCommand(
             new GameFlowCommand.AttachCharacterToSession(args.ChatSessionId, args.CharacterId),
             CommitOptions(context, proposal, GameFlowStore.ChatSessionKind, args.ChatSessionId));
@@ -108,13 +112,23 @@ public sealed class ActionGateway : ActionGatewayPort
         };
         if (command is null) return Refused<TResult>("invalid_request", "unknown party command kind");
 
-        // Scope fail-closed for createParty: payload campaign/session must match context.
-        if (envelope.Kind == PartyCommandKind.CreateParty)
+        // Scope fail-closed for EVERY party kind (M1 residual): payload scope
+        // must match context, and the target party's own campaign/session must
+        // match context too — a camp-1 context must never mutate a camp-2 party
+        // even when the envelope itself carries no scope fields.
+        if (context.CampaignId is not null && envelope.CampaignId is not null && envelope.CampaignId != context.CampaignId)
+            return ScopeMismatch<TResult>("campaignId", context.CampaignId, envelope.CampaignId);
+        if (context.ChatSessionId is not null && envelope.ChatSessionId is not null && envelope.ChatSessionId != context.ChatSessionId)
+            return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, envelope.ChatSessionId);
+        if (envelope.Kind != PartyCommandKind.CreateParty && _flow.GetParty(envelope.PartyId) is { } targetParty)
         {
-            if (context.CampaignId is not null && envelope.CampaignId is not null && envelope.CampaignId != context.CampaignId)
-                return ScopeMismatch<TResult>("campaignId", context.CampaignId, envelope.CampaignId);
-            if (context.ChatSessionId is not null && envelope.ChatSessionId is not null && envelope.ChatSessionId != context.ChatSessionId)
-                return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, envelope.ChatSessionId);
+            if ((context.CampaignId is not null && targetParty.CampaignId != context.CampaignId)
+                || (envelope.CampaignId is not null && targetParty.CampaignId != envelope.CampaignId))
+                return ScopeMismatch<TResult>("campaignId", context.CampaignId ?? envelope.CampaignId!, targetParty.CampaignId);
+            if (targetParty.ChatSessionId is not null
+                && ((context.ChatSessionId is not null && targetParty.ChatSessionId != context.ChatSessionId)
+                    || (envelope.ChatSessionId is not null && targetParty.ChatSessionId != envelope.ChatSessionId)))
+                return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId ?? envelope.ChatSessionId!, targetParty.ChatSessionId);
         }
         var result = _flow.ApplyCommand(command, CommitOptions(context, proposal, GameFlowStore.PartyKind, envelope.PartyId));
         return result switch
@@ -178,6 +192,17 @@ public sealed class ActionGateway : ActionGatewayPort
         };
         if (command is null)
             return Refused<TResult>("invalid_request", "end_encounter state must be ended|abandoned");
+
+        // Target-scope fail-closed: the encounter's own campaign/session must
+        // match the context when the context carries them.
+        if (_flow.GetState().Encounters.TryGetValue(args.EncounterId, out var targetEncounter))
+        {
+            if (context.CampaignId is not null && targetEncounter.CampaignId != context.CampaignId)
+                return ScopeMismatch<TResult>("campaignId", context.CampaignId, targetEncounter.CampaignId);
+            if (context.ChatSessionId is not null && targetEncounter.ChatSessionId is not null
+                && targetEncounter.ChatSessionId != context.ChatSessionId)
+                return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, targetEncounter.ChatSessionId);
+        }
 
         var result = _flow.ApplyCommand(command, CommitOptions(context, proposal, GameFlowStore.EncounterKind, args.EncounterId));
         return result switch
