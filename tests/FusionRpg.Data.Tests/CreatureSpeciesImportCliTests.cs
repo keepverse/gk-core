@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using FusionRpg.Core.Creatures.Generation;
+using FusionRpg.Core.Power;
+using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Data;
 using Xunit;
 using FusionRpg.Core.Workspace;
@@ -99,43 +102,89 @@ public class CreatureSpeciesImportCliTests : IDisposable
             : new ProcessStartInfo { FileName = "dotnet", Arguments = $"\"{dll}\" {args}", WorkingDirectory = repoRoot, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
     }
 
-    [Fact]
-    public void A_real_import_against_the_real_committed_tree_succeeds_and_writes_a_real_store()
+    // Two species of this suite's own, so neither the roster nor a rebalance of it can turn these red.
+    const string FixtureAnchors = """
+        [
+          { "speciesId": "FixtureSentinel", "side": "plant", "gameTypeId": 1, "family": ["fixture"],
+            "aptitudePrimary": "Onslaught", "aptitudeSecondary": "none", "attackTempo": "quick", "basis": "observed",
+            "deployMode": "PlantAvatar", "elementPrimary": "earth", "elementSecondary": "none", "posture": "Force",
+            "pure": true, "rank": "fused", "rarity": "fused", "reach": "long", "resourceProfile": ["hp", "stamina"],
+            "targetPreference": "frontline", "threatBand": "nuisance", "acquisition": ["Summonable"], "traits": [],
+            "variants": ["normal", "mutated", "corrupted"] },
+          { "speciesId": "FixtureRaider", "side": "zombie", "gameTypeId": 2, "family": ["fixture"],
+            "aptitudePrimary": "Onslaught", "aptitudeSecondary": "none", "attackTempo": "quick", "basis": "observed",
+            "deployMode": "PlantAvatar", "elementPrimary": "earth", "elementSecondary": "none", "posture": "Force",
+            "pure": true, "rank": "fused", "rarity": "fused", "reach": "long", "resourceProfile": ["hp", "stamina"],
+            "targetPreference": "frontline", "threatBand": "nuisance", "acquisition": ["Summonable"], "traits": [],
+            "variants": ["normal", "mutated", "corrupted"] }
+        ]
+        """;
+
+    /// <summary>Writes the two anchors and the generated tree the tool would derive from them, and
+    /// returns the arguments that point the tool at both. The tuning revisions are the tool's own.</summary>
+    string FixtureTree(out string generatedDir)
     {
-        var repoRoot = FindRepoRoot();
+        var seedDir = Directory.CreateDirectory(Path.Combine(_dbDir, "anchors")).FullName;
+        generatedDir = Directory.CreateDirectory(Path.Combine(_dbDir, "generated")).FullName;
+        File.WriteAllText(Path.Combine(seedDir, "fixture.json"), FixtureAnchors);
 
-        var (exitCode, stdout, stderr) = Run(repoRoot, $"--db \"{_dbDir}\"");
+        static string Tuning(string file) =>
+            File.ReadAllText(Path.Combine(KeepverseRoots.Core(), "data", "tuning", file));
+        var aptitudes = AptitudeTuningLoader.Parse(Tuning("aptitudes.v2.json"));
+        var power = PowerTuningLoader.Parse(Tuning("power-scale.v2.json"));
+        var shape = CreatureShapeTuningLoader.Parse(Tuning("creature-shape.v1.json"));
+        var threat = CreatureThreatTuningLoader.Parse(Tuning("creature-threat.v1.json"));
+        foreach (var anchor in AnchorRowReader.ReadAll(FixtureAnchors))
+            File.WriteAllText(Path.Combine(generatedDir, anchor.SpeciesId + ".json"),
+                ConcreteSpeciesSerializer.Canonical(SpeciesExpander.Expand(anchor, aptitudes, power, shape, threat)));
 
-        Assert.True(exitCode == 0, $"expected exit 0, got {exitCode}\nstdout:\n{stdout}\nstderr:\n{stderr}");
-        Assert.Contains("written", stdout, StringComparison.Ordinal);
+        return $"--seed \"{seedDir}\" --out \"{generatedDir}\" --db \"{_dbDir}\"";
+    }
 
+    IReadOnlyList<string> ImportedSpecies()
+    {
         var store = new RpgStore(_dbDir);
         store.Init();
-        Assert.NotEmpty(store.ListSpeciesIds());
-        Assert.Contains("Peashooter", store.ListSpeciesIds());
+        return store.ListSpeciesIds().OrderBy(id => id, StringComparer.Ordinal).ToList();
     }
 
     [Fact]
-    public void A_stale_committed_file_refuses_the_whole_import_and_writes_nothing()
+    public void A_generated_tree_that_matches_its_anchors_is_imported()
     {
-        var repoRoot = FindRepoRoot();
-        var realOutDir = Path.Combine(KeepverseRoots.Content(), "data", "generated", "creatures");
-        var scratchOutDir = Path.Combine(_dbDir, "stale-generated");
-        Directory.CreateDirectory(scratchOutDir);
+        var args = FixtureTree(out _);
 
-        // A committed tree that does not match what the real anchors would re-derive to — every
-        // real generated file, but with a body no re-derivation could ever produce.
-        foreach (var file in Directory.GetFiles(realOutDir, "*.json"))
-            File.WriteAllText(Path.Combine(scratchOutDir, Path.GetFileName(file)), "{\"stale\":true}\n");
+        var (exitCode, stdout, stderr) = Run(FindRepoRoot(), args);
 
-        var (exitCode, stdout, stderr) = Run(repoRoot, $"--db \"{_dbDir}\" --out \"{scratchOutDir}\"");
+        Assert.True(exitCode == 0, $"expected exit 0, got {exitCode}\nstdout:\n{stdout}\nstderr:\n{stderr}");
+        Assert.Contains("written", stdout, StringComparison.Ordinal);
+        Assert.Equal(new[] { "FixtureRaider", "FixtureSentinel" }, ImportedSpecies());
+    }
+
+    [Fact]
+    public void One_stale_generated_file_refuses_the_whole_import_and_writes_nothing()
+    {
+        var args = FixtureTree(out var generatedDir);
+        File.WriteAllText(Path.Combine(generatedDir, "FixtureRaider.json"), "{\"stale\":true}\n");
+
+        var (exitCode, _, stderr) = Run(FindRepoRoot(), args);
 
         Assert.Equal(1, exitCode);
-        Assert.Contains("stale", stderr, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("1 species stale", stderr, StringComparison.Ordinal);
+        Assert.Contains("FixtureRaider", stderr, StringComparison.Ordinal);
+        Assert.Empty(ImportedSpecies()); // the matching species was not written either
+    }
 
-        var store = new RpgStore(_dbDir);
-        store.Init();
-        Assert.Empty(store.ListSpeciesIds()); // the whole import refused — nothing written
+    /// <summary>The one test here that judges the shipped roster, not the tool. It belongs to the release
+    /// gate (owner ruling 2026-12-31): a roster that is behind its generator says nothing about a code
+    /// change, so the dev loop never runs it.</summary>
+    [Fact]
+    [Trait("Category", "ContentVerdict")]
+    public void The_shipped_roster_is_importable()
+    {
+        var (exitCode, stdout, stderr) = Run(FindRepoRoot(), $"--db \"{_dbDir}\"");
+
+        Assert.True(exitCode == 0, $"expected exit 0, got {exitCode}\nstdout:\n{stdout}\nstderr:\n{stderr}");
+        Assert.NotEmpty(ImportedSpecies());
     }
 
     static string FindRepoRoot()
