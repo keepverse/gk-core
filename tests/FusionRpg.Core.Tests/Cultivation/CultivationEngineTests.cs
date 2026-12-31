@@ -768,6 +768,133 @@ public class CultivationEngineTests
         Assert.Equal("stat.qi_output", engine.EquippedTechniqueEffects("gate-reader", Track).GateChannelId);
     }
 
+    sealed class RecordingResources : ResourcePort
+    {
+        public bool Affords { get; set; } = true;
+        public List<IReadOnlyList<string>> Spent { get; } = new();
+        public bool CanAfford(string actorId, IReadOnlyList<string> itemIds) => Affords;
+        public void Spend(string actorId, IReadOnlyList<string> itemIds) => Spent.Add(itemIds.ToArray());
+    }
+
+    static IReadOnlyDictionary<string, double> OutputDominantAffinities()
+    {
+        var affinities = new Dictionary<string, double>(NeutralAffinities(), StringComparer.Ordinal)
+        {
+            ["stat.qi_output"] = 1.25,
+        };
+        return affinities;
+    }
+
+    [Fact]
+    public void Item_held_gate_refuses_without_elixir_tag_and_learns_with_it()
+    {
+        var tags = new Dictionary<string, double>(StringComparer.Ordinal);
+        var engine = Engine(envTags: tags, withTechniques: true);
+        Assert.True(engine.ImportProfile("holder", Profile(StateAt(
+            CultivationQiPack.QiTrack().Stages[0].Id, 30, affinities: NeutralAffinities()))).Ok);
+        var refused = engine.LearnTechnique("holder", Track, "technique.qi.reservoir_flow");
+        Assert.False(refused.Ok);
+        Assert.Equal("technique_item_unmet", refused.Refusal!.Code);
+        tags["item:healing-potion-minor"] = 1;
+        Assert.True(engine.LearnTechnique("holder", Track, "technique.qi.reservoir_flow").Ok);
+    }
+
+    [Fact]
+    public void Item_consumed_gate_spends_one_elixir_on_success_only()
+    {
+        var resources = new RecordingResources();
+        var tags = new Dictionary<string, double>(StringComparer.Ordinal);
+        var engine = Engine(envTags: tags, resources: resources, withTechniques: true);
+        var qi = CultivationQiPack.QiTrack();
+        Assert.True(engine.ImportProfile("burner", Profile(StateAt(
+            qi.Stages[18].Id, 30, affinities: NeutralAffinities(), element: "earth"))).Ok);
+        var refused = engine.LearnTechnique("burner", Track, "technique.qi.renewal_flow");
+        Assert.False(refused.Ok);
+        Assert.Equal("technique_item_unmet", refused.Refusal!.Code);
+        Assert.Empty(resources.Spent);
+        tags["item:healing-potion-minor"] = 1;
+        Assert.True(engine.LearnTechnique("burner", Track, "technique.qi.renewal_flow").Ok);
+        var spent = Assert.Single(resources.Spent);
+        Assert.Equal(new[] { "healing-potion-minor" }, spent.ToArray());
+    }
+
+    [Fact]
+    public void Item_consumed_without_resource_port_refuses_and_learns_nothing()
+    {
+        var engine = Engine(envTags: Tags(("item:healing-potion-minor", 1)), withTechniques: true);
+        var qi = CultivationQiPack.QiTrack();
+        Assert.True(engine.ImportProfile("stranded", Profile(StateAt(
+            qi.Stages[18].Id, 30, affinities: NeutralAffinities(), element: "earth"))).Ok);
+        var refused = engine.LearnTechnique("stranded", Track, "technique.qi.renewal_flow");
+        Assert.False(refused.Ok);
+        Assert.Equal("resource_port_not_configured", refused.Refusal!.Code);
+        Assert.DoesNotContain("technique.qi.renewal_flow", engine.Progress("stranded", Track)!.LearnedTechniques);
+    }
+
+    [Fact]
+    public void Environment_gate_ascension_refuses_off_volcanic_ground_and_learns_standing_on_it()
+    {
+        var engine = Engine(envTags: Tags(("comprehension", 1)), withTechniques: true);
+        var qi = CultivationQiPack.QiTrack();
+        Assert.True(engine.ImportProfile("firewalker", Profile(StateAt(
+            qi.Stages[65].Id, 30, affinities: OutputDominantAffinities(), element: "earth"))).Ok);
+        var refused = engine.LearnTechnique("firewalker", Track, "technique.qi.ascension_output");
+        Assert.False(refused.Ok);
+        Assert.Equal("technique_environment_unmet", refused.Refusal!.Code);
+        var wrongGround = engine.LearnTechnique("firewalker", Track, "technique.qi.ascension_output",
+            new StandingContext(TerrainTags: new[] { "forest" }, FieldBand: "ordinary"));
+        Assert.False(wrongGround.Ok);
+        var ok = engine.LearnTechnique("firewalker", Track, "technique.qi.ascension_output",
+            new StandingContext(TerrainTags: new[] { "volcanic" }));
+        Assert.True(ok.Ok, ok.Refusal?.Message);
+    }
+
+    [Fact]
+    public void Environment_band_gate_and_checklist_verdicts()
+    {
+        var engine = Engine(envTags: Tags(), withTechniques: true);
+        var qi = CultivationQiPack.QiTrack();
+        Assert.True(engine.ImportProfile("hermit", Profile(StateAt(
+            qi.Stages[65].Id, 30, affinities: NeutralAffinities(), element: "earth"))).Ok);
+        // Realm order 6 starts at stage 36 (realm 4)? Use the realm-6 entry stage.
+        var realm6 = qi.Realms.First(r => r.Order == 6);
+        var stage6 = qi.Stages.First(st => st.Id == realm6.StageIds[0]);
+        Assert.True(engine.ImportProfile("hermit", Profile(StateAt(
+            stage6.Id, 30, affinities: NeutralAffinities(), element: "earth"))).Ok);
+        var state = engine.TechniqueRequirementState("hermit", Track, "technique.qi.chaos_cycle_flow",
+            new StandingContext(FieldBand: "barren"));
+        Assert.NotNull(state);
+        Assert.True(state!.EnvironmentMet);
+        var envCheck = state.Checks.First(c => c.Requirement.Kind == "environment");
+        Assert.True(envCheck.Met);
+        var noStanding = engine.TechniqueRequirementState("hermit", Track, "technique.qi.chaos_cycle_flow");
+        Assert.False(noStanding!.EnvironmentMet);
+        Assert.False(noStanding.Checks.First(c => c.Requirement.Kind == "environment").Met);
+    }
+
+    [Fact]
+    public void Registry_rejects_environment_requirement_with_no_fields_and_empty_item_id()
+    {
+        var engine = Engine(withTechniques: true);
+        var first = CultivationTechniquePack.Techniques()[0];
+        var badEnv = first with
+        {
+            Id = "technique.qi.bad_env",
+            Requirements = new[] { new TechniqueRequirement("environment") },
+        };
+        var refusedEnv = engine.RegisterTechniques(new[] { badEnv });
+        Assert.False(refusedEnv.Ok);
+        Assert.Equal("technique_bad_requirement", refusedEnv.Refusal!.Code);
+        var badItem = first with
+        {
+            Id = "technique.qi.bad_item",
+            Requirements = new[] { new TechniqueRequirement("itemConsumed", ItemId: "") },
+        };
+        var refusedItem = engine.RegisterTechniques(new[] { badItem });
+        Assert.False(refusedItem.Ok);
+        Assert.Equal("technique_bad_requirement", refusedItem.Refusal!.Code);
+    }
+
     [Fact]
     public void Factor_helpers_and_realm_projection()
     {
