@@ -61,17 +61,9 @@ public static class CheckpointMetadata
 
     // ── Extension flags (shared lifecycle extensionFlag/isExtensionEnabled) ──
 
-    /// <summary>Absent flag = off; accepts full metadata (with <c>gameExtensions</c>) or the map alone.</summary>
-    public static bool IsExtensionEnabled(JsonObject? source, string id)
-    {
-        if (source is null) return false;
-        var map = source["gameExtensions"] is JsonObject ge ? ge : source;
-        if (!map.TryGetPropertyValue(id, out var raw) || raw is null) return false;
-        if (raw is JsonValue v && v.TryGetValue<bool>(out var b)) return b;
-        if (raw is JsonObject flag)
-            return flag["enabled"] is JsonValue ev && ev.TryGetValue<bool>(out var enabled) && enabled;
-        return false;
-    }
+    /// <summary>Absent flag = off (single implementation lives in <see cref="FusionRpg.Core.WorldSim.ExtensionLifecycle"/>).</summary>
+    public static bool IsExtensionEnabled(JsonObject? source, string id) =>
+        FusionRpg.Core.WorldSim.ExtensionLifecycle.IsExtensionEnabled(source, id);
 
     // ── Character ids / party sheet revision ────────────────────────────────
 
