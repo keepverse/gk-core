@@ -5,9 +5,11 @@ namespace FusionRpg.Core.Tests.Actions;
 
 /// <summary>
 /// T8.2a parity with snapshot <c>packages/shared/src/utils/dice-notation.ts</c>
-/// + <c>services/game/dice-rng.ts</c> and <c>chance-stream-filter.ts</c>
-/// (observed behaviour — the snapshot ships no tests, U3). Seeded roller
-/// expected values were computed from the blueprint TS implementation.
+/// + <c>services/game/dice-rng.ts</c> (observed behaviour — the snapshot ships
+/// no tests, U3). Seeded roller expected values were computed from the
+/// blueprint TS implementation. Prose stream placeholder/branch filters
+/// (chance-stream-filter / one-request-dice) stay OUT of deterministic core
+/// per D11/NLP rule (no reply-tag parsing in core).
 /// </summary>
 public class DiceNotationTests
 {
@@ -210,92 +212,5 @@ public class DiceNotationTests
         Assert.Equal(1, roller(6));
         Assert.Equal(2, roller(6));
         Assert.Equal(6, roller(6));
-    }
-
-    [Fact]
-    public void Chance_stream_filter_passes_plain_text_through_immediately()
-    {
-        var filter = new ChanceStreamFilter();
-        Assert.Equal("hello ", filter.Push("hello "));
-        Assert.Equal("world", filter.Push("world"));
-        Assert.Equal("", filter.Flush());
-    }
-
-    [Fact]
-    public void Chance_stream_filter_holds_roll_placeholder_across_chunks_and_drops_closed_span()
-    {
-        var filter = new ChanceStreamFilter();
-        var visible = "";
-        foreach (var chunk in new[] { "for [[ro", "ll: 2d", "6+3]] dam", "age" })
-            visible += filter.Push(chunk);
-        // Nothing of the placeholder is emitted; the text after its closing is.
-        Assert.Equal("for  damage", visible);
-        Assert.Equal("", filter.Flush());
-    }
-
-    [Fact]
-    public void Chance_stream_filter_holds_partial_opener_until_proven_or_flushed()
-    {
-        var filter = new ChanceStreamFilter();
-        Assert.Equal("", filter.Push("["));      // could be [[roll:
-        Assert.Equal("", filter.Push("["));      // still growing
-        Assert.Equal("", filter.Push("r"));      // [[r
-        // Addition of "x" proves the head is not claimed: the held brackets release with it.
-        Assert.Equal("[[rx", filter.Push("x"));
-        Assert.Equal("", filter.Flush());
-
-        var single = new ChanceStreamFilter();
-        Assert.Equal("left ", single.Push("left ["));
-        Assert.Equal("[", single.Flush());
-    }
-
-    [Fact]
-    public void Chance_stream_filter_releases_malformed_roll_verbatim_and_rescans_remainder()
-    {
-        var filter = new ChanceStreamFilter();
-        // Line break bounds a malformed candidate; the well-formed placeholder behind it is still dropped.
-        var first = filter.Push("[[roll: 2d6\n[[roll: 1d6]] ok");
-        Assert.Equal("[[roll: 2d6\n ok", first);
-        Assert.Equal("", filter.Flush());
-
-        var broken = new ChanceStreamFilter();
-        var released = broken.Push("[[roll: 2d6") + broken.Flush();
-        Assert.Equal("[[roll: 2d6", released);
-
-        // Over-long candidate followed by a well-formed placeholder: the malformed
-        // prefix releases (bounded cut), the remainder is rescanned and the valid span dropped.
-        var overlong = new ChanceStreamFilter();
-        var filler = new string('a', 100);
-        var overReleased = overlong.Push("[[roll: " + filler + "[[roll: 1d6]]z");
-        Assert.Equal("[[roll: " + filler + "z", overReleased);
-        Assert.Equal("", overlong.Flush());
-    }
-
-    [Fact]
-    public void Chance_stream_filter_handles_closer_runs_and_case_insensitive_openers()
-    {
-        var run = new ChanceStreamFilter();
-        Assert.Equal(" ok", run.Push("[[roll: 2d6 [x]]] ok"));
-        Assert.Equal("", run.Flush());
-
-        var upper = new ChanceStreamFilter();
-        Assert.Equal("x", upper.Push("[[ROLL: 2d6]]x"));
-        Assert.Equal("", upper.Flush());
-    }
-
-    [Fact]
-    public void Chance_stream_filter_holds_and_drops_branch_blocks_across_chunks()
-    {
-        var filter = new ChanceStreamFilter();
-        var visible = filter.Push("before [branch: test]") + filter.Push("[on success]win[/branch] after");
-        Assert.Equal("before  after", visible);
-        Assert.Equal("", filter.Flush());
-
-        var partial = new ChanceStreamFilter();
-        var combined = partial.Push("head [branch: a]half") + partial.Push("") + partial.Flush();
-        Assert.Equal("head [branch: a]half", combined);
-
-        var upperCloser = new ChanceStreamFilter();
-        Assert.Equal("tail", upperCloser.Push("[branch: a]x[/BRANCH]tail"));
     }
 }
