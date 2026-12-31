@@ -396,6 +396,37 @@ public class LegionBattleTests
     }
 
     [Fact]
+    public void Real_fantasy_pack_double_wide_placement_tail_must_stay_in_zone()
+    {
+        // T9.4: the fixture catalog's only double-wide candidate was single-wide in
+        // disguise; pin the REAL Gryphon (double-wide, wave facing -Q) instead.
+        var dir = Environment.GetEnvironmentVariable("FANTASY_PACK_DIR");
+        if (string.IsNullOrWhiteSpace(dir)) return; // standalone clone: siblings absent by design
+        var legion = Path.Combine(dir, "data", "seed", "legion");
+        var catalog = LegionUnitCatalog.LoadText(
+            File.ReadAllText(Path.Combine(legion, "units.v1.json")),
+            File.ReadAllText(Path.Combine(legion, "actions.v1.json")),
+            File.ReadAllText(Path.Combine(legion, "_registry", "ability-vocab.v1.json")),
+            File.ReadAllText(Path.Combine(legion, "_tuning", "tier-bands.v1.json")));
+        var squad = new[] { new LegionStackChoice("fantasy.spearman", 10) };
+
+        // Head col 14 → tail col 13: whole footprint inside wave zone (13..14).
+        var ok = new LegionBattle.Session(
+            catalog, squad, new[] { new LegionStackChoice("fantasy.gryphon", 5) }, 42,
+            placements: new[] { new LegionPlacement("wave", 0, HexCoord.FromOffset(14, 3)) });
+        var fp = ok.Snapshot().Actors.Single(a => a.Key == "wave:0").Footprint;
+        Assert.Equal(2, fp.Count);
+        Assert.Equal(HexCoord.FromOffset(14, 3), fp[0]);
+        Assert.Equal(HexCoord.FromOffset(13, 3), fp[1]);
+
+        // Head col 13 → tail col 12: tail leaves the wave zone → refused by name.
+        var refused = Assert.Throws<ArgumentException>(() => new LegionBattle.Session(
+            catalog, squad, new[] { new LegionStackChoice("fantasy.gryphon", 5) }, 42,
+            placements: new[] { new LegionPlacement("wave", 0, HexCoord.FromOffset(13, 3)) }));
+        Assert.Contains("deployment zone", refused.Message);
+    }
+
+    [Fact]
     public void Session_move_intent_repositions_and_ends_activation()
     {
         var s = new LegionBattle.Session(Catalog(), Army("fantasy.spearman", 10), Army("fantasy.seraph", 3), 42);
