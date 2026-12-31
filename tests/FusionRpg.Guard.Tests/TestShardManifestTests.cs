@@ -448,12 +448,18 @@ public sealed class TestShardManifestTests
 
     static List<string> HT5Violations(IReadOnlyList<string> lines)
     {
-        const string sharded = "python scripts/test_sharded.py --project tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj";
+        // The CI line must invoke the sharded runner with the Data csproj and may carry the explicit
+        // full-profile marker `--unfiltered` (added 2026-12-31 once the runner's bare default became
+        // the local DiskSemantics/Heavy filter). Nothing else may trail: a --filter/--extra-filter on
+        // the CI line would silently narrow the full gate, so the match is an anchored allow-list.
+        var shardedLine = new System.Text.RegularExpressions.Regex(
+            @"^python scripts/test_sharded\.py --project tests/FusionRpg\.Data\.Tests/FusionRpg\.Data\.Tests\.csproj(?: --unfiltered)?$",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
         var violations = new List<string>();
         var found = false;
         for (var i = 0; i < lines.Count; i++)
         {
-            if (lines[i].Trim() != sharded) continue;
+            if (!shardedLine.IsMatch(lines[i].Trim())) continue;
             found = true;
             var next = i + 1 < lines.Count ? lines[i + 1] : string.Empty;
             if (!Regex.IsMatch(next, @"^\s*if \(\$LASTEXITCODE -ne 0\) \{ throw "))
