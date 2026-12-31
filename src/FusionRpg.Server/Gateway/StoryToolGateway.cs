@@ -18,6 +18,7 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
     readonly GameFlowStore _flow;
     readonly Func<string, GameFlowState> _loadState;
     readonly WorldForgeContentEngine? _forge;
+    readonly EncounterProposalFlow? _encounterProposal;
 
     public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null)
     {
@@ -25,6 +26,7 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         _loadState = loadState ?? (id => _flow.GetState());
         _forge = forge;
+        _encounterProposal = forge is null ? null : new EncounterProposalFlow(gateway, flow, forge);
     }
 
     public async Task<StoryToolCallResult> ExecuteAsync(StoryToolCall call, ToolExecutionContext context)
@@ -95,13 +97,18 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                     ? new StoryToolCallResult.Proposed(result.Receipt!)
                     : new StoryToolCallResult.Refused(result.Refusal!);
             }
-            case "propose_encounter" when call.Args is ProposeEncounterToolArgs:
-                // Encounter resolution (spec/intent → resolved spec) is the encounter
-                // domain port landing with W6; until then the tool refuses by name
-                // rather than inventing a spec. The proposal path itself is proven
-                // end-to-end through manage_party above.
-                return RefusedTool("action_not_wired",
-                    "propose_encounter resolution lands with the encounter domain (W6)");
+            case "propose_encounter" when call.Args is ProposeEncounterToolArgs proposalArgs:
+            {
+                // T6.4: FSM/party scope → W5 EncounterResolutionPort → derived
+                // encounter id → request_encounter through the Action Gateway.
+                if (_encounterProposal is null)
+                    return RefusedTool("action_not_wired",
+                        "propose_encounter needs the encounter resolver/content engine (forge not composed)");
+                var result = await _encounterProposal.ProposeAsync(proposalArgs, context);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
+            }
             case "create_character":
                 return RefusedTool("action_not_wired", "create_character lands with the character wave");
             case "create_world_preset" when call.Args is CreateWorldPresetToolArgs presetArgs:
@@ -201,19 +208,20 @@ public static class GameFlowFsmSnapshotReader
 {
     public static FsmSnapshot Read(GameFlowState state, ToolExecutionContext context)
     {
-        var campaign = context.CampaignId is not null && state.Campaigns.TryGetValue(context.CampaignId, out var c) ? c : null;
         ChatSessionNode? session = null;
         if (context.ChatSessionId is not null)
             state.ChatSessions.TryGetValue(context.ChatSessionId, out session);
-        if (session is null && context.ChatSessionId is not null)
+        if (session is null && context.ChatId is not null)
         {
             // fall back to the session bound to this chat id, if any
             session = state.ChatSessions.Values.FirstOrDefault(s => s.ChatRef.ChatId == context.ChatId);
         }
+        var campaignId = context.CampaignId ?? session?.CampaignId;
+        CampaignNode? campaign = campaignId is not null && state.Campaigns.TryGetValue(campaignId, out var c) ? c : null;
         var binding = session is not null && state.Authorities.TryGetValue(session.Id, out var b) ? b : null;
         return new FsmSnapshot(
             SchemaVersion: 1,
-            CampaignId: context.CampaignId ?? campaign?.Id ?? "",
+            CampaignId: campaign?.Id ?? session?.CampaignId ?? context.CampaignId ?? "",
             CampaignState: campaign?.State,
             ChatId: session?.ChatRef.ChatId ?? context.ChatId,
             ChatSessionId: session?.Id ?? context.ChatSessionId,

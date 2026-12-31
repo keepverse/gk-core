@@ -44,7 +44,14 @@ public class ActionGatewayEndToEndTests : IDisposable
     {
         _kernel.Dispose();
         try { Directory.Delete(_dir, recursive: true); }
-        catch (IOException) { /* temp cleanup is best-effort */ }
+        catch (IOException ex)
+        {
+            Console.Error.WriteLine($"kernel temp cleanup (io) failed for {_dir}: {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Console.Error.WriteLine($"kernel temp cleanup (access) failed for {_dir}: {ex.Message}");
+        }
     }
 
     static ActionGatewayContext Ctx(string requestId) => new(requestId, ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1");
@@ -118,15 +125,18 @@ public class ActionGatewayEndToEndTests : IDisposable
     [Fact]
     public async Task Deferred_actions_refuse_by_name_with_owner_wave()
     {
-        var combat = await _gateway.ExecuteAsync(
-            new ActionProposal<object, object>(ActionName.ApplyCombatResult)
+        // apply_combat_result and apply_rewards left the deferred table in W6
+        // (wired through the application ports); the remaining W9+ entries refuse
+        // by name with their owner wave.
+        var map = await _gateway.ExecuteAsync(
+            new ActionProposal<object, object>(ActionName.ApplyMapOutcome)
             {
-                ProposalId = "p-combat",
+                ProposalId = "p-map",
                 Payload = new object(),
             }, Ctx("gw-deferred-1"));
-        Assert.False(combat.Ok);
-        Assert.Equal("action_not_wired", combat.Refusal!.Code);
-        Assert.Contains("W6", combat.Refusal.Details!["ownerWave"]!.GetValue<string>());
+        Assert.False(map.Ok);
+        Assert.Equal("action_not_wired", map.Refusal!.Code);
+        Assert.Contains("W9", map.Refusal.Details!["ownerWave"]!.GetValue<string>());
 
         // create_world_preset left the deferred table in W5 (wired through the
         // forge engine); its live path is covered by

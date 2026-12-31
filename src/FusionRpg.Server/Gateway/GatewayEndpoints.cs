@@ -81,6 +81,36 @@ public static class GatewayEndpoints
             return ResultOf(result);
         });
 
+        g.MapPost("/apply-combat-result", async (
+            [FromBody] CombatResultApplyRequest request,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
+                {
+                    ProposalId = $"{ctx.RequestId}:apply-combat-result",
+                    Payload = request,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/apply-rewards", async (
+            [FromBody] RewardApplyRequest request,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+                {
+                    ProposalId = $"{ctx.RequestId}:apply-rewards",
+                    Payload = request,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
         g.MapPost("/create-world-preset", async (
             [FromBody] WorldPreset preset,
             ActionGateway gateway, HttpContext http) =>
@@ -182,10 +212,14 @@ public static class GatewayRegistration
         });
         var flow = new GameFlowStore(kernel);
         var forge = FusionRpg.Core.Content.WorldForgeContentEngine.Create();
-        var gateway = new ActionGateway(flow, forge);
+        var combatResultApply = new FusionRpg.Data.Kernel.CombatResultApplicationStore(flow, kernel);
+        var rewardApply = new FusionRpg.Data.Kernel.RewardApplicationStore(flow, kernel);
+        var gateway = new ActionGateway(flow, forge, combatResultApply, rewardApply);
         services.AddSingleton(kernel);
         services.AddSingleton(flow);
         services.AddSingleton(forge);
+        services.AddSingleton<CombatResultApplyPort>(combatResultApply);
+        services.AddSingleton<RewardApplyPort>(rewardApply);
         services.AddSingleton(gateway);
         services.AddSingleton<ActionGatewayPort>(gateway);
         services.AddSingleton(sp => new StoryToolGateway(gateway, flow, forge: forge));

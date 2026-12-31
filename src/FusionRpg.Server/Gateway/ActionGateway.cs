@@ -16,11 +16,19 @@ public sealed class ActionGateway : ActionGatewayPort
 {
     readonly GameFlowStore _flow;
     readonly WorldForgeContentEngine _forge;
+    readonly CombatResultApplyPort? _combatResultApply;
+    readonly RewardApplyPort? _rewardApply;
 
-    public ActionGateway(GameFlowStore flow, WorldForgeContentEngine? forge = null)
+    public ActionGateway(
+        GameFlowStore flow,
+        WorldForgeContentEngine? forge = null,
+        CombatResultApplyPort? combatResultApply = null,
+        RewardApplyPort? rewardApply = null)
     {
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         _forge = forge ?? WorldForgeContentEngine.Create();
+        _combatResultApply = combatResultApply;
+        _rewardApply = rewardApply;
     }
 
     public Task<MutationResult<TResult>> ExecuteAsync<TArgs, TResult>(
@@ -55,6 +63,8 @@ public sealed class ActionGateway : ActionGatewayPort
             ActionName.RequestEncounter => RequestEncounter<TResult>(proposal, (RequestEncounterArgs)(object)proposal.Payload!, context),
             ActionName.EndEncounter => EndEncounter<TResult>(proposal, (EndEncounterArgs)(object)proposal.Payload!, context),
             ActionName.CreateWorldPreset => CreateWorldPreset<TResult>(proposal, (WorldPreset)(object)proposal.Payload!, context),
+            ActionName.ApplyCombatResult => ApplyCombatResult<TResult>(proposal, (CombatResultApplyRequest)(object)proposal.Payload!, context),
+            ActionName.ApplyRewards => ApplyRewards<TResult>(proposal, (RewardApplyRequest)(object)proposal.Payload!, context),
             _ => Refused<TResult>("invalid_request", $"Unknown action \"{ActionNames.Of(proposal.Action)}\""),
         };
     }
@@ -236,6 +246,44 @@ public sealed class ActionGateway : ActionGatewayPort
         };
     }
 
+    MutationResult<TResult> ApplyCombatResult<TResult>(
+        ActionProposalBase proposal, CombatResultApplyRequest request, ActionGatewayContext context)
+    {
+        if (_combatResultApply is null)
+            return Refused<TResult>("action_not_wired", "apply_combat_result needs the combat result apply port (not composed)");
+        if (string.IsNullOrWhiteSpace(request.EncounterId) || string.IsNullOrWhiteSpace(request.CampaignId))
+            return Refused<TResult>("invalid_request", "apply_combat_result requires encounterId and campaignId");
+        if (context.EncounterId is not null && context.EncounterId != request.EncounterId)
+            return ScopeMismatch<TResult>("encounterId", context.EncounterId, request.EncounterId);
+        if (context.CampaignId is not null && context.CampaignId != request.CampaignId)
+            return ScopeMismatch<TResult>("campaignId", context.CampaignId, request.CampaignId);
+        var result = _combatResultApply.ApplyCombatResultAsync(
+            request, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+        if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
+        var value = (TResult)(object)result.Value!;
+        return result.Status == MutationStatus.Replayed
+            ? MutationResult<TResult>.Replayed(value, result.Receipt!)
+            : MutationResult<TResult>.Committed(value, result.Receipt!);
+    }
+
+    MutationResult<TResult> ApplyRewards<TResult>(
+        ActionProposalBase proposal, RewardApplyRequest request, ActionGatewayContext context)
+    {
+        if (_rewardApply is null)
+            return Refused<TResult>("action_not_wired", "apply_rewards needs the reward apply port (not composed)");
+        if (string.IsNullOrWhiteSpace(request.EncounterId))
+            return Refused<TResult>("invalid_request", "apply_rewards requires encounterId");
+        if (context.EncounterId is not null && context.EncounterId != request.EncounterId)
+            return ScopeMismatch<TResult>("encounterId", context.EncounterId, request.EncounterId);
+        var result = _rewardApply.ApplyRewardsAsync(
+            request, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+        if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
+        var value = (TResult)(object)result.Value!;
+        return result.Status == MutationStatus.Replayed
+            ? MutationResult<TResult>.Replayed(value, result.Receipt!)
+            : MutationResult<TResult>.Committed(value, result.Receipt!);
+    }
+
     static GameFlowCommitOptions CommitOptions(
         ActionGatewayContext context, ActionProposalBase proposal, string primaryKind, string primaryId) => new()
     {
@@ -269,32 +317,7 @@ public sealed class ActionGateway : ActionGatewayPort
         _ => null,
     };
 
-    static PartyView ToView(PartyNode party) => new(
-        party.Id,
-        party.CampaignId,
-        party.Revision,
-        party.Members.Select(m => new PartyMemberView(
-            m.CharacterId, RoleName(m.Role), m.Active, ControlName(m.Control), StatusName(m.Status))).ToArray(),
-        party.ChatSessionId,
-        party.LeaderCharacterId,
-        party.FormationSlots);
-
-    static string RoleName(PartyMemberRole role) => role switch
-    {
-        PartyMemberRole.Protagonist => "protagonist",
-        PartyMemberRole.Companion => "companion",
-        _ => "npcAlly",
-    };
-
-    static string ControlName(PartyControlMode mode) => mode == PartyControlMode.Player ? "player" : "ai";
-
-    static string StatusName(PartyMemberStatus status) => status switch
-    {
-        PartyMemberStatus.Available => "available",
-        PartyMemberStatus.Resting => "resting",
-        PartyMemberStatus.Downed => "downed",
-        _ => "unavailable",
-    };
+    static PartyView ToView(PartyNode party) => GatewayViews.PartyViewOf(party);
 
     static EncounterNodeView ToView(EncounterNode encounter) => new(
         encounter.Id,
