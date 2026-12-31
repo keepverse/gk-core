@@ -11,7 +11,8 @@ public sealed class WorldForgeContentEngine :
     ContentCatalogPort,
     WorldForgeResolutionPort,
     WorldPresetAuthoringPort,
-    ContentAuthoringPort
+    ContentAuthoringPort,
+    EncounterResolutionPort
 {
     readonly ContentStore _store;
     readonly MutationLedger _ledger;
@@ -58,6 +59,9 @@ public sealed class WorldForgeContentEngine :
     /// <summary>Reverts the last applied edit snapshot (additive helper, blueprint `undoLastEdit`).</summary>
     public Task<MutationResult<ContentPackPin>> UndoLastEditAsync(OperationContext context) =>
         _authoring.UndoLastEditAsync(context);
+
+    public Task<ReadResult<ForgeResolvedEncounterSpec>> ResolveAsync(ForgeEncounterResolutionRequest request) =>
+        Task.FromResult(EncounterResolver.ResolveEncounterContent(_store, request));
 
     public static WorldForgeContentEngine Create() => new();
 }
