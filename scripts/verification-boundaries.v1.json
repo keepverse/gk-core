@@ -150,6 +150,7 @@
     "core-vocabulary": "tests/FusionRpg.Core.Vocabulary.Tests/FusionRpg.Core.Vocabulary.Tests.csproj",
     "core-workspace": "tests/FusionRpg.Core.Workspace.Tests/FusionRpg.Core.Workspace.Tests.csproj",
     "data": "tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj",
+    "data-slow": "tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj",
     "server": "tests/FusionRpg.Server.Tests/FusionRpg.Server.Tests.csproj",
     "guard": "tests/FusionRpg.Guard.Tests/FusionRpg.Guard.Tests.csproj",
     "elementenumgen": "tests/FusionRpg.ElementEnumGen.Tests/FusionRpg.ElementEnumGen.Tests.csproj",

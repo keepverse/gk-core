@@ -197,6 +197,10 @@ DECLARED_EXCLUSIONS: dict[str, str] = {
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
     "tests/FusionRpg.TestSplitAnalyzer.Tests/FusionRpg.TestSplitAnalyzer.Tests.csproj":
         "in ci.yml, absent from the default local profile (measured 2026-09-28)",
+    "tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj":
+        "slow Data suite split out of FusionRpg.Data.Tests 2026-12-31 (owner directive: slow "
+        "cases never in the dev loop); runs sharded-unfiltered in ci.yml and full-profile in "
+        "nightly.yml only",
     "tests/FusionRpg.Bench/FusionRpg.Bench.csproj":
         "not a test project: an Exe with no Microsoft.NET.Test.Sdk and no test files, so its absence "
         "from a test list is correct rather than a gap",

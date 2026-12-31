@@ -14,5 +14,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="FusionRpg.Data.Tests" />
+    <InternalsVisibleTo Include="FusionRpg.DataSlow.Tests" />
   </ItemGroup>
 </Project>

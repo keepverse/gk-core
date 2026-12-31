@@ -13,4 +13,5 @@ using System.Runtime.CompilerServices;
 // project, and cannot tell a test-only InternalsVisibleTo grant from a real dependency — found and
 // reverted live this session after granting FusionRpg.Data.Tests access there broke that guard.
 [assembly: InternalsVisibleTo("FusionRpg.Data.Tests")]
+[assembly: InternalsVisibleTo("FusionRpg.DataSlow.Tests")]
 [assembly: InternalsVisibleTo("FusionRpg.E2E.Tests")]

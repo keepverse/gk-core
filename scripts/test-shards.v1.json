@@ -9,6 +9,12 @@
         { "id": "c", "prefixes": ["FusionRpg.Data.Tests.CorpseCache.", "FusionRpg.Data.Tests.PassiveTree.", "FusionRpg.Data.Tests.CargoCommands."] },
         { "id": "rest", "remainder": true }
       ]
+    },
+    "data-slow": {
+      "maxParallelThreads": 2,
+      "shards": [
+        { "id": "rest", "remainder": true }
+      ]
     }
   },
   "_meta": {

@@ -33,6 +33,51 @@ public sealed class DataTestStore : IDisposable, IAsyncDisposable
         _mediaName = mediaName;
     }
 
+    // Template schema dumps, built once per process (2026-12-31 shared-Init optimization):
+    // a template store is Init()ed once and its post-Init DDL is captured; every later
+    // Create() replays that DDL and then runs Init() itself, whose Ensure* steps become
+    // no-ops on the pre-built schema while seeding/migrations run identically. Measured
+    // idle Init cost is ~0.1 s/test, so the saving is the DDL execution share of that —
+    // kept only because it is behaviour-identical (same Init, same seeded state).
+    static readonly Lazy<(string Hot, string Media)> TemplateSchemas = new(BuildTemplateSchemas);
+
+    static (string Hot, string Media) BuildTemplateSchemas()
+    {
+        var id = Guid.NewGuid().ToString("N");
+        var template = new RpgStore(new RpgStoreOptions
+        {
+            InMemory = true, HotName = "rpg-template-hot-" + id, MediaName = "rpg-template-media-" + id,
+        });
+        try
+        {
+            template.Init();
+            using var hot = SqliteConnectionFactory.Open(template.HotPath);
+            using var media = SqliteConnectionFactory.Open(template.MediaPath);
+            return (DumpSchema(hot), DumpSchema(media));
+        }
+        finally
+        {
+            template.Dispose();
+        }
+    }
+
+    static string DumpSchema(SqliteConnection db)
+    {
+        using var cmd = db.CreateCommand();
+        // Tables (and other objects) before indexes; sqlite_sequence is recreated by the
+        // first AUTOINCREMENT insert and must never be replayed explicitly.
+        cmd.CommandText =
+            "SELECT sql FROM sqlite_master WHERE sql IS NOT NULL AND name != 'sqlite_sequence' " +
+            "ORDER BY CASE WHEN type = 'index' THEN 1 ELSE 0 END, name";
+        using var reader = cmd.ExecuteReader();
+        var sb = new System.Text.StringBuilder();
+        while (reader.Read())
+        {
+            sb.Append(reader.GetString(0)).Append(";\n");
+        }
+        return sb.ToString();
+    }
+
     /// <summary>An in-memory store with unique database names, initialized and ready to use.</summary>
     public static DataTestStore Create()
     {
@@ -42,6 +87,19 @@ public sealed class DataTestStore : IDisposable, IAsyncDisposable
         var hotName = "rpg-hot-" + id;
         var mediaName = "rpg-media-" + id;
         var store = new RpgStore(new RpgStoreOptions { InMemory = true, HotName = hotName, MediaName = mediaName });
+        var (hotSchema, mediaSchema) = TemplateSchemas.Value;
+        using (var hot = SqliteConnectionFactory.Open(store.HotPath))
+        using (var cmd = hot.CreateCommand())
+        {
+            cmd.CommandText = hotSchema;
+            cmd.ExecuteNonQuery();
+        }
+        using (var media = SqliteConnectionFactory.Open(store.MediaPath))
+        using (var cmd = media.CreateCommand())
+        {
+            cmd.CommandText = mediaSchema;
+            cmd.ExecuteNonQuery();
+        }
         store.Init();
         return new DataTestStore(store, dataDir: null, hotName, mediaName);
     }

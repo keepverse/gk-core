@@ -47,11 +47,11 @@ internal static class ContractTuningTestBootstrap
     [ModuleInitializer]
     public static void Init()
     {
-        // Q2 / AE-2B.1: aura catalog is authored tuning data; configure the hub once for any
-        // store path that reads IsKnown (e.g. BuildPresets aura pieces).
-        FusionRpg.Core.Aura.AuraContentCatalog.Configure(
-            FusionRpg.Core.Aura.AuraContentLoader.Parse(
-                File.ReadAllText(Path.Combine(KeepverseRoots.Core(), "data", "tuning", "aura-content.v1.json"))));
+        // Q2 / AE-2B.1: aura catalog configured once for any store path that reads IsKnown
+        // (e.g. BuildPresets aura pieces). FIXTURE (2026-12-31): generated rows, one per
+        // AptitudeCatalog aptitude — shipped tuning sync is release-gate work, never a
+        // dev-loop file read.
+        FusionRpg.Core.Aura.AuraContentCatalog.Configure(FixtureAuraCatalog());
 
         // solid-remediation SR-17 (2026-09-17): the lawn die path now asks LawnPermadeathLadder
         // whether a death is permanent, and LawnAttritionTuningHub throws rather than defaulting --
@@ -167,13 +167,11 @@ internal static class ContractTuningTestBootstrap
         // matching this file's own stated convention ("same working set as the matching
         // gk-core/data/tuning/*.v1.json") -- not invented.
         FusionRpg.Core.Actions.ActionTimingPolicy.Configure(DefaultActionTiming);
-        // action-enrich action-base (AE1.1): read the real shipped file, like production does —
-        // the value is authored data (a measured calibration), not an inline working set.
-        // Rooted from the test assembly (walk up to the dir holding gk-fusion/src/FusionRpg.Injector),
-        // never from the CWD. v2 (AE1.4): the shipped version production loads.
+        // action-enrich action-base (AE1.1): FIXTURE literal (2026-12-31). 140 is the AE1.4
+        // shipped calibration (BaseAtk(5)=30 / (P(5)=215/1000) = 139.5 -> 140) pinned as a
+        // literal so damage-path tests stay hermetic; republishing real bait is release work.
         FusionRpg.Core.Actions.ActionBaseTuningHub.Configure(
-            FusionRpg.Core.Actions.ActionBaseTuningLoader.Parse(
-                File.ReadAllText(Path.Combine(CoreRoot(), "data", "tuning", "action-base.v2.json"))));
+            new FusionRpg.Core.Actions.ActionBaseTuning(140));
         SummoningTuningHub.Configure(DefaultSummoning);
         WorldAiPolicy.Configure(DefaultAi);
         VfxTuningHub.Configure(DefaultVfx);
@@ -182,31 +180,113 @@ internal static class ContractTuningTestBootstrap
         SealedCompactionPolicy.Configure(DefaultData);
         // identity-rename T13: the lead-names registry, same convention — a world template names its
         // empires from it and an empty save is named from it, so every store test needs it.
-        FusionRpg.Core.Narrative.LeadNamesHub.Configure(FusionRpg.Core.Narrative.LeadNames.Parse(
-                File.ReadAllText(Path.Combine(
-                    KeepverseRoots.Content(), "data", "seed", "narrative", "_registry", "names.en.v1.json"))));
+        // FIXTURE (2026-12-31): the three lead rows pinned inline; shipped-registry sync is
+        // release-gate work, not a dev-loop file read.
+        FusionRpg.Core.Narrative.LeadNamesHub.Configure(FusionRpg.Core.Narrative.LeadNames.Parse("""
+            {"schemaVersion":1,"locale":"en","registryVersion":1,"names":{
+             "lead_summoner":{"display":"Garden Keeper","article":"definite","gender":"male","number":"singular","ruling":"R11"},
+             "lead_companion":{"display":"Hourbloom","article":"none","gender":"neuter","number":"singular","ruling":"R11"},
+             "lead_antagonist":{"display":"Rotwright","article":"definite","gender":"male","number":"singular","ruling":"R11"}}}
+            """));
         ItemsTuningHub.Configure(DefaultItems);
-        // commander-identity SE4.2/SE4.3: the process-wide commander directory, read from the real
-        // authored registry exactly like production does (Core never touches a path).
+        // commander-identity SE4.2/SE4.3: the process-wide commander directory.
+        // FIXTURE (2026-12-31): the two authored rows pinned as literals (same ids,
+        // empires and scope templates as the shipped registry); no file is read.
         FusionRpg.Core.Commanders.CommanderDirectoryHub.Configure(
-            FusionRpg.Core.Commanders.DataCommanderDirectory.Parse(
-                File.ReadAllText(Path.Combine(
-                    KeepverseRoots.Content(), "data", "seed", "commanders", "_registry", "default-commanders.v1.json"))));
+            new FusionRpg.Core.Commanders.DataCommanderDirectory([
+                new FusionRpg.Core.Commanders.CommanderRow(
+                    "commander:dave", new FusionRpg.Core.Commanders.EmpireId("dave"), "Commander", true, "player:{id}"),
+                new FusionRpg.Core.Commanders.CommanderRow(
+                    "commander:zomboss", new FusionRpg.Core.Commanders.EmpireId("zomboss"), "{lead_antagonist}", false, "zomboss:{id}"),
+            ]));
         // test-substrate TVB-F16: `RpgStore.WorldTurnHubInputsForUnlocked` reads `AptitudeTuningHub.Tuning`,
         // so the first Data-level district assault ever COMMITTED through the store threw before it fought
         // (`DistrictAssaultResolver.BuildAnimateSetups` -> `CommitWorldTurn`'s `HubInputsFor`). Configured
         // here, once, the way every other hub in this file is — `WorldTurnCasualtyTests` and
         // `WorldTurnHubInputsForTests` each carried a private copy of this call for exactly that reason, and
-        // a lane adding the next such test had to rediscover it. The real shipped config, highest version by
-        // name, never a pinned literal, so a publish cannot break it.
-        AptitudeTuningHub.Configure(AptitudeTuningLoader.Parse(File.ReadAllText(FindShippedAptitudesTuning())));
+        // a lane adding the next such test had to rediscover it.
+        // FIXTURE (2026-12-31): a minimal synthetic AptitudeTuning (empty edge distribution,
+        // scalar blocks at unit values). The shipped 528-edge balance surface is release-gate
+        // data; dev-loop tests must be hermetic and must not read it.
+        AptitudeTuningHub.Configure(FixtureAptitudeTuning());
         // save-identity SE4.12: the authored new-save registry — `RpgStore.Init` seeds a save's empires
         // from it, so every test that constructs a store needs it configured first.
+        // FIXTURE (2026-12-31): the two shipped rows pinned inline (dave human, zomboss ai).
         FusionRpg.Core.Saves.NewSaveEmpiresHub.Configure(
-            FusionRpg.Core.Saves.NewSaveEmpires.Parse(
-                File.ReadAllText(Path.Combine(
-                    KeepverseRoots.Content(), "data", "seed", "saves", "_registry", "new-save-empires.v1.json"))));
+            FusionRpg.Core.Saves.NewSaveEmpires.Parse("""
+                {"schemaVersion":1,"empires":[{"empireId":"dave","controller":"human"},{"empireId":"zomboss","controller":"ai"}]}
+                """));
     }
+
+    /// <summary>
+    /// Synthetic aura catalog (2026-12-31 fixture conversion): one generated row per
+    /// <see cref="AptitudeCatalog"/> aptitude, carrying the shipped first-row literals
+    /// (scope/channels/upkeep/scaling) and the shipped rung table. Aura ids, container ids
+    /// and aptitude links match the shipped convention; per-aura authored variety is
+    /// release-gate data and deliberately not reproduced here.
+    /// </summary>
+    static FusionRpg.Core.Aura.AuraContentCatalogData FixtureAuraCatalog()
+    {
+        var rungByLevel = new Dictionary<int, int>
+        {
+            [1] = 7, [2] = 7, [3] = 7, [4] = 7, [5] = 7,
+            [6] = 8, [7] = 8, [8] = 8, [9] = 8, [10] = 8,
+            [11] = 9, [12] = 9, [13] = 9, [14] = 9, [15] = 9,
+            [16] = 10, [17] = 10, [18] = 10, [19] = 10, [20] = 10,
+        };
+        var scope = new FusionRpg.Core.Aura.AuraScope("battlefield", "live", "relation", "ally");
+        var rows = AptitudeCatalog.All.Select(apt => new FusionRpg.Core.Aura.AuraContentRow(
+            AuraId: apt.Id,
+            AptitudeId: apt.Id,
+            DisplayName: $"{apt.Id} Aura",
+            Icon: "swords",
+            Reading: "Fixture aura.",
+            AttributeId: "Might",
+            ContainerId: "world-buff.aura-" + apt.Id.ToLowerInvariant(),
+            Slot: "aura",
+            MaxActive: 1,
+            ExclusiveGroup: null,
+            Scope: scope,
+            GrantChannels: ["combat.power.omni"],
+            ContestChannels: ["combat.defense.omni"],
+            IsReversed: false,
+            Upkeep: [new FusionRpg.Core.Aura.AuraUpkeepRow("qi", 1, 1, "PerTick")],
+            Scaling: new FusionRpg.Core.Aura.AuraScaling("Might", 1000))).ToList();
+        return new FusionRpg.Core.Aura.AuraContentCatalogData(1, 1, rungByLevel, rows);
+    }
+
+    /// <summary>
+    /// Minimal synthetic aptitude tuning (2026-12-31 fixture conversion): unit scalar blocks,
+    /// one fixture family, and an EMPTY edge distribution. Presence is what the TVB-F16 paths
+    /// need (the hub must not throw); edge distribution assertions belong to tests that pin
+    /// their own tuning.
+    /// </summary>
+    static AptitudeTuning FixtureAptitudeTuning() => new(
+        SchemaVersion: 1, Version: 1,
+        Grant: new AptitudeGrant(AptitudePointsPerThetaMilli: 1, SkillPointsPerThetaMilli: 0),
+        Read: new AptitudeRead(
+            Contest: new AptitudeContestRead(SpanPointsMilli: 1, ShareExponentMilli: 1000),
+            Magnitude: new AptitudeMagnitudeRead(ShareExponentMilli: 1000),
+            LayerWeights: new AptitudeLayerWeights(new Dictionary<AllocationScope, long>())),
+        Recovery: new AptitudeRecovery(ScaleMilli: 0, TargetRecoveryShareMilli: 1, Families: ["fixture-recovery"]),
+        FamilyRead: new Dictionary<string, AptitudeReadMode>(StringComparer.Ordinal)
+        {
+            ["combat.power"] = AptitudeReadMode.Contest,
+        },
+        Edges: [],
+        PointEconomy: new AptitudePointEconomy(
+            AptitudePointsPerThetaMilliByScope: new Dictionary<AllocationScope, long>
+            {
+                [AllocationScope.Commander] = 1,
+                [AllocationScope.CreatureType] = 1,
+                [AllocationScope.Aspect] = 1,
+                [AllocationScope.UniqueCreature] = 1,
+            },
+            RespecPrice: 1,
+            SkillPointsPerThetaMilliByScope: new Dictionary<AllocationScope, long>()),
+        GuardEconomy: new AptitudeGuardEconomy(
+            FlatCommitCost: 1, AbsorbDrainSharePermille: 1, RiposteShareCapPermille: 1),
+        Mitigation: new AptitudeMitigation(ScaleMilli: 0, Families: ["fixture-mitigation"]));
 
     public static readonly ContractTuning DefaultContracts = new(
         SchemaVersion: 1,
@@ -831,39 +911,10 @@ internal static class ContractTuningTestBootstrap
     });
 
     // ── workspace roots ───────────────────────────────────────────────────────────────────────────
-    // The split moved gk-data/packs/fusion/data/seed and gk-data/packs/fusion/data/generated into a gk-data pack and left gk-core/data/tuning in
-    // gk-core, so ONE repo root no longer answers for both. Before the split FindRepoRoot() was
-    // correct for every read above; after it, the gk-data/packs/fusion/data/seed reads pointed into gk-core and threw.
-    // That is not a cosmetic path problem. This is a [ModuleInitializer]: it runs at ASSEMBLY LOAD,
-    // so one unresolvable file failed every test in every assembly that links this file.
-    // FusionRpg.Core.ClassSystem.Tests measured 238 of 238 red in the workspace with gk-data
-    // PRESENT - a green-looking repository that could not run a single test.
-    // KeepverseRoots is the one resolver; these two helpers are the only place the roots are named,
-    // and each is resolved once because five reads share it.
-    private static string? _contentRoot;
-    private static string? _coreRoot;
-
-    /// <summary>Root the authored content registries resolve from: a gk-data pack after the split,
-    /// the repository root before it.</summary>
-    private static string ContentRoot() => _contentRoot ??= KeepverseRoots.Content();
-
-    /// <summary>Root the authored tuning files resolve from: gk-core after the split.</summary>
-    private static string CoreRoot() => _coreRoot ??= KeepverseRoots.Core();
-
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
-    }
-
-    /// <summary>The highest `data/tuning/aptitudes.v&lt;n&gt;.json` by version — a reading, never a pinned
-    /// literal, so publishing a new version cannot break a test (TVB-F16).</summary>
-    static string FindShippedAptitudesTuning()
-    {
-        var tuningDir = Path.Combine(CoreRoot(), "data", "tuning");
-        var best = Directory.GetFiles(tuningDir, "aptitudes.v*.json")
-            .Select(f => (Path: f, V: int.TryParse(
-                Path.GetFileNameWithoutExtension(f).Split(".v").Last(), out var v) ? v : -1))
-            .Where(x => x.V >= 0).OrderByDescending(x => x.V).FirstOrDefault();
-        return best.Path ?? throw new FileNotFoundException("no data/tuning/aptitudes.v*.json under " + tuningDir);
-    }
+    // Removed 2026-12-31 (fixture conversion): this bootstrap no longer reads any file, so it
+    // needs no repo root at all. The previous helpers existed because the module initializer
+    // read shipped tuning/seed files at assembly load — one unresolvable path failed every
+    // test in every assembly linking this file (FusionRpg.Core.ClassSystem.Tests measured
+    // 238 of 238 red with gk-data present). All six former reads are now inline fixtures;
+    // shipped-data sync is release-gate work, not dev-loop input.
 }

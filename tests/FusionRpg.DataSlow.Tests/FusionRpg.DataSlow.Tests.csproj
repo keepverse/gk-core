@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Slow Data suite. Membership (2026-12-31, owner directive): classes that
+       (a) carry Category=Heavy/DiskSemantics, or (b) measured >= 120 s total in the
+       2026-12-31 full-suite trx, or (c) read real shipped data (packs/seed/tuning via
+       KeepverseRoots or the shared bootstraps) instead of synthetic fixtures.
+       Split out of FusionRpg.Data.Tests so a raw
+       `dotnet test tests/FusionRpg.Data.Tests` (the local dev loop) never pays for them.
+       Design rule: safety must not depend on the runner knowing the test_fast.py
+       Category filter — an agent or developer with no such context must get a fast
+       suite by default, so the exclusion is structural (separate project), not a
+       trait convention. This project is deliberately absent from the test_fast.py
+       default profile (DECLARED_EXCLUSIONS) and runs only in ci.yml (sharded,
+       unfiltered) and nightly.yml (full profile). The name ends in .Tests so the
+       repo-wide hang guard (test.runsettings) and KeepverseRoots helper apply.
+       Namespaces stay FusionRpg.Data.Tests.* so shard prefixes and VerificationIds
+       are unchanged by the move. -->
+  <Import Project="..\FusionRpg.Data.Tests.Shared\DataTests.Shared.props" />
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>FusionRpg.Data.Tests</RootNamespace>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FusionRpg.Data\FusionRpg.Data.csproj" />
+    <ProjectReference Include="..\..\src\FusionRpg.Contracts\FusionRpg.Contracts.csproj" />
+    <!-- CreatureSpeciesImportCliTests launches this tool's apphost as a genuinely separate process.
+         The reference exists so the test host's own build produces a RUNNABLE tool next to the test
+         dll; without it the test relied on a prebuilt bin/ that nothing in the build (or CI) created.
+         Do NOT set ReferenceOutputAssembly="false" here: that copies the apphost .exe/.deps/
+         .runtimeconfig but NOT CreatureSpeciesImport.dll, so the native apphost dies on first launch
+         with exit -2147450726 and empty stdout/stderr ("The application to execute does not exist:
+         ...CreatureSpeciesImport.dll"). This is the same defect and fix already recorded for
+         CreatureQualityReport/CreatureSpeciesGen in FusionRpg.Core.Tests.csproj (its comment
+         "ReferenceOutputAssembly=false IS NOT ENOUGH FOR AN APPHOST"). The default (true) copies both
+         exe and dll; the test still never calls the tool's types.
+         Conditioned on $(GkForgeAvailable) so a standalone gk-core clone evaluates: the tool lives in
+         gk-forge, and an unconditioned reference to an absent sibling is what made
+         `dotnet build FusionRpg.slnx` fail outright in a clone. In a clone the test fails on a
+         missing executable, which says what is actually wrong; it is never counted as passing. -->
+    <ProjectReference Include="$(GkForgeRoot)tools\CreatureSpeciesImport\CreatureSpeciesImport.csproj"
+                      Condition="'$(GkForgeAvailable)' == 'true'" />
+  </ItemGroup>
+</Project>

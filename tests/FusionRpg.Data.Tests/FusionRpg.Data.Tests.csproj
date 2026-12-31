@@ -1,4 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shared test helpers (DataTestStore etc.) compile from FusionRpg.Data.Tests.Shared;
+       the Heavy/DiskSemantics classes moved to FusionRpg.DataSlow.Tests on 2026-12-31 so
+       this project — the local dev-loop suite — never runs them, filtered or not. The
+       split is structural on purpose: correct behaviour must not require the runner
+       (human or agent) to know or apply the Category filter. -->
+  <Import Project="..\FusionRpg.Data.Tests.Shared\DataTests.Shared.props" />
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>

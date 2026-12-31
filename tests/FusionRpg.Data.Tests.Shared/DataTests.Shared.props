@@ -1,0 +1,18 @@
+<Project>
+  <!-- Hand-maintained mirror of the FusionRpg.Core.Tests.Shared pattern: the Data test
+       helpers live here once and compile into BOTH FusionRpg.Data.Tests (dev loop) and
+       FusionRpg.Data.SlowTests (Heavy/DiskSemantics suite). Not a project of its own:
+       no .csproj, so test_fast.py discovery correctly ignores this folder. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <Compile Include="$(MSBuildThisFileDirectory)CommanderDirectoryHubCollection.cs" Link="CommanderDirectoryHubCollection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ContractTuningTestBootstrap.cs" Link="ContractTuningTestBootstrap.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)DataTestStore.cs" Link="DataTestStore.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)DungeonRegistryHubTestBootstrap.cs" Link="DungeonRegistryHubTestBootstrap.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LawnAttritionTuningCollection.cs" Link="LawnAttritionTuningCollection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)LawnUniqueDeployLimitsTuningCollection.cs" Link="LawnUniqueDeployLimitsTuningCollection.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SaveIdentityFixtures.cs" Link="SaveIdentityFixtures.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)StructureCatalogTestBootstrap.cs" Link="StructureCatalogTestBootstrap.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)StructureCorpusOverlay.cs" Link="StructureCorpusOverlay.cs" />
+  </ItemGroup>
+</Project>
