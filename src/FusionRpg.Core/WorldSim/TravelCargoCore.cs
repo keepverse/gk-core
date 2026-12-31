@@ -551,6 +551,280 @@ public static class TravelCargoCore
         return null;
     }
 
+    static bool StableItem(JsonObject stack, string item)
+    {
+        if (stack["bound"] is not null && Truthy(stack["bound"])) return false;
+        if (stack["equipped"] is not null && Truthy(stack["equipped"])) return false;
+        var stackItem = stack["item"] is not null ? Str(stack["item"]) : Str(stack["name"]);
+        if (stackItem != item) return false;
+        return TryNumber(stack["quantity"], out var qty) && qty > 0;
+    }
+
+    static List<JsonObject> Lot(JsonArray stacks, string item, string? holder = null) =>
+        stacks.OfType<JsonObject>()
+            .Where(stack => StableItem(stack, item) && (holder is not null ? Str(stack["holder"]) == holder : InBag(stack)))
+            .ToList();
+
+    static double TotalQuantity(IEnumerable<JsonObject> stacks) =>
+        stacks.Sum(stack => TryNumber(stack["quantity"], out var qty) ? qty : 0.0);
+
+    static string? StrOrNull(JsonNode? node) => node is null ? null : Str(node);
+
+    static bool StrictStringEquals(JsonNode? left, JsonNode? right) =>
+        left is not null && right is not null && Str(left) is string ls && Str(right) is string rs && ls == rs;
+
+    static bool StrictStringNotEquals(JsonNode? left, JsonNode? right)
+    {
+        var l = left is null ? null : Str(left);
+        var r = right is null ? null : Str(right);
+        if (left is null || right is null) return (left is null) != (right is null);
+        return l != r;
+    }
+
+    public static JsonObject CargoChoices(JsonObject meta, JsonObject route, JsonArray? routes = null)
+    {
+        routes ??= CargoRoutes(meta);
+        var minute = CargoMinute(meta);
+        var here = WarehouseSite(meta)?["id"] is JsonValue hv && hv.TryGetValue<string>(out var h) ? h : null;
+        var routeTo = Str(route["to"]);
+        var atCounter = here == routeTo;
+        var priceConflict = atCounter && routes.OfType<JsonObject>().Any(other =>
+            StrictStringEquals(other["to"], route["to"])
+            && StrictStringEquals(other["item"], route["item"])
+            && StrictStringEquals(other["currency"], route["currency"])
+            && !StrictNumberEquals(other["price"], route["price"]));
+        var bag = CargoSiteBag(meta, routeTo ?? "");
+        var stacks = InventoryCore.NormalizeGameInventoryStacks(meta["gameInventory"]);
+        var records = ContractCore.NormalizeEconomyState(meta["gameEconomy"])["transfers"] as JsonArray ?? new JsonArray();
+        var routeId = Str(route["id"]);
+        JsonObject? request = null;
+        foreach (var item in records)
+            if (item is JsonObject record && Str(record["routeId"]) == routeId
+                && Str(record["operation"]) is "dispatch" or "deliver")
+            { request = record; break; }
+        var routeItem = Str(route["item"]) ?? "";
+        var routeCurrency = Str(route["currency"]) ?? "";
+        var at = Lot(stacks, routeItem);
+        var stock = bag is not null ? Lot(stacks, routeItem, WarehouseCore.WarehouseHolder(bag)) : new List<JsonObject>();
+        var choices = new JsonArray();
+        var normalizedEconomyForDeclines = ContractCore.NormalizeEconomyState(meta["gameEconomy"]);
+        var declined = normalizedEconomyForDeclines["cargoDeclines"] is JsonArray declinesArray
+            && declinesArray.Any(entry => Str(entry) == routeId);
+        var minuteBeforeDeparture = TryNumber(route["departureMinute"], out var departureMinute) && minute < departureMinute;
+        if (bag is not null && here == Str(route["from"]) && request is null && at.Count > 0 && minuteBeforeDeparture && !declined)
+        {
+            choices.Add("dispatch");
+            choices.Add("decline");
+        }
+        if (bag is not null && atCounter)
+        {
+            var currencyLot = Lot(stacks, routeCurrency);
+            TryNumber(route["price"], out var price);
+            if (!priceConflict && stock.Count > 0 && TotalQuantity(currencyLot) >= price) choices.Add("buy");
+            if (at.Count > 0)
+            {
+                if (request is null) choices.Add("deliver");
+                if (!priceConflict) choices.Add("sell");
+            }
+        }
+        var informed = false;
+        if (request is not null && request.ContainsKey("settledAtMinute") && route.ContainsKey("noticeMinutes")
+            && ExtensionLifecycle.IsExtensionEnabled(meta, "S1")
+            && TryNumber(request["settledAtMinute"], out var settled)
+            && TryNumber(route["noticeMinutes"], out var notice))
+            informed = minute >= settled + notice;
+        string? status;
+        if (atCounter || informed)
+        {
+            if (request is not null && request["heldAtMinute"] is not null && Truthy(request["heldAtMinute"])
+                && Str(request["status"]) == "in_transit")
+                status = "held";
+            else status = request is null ? null : Str(request["status"]);
+        }
+        else
+        {
+            status = TryNumber(route["departureMinute"], out var dep) && minute >= dep ? "in_transit" : "reserved";
+        }
+        var output = new JsonObject
+        {
+            ["id"] = route["id"] is null ? null : Clone(route["id"]),
+            ["from"] = route["from"] is null ? null : Clone(route["from"]),
+            ["to"] = route["to"] is null ? null : Clone(route["to"]),
+            ["fromLabel"] = route["fromLabel"] is not null ? Clone(route["fromLabel"]) : (route["from"] is null ? null : Clone(route["from"])),
+            ["toLabel"] = route["toLabel"] is not null ? Clone(route["toLabel"]) : (route["to"] is null ? null : Clone(route["to"])),
+            ["item"] = route["item"] is null ? null : Clone(route["item"]),
+            ["price"] = route["price"] is null ? null : Clone(route["price"]),
+            ["currency"] = route["currency"] is null ? null : Clone(route["currency"]),
+            ["departureMinute"] = route["departureMinute"] is null ? null : Clone(route["departureMinute"]),
+            ["arrivalMinute"] = route["arrivalMinute"] is null ? null : Clone(route["arrivalMinute"]),
+        };
+        if (request is not null)
+        {
+            var receipt = new JsonObject { ["id"] = request["transferId"] is null ? null : Clone(request["transferId"]) };
+            if (status is not null) receipt["status"] = status;
+            output["receipt"] = receipt;
+        }
+        if (atCounter) output["stock"] = TotalQuantity(stock);
+        if (priceConflict) output["priceConflict"] = true;
+        output["choices"] = choices;
+        return output;
+    }
+
+    public static JsonObject? CargoChange(JsonObject meta, JsonObject route, string choice, string requestId, string? obligationId = null)
+    {
+        var view = CargoChoices(meta, route);
+        var allowed = (view["choices"] as JsonArray)?.Any(entry => Str(entry) == choice) == true;
+        if (!allowed) return null;
+        JsonArray stacks;
+        JsonObject economy;
+        if (choice == "decline")
+        {
+            economy = ContractCore.NormalizeEconomyState(meta["gameEconomy"]);
+            var declines = economy["cargoDeclines"] is JsonArray existing ? CloneArr(existing) : new JsonArray();
+            if (route["id"] is not null) declines.Add(Clone(route["id"]));
+            economy["cargoDeclines"] = declines;
+            stacks = InventoryCore.NormalizeGameInventoryStacks(meta["gameInventory"]);
+            return new JsonObject
+            {
+                ["stacks"] = CloneArr(stacks),
+                ["metadata"] = new JsonObject { ["gameEconomy"] = economy },
+                ["journal"] = new JsonArray(),
+                ["value"] = new JsonObject(),
+            };
+        }
+        var minute = CargoMinute(meta);
+        var routeTo = Str(route["to"]) ?? "";
+        var bag = CargoSiteBag(meta, routeTo);
+        if (bag is null) return null;
+        var holder = WarehouseCore.WarehouseHolder(bag);
+        stacks = InventoryCore.NormalizeGameInventoryStacks(meta["gameInventory"]);
+        economy = ContractCore.NormalizeEconomyState(meta["gameEconomy"]);
+        var records = economy["transfers"] as JsonArray ?? new JsonArray();
+        var routeItem = Str(route["item"]) ?? "";
+        var sourceLot = Lot(stacks, routeItem, choice == "buy" ? holder : null);
+        if (sourceLot.Count == 0) return null;
+        var source = sourceLot[0];
+        var transferId = "cargo-" + requestId;
+        var movementInput = new JsonObject
+        {
+            ["stackId"] = source["id"] is null ? null : Clone(source["id"]),
+            ["transferId"] = transferId,
+            ["toHolder"] = choice == "buy" ? "bag" : holder,
+            ["quantity"] = 1,
+            ["atMinute"] = minute,
+            ["records"] = CloneArr(records),
+            ["status"] = choice == "dispatch" ? "in_transit" : "delivered",
+            ["causeRef"] = "route:" + (Str(route["id"]) ?? "undefined"),
+        };
+        var movement = WarehouseCore.TransferStack(stacks, movementInput);
+        if (!movement.Ok || movement.AlreadyApplied) return null;
+        var record = CloneObj(movement.Record!);
+        if (route["item"] is not null) record["itemId"] = Clone(route["item"]);
+        record["operation"] = choice;
+        if (route["id"] is not null) record["routeId"] = Clone(route["id"]);
+        if (choice == "dispatch")
+        {
+            if (route["departureMinute"] is not null) record["departureMinute"] = Clone(route["departureMinute"]);
+            if (route["arrivalMinute"] is not null) record["arrivalMinute"] = Clone(route["arrivalMinute"]);
+        }
+        else if (choice is "deliver" or "buy" or "sell")
+        {
+            record["settledAtMinute"] = minute;
+        }
+        if (!string.IsNullOrEmpty(obligationId) && choice is "dispatch" or "deliver") record["obligationId"] = obligationId;
+        if (choice is "buy" or "sell")
+        {
+            if (route["price"] is not null) record["price"] = Clone(route["price"]);
+            if (route["currency"] is not null) record["currency"] = Clone(route["currency"]);
+        }
+        var movedStacks = CloneArr(movement.Stacks!);
+        if (choice == "buy")
+        {
+            TryNumber(route["price"], out var owed);
+            var routeCurrency = Str(route["currency"]) ?? "";
+            var currencyStacks = Lot(movedStacks, routeCurrency);
+            foreach (var stack in currencyStacks)
+            {
+                var quantity = TryNumber(stack["quantity"], out var qv) ? qv : 0;
+                var paid = Math.Min(owed, quantity);
+                owed -= paid;
+                stack["quantity"] = quantity - paid;
+            }
+            if (owed != 0) return null;
+        }
+        else if (choice == "sell")
+        {
+            var paymentId = "payment-" + requestId;
+            if (movedStacks.OfType<JsonObject>().Any(stack => Str(stack["id"]) == paymentId)) return null;
+            movedStacks.Add(new JsonObject
+            {
+                ["id"] = paymentId,
+                ["name"] = route["currency"] is null ? null : Clone(route["currency"]),
+                ["item"] = route["currency"] is null ? null : Clone(route["currency"]),
+                ["quantity"] = route["price"] is null ? null : Clone(route["price"]),
+            });
+        }
+        var finalStacks = new JsonArray();
+        foreach (var item in movedStacks)
+        {
+            if (item is not JsonObject stack) continue;
+            if (TryNumber(stack["quantity"], out var q) && q > 0) finalStacks.Add(CloneObj(stack));
+        }
+        var nextEconomy = CloneObj(economy);
+        var nextTransfers = CloneArr(records);
+        nextTransfers.Add(CloneObj(record));
+        nextEconomy["transfers"] = nextTransfers;
+        return new JsonObject
+        {
+            ["stacks"] = finalStacks,
+            ["metadata"] = new JsonObject { ["gameEconomy"] = nextEconomy },
+            ["journal"] = new JsonArray(),
+            ["value"] = CloneObj(record),
+        };
+    }
+
+    public static Func<JsonObject, bool> CargoGuard(JsonObject meta)
+    {
+        JsonArray? routes = null;
+        if (meta["gameExtensions"] is JsonObject extensions
+            && extensions["A3"] is JsonObject a3 && a3["config"] is JsonObject a3config)
+            routes = a3config["cargo"] as JsonArray;
+        if (routes is null || routes.Count == 0) return stack => false;
+        var goods = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var item in routes)
+        {
+            if (item is not JsonObject route) continue;
+            if (Str(route["to"]) is not string to || Str(route["item"]) is not string routeItem) continue;
+            var place = CargoSiteBag(meta, to);
+            if (string.IsNullOrEmpty(place)) continue;
+            var holder = WarehouseCore.WarehouseHolder(place!);
+            if (!goods.TryGetValue(holder, out var set)) { set = new HashSet<string>(StringComparer.Ordinal); goods[holder] = set; }
+            set.Add(routeItem);
+        }
+        return stack =>
+        {
+            var holderNode = stack["holder"];
+            if (holderNode is not JsonValue hv || !hv.TryGetValue<string>(out var holder)) return false;
+            if (holder == "buyer" || holder.StartsWith("transfer:cargo-", StringComparison.Ordinal)) return true;
+            if (!goods.TryGetValue(holder, out var set)) return false;
+            var itemName = stack["item"] is not null ? Str(stack["item"]) ?? (stack["name"] is null ? "undefined" : Str(stack["name"]) ?? "null") : (stack["name"] is null ? "undefined" : Str(stack["name"]) ?? "null");
+            return set.Contains(itemName);
+        };
+    }
+
+    public static JsonArray InventoryWithoutCargo(JsonObject meta, JsonArray? stacks = null)
+    {
+        var hidden = CargoGuard(meta);
+        var source = stacks ?? InventoryCore.NormalizeGameInventoryStacks(meta["gameInventory"]);
+        var output = new JsonArray();
+        foreach (var item in source)
+        {
+            if (item is JsonObject stack && hidden(stack)) continue;
+            output.Add(item is JsonObject obj ? CloneObj(obj) : Clone(item));
+        }
+        return output;
+    }
+
     public static CargoKnowledgeResult CargoKnowledge(JsonObject meta, string chatId)
     {
         var definitions = new JsonArray();
