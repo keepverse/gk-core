@@ -13,16 +13,18 @@
     <ProjectReference Include="..\..\tools\CombatSim\CombatSim.csproj" />
     <!--
       DominanceBaseline is gk-forge's project and this project SPAWNS its apphost (the Balance fixtures
-      run it as a separate process), so the relationship is build-order only and
-      ReferenceOutputAssembly="false" says so instead of implying an assembly dependency that does not
-      exist. Conditioned on $(GkForgeAvailable) so a standalone clone evaluates; an unconditioned
-      reference to an absent sibling is what made `dotnet build FusionRpg.slnx` fail in a clone.
-      Measured with a `git grep FusionRpg.Tools` over tests: this project has no compile-time use of any
-      gk-forge namespace.
+      run it as a separate process), so there is no compile-time use of its namespace. Do NOT set
+      ReferenceOutputAssembly="false" anyway: that copies DominanceBaseline.exe/.deps/.runtimeconfig
+      but NOT DominanceBaseline.dll, and the spawned native apphost dies with exit -2147450726
+      ("The application to execute does not exist: ...DominanceBaseline.dll"). This is the same defect
+      and fix already recorded for this exact tool in FusionRpg.Core.Tests.csproj (its comment
+      "ReferenceOutputAssembly=false IS NOT ENOUGH FOR AN APPHOST"). The default reference copies exe
+      and dll while the test still only spawns the process. Conditioned on $(GkForgeAvailable) so a
+      standalone clone evaluates; an unconditioned reference to an absent sibling is what made
+      `dotnet build FusionRpg.slnx` fail in a clone.
     -->
     <ProjectReference Include="$(GkForgeRoot)tools\DominanceBaseline\DominanceBaseline.csproj"
-                      Condition="'$(GkForgeAvailable)' == 'true'"
-                      ReferenceOutputAssembly="false" />
+                      Condition="'$(GkForgeAvailable)' == 'true'" />
     <ProjectReference Include="..\..\tools\ProvePredictor\ProvePredictor.csproj" />
     <ProjectReference Include="..\..\tools\RealDataAggregate\RealDataAggregate.csproj" />
     <ProjectReference Include="..\..\tools\ResidualFitLoop\ResidualFitLoop.csproj" />
