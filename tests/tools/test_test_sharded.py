@@ -625,5 +625,48 @@ _TMP = tempfile.TemporaryDirectory(prefix="sharded-fixtures-")
 REGISTRY_FIXTURE, MANIFEST_FIXTURE = _write_fixtures(Path(_TMP.name))
 
 
+class CollectFilterWiringTests(unittest.TestCase):
+    """Regression: the extra (default profile) filter validated in main() must reach the dotnet
+    shard processes through collect(). It once stopped at validation and collect rebuilt every
+    shard filter with extra_filter=None, so local fast runs silently executed the full suite."""
+
+    def test_extra_filter_is_threaded_into_every_shard_process(self) -> None:
+        import io
+
+        captured: list[str] = []
+
+        class _FakeProc:
+            returncode = 0
+
+            def wait(self, timeout=None):  # noqa: ANN001
+                return 0
+
+        def _fake_start_shard(project, configuration, shard, filt, results_dir, threads, root):  # noqa: ANN001
+            captured.append(filt)
+            return _FakeProc(), io.StringIO(), io.StringIO()
+
+        original = sharded.start_shard
+        sharded.start_shard = _fake_start_shard
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                temp_root = Path(td)
+                shards = [
+                    shard("a", ("FusionRpg.Data.Tests.Items.",)),
+                    shard("rest", (), remainder=True),
+                ]
+                runs = sharded.collect(
+                    "P.csproj", "Release", shards, 2, Path("."), temp_root, 60,
+                    "Category!=DiskSemantics&Category!=Heavy",
+                )
+        finally:
+            sharded.start_shard = original
+
+        self.assertEqual(len(runs), 2)
+        self.assertEqual(len(captured), 2)
+        for filt in captured:
+            self.assertIn("Category!=DiskSemantics", filt)
+            self.assertIn("Category!=Heavy", filt)
+
+
 if __name__ == "__main__":
     unittest.main()

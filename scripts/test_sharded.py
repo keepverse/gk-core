@@ -289,7 +289,7 @@ def start_shard(project: str, configuration: str, shard: Shard, filt: str, resul
 
 
 def collect(project: str, configuration: str, shards: list[Shard], threads: int, root: Path,
-            temp_root: Path, shard_timeout: int) -> list[ShardResult]:
+            temp_root: Path, shard_timeout: int, extra_filter: str | None = None) -> list[ShardResult]:
     """Start every shard, wait for every shard, and report each one's exit code and wall.
 
     The original collected all PIDs then waited for all of them, which is the parallelism. Kept exactly:
@@ -297,8 +297,11 @@ def collect(project: str, configuration: str, shards: list[Shard], threads: int,
     parallelism is in the BUILDS of the test host, not in scheduling them one at a time.
     """
     started: list[tuple[Shard, object, object, object, float, Path]] = []
+    named_shards = [s for s in shards if not s.remainder]
     for shard in shards:
-        filt = shard_filter(shard, [s for s in shards if not s.remainder], None)
+        # The same extra filter main() validated up front must reach the actual dotnet process;
+        # passing None here once made every shard ignore the local default profile filter.
+        filt = shard_filter(shard, named_shards, extra_filter)
         results_dir = temp_root / shard.id
         proc, out, err = start_shard(project, configuration, shard, filt, results_dir, threads, root)
         started.append((shard, proc, out, err, time.monotonic(), results_dir))
@@ -402,6 +405,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--configuration", default="Release")
     parser.add_argument("--extra-filter", default=None,
                         help="an additional VSTest filter ANDed onto every shard's own filter")
+    parser.add_argument("--unfiltered", action="store_true",
+                        help="do NOT AND the default profile filter (the CI full/nightly run); "
+                             "without this the bare command applies the local default filter")
     parser.add_argument("--root", type=Path, default=None,
                         help="the repository (default: this tool's own repository)")
     parser.add_argument("--replay-results-root", default=None,
@@ -429,13 +435,17 @@ def main(argv: list[str] | None = None) -> int:
         project_id = resolve_project_id(registry, root, args.project)
         shards, threads = load_shards(manifest, project_id, manifest_path.name)
 
-        extra_filter = args.extra_filter
-        if extra_filter is None:
-            extra_filter = read_default_profile_filter(root)
+        if args.unfiltered:
+            # Explicit CI full/nightly mode: shard filters only, no DiskSemantics/Heavy exclusion.
+            extra_filter = ""
+        else:
+            extra_filter = args.extra_filter
             if extra_filter is None:
-                raise Refusal("NO-DEFAULT-PROFILE-FILTER",
-                              "scripts/test_fast.py yielded no FILTER assignment, so the "
-                              "$Filter assignment; pass --extra-filter explicitly")
+                extra_filter = read_default_profile_filter(root)
+                if extra_filter is None:
+                    raise Refusal("NO-DEFAULT-PROFILE-FILTER",
+                                  "scripts/test_fast.py yielded no FILTER assignment, so the "
+                                  "$Filter assignment; pass --extra-filter explicitly")
 
         # Every shard's filter is computed UP FRONT, so one manifest defect is named before a single
         # process starts rather than after one shard has already run. `shard_filter` owns the emptiness
@@ -456,7 +466,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 run_build(args.project, args.configuration, root, DEFAULT_BUILD_TIMEOUT_SECONDS)
                 shard_runs = collect(args.project, args.configuration, shards, threads, root,
-                                     temp_root, args.shard_timeout)
+                                     temp_root, args.shard_timeout, extra_filter)
             outcome = analyse(shard_runs, shards, temp_root)
             outcome.replayed = replayed
     except Refusal as refusal:
