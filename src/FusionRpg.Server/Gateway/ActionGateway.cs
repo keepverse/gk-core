@@ -250,13 +250,17 @@ public sealed class ActionGateway : ActionGatewayPort
         ActionProposalBase proposal, CombatResultApplyRequest request, ActionGatewayContext context)
     {
         if (_combatResultApply is null)
-            return Refused<TResult>("action_not_wired", "apply_combat_result needs the combat result apply port (not composed)");
+            return Refused<TResult>("domain_port_unavailable",
+                "domain port \"combatResultApply\" is unavailable for apply_combat_result",
+                ("action", ActionNames.Of(ActionName.ApplyCombatResult)), ("port", "combatResultApply"));
         if (string.IsNullOrWhiteSpace(request.EncounterId) || string.IsNullOrWhiteSpace(request.CampaignId))
-            return Refused<TResult>("invalid_request", "apply_combat_result requires encounterId and campaignId");
-        if (context.EncounterId is not null && context.EncounterId != request.EncounterId)
-            return ScopeMismatch<TResult>("encounterId", context.EncounterId, request.EncounterId);
-        if (context.CampaignId is not null && context.CampaignId != request.CampaignId)
-            return ScopeMismatch<TResult>("campaignId", context.CampaignId, request.CampaignId);
+            return Refused<TResult>("invalid_payload", "apply_combat_result requires encounterId and campaignId");
+        // Scope fail-closed: blueprint scopeRefs require context encounterId and campaignId
+        // to match the payload; a missing context ref is a mismatch (never skipped).
+        if (context.EncounterId != request.EncounterId)
+            return ScopeMismatch<TResult>("encounterId", context.EncounterId ?? "(missing)", request.EncounterId);
+        if (context.CampaignId != request.CampaignId)
+            return ScopeMismatch<TResult>("campaignId", context.CampaignId ?? "(missing)", request.CampaignId);
         var result = _combatResultApply.ApplyCombatResultAsync(
             request, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
         if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
@@ -270,11 +274,15 @@ public sealed class ActionGateway : ActionGatewayPort
         ActionProposalBase proposal, RewardApplyRequest request, ActionGatewayContext context)
     {
         if (_rewardApply is null)
-            return Refused<TResult>("action_not_wired", "apply_rewards needs the reward apply port (not composed)");
+            return Refused<TResult>("domain_port_unavailable",
+                "domain port \"rewardApply\" is unavailable for apply_rewards",
+                ("action", ActionNames.Of(ActionName.ApplyRewards)), ("port", "rewardApply"));
         if (string.IsNullOrWhiteSpace(request.EncounterId))
-            return Refused<TResult>("invalid_request", "apply_rewards requires encounterId");
-        if (context.EncounterId is not null && context.EncounterId != request.EncounterId)
-            return ScopeMismatch<TResult>("encounterId", context.EncounterId, request.EncounterId);
+            return Refused<TResult>("invalid_payload", "apply_rewards requires encounterId");
+        // Scope fail-closed: blueprint scopeRefs for apply_rewards require context encounterId
+        // to equal the payload encounterId; a missing context ref is a mismatch.
+        if (context.EncounterId != request.EncounterId)
+            return ScopeMismatch<TResult>("encounterId", context.EncounterId ?? "(missing)", request.EncounterId);
         var result = _rewardApply.ApplyRewardsAsync(
             request, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
         if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);

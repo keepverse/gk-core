@@ -82,30 +82,34 @@ public static class GatewayEndpoints
         });
 
         g.MapPost("/apply-combat-result", async (
-            [FromBody] CombatResultApplyRequest request,
+            [FromBody] JsonElement body,
             ActionGateway gateway, HttpContext http) =>
         {
+            if (!GatewayPayloadParsers.TryParseCombatResult(body, out var request, out var refusal))
+                return RefusalResult(refusal!);
             var ctx = ContextOf(http);
             var result = await gateway.ExecuteAsync(
                 new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
                 {
                     ProposalId = $"{ctx.RequestId}:apply-combat-result",
-                    Payload = request,
+                    Payload = request!,
                     Source = OperationSource.Tool,
                 }, ctx);
             return ResultOf(result);
         });
 
         g.MapPost("/apply-rewards", async (
-            [FromBody] RewardApplyRequest request,
+            [FromBody] JsonElement body,
             ActionGateway gateway, HttpContext http) =>
         {
+            if (!GatewayPayloadParsers.TryParseRewards(body, out var request, out var refusal))
+                return RefusalResult(refusal!);
             var ctx = ContextOf(http);
             var result = await gateway.ExecuteAsync(
                 new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
                 {
                     ProposalId = $"{ctx.RequestId}:apply-rewards",
-                    Payload = request,
+                    Payload = request!,
                     Source = OperationSource.Tool,
                 }, ctx);
             return ResultOf(result);
@@ -199,6 +203,9 @@ public static class GatewayEndpoints
         result.Ok
             ? Results.Ok(new { result = result.Value, receipt = result.Receipt })
             : Results.Json(new { error = result.Refusal!.Message, code = result.Refusal.Code }, statusCode: 409);
+
+    static IResult RefusalResult(Refusal refusal) =>
+        Results.Json(new { error = refusal.Message, code = refusal.Code }, statusCode: 409);
 }
 
 /// <summary>Composition-root wiring for the gateway plane (kernel + stores + gateway + tools + director).</summary>

@@ -38,6 +38,7 @@ public sealed record ReceiptRef(
     string IntentHash,
     RuntimeProfilePin? Profile = null);
 
+[System.Text.Json.Serialization.JsonConverter(typeof(AutoFillStrategyJsonConverter))]
 public enum AutoFillStrategy
 {
     ContentDefault,
@@ -45,6 +46,39 @@ public enum AutoFillStrategy
     PartyScaling,
     SeededChoice,
     PolicyFallback,
+}
+
+/// <summary>Blueprint wire strings for <see cref="AutoFillStrategy"/> (`content-default`, ...).</summary>
+public sealed class AutoFillStrategyJsonConverter : System.Text.Json.Serialization.JsonConverter<AutoFillStrategy>
+{
+    static readonly Dictionary<string, AutoFillStrategy> FromWire = new(StringComparer.Ordinal)
+    {
+        ["content-default"] = AutoFillStrategy.ContentDefault,
+        ["rules-default"] = AutoFillStrategy.RulesDefault,
+        ["party-scaling"] = AutoFillStrategy.PartyScaling,
+        ["seeded-choice"] = AutoFillStrategy.SeededChoice,
+        ["policy-fallback"] = AutoFillStrategy.PolicyFallback,
+    };
+
+    public override AutoFillStrategy Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+    {
+        if (reader.TokenType != System.Text.Json.JsonTokenType.String)
+            throw new System.Text.Json.JsonException("AutoFillStrategy must be a blueprint wire string");
+        var raw = reader.GetString();
+        if (raw is null || !FromWire.TryGetValue(raw, out var strategy))
+            throw new System.Text.Json.JsonException($"Unknown AutoFillStrategy \"{raw}\"");
+        return strategy;
+    }
+
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, AutoFillStrategy value, System.Text.Json.JsonSerializerOptions options) =>
+        writer.WriteStringValue(value switch
+        {
+            AutoFillStrategy.ContentDefault => "content-default",
+            AutoFillStrategy.RulesDefault => "rules-default",
+            AutoFillStrategy.PartyScaling => "party-scaling",
+            AutoFillStrategy.SeededChoice => "seeded-choice",
+            _ => "policy-fallback",
+        });
 }
 
 /// <summary>How a missing value was filled by a resolver; the value stays in the resolved object.</summary>

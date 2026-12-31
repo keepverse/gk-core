@@ -50,6 +50,7 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
                 new GameFlowCommand.CreateCampaign("camp-2"),
                 new GameFlowCommand.ActivateCampaign("camp-2"),
                 new GameFlowCommand.CreateChatSession("sess-2", "camp-2", new ChatRef("chat-2")),
+                new GameFlowCommand.CreateCampaign("camp-3"),
             },
             new GameFlowCommitOptions { RequestId = "req-setup" });
     }
@@ -74,13 +75,13 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
     static ToolExecutionContext ToolCtx(string requestId) =>
         new(requestId, OperationSource.GmMachine, ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1");
 
-    static void SeedEncounter(GameFlowStore flow, string encounterId, string requestId = "seed-enc")
+    static void SeedEncounter(GameFlowStore flow, string encounterId, string requestId = "seed-enc", string? specDigest = null)
     {
         var result = flow.ApplyCommand(
             new GameFlowCommand.RequestEncounter(
                 encounterId, "camp-1", EncounterSourceKind.ChatSession,
                 ChatSessionId: "sess-1", SourceRef: "sess-1",
-                SpecDigest: "sha256:" + new string('1', 64)),
+                SpecDigest: specDigest ?? ("sha256:" + new string('1', 64))),
             new GameFlowCommitOptions { RequestId = requestId });
         Assert.IsType<GameFlowCommitResult.Committed>(result);
     }
@@ -141,6 +142,12 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
                 ChatId: "chat-2", ChatSessionId: "sess-2", CampaignId: "camp-2"));
         var noPartyRefused = Assert.IsType<StoryToolCallResult.Refused>(noParty);
         Assert.Equal("party_missing", noPartyRefused.Refusal.Code);
+
+        var inactiveCampaign = await _tools.ExecuteAsync(
+            new StoryToolCall("propose_encounter", new ProposeEncounterToolArgs("story")),
+            new ToolExecutionContext("tool-propose-inactive", OperationSource.GmMachine, CampaignId: "camp-3"));
+        var inactiveRefused = Assert.IsType<StoryToolCallResult.Refused>(inactiveCampaign);
+        Assert.Equal("campaign_not_active", inactiveRefused.Refusal.Code);
         Assert.Empty(_flow.GetState().Encounters);
     }
 
@@ -201,7 +208,7 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
         {
             ProposalId = "p-combat-2",
             Payload = new CombatResultApplyRequest(
-                "enc-combat-2", "camp-1", "abandoned", "sha256:" + new string('2', 64),
+                "enc-combat-2", "camp-1", "abandoned", "sha256:" + new string('1', 64),
                 new[] { new CombatantResultChange("hero-1", 1, Array.Empty<JsonObject>()) }),
             Source = OperationSource.GmMachine,
         };
@@ -238,7 +245,28 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
                 Source = OperationSource.GmMachine,
             }, Ctx("gw-combat-bad", "enc-combat-refuse"));
         Assert.False(badOutcome.Ok);
-        Assert.Equal("invalid_request", badOutcome.Refusal!.Code);
+        Assert.Equal("invalid_payload", badOutcome.Refusal!.Code);
+
+        var missingContext = await _gateway.ExecuteAsync(
+            new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
+            {
+                ProposalId = "p-combat-noscope",
+                Payload = valid,
+                Source = OperationSource.GmMachine,
+            },
+            new ActionGatewayContext("gw-combat-noscope", ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1"));
+        Assert.False(missingContext.Ok);
+        Assert.Equal("scope_mismatch", missingContext.Refusal!.Code);
+
+        var specMismatch = await _gateway.ExecuteAsync(
+            new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
+            {
+                ProposalId = "p-combat-spec",
+                Payload = valid with { SpecDigest = "sha256:" + new string('9', 64) },
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-combat-spec", "enc-combat-refuse"));
+        Assert.False(specMismatch.Ok);
+        Assert.Equal("spec_digest_mismatch", specMismatch.Refusal!.Code);
 
         var missing = await _gateway.ExecuteAsync(
             new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
@@ -246,7 +274,7 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
                 ProposalId = "p-combat-missing",
                 Payload = valid with { EncounterId = "enc-missing" },
                 Source = OperationSource.GmMachine,
-            }, Ctx("gw-combat-missing"));
+            }, Ctx("gw-combat-missing", "enc-missing"));
         Assert.False(missing.Ok);
         Assert.Equal("encounter_not_found", missing.Refusal!.Code);
 
@@ -301,6 +329,20 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
         Assert.Equal(MutationStatus.Replayed, otherRequest.Status);
         Assert.Equal(first.Value!.RewardDigest, otherRequest.Value!.RewardDigest);
         Assert.Equal(1, _kernel.GetRecord(RewardApplicationStore.KindName, recordId)!.Revision);
+
+        // A second application for the same encounter with a different digest is refused.
+        var otherDigest = "sha256:" + new string('b', 64);
+        var secondResolution = resolution with { RewardDigest = otherDigest };
+        var second = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "p-rewards-second",
+                Payload = new RewardApplyRequest("enc-rewards-1", "victory", secondResolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-reward-3", "enc-rewards-1"));
+        Assert.False(second.Ok);
+        Assert.Equal("reward_already_applied", second.Refusal!.Code);
+        Assert.Null(_kernel.GetRecord(RewardApplicationStore.KindName, $"enc-rewards-1:{otherDigest}"));
     }
 
     [Fact]
@@ -335,7 +377,28 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
                 Source = OperationSource.GmMachine,
             }, Ctx("gw-reward-bad", "enc-rewards-refuse"));
         Assert.False(outcomeMismatch.Ok);
-        Assert.Equal("invalid_request", outcomeMismatch.Refusal!.Code);
+        Assert.Equal("invalid_payload", outcomeMismatch.Refusal!.Code);
+
+        var missingContext = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "p-reward-noscope",
+                Payload = valid,
+                Source = OperationSource.GmMachine,
+            }, new ActionGatewayContext("gw-reward-noscope", ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1"));
+        Assert.False(missingContext.Ok);
+        Assert.Equal("scope_mismatch", missingContext.Refusal!.Code);
+
+        // Encounter still active: rewards must apply only after the encounter ends.
+        var active = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "p-reward-active",
+                Payload = valid,
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-reward-active", "enc-rewards-refuse"));
+        Assert.False(active.Ok);
+        Assert.Equal("encounter_active", active.Refusal!.Code);
 
         var missing = await _gateway.ExecuteAsync(
             new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
@@ -343,7 +406,7 @@ public class EncounterApplicationGatewayEndToEndTests : IDisposable
                 ProposalId = "p-reward-missing",
                 Payload = new RewardApplyRequest("enc-missing", "victory", resolution),
                 Source = OperationSource.GmMachine,
-            }, Ctx("gw-reward-missing"));
+            }, Ctx("gw-reward-missing", "enc-missing"));
         Assert.False(missing.Ok);
         Assert.Equal("encounter_not_found", missing.Refusal!.Code);
 

@@ -45,12 +45,12 @@ public sealed class RewardApplicationStore : RewardApplyPort
         if (context is null || string.IsNullOrWhiteSpace(context.RequestId))
             return Refused(new Refusal("invalid_request", "requestId must be a non-empty string"));
         if (request is null)
-            return Refused(new Refusal("invalid_request", "apply_rewards payload is required"));
+            return Refused(new Refusal("invalid_payload", "apply_rewards payload is required"));
         if (ValidateRequest(request) is { } issue)
             return Refused(issue);
-        if (context.EncounterId is not null && context.EncounterId != request.EncounterId)
+        if (context.EncounterId != request.EncounterId)
             return Refused(new Refusal("scope_mismatch",
-                $"payload encounterId \"{request.EncounterId}\" does not match context encounterId \"{context.EncounterId}\" (fail closed)"));
+                $"payload encounterId \"{request.EncounterId}\" does not match context encounterId \"{context.EncounterId ?? "(missing)"}\" (fail closed)"));
 
         var state = _flow.GetState();
         if (!state.Encounters.TryGetValue(request.EncounterId, out var encounter))
@@ -70,9 +70,23 @@ public sealed class RewardApplicationStore : RewardApplyPort
             return Refused(new Refusal("scope_mismatch",
                 $"context chatSessionId \"{context.ChatSessionId}\" does not match encounter chatSessionId \"{encounter.ChatSessionId}\" (fail closed)"));
         }
+        if (encounter.State == EncounterState.Active)
+        {
+            return Refused(new Refusal("encounter_active",
+                $"Encounter \"{request.EncounterId}\" is still active; apply rewards after the encounter ends",
+                Details(("encounterId", request.EncounterId))));
+        }
 
         var digest = request.Resolution.RewardDigest;
         var recordId = $"{request.EncounterId}:{digest}";
+        var existingOther = _kernel.ListRecords(new ListRecordsOptions { Kind = KindName })
+            .FirstOrDefault(record => record.Id != recordId && StoredEncounterId(record.Data) == request.EncounterId);
+        if (existingOther is not null)
+        {
+            return Refused(new Refusal("reward_already_applied",
+                $"Encounter \"{request.EncounterId}\" already has a reward application with digest \"{StoredDigest(existingOther.Data) ?? "(unknown)"}\"",
+                Details(("encounterId", request.EncounterId), ("rewardDigest", StoredDigest(existingOther.Data)))));
+        }
         var payload = BuildPayload(request);
         // Deterministic request id + record key by encounter+digest: a second
         // apply of the same resolution replays the stored receipt/result.
@@ -110,17 +124,17 @@ public sealed class RewardApplicationStore : RewardApplyPort
     static Refusal? ValidateRequest(RewardApplyRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.EncounterId))
-            return new Refusal("invalid_request", "apply_rewards requires a non-empty encounterId");
+            return new Refusal("invalid_payload", "apply_rewards requires a non-empty encounterId");
         if (!Outcomes.Contains(request.Outcome))
-            return new Refusal("invalid_request", $"apply_rewards outcome \"{request.Outcome}\" is invalid");
+            return new Refusal("invalid_payload", $"apply_rewards outcome \"{request.Outcome}\" is invalid");
         if (request.Resolution is null)
-            return new Refusal("invalid_request", "apply_rewards resolution is required");
+            return new Refusal("invalid_payload", "apply_rewards resolution is required");
         var issues = ValidateResolution(request.Resolution);
         if (request.Resolution.Outcome != request.Outcome)
             issues.Add("resolution.outcome must match payload.outcome");
         return issues.Count == 0
             ? null
-            : new Refusal("invalid_request", string.Join("; ", issues));
+            : new Refusal("invalid_payload", string.Join("; ", issues));
     }
 
     static List<string> ValidateResolution(RewardResolution resolution)
@@ -325,6 +339,12 @@ public sealed class RewardApplicationStore : RewardApplyPort
         AutoFillStrategy.SeededChoice => "seeded-choice",
         _ => "policy-fallback",
     };
+
+    static string? StoredEncounterId(JsonNode? data)
+    {
+        if (data is not JsonObject o) return null;
+        return ContractString(o["encounterId"]);
+    }
 
     static string? StoredDigest(JsonNode? data)
     {

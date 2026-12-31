@@ -119,6 +119,12 @@ public sealed class Director
             },
             ToGatewayContext(context));
 
+    /// <summary>
+    /// W4 prepared-command helper retained for direct gateway-path tests. The
+    /// LLM/StoryTool `propose_encounter` path is <see cref="EncounterProposalFlow"/>
+    /// (FSM/party scope + W5 EncounterResolutionPort + derived encounter id);
+    /// do not call this helper from a GM/StoryTool path.
+    /// </summary>
     public Task<MutationResult<ProposedEncounterResult>> ProposeEncounterAsync(
         RequestEncounterArgs args, OperationContext context) =>
         _gateway.ExecuteAsync(

@@ -41,15 +41,15 @@ public sealed class CombatResultApplicationStore : CombatResultApplyPort
         if (context is null || string.IsNullOrWhiteSpace(context.RequestId))
             return Refused(new Refusal("invalid_request", "requestId must be a non-empty string"));
         if (request is null)
-            return Refused(new Refusal("invalid_request", "apply_combat_result payload is required"));
+            return Refused(new Refusal("invalid_payload", "apply_combat_result payload is required"));
         if (ValidateRequest(request) is { } requestIssue)
             return Refused(requestIssue);
-        if (context.CampaignId is not null && context.CampaignId != request.CampaignId)
+        if (context.CampaignId != request.CampaignId)
             return Refused(new Refusal("scope_mismatch",
-                $"payload campaignId \"{request.CampaignId}\" does not match context campaignId \"{context.CampaignId}\" (fail closed)"));
-        if (context.EncounterId is not null && context.EncounterId != request.EncounterId)
+                $"payload campaignId \"{request.CampaignId}\" does not match context campaignId \"{context.CampaignId ?? "(missing)"}\" (fail closed)"));
+        if (context.EncounterId != request.EncounterId)
             return Refused(new Refusal("scope_mismatch",
-                $"payload encounterId \"{request.EncounterId}\" does not match context encounterId \"{context.EncounterId}\" (fail closed)"));
+                $"payload encounterId \"{request.EncounterId}\" does not match context encounterId \"{context.EncounterId ?? "(missing)"}\" (fail closed)"));
 
         var state = _flow.GetState();
         if (!state.Encounters.TryGetValue(request.EncounterId, out var encounter))
@@ -69,6 +69,12 @@ public sealed class CombatResultApplicationStore : CombatResultApplyPort
         {
             return Refused(new Refusal("scope_mismatch",
                 $"context chatSessionId \"{context.ChatSessionId}\" does not match encounter chatSessionId \"{encounter.ChatSessionId}\" (fail closed)"));
+        }
+        if (encounter.SpecDigest is not null && encounter.SpecDigest != request.SpecDigest)
+        {
+            return Refused(new Refusal("spec_digest_mismatch",
+                $"payload specDigest \"{request.SpecDigest}\" does not match encounter specDigest \"{encounter.SpecDigest}\"",
+                Details(("encounterId", request.EncounterId), ("specDigest", request.SpecDigest))));
         }
 
         // End/abandon first: a domain refusal (not found/not active/...) writes nothing.
@@ -125,27 +131,27 @@ public sealed class CombatResultApplicationStore : CombatResultApplyPort
     static Refusal? ValidateRequest(CombatResultApplyRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.EncounterId))
-            return new Refusal("invalid_request", "apply_combat_result requires a non-empty encounterId");
+            return new Refusal("invalid_payload", "apply_combat_result requires a non-empty encounterId");
         if (string.IsNullOrWhiteSpace(request.CampaignId))
-            return new Refusal("invalid_request", "apply_combat_result requires a non-empty campaignId");
+            return new Refusal("invalid_payload", "apply_combat_result requires a non-empty campaignId");
         if (request.Outcome is not ("ended" or "abandoned"))
-            return new Refusal("invalid_request", "apply_combat_result outcome must be ended|abandoned");
+            return new Refusal("invalid_payload", "apply_combat_result outcome must be ended|abandoned");
         if (string.IsNullOrWhiteSpace(request.SpecDigest))
-            return new Refusal("invalid_request", "apply_combat_result requires a non-empty specDigest");
-        if (request.ResultRef is not null && request.ResultRef.Length == 0)
-            return new Refusal("invalid_request", "apply_combat_result resultRef must be non-empty when present");
+            return new Refusal("invalid_payload", "apply_combat_result requires a non-empty specDigest");
+        if (request.ResultRef is not null && string.IsNullOrWhiteSpace(request.ResultRef))
+            return new Refusal("invalid_payload", "apply_combat_result resultRef must be non-empty when present");
         if (request.Combatants is null)
-            return new Refusal("invalid_request", "apply_combat_result combatants must be an array");
+            return new Refusal("invalid_payload", "apply_combat_result combatants must be an array");
         foreach (var combatant in request.Combatants)
         {
             if (combatant is null || string.IsNullOrWhiteSpace(combatant.CharacterId))
-                return new Refusal("invalid_request", "combatants[].characterId must be a non-empty string");
+                return new Refusal("invalid_payload", "combatants[].characterId must be a non-empty string");
             if (combatant.ExpectedRevision < 0)
-                return new Refusal("invalid_request", "combatants[].expectedRevision must be a non-negative integer");
+                return new Refusal("invalid_payload", "combatants[].expectedRevision must be a non-negative integer");
             if (combatant.Changes is null || combatant.Changes.Any(change => change is null))
-                return new Refusal("invalid_request", "combatants[].changes must be an array of change objects");
-            if (combatant.CombatantId is not null && combatant.CombatantId.Length == 0)
-                return new Refusal("invalid_request", "combatants[].combatantId must be non-empty when present");
+                return new Refusal("invalid_payload", "combatants[].changes must be an array of change objects");
+            if (combatant.CombatantId is not null && string.IsNullOrWhiteSpace(combatant.CombatantId))
+                return new Refusal("invalid_payload", "combatants[].combatantId must be non-empty when present");
         }
         return null;
     }
