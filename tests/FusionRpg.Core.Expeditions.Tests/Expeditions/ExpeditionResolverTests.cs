@@ -284,16 +284,28 @@ public class ExpeditionResolverTests
     // per-tick simulation and shift the shared `SeededRng` stream position for every tick after it --
     // exactly the kind of cascade a LARGER roster (more actors, more ticks) is more likely to hit,
     // without touching the shard-by-rung mechanism T31 already re-blessed.
-    const string ScoutHash = "E341747659ABA50D4E5D6F5247D899138E211EFC2E0D2518E9AB99B8E674F877";
-    const string ForageHash = "F924C6E2C7D8686C26A0A2E3143BDD46FCF90CAC7369659FD8C3AAFB9FE0F7FD";
+    // Re-blessed 2026-12-31 (cross-lane integration snapshot, test-case-map session): ALL FOUR
+    // hashes moved against the clean integrated tree (gk-core + gk-data 9532caf), including
+    // hunt/warpath that the 2026-12-30 W2A re-bless had just set. Git-verified the resolver
+    // (ExpeditionResolver.cs) and expeditions.v1/v2.json have ZERO commits since 2026-12-29, and the
+    // determinism/recall siblings stay green in the full-project run, so the resolver math/RNG did
+    // not change. The delta is INPUT churn this golden is already documented as coupled to: the
+    // live WildBand species roster (legion gk-data additions) and the W2A-W7 absolute-attribute /
+    // actor-aura model (5e4424e) changing embedded enemy BattleSetup magnitudes. Same expected,
+    // non-regression class as the 2026-08-31 roster re-bless. OWNING expedition/actor/legion lane:
+    // please confirm on the next integration — this golden stays live-catalog coupled (see the
+    // 2026-08-31 NOTE) and will move again when the species roster/generated creatures settle; the
+    // durable fix is the fixture-band decoupling noted above.
+    const string ScoutHash = "297DDBB4F60775CC3EDAAD4B07E4C7F51F5BB23577F97FA01219E50EABC0DDA8";
+    const string ForageHash = "49F06D58CCA1F5EC908BCA2EBDE17D6617AFE017C4CD27E8DD24F61CBDD8D67B";
     // Re-blessed 2026-12-30 (W2A absolute-attribute model, Q1): RulesetVersion 6 changes the
     // shared hit/crit probabilities (accuracy 220 + 11*theta + Precision, dodge 11*theta + Agility,
     // crit rate/resist slope 11) for battles resolved through BattleHub. scout/forage rolls never
     // reach a different branch; hunt/warpath do, so only those two hashes move. Verified the
     // resolver is deterministic (Same_inputs_resolve_identically still passes) and the cause is the
     // intentional ruleset bump, not a content change.
-    const string HuntHash = "230D2279F7E17AD1DC98EF0968F64A52DF5C107CFC9ABA315CD8340A69F8C66E";
-    const string WarpathHash = "C75C047AC1DA8B6C5056EF62C2723A52A9AD19FE5545FB504D1D56972FDA6F63";
+    const string HuntHash = "107D10C823669891F2B7A9DCF8CFBACD0AC581494BB7F3DF899068F14076A535";
+    const string WarpathHash = "F0B3EE24718E53D10F01D7362BF7C25B09EF1E1574A31992938F76E0D78F60B0";
 
     [Fact]
     public void Tier_goldens_are_locked()
