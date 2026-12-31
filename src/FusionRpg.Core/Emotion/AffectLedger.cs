@@ -1,10 +1,16 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
+using FusionRpg.Core.Checkpoint;
 
 namespace FusionRpg.Core.Emotion;
 
 /// <summary>One history row as stored in the chat (assistant turns carry affect deltas).</summary>
-public sealed record AffectTurnRow(string Id, string Role, string Content, long? ActiveSwipeIndex = null);
+public sealed record AffectTurnRow(
+    string Id,
+    string Role,
+    string Content,
+    long? ActiveSwipeIndex = null,
+    JsonNode? Extra = null);
 
 /// <summary>
 /// Pure chat-metadata transforms of snapshot <c>ext/affect-history.ts</c> and
@@ -36,24 +42,8 @@ public static class AffectLedger
 
     // ── Metadata helpers ─────────────────────────────────────────────────────
 
-    /// <summary>JS <c>parseJsonRecord</c>: object passes through, JSON text object parses, anything else is empty.</summary>
-    public static JsonObject ParseJsonRecord(JsonNode? value)
-    {
-        if (value is JsonObject obj) return obj;
-        if (value is JsonValue v && v.TryGetValue<string>(out var text))
-        {
-            try
-            {
-                var parsed = JsonNode.Parse(text);
-                if (parsed is JsonObject parsedObj) return parsedObj;
-            }
-            catch
-            {
-                // invalid stored JSON becomes empty
-            }
-        }
-        return new JsonObject();
-    }
+    /// <summary>JS <c>parseJsonRecord</c> (single implementation lives in <see cref="JsonRecord"/>).</summary>
+    public static JsonObject ParseJsonRecord(JsonNode? value) => JsonRecord.Parse(value);
 
     static double JsNumber(JsonNode? node)
     {
@@ -282,6 +272,27 @@ public static class AffectLedger
             ledger.AddRange(EventsFromJson(deltas[key]));
         }
         return ledger;
+    }
+
+    /// <summary>
+    /// Blueprint <c>affectLedgerFromMeta(meta, turns)</c>: walk the active checkpoint path
+    /// (<see cref="CheckpointPath.GameHistory"/>, single owner T8.2d) and fold assistant
+    /// deltas plus carry rows into the ledger.
+    /// </summary>
+    public static IReadOnlyList<AffectEvent> AffectLedgerFromMeta(JsonObject meta, IReadOnlyList<AffectTurnRow> turns)
+    {
+        var byId = new Dictionary<string, AffectTurnRow>(StringComparer.Ordinal);
+        var rows = new List<CheckpointTurnRow>(turns.Count);
+        foreach (var turn in turns)
+        {
+            byId[turn.Id] = turn;
+            rows.Add(new CheckpointTurnRow(turn.Id, turn.Role, turn.Extra));
+        }
+        var history = CheckpointPath.GameHistory(rows);
+        var activeTurns = new List<AffectTurnRow>(history.Count);
+        foreach (var row in history)
+            if (byId.TryGetValue(row.Id, out var original)) activeTurns.Add(original);
+        return BuildLedger(meta, activeTurns);
     }
 
     // ── Swipe removal / branch remap ────────────────────────────────────────
