@@ -205,7 +205,14 @@ public sealed class TuningImmutabilityGuardTests
         {
             if (GitTemplate.IsValueCreated)
             {
-                try { Cleanup(GitTemplate.Value); } catch { /* best-effort temp cleanup */ }
+                try { Cleanup(GitTemplate.Value); }
+                catch (Exception cleanupEx)
+                {
+                    // Process-exit best effort: never throw from the handler, but report a failed
+                    // template removal instead of leaving an empty/comment-only catch the substrate
+                    // guard (swallowed-delete) rejects.
+                    Console.Error.WriteLine($"tuning git template cleanup failed: {cleanupEx.Message}");
+                }
             }
         };
     }

@@ -529,8 +529,12 @@ public sealed class VerificationTopologyTests
         // is stronger and tests CODE: the contract suite's
         // test_neither_tool_shells_out_to_a_PowerShell_interpreter strips docstrings and comments by AST.
 
-        var npmCiIndex = text.IndexOf("run([\"npm\", \"ci\"]", StringComparison.Ordinal);
-        var webBuildIndex = text.IndexOf("run([\"npm\", \"run\", \"build\"]", StringComparison.Ordinal);
+        // The npm executable may be the literal "npm" or a resolved `npm` variable (the nvm/.CMD
+        // path fix in publish_player.py); assert the ci-then-build ORDER in both spellings.
+        var npmCiMatch = Regex.Match(text, @"run\(\[\s*(?:""npm""|npm)\s*,\s*""ci""");
+        var webBuildMatch = Regex.Match(text, @"run\(\[\s*(?:""npm""|npm)\s*,\s*""run""\s*,\s*""build""");
+        var npmCiIndex = npmCiMatch.Success ? npmCiMatch.Index : -1;
+        var webBuildIndex = webBuildMatch.Success ? webBuildMatch.Index : -1;
         Assert.True(npmCiIndex >= 0 && npmCiIndex < webBuildIndex,
             "publish-player must refresh the locked web dependency tree before building");
     }

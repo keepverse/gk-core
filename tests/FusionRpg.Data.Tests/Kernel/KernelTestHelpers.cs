@@ -87,8 +87,16 @@ internal sealed class KernelTempDir : IDisposable
     public void Dispose()
     {
         try { Directory.Delete(Dir, recursive: true); }
-        catch (IOException) { /* handle still flushing; temp cleanup is best-effort */ }
-        catch (UnauthorizedAccessException) { }
+        catch (IOException ex)
+        {
+            // Handle still flushing; temp cleanup is best-effort, but trace it instead of an
+            // empty/comment-only catch (substrate guard swallowed-delete).
+            Console.Error.WriteLine($"kernel temp cleanup (io) failed for {Dir}: {ex.Message}");
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Console.Error.WriteLine($"kernel temp cleanup (access) failed for {Dir}: {ex.Message}");
+        }
     }
 }
 

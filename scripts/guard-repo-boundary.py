@@ -68,7 +68,10 @@ ALLOWED_GRAPH: dict[str, tuple[str, ...]] = {
     "FusionRpg.CheatCore": ("FusionRpg.Contracts",),
     "FusionRpg.Data": ("FusionRpg.Contracts", "FusionRpg.Core", "FusionRpg.CheatCore"),
     "FusionRpg.Server": ("FusionRpg.Contracts", "FusionRpg.Core", "FusionRpg.CheatCore",
-                         "FusionRpg.Data"),
+                         "FusionRpg.Data",
+                         # 2026-12-31 VCMI asset-stream bridge extraction (commit 0a5e689, ADR-0062):
+                         # the proxy moved to the sibling keepverse/gk-vcmi repo and Server hosts it.
+                         "Keepverse.VcmiBridge"),
 }
 
 # B2: a host mod-loader is a host mod-loader whatever it is called.

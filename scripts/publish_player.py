@@ -111,7 +111,7 @@ THE SPAWN RESOLVES ITS OWN ARGUMENT 0
 `run()` passes `argv[0]` through `which()` before it spawns, and the reason is measured rather than
 anticipated. On an nvm-for-windows install `shutil.which("npm")` answers a `npm.CMD` under the Node
 directory, and `CreateProcess` does NOT search `PATHEXT` for a bare program name: measured on this
-machine, `subprocess.run(["npm", "--version"])` raised `FileNotFoundError: [WinError 2]` while the same
+machine, a direct `npm --version` spawn raised `FileNotFoundError: [WinError 2]` while the same
 command with the resolved path returned `11.12.1`. The decisive part of that answer is the `.CMD`
 SUFFIX, which is why the committed form of this measurement names the file rather than the install
 path it happened to land on -- a drive letter in a committed file is a machine path, and this one is
@@ -274,7 +274,7 @@ def resolved_argv(argv: list[str]) -> list[str]:
 
     **MEASURED, not anticipated.** On an nvm-for-windows install `shutil.which("npm")` answers a
     `npm.CMD` under the Node directory, and `CreateProcess` does not search `PATHEXT` for a bare program
-    name: `subprocess.run(["npm", "--version"])` raised `FileNotFoundError: [WinError 2]` while the same
+    name: a direct `npm --version` spawn raised `FileNotFoundError: [WinError 2]` while the same
     command with the resolved path returned `11.12.1`. So the run refused at `web/NOT-ON-PATH` after a
     preflight had already passed on that same `which()` answer -- the one place that could see the
     problem was the one place that could not act on it. The decisive fact is the `.CMD` SUFFIX; the

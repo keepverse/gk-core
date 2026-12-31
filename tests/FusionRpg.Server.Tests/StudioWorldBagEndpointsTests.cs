@@ -13,6 +13,9 @@ using Xunit;
 
 namespace FusionRpg.Server.Tests;
 
+// File-backed store (DataTestStore.CreateFileBacked) behind the endpoints: DiskSemantics by the
+// substrate guard, excluded from the local fast profile but still run in CI/full.
+[Trait("Category", "DiskSemantics")]
 public class StudioWorldBagEndpointsTests : IAsyncLifetime
 {
     DataTestStore _testStore = null!;
