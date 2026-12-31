@@ -655,6 +655,9 @@ static string MemoryDbName(string uri)
     return query < 0 ? name : name[..query];
 }
 builder.Services.AddSingleton(rpgStore);
+// W4 gateway plane (T4.5): DataKernel-backed game-flow store + Action Gateway +
+// StoryTool gateway + Director/EventPolicy, composed once at boot.
+FusionRpg.Server.Gateway.GatewayRegistration.AddGatewayServices(builder.Services, dataDir, memoryPlan);
 builder.Services.AddSingleton(sp => new TypeIconStore(sp.GetRequiredService<RpgStore>()));
 // ai-empire-species EP4.18 (R23): the one empire-keyed Theta read, handed to the store so the
 // world-turn/siege seam can size a NON-human empire's commander pool from that empire's own commander
@@ -1514,6 +1517,7 @@ app.Use(async (context, next) =>
         await next(context);
 });
 
+FusionRpg.Server.Gateway.GatewayEndpoints.MapGatewayEndpoints(app);
 app.MapStorageEndpoints();
 app.MapUniqueActors();
 app.MapRelics();

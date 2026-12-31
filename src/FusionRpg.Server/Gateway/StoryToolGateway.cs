@@ -1,0 +1,197 @@
+using System.Text.Json.Nodes;
+using FusionRpg.Contracts;
+using FusionRpg.Core.GameFlow;
+using FusionRpg.Data.Kernel;
+
+namespace FusionRpg.Server.Gateway;
+
+/// <summary>
+/// Story-tool gateway (T4.3): writes are propose-only — every mutating tool
+/// becomes an <see cref="ActionProposal{TArgs,TResult}"/> executed by the
+/// Action Gateway, never a direct domain write. Read tools resolve scope
+/// from the host context and read through the game-flow store / FSM snapshot.
+/// </summary>
+public sealed class StoryToolGateway : StoryToolGatewayPort
+{
+    readonly ActionGatewayPort _gateway;
+    readonly GameFlowStore _flow;
+    readonly Func<string, GameFlowState> _loadState;
+
+    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null)
+    {
+        _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
+        _flow = flow ?? throw new ArgumentNullException(nameof(flow));
+        _loadState = loadState ?? (id => _flow.GetState());
+    }
+
+    public async Task<StoryToolCallResult> ExecuteAsync(StoryToolCall call, ToolExecutionContext context)
+    {
+        ArgumentNullException.ThrowIfNull(call);
+        ArgumentNullException.ThrowIfNull(context);
+        var gatewayContext = context.ToGatewayContext();
+
+        switch (call.ToolName)
+        {
+            case "get_fsm_snapshot":
+            {
+                var state = _loadState(context.CampaignId ?? "");
+                var snapshot = GameFlowFsmSnapshotReader.Read(state, context);
+                return new StoryToolCallResult.Value(FsmSnapshotNode(snapshot));
+            }
+            case "get_party":
+            {
+                var party = _flow.GetPartyForChat(context.ChatSessionId ?? "");
+                return party is null
+                    ? new StoryToolCallResult.Value(null)
+                    : new StoryToolCallResult.Value(PartyNodeOf(party));
+            }
+            case "get_map_knowledge":
+            {
+                // Map knowledge is the adventure-map session's projection (W9 bridge);
+                // until then the tool honestly reports no knowledge rather than guessing.
+                return new StoryToolCallResult.Value(new JsonObject
+                {
+                    ["campaignId"] = context.CampaignId,
+                    ["mapInstanceId"] = context.MapInstanceId,
+                    ["known"] = false,
+                });
+            }
+            case "manage_party" when call.Args is ManagePartyToolArgs args:
+            {
+                if (string.IsNullOrWhiteSpace(args.Action))
+                    return RefusedTool("invalid_request", "manage_party requires an action");
+                var kind = args.Action switch
+                {
+                    "invite" => PartyCommandKind.InviteMember,
+                    "dismiss" => PartyCommandKind.DismissMember,
+                    "set_active" => PartyCommandKind.SetMemberActive,
+                    "set_leader" => PartyCommandKind.SetLeader,
+                    "set_formation" => PartyCommandKind.SetFormation,
+                    _ => (PartyCommandKind?)null,
+                };
+                if (kind is null)
+                    return RefusedTool("invalid_request", "manage_party action must be invite|dismiss|set_active|set_leader|set_formation");
+                var party = _flow.GetPartyForChat(context.ChatSessionId ?? "");
+                if (party is null)
+                    return RefusedTool("party_not_found", "no party for this chat session");
+                var envelope = new PartyCommandEnvelope(
+                    ExpectedRevision: null,
+                    Kind: kind.Value,
+                    PartyId: party.Id,
+                    CharacterId: args.Member,
+                    Slots: args.Slot is null ? null : new string?[] { args.Member },
+                    Active: args.Action == "set_active" ? true : null);
+                var proposal = new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+                {
+                    ProposalId = $"{context.RequestId}:manage-party",
+                    Payload = envelope,
+                    Source = context.Source,
+                };
+                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
+            }
+            case "propose_encounter" when call.Args is ProposeEncounterToolArgs:
+            {
+                // Encounter resolution (spec/intent → resolved spec) is the encounter
+                // domain port landing with W6; until then the tool refuses by name
+                // rather than inventing a spec. The proposal path itself is proven
+                // end-to-end through manage_party above.
+                return RefusedTool("action_not_wired",
+                    "propose_encounter resolution lands with the encounter domain (W6)");
+            }
+            default:
+                return RefusedTool("invalid_request", $"Unknown story tool \"{call.ToolName}\"");
+        }
+    }
+
+    static StoryToolCallResult RefusedTool(string code, string message) =>
+        new StoryToolCallResult.Refused(new Refusal(code, message));
+
+    static JsonObject FsmSnapshotNode(FsmSnapshot snapshot) => new()
+    {
+        ["schemaVersion"] = snapshot.SchemaVersion,
+        ["campaignId"] = snapshot.CampaignId,
+        ["campaignState"] = snapshot.CampaignState?.ToString(),
+        ["chatSessionId"] = snapshot.ChatSessionId,
+        ["chatSessionState"] = snapshot.ChatSessionState?.ToString(),
+        ["activeMapInstanceId"] = snapshot.ActiveMapInstanceId,
+        ["clockTurn"] = snapshot.ClockTurn is null ? null : JsonValue.Create(snapshot.ClockTurn.Value),
+    };
+
+    static JsonObject PartyNodeOf(PartyNode party)
+    {
+        var members = new JsonArray();
+        foreach (var member in party.Members)
+        {
+            members.Add(new JsonObject
+            {
+                ["characterId"] = member.CharacterId,
+                ["role"] = member.Role.ToString(),
+                ["active"] = member.Active,
+                ["control"] = member.Control.ToString(),
+                ["status"] = member.Status.ToString(),
+            });
+        }
+        return new JsonObject
+        {
+            ["partyId"] = party.Id,
+            ["campaignId"] = party.CampaignId,
+            ["revision"] = party.Revision,
+            ["members"] = members,
+            ["leaderCharacterId"] = party.LeaderCharacterId is null ? null : JsonValue.Create(party.LeaderCharacterId),
+        };
+    }
+}
+
+/// <summary>
+/// Reads the W1 <see cref="FsmSnapshot"/> projection from game-flow state —
+/// the first real reader backing the snapshot port (T4.3).
+/// </summary>
+public static class GameFlowFsmSnapshotReader
+{
+    public static FsmSnapshot Read(GameFlowState state, ToolExecutionContext context)
+    {
+        var campaign = context.CampaignId is not null && state.Campaigns.TryGetValue(context.CampaignId, out var c) ? c : null;
+        ChatSessionNode? session = null;
+        if (context.ChatSessionId is not null)
+            state.ChatSessions.TryGetValue(context.ChatSessionId, out session);
+        if (session is null && context.ChatSessionId is not null)
+        {
+            // fall back to the session bound to this chat id, if any
+            session = state.ChatSessions.Values.FirstOrDefault(s => s.ChatRef.ChatId == context.ChatId);
+        }
+        var binding = session is not null && state.Authorities.TryGetValue(session.Id, out var b) ? b : null;
+        return new FsmSnapshot(
+            SchemaVersion: 1,
+            CampaignId: context.CampaignId ?? campaign?.Id ?? "",
+            CampaignState: campaign?.State,
+            ChatId: session?.ChatRef.ChatId ?? context.ChatId,
+            ChatSessionId: session?.Id ?? context.ChatSessionId,
+            ChatSessionState: session?.State,
+            Authority: binding is null ? null : AuthorityView(binding.Holder),
+            ActiveMapInstanceId: session?.ActiveMapInstanceId,
+            MapInstanceState: session?.ActiveMapInstanceId is { } mapId && state.MapInstances.TryGetValue(mapId, out var map) ? map.State : null,
+            ActiveEncounterId: binding?.Holder is AuthorityHolder.Encounter enc ? enc.EncounterId : null,
+            CurrentWorldNodeId: CurrentNodeOf(state, session),
+            ClockTurn: campaign?.ClockTurn,
+            AttachedCharacterIds: session?.CharacterIds);
+    }
+
+    static string? CurrentNodeOf(GameFlowState state, ChatSessionNode? session)
+    {
+        if (session is null) return null;
+        var worldMap = state.WorldMaps.Values.FirstOrDefault(m => m.ChatSessionId == session.Id);
+        return worldMap?.CurrentNodeId;
+    }
+
+    static FsmAuthorityView AuthorityView(AuthorityHolder holder) => holder switch
+    {
+        AuthorityHolder.MapInstance m => new FsmAuthorityView(FsmAuthorityKind.MapInstance, MapInstanceId: m.MapInstanceId),
+        AuthorityHolder.Encounter e => new FsmAuthorityView(FsmAuthorityKind.Encounter, EncounterId: e.EncounterId),
+        AuthorityHolder.Marinara => new FsmAuthorityView(FsmAuthorityKind.Marinara),
+        AuthorityHolder.Suspended => new FsmAuthorityView(FsmAuthorityKind.Suspended),
+        _ => new FsmAuthorityView(FsmAuthorityKind.None),
+    };
+}

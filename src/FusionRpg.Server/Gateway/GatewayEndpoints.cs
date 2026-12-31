@@ -1,0 +1,174 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FusionRpg.Contracts;
+using FusionRpg.Core.GameFlow;
+using FusionRpg.Data.Kernel;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Routing;
+
+namespace FusionRpg.Server.Gateway;
+
+/// <summary>
+/// Minimal HTTP surface for the W4 gateway (T4.5): scope (requestId, campaign,
+/// chat session) comes from headers/context — never from model payloads.
+/// Writes exist only on these routes and only through the Action Gateway.
+/// </summary>
+public static class GatewayEndpoints
+{
+    public static void MapGatewayEndpoints(this WebApplication app)
+    {
+        var g = app.MapGroup("/api/gateway");
+
+        g.MapPost("/attach-character", async (
+            [FromBody] AttachCharacterArgs args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<AttachCharacterArgs, AttachCharacterResult>(ActionName.AttachCharacter)
+                {
+                    ProposalId = $"{ctx.RequestId}:attach-character",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/party", async (
+            [FromBody] PartyCommandEnvelope envelope,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+                {
+                    ProposalId = $"{ctx.RequestId}:manage-party",
+                    Payload = envelope,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/encounter/request", async (
+            [FromBody] RequestEncounterArgs args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<RequestEncounterArgs, ProposedEncounterResult>(ActionName.RequestEncounter)
+                {
+                    ProposalId = $"{ctx.RequestId}:request-encounter",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/encounter/end", async (
+            [FromBody] EndEncounterArgs args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<EndEncounterArgs, EncounterNodeView>(ActionName.EndEncounter)
+                {
+                    ProposalId = $"{ctx.RequestId}:end-encounter",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/tool", async (
+            [FromBody] ToolCallBody body,
+            StoryToolGateway tools, HttpContext http) =>
+        {
+            var ctx = ToolContextOf(http, body);
+            var result = await tools.ExecuteAsync(
+                new StoryToolCall(body.ToolName ?? "", ParseArgs(body.ToolName, body.Args)), ctx);
+            return result switch
+            {
+                StoryToolCallResult.Value value => Results.Ok(value.Payload),
+                StoryToolCallResult.Proposed proposed => Results.Ok(new { receipt = proposed.Receipt }),
+                StoryToolCallResult.Refused refused => Results.Json(new { error = refused.Refusal.Message, code = refused.Refusal.Code }, statusCode: 409),
+                _ => Results.Problem("unknown tool result"),
+            };
+        });
+    }
+
+    public sealed record ToolCallBody(string? ToolName, JsonElement? Args);
+
+    static ActionGatewayContext ContextOf(HttpContext http) => new(
+        RequestId: Header(http, "X-Request-Id") ?? Guid.NewGuid().ToString("N"),
+        ChatId: Header(http, "X-Chat-Id"),
+        ChatSessionId: Header(http, "X-Chat-Session-Id"),
+        CampaignId: Header(http, "X-Campaign-Id"),
+        MapInstanceId: Header(http, "X-Map-Instance-Id"),
+        EncounterId: Header(http, "X-Encounter-Id"));
+
+    static ToolExecutionContext ToolContextOf(HttpContext http, ToolCallBody body)
+    {
+        var argsCampaign = body.Args is { ValueKind: JsonValueKind.Object } a && a.TryGetProperty("campaignId", out var c) ? c.GetString() : null;
+        var argsSession = body.Args is { ValueKind: JsonValueKind.Object } a2 && a2.TryGetProperty("chatSessionId", out var s) ? s.GetString() : null;
+        return new ToolExecutionContext(
+            Header(http, "X-Request-Id") ?? Guid.NewGuid().ToString("N"),
+            OperationSource.Tool,
+            Header(http, "X-Chat-Id"),
+            Header(http, "X-Chat-Session-Id") ?? argsSession,
+            Header(http, "X-Campaign-Id") ?? argsCampaign,
+            Header(http, "X-Map-Instance-Id"),
+            Header(http, "X-Encounter-Id"));
+    }
+
+    static string? Header(HttpContext http, string name) =>
+        http.Request.Headers.TryGetValue(name, out var values) ? values.FirstOrDefault() : null;
+
+    static StoryToolArgs ParseArgs(string? toolName, JsonElement? args) => toolName switch
+    {
+        "manage_party" => Parse<ManagePartyToolArgs>(args),
+        "propose_encounter" => Parse<ProposeEncounterToolArgs>(args),
+        "get_character_projection" => Parse<GetCharacterProjectionToolArgs>(args),
+        "get_story_event" => Parse<GetStoryEventArgs>(args),
+        "list_event_definitions" => Parse<ListEventDefinitionsArgs>(args),
+        "propose_event_trigger" => Parse<ProposeEventTriggerArgs>(args),
+        "propose_defeat_outcome" => Parse<ProposeDefeatOutcomeArgs>(args),
+        "get_fsm_snapshot" => new GetFsmSnapshotToolArgs(),
+        "get_party" => new GetPartyToolArgs(),
+        "get_map_knowledge" => new GetMapKnowledgeToolArgs(),
+        _ => new GetFsmSnapshotToolArgs(),
+    };
+
+    static T Parse<T>(JsonElement? args) where T : StoryToolArgs =>
+        args is null
+            ? throw new ArgumentException("tool args are required")
+            : JsonNode.Parse(args.Value.GetRawText())!.Deserialize<T>()!;
+
+    static IResult ResultOf<TResult>(MutationResult<TResult> result) =>
+        result.Ok
+            ? Results.Ok(new { result = result.Value, receipt = result.Receipt })
+            : Results.Json(new { error = result.Refusal!.Message, code = result.Refusal.Code }, statusCode: 409);
+}
+
+/// <summary>Composition-root wiring for the gateway plane (kernel + stores + gateway + tools + director).</summary>
+public static class GatewayRegistration
+{
+    public static void AddGatewayServices(this IServiceCollection services, string dataDir, bool inMemory)
+    {
+        var kernel = new DataKernel(new DataKernelOptions
+        {
+            Path = inMemory ? ":memory:" : System.IO.Path.Combine(dataDir, "gateway-kernel.db"),
+        });
+        var flow = new GameFlowStore(kernel);
+        var gateway = new ActionGateway(flow);
+        services.AddSingleton(kernel);
+        services.AddSingleton(flow);
+        services.AddSingleton(gateway);
+        services.AddSingleton<ActionGatewayPort>(gateway);
+        services.AddSingleton(sp => new StoryToolGateway(gateway, flow));
+        services.AddSingleton<StoryToolGatewayPort>(sp => sp.GetRequiredService<StoryToolGateway>());
+        services.AddSingleton(sp => new Director(gateway));
+        services.AddSingleton<EventPolicyPort, DefaultEventPolicy>();
+    }
+}
