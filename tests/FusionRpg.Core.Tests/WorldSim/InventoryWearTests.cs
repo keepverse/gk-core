@@ -232,9 +232,9 @@ public class InventoryWearTests
             ["drawFightCloak"] = DrawFightJson(InventoryRulesCore.DrawGameInventoryFightItem(d0, "Cloak", rules)),
             ["drawFightShield"] = DrawFightJson(InventoryRulesCore.DrawGameInventoryFightItem(d0, "Shield", rules)),
             ["swap"] = new JsonArray(
-                InventoryRulesCore.SwapGameInventoryStacks(d0, "bow", "wand"),
-                InventoryRulesCore.SwapGameInventoryStacks(d0, "bow", "nope"),
-                InventoryRulesCore.SwapGameInventoryStacks(d0, "bow", "bow")),
+                Cl(InventoryRulesCore.SwapGameInventoryStacks(d0, "bow", "wand")),
+                Cl(InventoryRulesCore.SwapGameInventoryStacks(d0, "bow", "nope")),
+                Cl(InventoryRulesCore.SwapGameInventoryStacks(d0, "bow", "bow"))),
             ["extras"] = new JsonObject
             {
                 ["handsFull"] = Extra(Norm(Arr("[{\"id\":\"tome\",\"name\":\"Tome\",\"item\":\"test/tome\",\"quantity\":1,\"equipped\":true},{\"id\":\"bow3\",\"name\":\"Longbow\",\"item\":\"test/bow\",\"quantity\":1}]")), "bow3", rules),
@@ -246,7 +246,7 @@ public class InventoryWearTests
         Assert.True(Matches(DrawExpected, draw), "draw: " + Norm(draw["extras"]));
 
         var s0 = Norm(Arr("[{\"id\":\"p\",\"name\":\"Potion\",\"quantity\":3},{\"id\":\"r\",\"name\":\"Rope\",\"quantity\":4},{\"id\":\"sw\",\"name\":\"Sword\",\"item\":\"test/sword\",\"quantity\":1,\"bound\":true},{\"id\":\"charm\",\"name\":\"Charm\",\"quantity\":3,\"equipped\":true},{\"id\":\"cond\",\"name\":\"Shield\",\"item\":\"test/shield\",\"quantity\":1,\"condition\":7,\"conditionMax\":10},{\"id\":\"b\",\"name\":\"Belt\",\"item\":\"test/belt\",\"quantity\":1},{\"id\":\"glow\",\"name\":\"Glow\",\"quantity\":2,\"vanishesIn\":30},{\"id\":\"ball\",\"name\":\"Ball\",\"quantity\":2,\"corrupted\":1},{\"id\":\"on\",\"name\":\"Lantern\",\"item\":\"test/lantern\",\"quantity\":1,\"on\":true},{\"id\":\"clock\",\"name\":\"Clock\",\"item\":\"test/clock\",\"quantity\":3},{\"id\":\"arrows\",\"name\":\"Arrows\",\"item\":\"test/arrows\",\"quantity\":30}]"));
-        JsonArray SQ(string id, double qty, InventoryItemRules? r) => InventoryRulesCore.SetGameInventoryStackQuantity(s0, id, qty, Gen(), r);
+        JsonArray SQ(string id, double qty, InventoryItemRules? r) => Cl(InventoryRulesCore.SetGameInventoryStackQuantity(s0, id, qty, Gen(), r));
         var set = new JsonObject
         {
             ["remove"] = SQ("r", 0, rules),
@@ -256,7 +256,7 @@ public class InventoryWearTests
             ["missing"] = SQ("nope", 1, rules),
             ["growPlain"] = SQ("p", 5, rules),
             ["growPlainStack"] = SQ("p", 6, rules),
-            ["growPlainMulti"] = InventoryRulesCore.SetGameInventoryStackQuantity(s0, "r", 7, Gen()),
+            ["growPlainMulti"] = Cl(InventoryRulesCore.SetGameInventoryStackQuantity(s0, "r", 7, Gen())),
             ["negative"] = SQ("p", -2, rules),
             ["huge"] = SQ("p", 2e6, rules),
             ["frac"] = SQ("p", 4.9, rules),
@@ -270,8 +270,8 @@ public class InventoryWearTests
             ["onGrow"] = SQ("on", 2, rules),
         };
         Assert.True(Matches(SetExpected, set), "set mismatch");
-        JsonArray SP(string id, double size) => InventoryRulesCore.SplitGameInventoryStack(s0, id, size, Gen());
-        JsonArray Seek(JsonArray arr, double size, string id) => InventoryRulesCore.SplitGameInventoryStack(arr, id, size, Gen());
+        JsonArray SP(string id, double size) => Cl(InventoryRulesCore.SplitGameInventoryStack(s0, id, size, Gen()));
+        JsonArray Seek(JsonArray arr, double size, string id) => Cl(InventoryRulesCore.SplitGameInventoryStack(arr, id, size, Gen()));
         var split = new JsonObject
         {
             ["normal"] = SP("r", 2),
@@ -285,7 +285,7 @@ public class InventoryWearTests
         Assert.True(Matches(SplitExpected, split), "split mismatch");
 
         var m0 = Norm(Arr("[{\"id\":\"p1\",\"name\":\"Potion\",\"quantity\":3},{\"id\":\"p2\",\"name\":\"Potion\",\"quantity\":2,\"holder\":\"Alice\"},{\"id\":\"p3\",\"name\":\"Potion\",\"quantity\":5},{\"id\":\"p4\",\"name\":\"Potion\",\"quantity\":2,\"nickname\":\"Drink\"},{\"id\":\"r1\",\"name\":\"Rope\",\"quantity\":2},{\"id\":\"r2\",\"name\":\"Rope\",\"quantity\":3},{\"id\":\"sw\",\"name\":\"Sword\",\"item\":\"test/sword\",\"quantity\":1,\"bound\":true},{\"id\":\"cond\",\"name\":\"Shield\",\"item\":\"test/shield\",\"quantity\":1,\"condition\":7,\"conditionMax\":10},{\"id\":\"g1\",\"name\":\"Glow\",\"quantity\":2,\"vanishesIn\":30},{\"id\":\"g2\",\"name\":\"Glow\",\"quantity\":1},{\"id\":\"fake\",\"name\":\"Fake Potion\",\"item\":\"test/potion\",\"truly\":\"test/ring\",\"quantity\":2},{\"id\":\"p5\",\"name\":\"Potion\",\"item\":\"test/potion\",\"quantity\":1,\"charged\":2},{\"id\":\"p6\",\"name\":\"Potion\",\"item\":\"test/potion\",\"quantity\":2,\"on\":true}]"));
-        JsonArray MG(string from, string into) => InventoryRulesCore.MergeGameInventoryStacks(m0, from, into, rules);
+        JsonArray MG(string from, string into) => Cl(InventoryRulesCore.MergeGameInventoryStacks(m0, from, into, rules));
         JsonArray MConcat() => throw new Exception();
         var merge = new JsonObject
         {
@@ -301,7 +301,7 @@ public class InventoryWearTests
             ["overloads"] = new JsonArray(
                 InventoryRulesCore.GameInventoryMergeOverloads(m0, Find(m0, "p1")!.AsObject(), Find(m0, "p2")!.AsObject(), rules),
                 InventoryRulesCore.GameInventoryMergeOverloads(m0, Find(m0, "p1")!.AsObject(), Find(m0, "p3")!.AsObject(), rules)),
-            ["strip"] = InventoryRulesCore.MergeGameInventoryStacks(Norm(Arr("[{\"id\":\"a\",\"name\":\"Potion\",\"item\":\"test/potion\",\"quantity\":1,\"charges\":2},{\"id\":\"b\",\"name\":\"Potion\",\"item\":\"test/potion\",\"quantity\":2}]")), "a", "b", rules),
+            ["strip"] = Cl(InventoryRulesCore.MergeGameInventoryStacks(Norm(Arr("[{\"id\":\"a\",\"name\":\"Potion\",\"item\":\"test/potion\",\"quantity\":1,\"charges\":2},{\"id\":\"b\",\"name\":\"Potion\",\"item\":\"test/potion\",\"quantity\":2}]")), "a", "b", rules)),
         };
         Assert.True(Matches(MergeExpected, merge), "merge mismatch");
 
