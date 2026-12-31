@@ -193,14 +193,52 @@ public sealed class TuningImmutabilityGuardTests
 
     // ---- fixture plumbing --------------------------------------------------------------------------
 
+    // Every case needs the same initialized+configured EMPTY repository; only the tuning files and
+    // the commits each test adds differ. Build that git skeleton once and copy the whole tree (the
+    // tiny .git included) per case, removing three git spawns per test while keeping every fixture an
+    // independent working tree. The template is best-effort removed when the test process exits.
+    static readonly Lazy<string> GitTemplate = new(BuildGitTemplate);
+
+    static TuningImmutabilityGuardTests()
+    {
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            if (GitTemplate.IsValueCreated)
+            {
+                try { Cleanup(GitTemplate.Value); } catch { /* best-effort temp cleanup */ }
+            }
+        };
+    }
+
+    static string BuildGitTemplate()
+    {
+        var template = Path.Combine(Path.GetTempPath(), "fusionrpg-tuningimmutability-template-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(template, "data", "tuning"));
+        RunGit(template, "init", "-q");
+        RunGit(template, "config", "user.email", "guard-test@example.invalid");
+        RunGit(template, "config", "user.name", "guard-test");
+        return template;
+    }
+
     static string NewGitFixture()
     {
         var dir = Path.Combine(Path.GetTempPath(), "fusionrpg-tuningimmutability-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(dir, "data", "tuning"));
-        RunGit(dir, "init", "-q");
-        RunGit(dir, "config", "user.email", "guard-test@example.invalid");
-        RunGit(dir, "config", "user.name", "guard-test");
+        CopyTree(GitTemplate.Value, dir);
         return dir;
+    }
+
+    static void CopyTree(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var directory in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
+        foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
+        {
+            var destination = Path.Combine(target, Path.GetRelativePath(source, file));
+            var parent = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrEmpty(parent)) Directory.CreateDirectory(parent);
+            File.Copy(file, destination, overwrite: true);
+        }
     }
 
     static void WriteTuningFile(string fixtureRoot, string fileName, string json) =>
