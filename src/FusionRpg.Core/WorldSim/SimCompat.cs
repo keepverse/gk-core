@@ -96,6 +96,101 @@ public static class SimCompat
         }
         return true;
     }
+
+    public const string CheckpointRequiredError =
+        "Finish pending actions and obligations or branch from the checkpoint before activation.";
+
+    public sealed record SimulationGuardResult(string? Code, string? Field = null, string? Error = null);
+
+    static readonly (string Field, string Flag)[] ManagedSimulationFields =
+    {
+        ("gameDead", "DEFEAT"), ("gameDefeat", "DEFEAT"), ("gameLifecycleReceipt", "P1"),
+        ("gameSituation", "SITUATION"), ("gameTransitStop", "OPEN_WORLD"), ("gameSim", "SIM2"),
+        ("gameAnswer", "SIM2"), ("gameRefusal", "SIM2"),
+    };
+
+    static bool Truthy(JsonNode? node) => node switch
+    {
+        null => false,
+        JsonValue v when v.TryGetValue<bool>(out var b) => b,
+        JsonValue v when v.TryGetValue<string>(out var s) => s.Length > 0,
+        JsonValue v when v.TryGetValue<double>(out var d) => d != 0 && !double.IsNaN(d),
+        JsonValue v when v.TryGetValue<long>(out var l) => l != 0,
+        JsonValue v when v.TryGetValue<int>(out var i) => i != 0,
+        _ => true,
+    };
+
+    static JsonNode? CloneNode(JsonNode? node) => node is null ? null : JsonNode.Parse(node.ToJsonString());
+
+    static bool IsNumericNode(JsonNode? node) =>
+        node is JsonValue v && (v.TryGetValue<double>(out _) || v.TryGetValue<long>(out _) || v.TryGetValue<int>(out _));
+
+    /// <summary>
+    /// Pure guard of the simulation settings ownership rules (OW9): protected fields stay
+    /// view-only unless the operator, version changes fail with unsupported_version, and
+    /// clock/flag switches that would strand in-transit cargo, transit, situation, defeat,
+    /// overlays or open obligations require a checkpoint. On success mutates <paramref name="patch"/>
+    /// (appends gameSim.swipeRevision on any extension switch change while SIM2 is on).
+    /// The DB obligation lookup is passed as a lazy callback so this stays storage-agnostic.
+    /// </summary>
+    public static SimulationGuardResult? GuardSimulationSettings(
+        JsonObject fresh, JsonObject patch, bool @operator, Func<bool>? openObligations = null)
+    {
+        var next = CloneObj(fresh);
+        foreach (var pair in patch)
+            next[pair.Key] = pair.Value is null ? null : CloneNode(pair.Value);
+
+        foreach (var field in new[] { "gameGrid", "gameGridObserved" })
+        {
+            if (!@operator && patch.ContainsKey(field)
+                && (ExtensionLifecycle.IsExtensionEnabled(fresh, "GRID") || ExtensionLifecycle.IsExtensionEnabled(next, "GRID")))
+                return new SimulationGuardResult("view_only", Field: field);
+        }
+        var simEnabled = ExtensionLifecycle.IsExtensionEnabled(fresh, "SIM2") || ExtensionLifecycle.IsExtensionEnabled(next, "SIM2");
+        foreach (var (field, flag) in ManagedSimulationFields)
+        {
+            if (patch.ContainsKey(field)
+                && (simEnabled || ExtensionLifecycle.IsExtensionEnabled(fresh, flag) || ExtensionLifecycle.IsExtensionEnabled(next, flag)))
+                return new SimulationGuardResult("view_only", Field: field);
+        }
+        if (!simEnabled) return null;
+        if (!CompatibleSimulation(fresh) || !CompatibleSimulation(next))
+            return new SimulationGuardResult("unsupported_version");
+        if (!patch.ContainsKey("gameExtensions")) return null;
+
+        bool Off(string key) =>
+            (ExtensionLifecycle.IsExtensionEnabled(fresh, key) && !ExtensionLifecycle.IsExtensionEnabled(next, key))
+            || (ExtensionLifecycle.ExtensionDeepEnabled(fresh, key) && !ExtensionLifecycle.ExtensionDeepEnabled(next, key));
+        var clock = Off("F1") || Off("SIM2");
+        var transfers = fresh["gameEconomy"] is JsonObject economy ? economy["transfers"] : null;
+        var inTransit = transfers is JsonArray transferArray
+            && transferArray.Any(item => item is JsonObject record && record["status"] is JsonValue sv && sv.TryGetValue<string>(out var st) && st == "in_transit");
+        var overlay = fresh["gameOverlays"] is JsonArray overlayArray && overlayArray.Count > 0;
+        var obligationsOpen = (clock || Off("S2"))
+            && ExtensionLifecycle.IsExtensionEnabled(fresh, "S2")
+            && openObligations is not null && openObligations();
+        if (
+            (inTransit && (clock || Off("A3") || Off("OPEN_WORLD")))
+            || (Truthy(fresh["gameTransitStop"]) && (clock || Off("OPEN_WORLD")))
+            || (Truthy(fresh["gameSituation"]) && (clock || Off("SITUATION") || Off("MODE")))
+            || ((Truthy(fresh["gameDead"]) || Truthy(fresh["gameDefeat"])) && (clock || Off("DEFEAT") || Off("P1")))
+            || (overlay && (clock || Off("MODE") || Off("SANDBOX")))
+            || obligationsOpen)
+            return new SimulationGuardResult("checkpoint_required", Error: CheckpointRequiredError);
+
+        if (fresh["gameSim"] is JsonObject sim
+            && ExtensionLifecycle.IsExtensionEnabled(fresh, "SIM2")
+            && CanonicalEncoding.Stringify(fresh["gameExtensions"]) != CanonicalEncoding.Stringify(next["gameExtensions"]))
+        {
+            var updated = CloneObj(sim);
+            var currentSwipe = updated.TryGetPropertyValue("swipeRevision", out var swipeNode) && IsNumericNode(swipeNode)
+                ? (swipeNode is JsonValue dv && dv.TryGetValue<double>(out var dd) ? dd : 0)
+                : 0;
+            updated["swipeRevision"] = currentSwipe + 1;
+            patch["gameSim"] = updated;
+        }
+        return null;
+    }
 }
 
 public sealed class GameRouteException : Exception
