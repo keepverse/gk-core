@@ -387,6 +387,14 @@ public static class BattleRuleset
     public static int BaseCritRate(int theta) => RateSlope * theta;
     public static int BaseCritResist(int theta) => RateSlope * theta + CritResistParity;
 
+    /// <summary>
+    /// ADR-0048 §8: one cultivation stage equals 5 contest levels.
+    /// `contestLevel = rpgLevel + 5 × stageIndex` (stageIndex 0 at the first
+    /// qi stage; mortals with no track use stageIndex 0).
+    /// </summary>
+    public static int ContestLevel(int rpgLevel, int stageIndex) =>
+        rpgLevel + 5 * Math.Max(0, stageIndex);
+
     static BattleResourceTuning? _resourceTuning;
 
     public static void ConfigureResources(BattleResourceTuning tuning) =>
