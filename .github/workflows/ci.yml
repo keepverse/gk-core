@@ -96,16 +96,16 @@ jobs:
           repository: keepverse/gk-vcmi
           path: gk-vcmi
 
-      # gk-data is PRIVATE and stays private. Every content gate below reads it, so an absent token
+      # gk-data is PRIVATE and stays private. Every content gate below reads it, so an absent key
       # is a named refusal that throws BEFORE any gate runs - the job fails closed rather than
       # passing a subset of its declared coverage while reporting the whole list.
-      - name: Refuse without the private-content token
+      - name: Refuse without the private-content key
         shell: pwsh
         env:
-          TOKEN: ${{ secrets.KEEPVERSE_DATA_TOKEN }}
+          DATA_KEY: ${{ secrets.KEEPVERSE_DATA_SSH_KEY }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:TOKEN)) {
-            throw ("gk-core CI needs secrets.KEEPVERSE_DATA_TOKEN to check out the private gk-data " +
+          if ([string]::IsNullOrWhiteSpace($env:DATA_KEY)) {
+            throw ("gk-core CI needs secrets.KEEPVERSE_DATA_SSH_KEY to check out the private gk-data " +
                    "pack. The content gates read gk-data/packs/fusion/data/** - the generated-seed " +
                    "staleness guards, the item and creature validators, the corpus dump --verify and " +
                    "every seedsmith audit - and they walk up to find it next to gk-core. This gate " +
@@ -116,7 +116,9 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: keepverse/gk-data
-          token: ${{ secrets.KEEPVERSE_DATA_TOKEN }}
+          # A read-only deploy key of gk-data: it opens that one repository and cannot push.
+          ssh-key: ${{ secrets.KEEPVERSE_DATA_SSH_KEY }}
+          persist-credentials: false
           path: gk-data
           # FULL HISTORY, for the same reason gk-core's own checkout asks for it above: the generated-seed
           # gate is a range gate, and `actions/checkout` defaults to fetch-depth 1, which leaves exactly one
