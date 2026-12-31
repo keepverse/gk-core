@@ -60,6 +60,8 @@ public sealed class KnowledgeFactDefinition
     public string? DerivedBy { get; set; }
     public KnowledgeSourceRef? OriginRef { get; set; }
     public double? OccurredAtMinute { get; set; }
+    public System.Text.Json.Nodes.JsonObject? Anchor { get; set; }
+    public System.Text.Json.Nodes.JsonNode? Binding { get; set; }
 }
 
 public sealed record KnowledgeConflict(string HolderId, string FactId, string? FactSource, IReadOnlyList<string> Stances);
