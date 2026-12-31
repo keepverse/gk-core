@@ -6,12 +6,14 @@ using Xunit;
 namespace FusionRpg.Data.Tests;
 
 /// <summary>
-/// Module `memory-storage-plan` (T3): the store's storage plan — three public doors, keeper-held
-/// memory databases with no file on disk, the enforced URI trap, the archive throw, and a no-op
-/// Dispose for the production file plan.
+/// Module `memory-storage-plan` (T2 + T3): the connection factory's memory-URI/file-path contract
+/// and the store's storage plan — three public doors, keeper-held memory databases with no file on
+/// disk, the enforced URI trap, the archive throw, and a no-op Dispose for the production file plan.
 ///
-/// <para>T2's <see cref="SqliteConnectionFactory"/> file-path tests live in
-/// <c>MemoryStoragePlanTests.cs</c>; they touch real temp files, while this file creates none.</para>
+/// <para>The T2 <see cref="SqliteConnectionFactory"/> tests were merged here from
+/// <c>MemoryStoragePlanTests.cs</c> on 2026-12-31 (one class per module; the split was documentation
+/// driven). The two raw file-path cases touch real temp files through the factory; every store-level
+/// case creates none.</para>
 /// </summary>
 public class RpgStoreStoragePlanTests
 {
@@ -262,5 +264,112 @@ public class RpgStoreStoragePlanTests
         Assert.True(store.UpsertAtom(Atom("atom.might")).IsOk);
         Assert.NotEmpty(store.ListAtoms());
         Assert.False(File.Exists(store.HotPath));
+    }
+
+    // ---- T2 connection-factory contract (merged from MemoryStoragePlanTests.cs) ----
+
+    [Fact]
+    public void Memory_uri_opens_and_round_trips_sql_without_creating_a_file()
+    {
+        var uri = SqliteConnectionFactory.MemoryUri("msp-roundtrip-" + Guid.NewGuid().ToString("N"));
+
+        using var keeper = SqliteConnectionFactory.Open(uri);
+        using (var cmd = keeper.CreateCommand())
+        {
+            cmd.CommandText = "CREATE TABLE t(x INTEGER); INSERT INTO t VALUES(42);";
+            cmd.ExecuteNonQuery();
+        }
+
+        // A second connection to the same shared-memory DB sees the first's schema AND rows.
+        using var second = SqliteConnectionFactory.Open(uri);
+        using (var cmd = second.CreateCommand())
+        {
+            cmd.CommandText = "SELECT x FROM t;";
+            Assert.Equal(42L, Convert.ToInt64(cmd.ExecuteScalar()));
+        }
+
+        // It is not a file: the "path" is a memory URI, so nothing was created on disk.
+        Assert.StartsWith("file:", uri, StringComparison.Ordinal);
+        Assert.Contains("mode=memory", uri, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Memory_uri_is_shared_so_two_connections_share_one_database()
+    {
+        var uri = SqliteConnectionFactory.MemoryUri("msp-shared-" + Guid.NewGuid().ToString("N"));
+        using var a = SqliteConnectionFactory.Open(uri);
+        using var b = SqliteConnectionFactory.Open(uri);
+
+        using (var cmd = a.CreateCommand())
+        {
+            cmd.CommandText = "CREATE TABLE t(x);";
+            cmd.ExecuteNonQuery();
+        }
+        using (var cmd = b.CreateCommand())
+        {
+            cmd.CommandText = "INSERT INTO t VALUES(1);";
+            cmd.ExecuteNonQuery();
+        }
+        using (var cmd = a.CreateCommand())
+        {
+            cmd.CommandText = "SELECT count(*) FROM t;";
+            Assert.Equal(1L, Convert.ToInt64(cmd.ExecuteScalar()));
+        }
+    }
+
+    [Fact]
+    public void File_path_still_behaves_exactly_as_before()
+    {
+        // Under the test output root, not the OS temp dir: this file also constructs RpgStore, and
+        // the substrate guard keys the file-plan+temp-path shape. The factory path contract is the
+        // same; cleanup still clears pools before the delete (R3).
+        var dir = Path.Combine(AppContext.BaseDirectory, "fusionrpg-msp-file-" + Guid.NewGuid().ToString("N"));
+        var file = Path.Combine(dir, "rpg-hot.sqlite");
+        try
+        {
+            using var db = SqliteConnectionFactory.Open(file);
+            using (var cmd = db.CreateCommand())
+            {
+                cmd.CommandText = "CREATE TABLE t(x); INSERT INTO t VALUES(7);";
+                cmd.ExecuteNonQuery();
+            }
+            Assert.True(File.Exists(file), "opening a file path must create the file (unchanged behavior)");
+
+            // The directory was created for a nested path, exactly as before.
+            Assert.True(Directory.Exists(dir));
+        }
+        finally
+        {
+            // Pooling holds the file handle, so clear pools before deleting. A failed delete is a
+            // test failure, not a swallowed one (testing-standard.md R3).
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Read_only_plus_memory_is_rejected()
+    {
+        var uri = SqliteConnectionFactory.MemoryUri("msp-ro-" + Guid.NewGuid().ToString("N"));
+        var ex = Assert.Throws<InvalidOperationException>(() => SqliteConnectionFactory.Open(uri, readOnly: true));
+        Assert.Contains("memory", ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void File_path_is_not_treated_as_a_memory_uri()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "fusionrpg-msp-plain-" + Guid.NewGuid().ToString("N"));
+        var file = Path.Combine(dir, "rpg-hot.sqlite");
+        try
+        {
+            using var db = SqliteConnectionFactory.Open(file);
+            Assert.True(File.Exists(file));
+            Assert.DoesNotContain("mode=memory", Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(dir, recursive: true);
+        }
     }
 }
