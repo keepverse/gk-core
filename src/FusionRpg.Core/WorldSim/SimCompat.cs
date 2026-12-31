@@ -126,6 +126,71 @@ public static class Sandbox
     static bool KnownOverlay(JsonNode? value) =>
         value is JsonValue v && v.TryGetValue<string>(out var id) && ModeModel.BuiltinOverlays.Any(o => o.Id == id);
 
+    static bool Truthy(JsonNode? node) => node switch
+    {
+        null => false,
+        JsonValue v when v.TryGetValue<bool>(out var b) => b,
+        JsonValue v when v.TryGetValue<string>(out var s) => s.Length > 0,
+        JsonValue v when v.TryGetValue<double>(out var d) => d != 0 && !double.IsNaN(d),
+        _ => true,
+    };
+
+    /// <summary>MODE-owned overlays from metadata; captive merges an active situation profile's decisions/routes.</summary>
+    public static IReadOnlyList<ModeOverlay> OverlaysFromMeta(JsonObject meta)
+    {
+        if (!ExtensionLifecycle.IsExtensionReady(meta, "MODE")) return Array.Empty<ModeOverlay>();
+        var ids = meta["gameOverlays"] is JsonArray array ? array.ToList() : new List<JsonNode?>();
+        SituationProfile? situation = null;
+        if (meta["gameSituation"] is JsonObject current
+            && current["kind"] is JsonValue kv && kv.TryGetValue<string>(out var kind) && kind.Length > 0
+            && ExtensionLifecycle.IsExtensionReady(meta, "SITUATION"))
+            situation = Situation.FindProfile(kind);
+        var output = new List<ModeOverlay>();
+        foreach (var builtin in ModeModel.BuiltinOverlays)
+        {
+            var present = ids.Any(value => value is JsonValue v && v.TryGetValue<string>(out var id) && id == builtin.Id);
+            if (!present) continue;
+            var copy = new ModeOverlay
+            {
+                Id = builtin.Id,
+                Allows = builtin.Allows.ToList(),
+                Forbids = builtin.Forbids.ToList(),
+                Exits = builtin.Exits.ToList(),
+                Conflicts = builtin.Conflicts?.ToList(),
+                Profile = builtin.Profile,
+            };
+            if (copy.Id == "captive" && situation is not null)
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var allows = new List<string>();
+                foreach (var verb in situation.Decisions.Concat(situation.Routes.Select(r => r.Verb)))
+                    if (seen.Add(verb)) allows.Add(verb);
+                copy.Allows = allows;
+            }
+            output.Add(copy);
+        }
+        return output;
+    }
+
+    public static ModeViewData ModeViewForMeta(JsonObject meta, string? placeId = null)
+    {
+        var baseState = meta["gameActiveState"] is JsonValue bv && bv.TryGetValue<string>(out var bs) && bs.Length > 0
+            ? bs
+            : "exploration";
+        var overlays = OverlaysFromMeta(meta);
+        return ModeModel.ModeViewFor(baseState, overlays, string.IsNullOrEmpty(placeId) ? "here" : placeId!, Cadence(meta));
+    }
+
+    public static bool CanTravel(JsonObject meta, bool existingTrip = false)
+    {
+        if ((!existingTrip && Truthy(meta["gameTransitStop"])) || Truthy(meta["gameSituation"])
+            || Truthy(meta["gameDefeat"]) || Truthy(meta["gameDead"]))
+            return false;
+        var mode = ModeViewForMeta(meta, FusionRpg.Core.Actions.Places.HerePlaceId(meta));
+        return (mode.Base == "exploration" && mode.Allowed.Contains("move"))
+            || (mode.Base == "travel_rest" && mode.Allowed.Contains("travel"));
+    }
+
     public static JsonObject OverlayPatch(JsonObject meta, string id, string action)
     {
         JsonNode? previousNode = meta["gameOverlays"];
