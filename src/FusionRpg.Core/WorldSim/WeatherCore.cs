@@ -461,6 +461,197 @@ public static class WeatherCore
             || current.Visibility != next.Visibility;
     }
 
+    public const double WeatherProposalRollThreshold = 0.85;
+
+    public sealed record WeatherRollRecord(string Channel, uint Seed, double Cursor, string Die, IReadOnlyList<int> Results);
+
+    public sealed record WeatherProposalContext(
+        double Seed,
+        string? Biome = null,
+        string? Season = null,
+        double DayIndex = 0,
+        double Slot = 0,
+        string? PlaceId = null,
+        GameWeather? Current = null,
+        double? ClimateOffsetC = null,
+        bool? HasValidSourceRef = null,
+        double? RollThreshold = null,
+        double? AtMinute = null,
+        JsonNode? SourceRef = null);
+
+    public sealed record WeatherProposalResult(
+        bool Ok,
+        GameWeather? Weather = null,
+        string? Cause = null,
+        double RollUnit = 0,
+        WeatherRollRecord? Roll = null,
+        string? Code = null);
+
+    public sealed record WeatherChangedData(
+        string PlaceId,
+        string? From,
+        string To,
+        double DayIndex,
+        int Slot,
+        double Temperature,
+        string Wind,
+        string Visibility,
+        string Cause);
+
+    public sealed record WeatherChangedEvent(
+        string EventId,
+        string Kind,
+        string Owner,
+        double AtMinute,
+        JsonNode SourceRef,
+        WeatherChangedData Data);
+
+    public sealed record ApplyWeatherProposalResult(
+        bool Accepted,
+        GameWeather? Weather = null,
+        WeatherChangedEvent? Event = null,
+        WeatherRollRecord? Roll = null,
+        string? RefusalCode = null,
+        string? ReasonKey = null);
+
+    /// <summary>Fixed per-slot proposal roll; slot+biome+season determine whether a proposal may override.</summary>
+    public static WeatherRollRecord WeatherProposalRoll(double seed, string? placeId, double dayIndex, double slot,
+        string? biome, string? season)
+    {
+        var day = Math.Max(0, IntOr((double?)dayIndex, 0));
+        var s = NormalizeSlot(slot);
+        var cursor = day * 4 + s;
+        var unit = Stream(seed, "weather-proposal", placeId ?? "", day, s, NormalizeBiome(biome), NormalizeSeason(season))();
+        var results = new[] { (int)Math.Floor(unit * 1000) };
+        return new WeatherRollRecord("weather", NormalizeSeed(seed), cursor, "weights", results);
+    }
+
+    static bool IsValidSourceRefLike(JsonNode? raw)
+    {
+        if (raw is not JsonObject record) return false;
+        if (record["messageId"] is not JsonValue mv || !mv.TryGetValue<string>(out var messageId)) return false;
+        if (messageId.Trim().Length == 0) return false;
+        if (record["swipeIndex"] is not JsonValue sv) return false;
+        if (sv.TryGetValue<double>(out var d)) return double.IsFinite(d);
+        if (sv.TryGetValue<long>(out var l)) return true;
+        if (sv.TryGetValue<int>(out var i)) return true;
+        return false;
+    }
+
+    public static WeatherProposalResult ResolveWeatherProposal(JsonNode? proposal, WeatherProposalContext ctx)
+    {
+        if (proposal is not JsonObject record) return new WeatherProposalResult(false, Code: "bad_syntax");
+        if (record.ContainsKey("temperature")) return new WeatherProposalResult(false, Code: "temperature_not_allowed");
+        var typeNode = record.TryGetPropertyValue("set", out var setNode) && setNode is not null ? setNode : record["type"];
+        var type = NormalizeWeatherType(typeNode);
+        if (type is null) return new WeatherProposalResult(false, Code: "bad_syntax");
+
+        var roll = WeatherProposalRoll(ctx.Seed, ctx.PlaceId, ctx.DayIndex, ctx.Slot, ctx.Biome, ctx.Season);
+        var rollUnit = (roll.Results.Count > 0 ? roll.Results[0] : 0) / 1000.0;
+        var threshold = ctx.RollThreshold is double rt && double.IsFinite(rt) ? rt : WeatherProposalRollThreshold;
+        var evidence = ctx.HasValidSourceRef == true || IsValidSourceRefLike(record["sourceRef"]);
+        if (!evidence && rollUnit < threshold) return new WeatherProposalResult(false, Code: "no_evidence", RollUnit: rollUnit, Roll: roll);
+
+        var weather = WeatherFor(ctx.Seed, ctx.Biome, ctx.Season, ctx.DayIndex, ctx.Slot, ctx.PlaceId ?? "",
+            ctx.ClimateOffsetC ?? 0, ctx.Current?.Type, type);
+        return new WeatherProposalResult(true, weather, "gm_proposal", rollUnit, roll);
+    }
+
+    static double DayIndexToMinute(double dayIndex, double slot)
+    {
+        var day = Math.Max(0, IntOr((double?)dayIndex, 0));
+        return day * 1440 + NormalizeSlot(slot) * 360;
+    }
+
+    /// <summary>Pure proposal apply: refusal leaves previous weather untouched, accepted emits one event.</summary>
+    public static ApplyWeatherProposalResult ApplyWeatherProposal(GameWeather? current, JsonNode? proposal, WeatherProposalContext ctx)
+    {
+        var withCurrent = ctx with { Current = current };
+        var result = ResolveWeatherProposal(proposal, withCurrent);
+        if (!result.Ok)
+        {
+            return new ApplyWeatherProposalResult(false, RefusalCode: result.Code, ReasonKey: $"weather.{result.Code}");
+        }
+        var weather = result.Weather!;
+        var atMinute = ctx.AtMinute ?? DayIndexToMinute(weather.DayIndex, weather.Slot);
+        var sourceRef = ctx.SourceRef ?? JsonNode.Parse("{\"owner\":\"W1\",\"revision\":1}")!;
+        var eventId = $"ev:W1:{JsNum(weather.DayIndex)}:{weather.Slot}:{weather.PlaceId}:weather.changed:proposal";
+        var evt = new WeatherChangedEvent(
+            eventId, "weather.changed", "W1", atMinute, sourceRef,
+            new WeatherChangedData(weather.PlaceId, current?.Type, weather.Type, weather.DayIndex, weather.Slot,
+                weather.Temperature, weather.Wind, weather.Visibility, "gm_proposal"));
+        return new ApplyWeatherProposalResult(true, weather, evt, result.Roll);
+    }
+
+    static string JsValueOr(JsonObject obj, string key, string fallback) =>
+        obj.TryGetPropertyValue(key, out var node) && node is not null ? JsStringOf(node) : fallback;
+
+    /// <summary>Short English prompt line for the reused &lt;weather_update&gt; block; never includes seed/roll.</summary>
+    public static string FormatWeatherUpdate(JsonNode? weather, double maxChars = WeatherBlockMax)
+    {
+        if (weather is not JsonObject obj) return "";
+        if (obj["type"] is not JsonValue tv || !tv.TryGetValue<string>(out var type)) return "";
+        var text = $"Day {JsValueOr(obj, "dayIndex", "0")}, {JsValueOr(obj, "season", "spring")}, " +
+                   $"{JsValueOr(obj, "biome", "temperate")}, {JsValueOr(obj, "temperature", "0")}°C, " +
+                   $"{type}, visibility {JsValueOr(obj, "visibility", "clear")}.";
+        return CapWeatherText(text, maxChars);
+    }
+
+    public static string FormatWeatherUpdate(GameWeather? weather, double maxChars = WeatherBlockMax)
+    {
+        if (weather is null) return "";
+        var text = $"Day {JsNum(weather.DayIndex)}, {weather.Season}, {weather.Biome}, " +
+                   $"{JsJson.NumberToString(weather.Temperature)}°C, {weather.Type}, visibility {weather.Visibility}.";
+        return CapWeatherText(text, maxChars);
+    }
+
+    static string CapWeatherText(string text, double maxChars)
+    {
+        var cap = double.IsFinite(maxChars) ? Math.Max(0, JsTrunc(maxChars)) : WeatherBlockMax;
+        if (text.Length <= cap) return text;
+        if (cap <= 1) return text.Substring(0, (int)Math.Min(cap, text.Length));
+        return text.Substring(0, (int)cap - 1).TrimEnd() + "\u2026";
+    }
+
+    public sealed record CombatWeather(double Version, string Type, string Wind, string Visibility, string Exposure);
+
+    static readonly string[] IndoorsEnvironments = { "dungeon", "cave", "spaceship", "mansion" };
+    static readonly string[] OutdoorsEnvironments = { "forest", "desert", "snow", "water", "wasteland", "plains", "mountains", "swamp", "volcanic" };
+
+    /// <summary>Resolve once at combat start. Unknown scene/exposure never invents an outdoor hazard.</summary>
+    public static CombatWeather? ResolveCombatWeather(JsonNode? raw, string? environment = null, string? exposure = null)
+    {
+        JsonNode? typeNode;
+        JsonObject? source = null;
+        if (raw is JsonValue rv && rv.TryGetValue<string>(out var rawText))
+        {
+            typeNode = JsonValue.Create(rawText);
+        }
+        else if (raw is JsonObject ro)
+        {
+            source = ro;
+            typeNode = ro["type"];
+        }
+        else
+        {
+            typeNode = null;
+        }
+        var type = NormalizeWeatherType(typeNode);
+        if (type is null) return null;
+        var windSource = source?["wind"];
+        var wind = WeatherWind.TryGetValue(type, out var winds)
+            ? (windSource is JsonValue wv && wv.TryGetValue<string>(out var ws) && winds.Contains(ws) ? ws : winds[0])
+            : "calm";
+        var visSource = source?["visibility"];
+        var visibility = WeatherVisibility.TryGetValue(type, out var visList)
+            ? (visSource is JsonValue vv && vv.TryGetValue<string>(out var vs) && visList.Contains(vs) ? vs : visList[0])
+            : "clear";
+        var env = (environment ?? "").Trim().ToLowerInvariant();
+        var resolvedExposure = exposure ?? (IndoorsEnvironments.Contains(env) ? "sheltered"
+            : OutdoorsEnvironments.Contains(env) ? "exposed" : "unknown");
+        return new CombatWeather(1, type, wind, visibility, resolvedExposure);
+    }
+
     public static bool IsLegacyGameWeather(JsonNode? raw)
     {
         if (raw is not JsonObject obj) return false;
