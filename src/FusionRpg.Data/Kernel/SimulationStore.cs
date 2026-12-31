@@ -64,7 +64,7 @@ public sealed class DataKernelSimulationStore : SimulationStorePort, SimulationR
             request.RequestId,
             effectiveIntentHash,
             [new PutOperation(SnapshotKindName, snapshot.CampaignId, SimulationSnapshotKind.KindSchemaVersion, payload, currentRevision)],
-            EventsToOutbox(request.Events)));
+            EventsToOutbox(request.Events, snapshot.Revision)));
 
         return Task.FromResult(result switch
         {
@@ -110,11 +110,13 @@ public sealed class DataKernelSimulationStore : SimulationStorePort, SimulationR
             data["contentDigest"]?.GetValue<string>());
     }
 
-    static IReadOnlyList<OutboxEventInput> EventsToOutbox(IReadOnlyList<SimulationEvent> events) =>
+    // Event ids include the resulting snapshot revision: the same event type in a
+    // later tick is a different domain event and must not collide in the outbox.
+    static IReadOnlyList<OutboxEventInput> EventsToOutbox(IReadOnlyList<SimulationEvent> events, long revision) =>
         events.Select((evt, index) => new OutboxEventInput(
             evt.Type,
             evt.Payload?.DeepClone(),
-            $"evt:{Owner}:{index}:{evt.Type}")).ToList();
+            $"evt:{Owner}:r{revision}:{index}:{evt.Type}")).ToList();
 
     static ReceiptRef ToReceiptRef(Receipt receipt) => new(
         receipt.ReceiptId, receipt.RequestId, receipt.IntentHash, receipt.Profile);
