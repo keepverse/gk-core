@@ -15,6 +15,10 @@
        Namespaces stay FusionRpg.Data.Tests.* so shard prefixes and VerificationIds
        are unchanged by the move. -->
   <Import Project="..\FusionRpg.Data.Tests.Shared\DataTests.Shared.props" />
+  <!-- NOTE (2026-12-31): after bulk `git mv` of test files, MSBuild incremental builds can
+       skip recompiling (moved files keep old mtimes) and leave a stale dll whose unfiltered
+       xUnit discovery silently truncates (~288 of 1531 tests) while filtered discovery works.
+       Force a clean (non-incremental) rebuild after any bulk move. -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
