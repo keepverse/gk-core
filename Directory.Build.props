@@ -54,6 +54,23 @@
     <RunSettingsFilePath>$(MSBuildThisFileDirectory)test.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
+  <!--
+    Fast dev-loop default for a BARE `dotnet test` (the command developers actually type): apply the
+    same category exclusion the Python selector (scripts/test_fast.py FILTER) owns, so the slow
+    DiskSemantics / Heavy / live-corpus ContentVerdict cases do not run unless asked for.
+
+    This is a MIRROR of the test_fast.py FILTER literal — keep the two identical (contract test
+    test_default_dotnet_filter_matches_test_fast in tests/tools/test_verify_change.py).
+
+    It is deliberately OFF in CI (GitHub Actions sets GITHUB_ACTIONS=true / CI=true), where the gate is
+    the unfiltered full profile by policy; an explicit dotnet-test filter argument wins because it sets
+    VSTestTestCaseFilter; and a developer can force the full plane locally with the
+    FastTestFilterDisabled=true property (or run scripts/test_fast.py / verify-change.py).
+  -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND '$(GITHUB_ACTIONS)' != 'true' AND '$(CI)' != 'true' AND '$(FastTestFilterDisabled)' != 'true' AND '$(VSTestTestCaseFilter)' == ''">
+    <VSTestTestCaseFilter>Category!=DiskSemantics&amp;Category!=Heavy&amp;Category!=ContentVerdict</VSTestTestCaseFilter>
+  </PropertyGroup>
+
   <!-- Keepverse resolver contract (tasks/keepverse-split-plan.md): every test project resolves content,
        core and workspace paths through one shared helper instead of a private repo-root walk. -->
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
