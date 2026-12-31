@@ -49,6 +49,10 @@ jobs:
         with:
           repository: keepverse/gk-workflow
           path: gk-workflow
+      - uses: actions/checkout@v4
+        with:
+          repository: keepverse/gk-vcmi
+          path: gk-vcmi
       - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
         with:
