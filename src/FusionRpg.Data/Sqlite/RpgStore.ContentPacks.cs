@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using FusionRpg.Core.Time;
 
 namespace FusionRpg.Data;
 
@@ -49,7 +50,7 @@ public sealed partial class RpgStore
                 cmd.CommandText =
                     "INSERT OR IGNORE INTO content_pack (pack_id, first_imported_utc) VALUES ($id, $now);";
                 cmd.Parameters.AddWithValue("$id", id);
-                cmd.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("O"));
+                cmd.Parameters.AddWithValue("$now", ServerClock.UtcNowDateTime.ToString("O"));
                 cmd.ExecuteNonQuery();
             }
             tx.Commit();

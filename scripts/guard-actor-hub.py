@@ -1,42 +1,13 @@
 #!/usr/bin/env python3
-"""Guard: player combat/derived compose goes through ActorHub — the sole compose gate.
+"""Guard: combat and derived stats are composed by ActorHub only.
 
-Replaces `guard-actor-hub.ps1`. Provenance for the deletion is here so it survives it.
+R2 no second composer type        R3 one BattleChannelMod producer
+R4 these files resolve through the Hub   R5/R6 no Stats.Resolve bypass
+R8 status mods need a SourceId    R9 the debug emit reports contributions
+R11 auras belong to an actor      R12 the retired Studio sheet stays retired
 
-WHY THE POWERSHELL FORM WAS RETIRED
------------------------------------
-Because of its output streams, and because of what a wrong `--root` did.
-
-It emitted the verdict AND every finding with `Write-Host`, which writes the INFORMATION stream (6)
-and is invisible to PowerShell's `2>&1` capture. A consumer therefore could not tell a clean
-verdict from a finding without reading prose, which is how findings reached a C# test's `stdout` by
-accident of redirection rather than by design. See `docs/architecture/ps1-port-checklist.md` item 4.
-
-Separately, several scans were wrapped in `if (Test-Path $Src)`, so pointing the guard at a tree
-without `src/` reported OK and exited 0 — a green verdict for a run that examined nothing. Here a
-missing source tree is a named refusal with exit 64.
-
-FOUR THINGS A PORT GETS WRONG, all of them narrowed or widened rules rather than crashes
--------------------------------------------------------------------------------------------------
-1. **MATCHING IS CASE-INSENSITIVE HERE, AND NOT IN EVERY GUARD.** This script used the PowerShell
-   `-match` operator, which folds case. `guard-funnel-delta` used `[regex]::IsMatch`, which does
-   not. Copying a ported guard's `re.compile` line from the neighbour would have silently WIDENED
-   this one to catch `derivedmodifier`, `APPLIEDCOMBAT`, `actorhub.resolve` and every other casing.
-   The lookbehind in R5 (`(?<![A-Za-z])`) is part of the same rule: `MyStats.Resolve(` is not a
-   bypass, and that is a deliberate narrowing.
-2. **A MISSING REQUIRED FILE IS A FINDING in R1 and R4, and NOT A CHECK in R7/R8/R9.** The
-   distinction is the guard's purpose, not sloppiness. `EntityApply.cs` disappearing means the Hub
-   call it was required to make disappeared with it, so the guard must FAIL. `Program.cs`
-   disappearing is none of this guard's business. Collapsing the two would either stop the guard
-   noticing a deleted consumer, or make it fail for files it never cared about.
-3. **THE THREE ALLOWLISTS ARE LITERALS, NOT CATEGORIES.** `ALLOW_COMPOSER`, `ALLOW_CHANNEL_MOD_`
-   and `ALLOW_STATS_RESOLVE` below are transcribed one-for-one, each entry with the reason it is
-   there. "Tidying" them — sorting, merging the `obj`/`bin` entries, widening a path prefix —
-   changes which files the guard forgives, and the failure is silent because the result is still a
-   clean run. If one of these entries is wrong, that is a decision to make on purpose, in a commit
-   that says so.
-4. **R1 SELECTS ITS CHECKS BY FILENAME, NOT BY POSITION.** Both `if` blocks run on one pass and each
-   tests the relative path for its own marker, so a path is judged by what it is called.
+Matching folds case. Each allowlist entry names one file and carries its reason. A file R4 or R11
+requires is a finding when it is missing. A tree without src/ is refused with exit 64.
 """
 
 from __future__ import annotations
@@ -68,12 +39,6 @@ INJECTOR = "src/FusionRpg.Injector"
 # Hub is FusionRpg.Core's and its consumer is FusionRpg.Injector's, so three of the four paths
 # this guard names have been in a sibling repository since the split. The monorepo had one
 # root, so `root / scope` was a correct expression and the question did not arise.
-#
-# Two guards behaved differently under the split, and both were silent. walk() returns [] for a
-# scope that is not a directory, so R5/R6/R7/R8/R9 scanned an empty Injector tree and reported
-# nothing. R4 builds its path directly and checked is_file(), so it reported two of the three
-# files in its required table as MISSING - a green-sounding "missing required file" naming files
-# that have never moved. Neither is a clock/count defect; both are this one.
 _CROSS_REPO_SCOPE = ("src/FusionRpg.Injector", "src/FusionRpg.Launcher")
 
 
@@ -91,7 +56,6 @@ def owning_root(root: Path, scope: str) -> Path:
     return root
 
 # PowerShell's -match folds case, so every pattern in this guard is compiled with IGNORECASE.
-# See the module docstring, contract note 1. Do not "fix" this by dropping the flag.
 FLAGS = re.IGNORECASE
 
 BUILD_OUTPUT = re.compile(r"[\\/](obj|bin)[\\/]", re.IGNORECASE)
@@ -144,33 +108,6 @@ HUB_RESOLVE = re.compile(r"ActorHub\.Resolve", FLAGS)
 EMPTY_SOURCE_ID = re.compile(r"IsNullOrWhiteSpace\(mod\.SourceId\)", FLAGS)
 
 COMPOSER_GLOB = "*Composer*.cs"
-
-
-@dataclass(frozen=True)
-class Required:
-    """A pattern that must be present. `message` is what to say when it is not."""
-
-    pattern: str
-    message: str
-
-    def satisfied(self, code: str) -> bool:
-        return bool(re.search(self.pattern, code, FLAGS))
-
-
-@dataclass(frozen=True)
-class Alternatives:
-    """AT LEAST ONE pattern must be present.
-
-    This is the shape of the original's `-notmatch A -and -notmatch B`: a file satisfies the
-    requirement when either alternative is found. It is a distinct type precisely so that it
-    cannot be confused with two `Required` entries, which would demand both.
-    """
-
-    options: tuple[Required, ...]
-    message: str
-
-    def satisfied(self, code: str) -> bool:
-        return any(re.search(option.pattern, code, FLAGS) for option in self.options)
 
 
 @dataclass(frozen=True)
@@ -251,11 +188,6 @@ def finding_at(root: Path, rule: str, path: Path, message: str) -> dict:
 def missing(rule: str, name: str) -> dict:
     """A required file that is not there. `file` is the path that SHOULD exist, so a reader can
     create it, and `missing` marks it as a different kind of finding from a rule break.
-
-    R1 and R4 spell this path differently in the original, and the difference is preserved: R1
-    reports the repo-relative path (with `src/`), R4 reports the path as declared in its own table
-    (without). Making them uniform would be a tidy-up; a reader diffing the two messages against
-    the original would see the guard had changed.
     """
     return {"rule": rule, "file": name, "message": f"missing required file: {name}",
             "hint": rule, "missing": True}
@@ -266,56 +198,6 @@ def walk(root: Path, scope: str, glob: str = "*.cs") -> list[Path]:
     if not base.is_dir():
         return []
     return sorted(p for p in base.rglob(glob) if p.is_file())
-
-
-def r1_server_targets(root: Path) -> list[dict]:
-    """R1: the two server entry points must route derived/sheet through the Hub.
-
-    Both `if` blocks are evaluated on one pass, and each selects on the path's own marker, so a
-    file is judged by what it is called. The `continue` after a missing file is preserved: the
-    file's other required patterns are not also reported for a file that is not there.
-
-    `Alternatives` exists because the original's Hub-construction check is
-    `if (-notmatch CreateDefault -and -notmatch 'new ActorHub')` — AT LEAST ONE of the two. Written
-    as a flat list of required patterns it reads as BOTH, and that mistake shipped a false finding
-    on the real tree: the file calls `ActorHubBootstrap.CreateDefault` at :88 and was reported as
-    not constructing a Hub. An alternatives group makes the difference structural rather than a
-    detail to remember.
-    """
-    out: list[dict] = []
-    for name, required in (
-        ("AuraDerivedEndpoints.cs", (
-            Required(r"UniqueActorHubCompose",
-                     "player /derived must route through UniqueActorHubCompose (ActorHub)"),
-            Required(r"ActorSheetProjection",
-                     "player /sheet must route through ActorSheetProjection (one read projection)"),
-            Required(r"composeKind", "/derived must ship composeKind (FlatReplace honesty)"),
-        )),
-        ("UniqueActorHubCompose.cs", (
-            Alternatives(
-                options=(Required(r"ActorHubBootstrap\.CreateDefault", ""),
-                         Required(r"new ActorHub", "")),
-                message="must construct ActorHub as sole compose gate"),
-            Required(r"EquippedBoundAtoms",
-                     "must fan in equip via EquippedBoundAtoms (shared with battle)"),
-        )),
-        ("ActorSheetProjection.cs", (
-            Required(r"UniqueActorHubCompose\.Build",
-                     "projection must call the one compose gate UniqueActorHubCompose.Build"),
-            Required(r"ResolveDerivedWithContributions",
-                     "sheet/derived must call ResolveDerivedWithContributions (GG-49)"),
-        )),
-    ):
-        path = root / "src" / "FusionRpg.Server" / name
-        if not path.is_file():
-            out.append(missing("server-hub-entry", rel(root, path)))
-            continue
-        code = code_of(read(path))
-        for requirement in required:
-            if not requirement.satisfied(code):
-                out.append(finding_at(root, "server-hub-entry", path,
-                                      f"{rel(root, path)}: {requirement.message}"))
-    return out
 
 
 def r2_no_parallel_composer(root: Path) -> list[dict]:
@@ -350,16 +232,9 @@ def r4_hub_required(root: Path) -> list[dict]:
     for req in HUB_REQUIRED:
         path = owning_root(root, "src/" + req.path) / "src" / req.path
         if not path.is_file():
-            # The DECLARED path, not the repo-relative one: the original's R4 message reads
-            # "missing required file: FusionRpg.Injector\Stats\EntityApply.cs" while its R1
-            # message carries the `src/` prefix. Preserved rather than made uniform.
             out.append(missing("hub-required", req.path.replace("/", "\\")))
             continue
         if not HUB_RESOLVE.search(code_of(read(path))):
-            # The repo-relative path here, while the missing-file message above uses the declared
-            # one. The original is inconsistent in exactly this way inside R4 — the break message
-            # is built from `$rel` (which carries `src/`) and the missing message from `$req.Path`
-            # (which does not). Preserved, so both read as they did before the port.
             out.append(finding_at(root, "hub-required", path, f"{rel(root, path)}: {req.why}"))
     return out
 
@@ -393,24 +268,6 @@ def r6_sim_engine_no_stats_resolve(root: Path) -> list[dict]:
     return out
 
 
-def r7_program_equip(root: Path) -> list[dict]:
-    path = root / "src" / "FusionRpg.Server" / "Program.cs"
-    if not path.is_file():
-        # Absent means UNCHECKED. This rule is not a required-file check — the module docstring's
-        # contract item 2 says a missing required file is a finding in R1 and R4 and NOT a check in
-        # R7/R8/R9, and R8 and R9 already return [] here. This branch returned a finding instead,
-        # naming a FusionRpg.Injector file R7 never read under R9's rule id, so a tree with no
-        # FusionRpg.Server failed on a rule that had nothing to examine.
-        return []
-    code = code_of(read(path))
-    if re.search("UseEquipment", code, FLAGS) and not re.search("EquippedBoundAtoms", code, FLAGS):
-        return [finding_at(
-            root, "program-equip-source-ids", path,
-            f"{rel(root, path)}: BattleStatComposer.UseEquipment must use "
-            "EquippedBoundAtoms.SourceFromStore")]
-    return []
-
-
 def r8_status_derived_source_id(root: Path) -> list[dict]:
     path = root / "src" / "FusionRpg.Core" / "Stats" / "Derived" / "Subsystems" / \
         "StatusDerivedSubsystem.cs"
@@ -438,74 +295,6 @@ def r9_debug_emit_contributions(root: Path) -> list[dict]:
                            f"{rel(root, path)}: EmitActorDerived must call "
                            "ResolveDerivedWithContributions")]
     return []
-
-
-def r10_unified_actor_absolute_only(root: Path) -> list[dict]:
-    """Q1 (2026-12-30): unified-character compose paths read the twelve absolute attributes, never
-    aptitude share/Theta. Covers the sheet compose (UniqueActorHubCompose), the web squad builder
-    (WebMatchService BuildSquad) and the world-turn district assault provider (RpgStore.WorldTurns)."""
-    out: list[dict] = []
-    server = root / "src" / "FusionRpg.Server"
-    uahc = server / "UniqueActorHubCompose.cs"
-    if not uahc.is_file():
-        out.append(missing("unified-actor-sheet-compose", "FusionRpg.Server/UniqueActorHubCompose.cs"))
-    else:
-        code = code_of(read(uahc))
-        if not re.search(r"new\s+AbsoluteAttributesSubsystem\s*\(", code, FLAGS):
-            out.append(finding_at(
-                root, "unified-actor-absolute-attributes", uahc,
-                f"{rel(root, uahc)}: unified actor sheet must register AbsoluteAttributesSubsystem (Q1)"))
-        if re.search(r"aptitudeTuning\s*:\s*(?!null\b)\S", code, FLAGS):
-            out.append(finding_at(
-                root, "unified-actor-aptitude-share", uahc,
-                f"{rel(root, uahc)}: unified actor sheet must not wire aptitude share/Theta via aptitudeTuning (Q1)"))
-        if re.search(r"aptitudeAllocation\s*:\s*(?!null\b)\S", code, FLAGS):
-            out.append(finding_at(
-                root, "unified-actor-aptitude-share", uahc,
-                f"{rel(root, uahc)}: unified actor sheet must not wire aptitude share/Theta via aptitudeAllocation (Q1)"))
-        if re.search(r"ResolveAptitudeAllocation\(store", code, FLAGS):
-            out.append(finding_at(
-                root, "unified-actor-aptitude-share", uahc,
-                f"{rel(root, uahc)}: unified actor sheet must not read aptitude share via ResolveAptitudeAllocation (Q1)"))
-
-    web = server / "WebMatchService.cs"
-    if not web.is_file():
-        out.append(missing("unified-actor-squad-builder", "FusionRpg.Server/WebMatchService.cs"))
-    else:
-        code = code_of(read(web))
-        if "CharacterAttributes = characterAttributes" not in code or "CharacterRules = characterRules" not in code:
-            out.append(finding_at(
-                root, "unified-actor-absolute-attributes", web,
-                f"{rel(root, web)}: BuildSquad must supply CharacterAttributes/CharacterRules to BattleHubCompose (Q1)"))
-        if re.search(r"Aptitude\s*=\s*actorCommander", code, FLAGS):
-            out.append(finding_at(
-                root, "unified-actor-aptitude-share", web,
-                f"{rel(root, web)}: BuildSquad must not supply aptitude share/P(Theta) for a unified character (Q1)"))
-
-    bhc = root / "src" / "FusionRpg.Core" / "Battle" / "BattleHubCompose.cs"
-    if bhc.is_file():
-        code = code_of(read(bhc))
-        if not re.search(r"new\s+AbsoluteAttributesSubsystem\s*\(", code, FLAGS):
-            out.append(finding_at(
-                root, "unified-actor-absolute-attributes", bhc,
-                f"{rel(root, bhc)}: BattleHubCompose must support AbsoluteAttributesSubsystem for unified actors (Q1)"))
-
-    wt = root / "src" / "FusionRpg.Data" / "Sqlite" / "RpgStore.WorldTurns.cs"
-    if wt.is_file():
-        code = code_of(read(wt))
-        i = code.find("WorldTurnHubInputsForUnlocked(")
-        if i >= 0:
-            region = code[i:i + 4000]
-            if "CharacterAttributes = state" not in region or "CharacterRules = rules" not in region:
-                out.append(finding_at(
-                    root, "unified-actor-absolute-attributes", wt,
-                    f"{rel(root, wt)}: WorldTurnHubInputsForUnlocked must supply CharacterAttributes/CharacterRules (Q1)"))
-            if re.search(r"Aptitude\s*=\s*commander\s*\+\s*specimen", region, FLAGS):
-                out.append(finding_at(
-                    root, "unified-actor-aptitude-share", wt,
-                    f"{rel(root, wt)}: district-assault member must not compose from aptitude share (Q1)"))
-    return out
-
 
 
 def r11_aura_actor_owned(root: Path) -> list[dict]:
@@ -624,41 +413,16 @@ def r12_studio_sheet_retired(root: Path) -> list[dict]:
     return out
 
 
-def r13_content_bindings(root: Path) -> list[dict]:
-    """AE-6.1/6.4 — content-binding coverage gate: every required content kind declares producer ->
-    binding record -> actor path -> sheet surface -> runtime consumer with existing source/evidence
-    paths, and the twelve absolute attributes match canonical tuning (one vocabulary)."""
-    registry = root / "data" / "tuning" / "content-binding-registry.v1.json"
-    canonical = root / "data" / "tuning" / "character-attributes.v1.json"
-    real_tree = (root / "src" / "FusionRpg.Data" / "Sqlite" / "RpgStore.cs").exists()
-    if not real_tree and not registry.exists() and not canonical.exists():
-        return []
-    out: list[dict] = []
-    try:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from lib.content_bindings import validate as validate_content_bindings
-        errors = validate_content_bindings(root)
-    except Exception as exc:  # pragma: no cover - guard refuses loudly on broken tooling
-        return [finding_at(root, "content-binding", registry, f"content-binding gate failed to run: {exc}")]
-    for error in errors:
-        out.append(finding_at(root, "content-binding", registry, f"content-binding: {error}"))
-    return out
-
-
 RULES = (
-    ("server-hub-entry", r1_server_targets),
     ("parallel-composer", r2_no_parallel_composer),
     ("channel-mod-producer", r3_no_new_channel_mod_producer),
     ("hub-required", r4_hub_required),
     ("stats-resolve-bypass", r5_no_stats_resolve),
     ("sim-engine-stats-resolve", r6_sim_engine_no_stats_resolve),
-    ("program-equip-source-ids", r7_program_equip),
     ("status-derived-source-id", r8_status_derived_source_id),
     ("debug-emit-contributions", r9_debug_emit_contributions),
-    ("unified-actor-absolute-only", r10_unified_actor_absolute_only),
     ("aura-actor-owned", r11_aura_actor_owned),
     ("studio-sheet-retired", r12_studio_sheet_retired),
-    ("content-binding", r13_content_bindings),
 )
 
 

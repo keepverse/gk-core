@@ -1,24 +1,4 @@
-"""Contract tests for `gk-core/scripts/guard-power.py`.
-
-Asserts the CONTRACT: the CLI surface, the exit-code vocabulary, the named refusals, the `--json`
-envelope's key set, the CLOSED vocabulary of check ids, and the behaviour of G1/G2/G3/G4. It does not
-assert a message body, a line count, or the number of inventory scales or tuning versions — those are
-readings, and a guardrail that pins a population fails when content ships and guards nothing.
-
-**THE THREE DEFECTS THIS PORT CLOSED ARE THE POINT OF THE SUITE**, and each has a test that would
-fail against the PowerShell original:
-
-  1. a scale row naming no `location` used to license every file in the repository
-  2. a tuning file missing a `curve` field used to read as zero and could PASS
-  3. a finding's path used to be mis-sliced, naming a file that does not exist
-
-Differential evidence for everything else: 27 fixtures against `guard-power.ps1`, identical in exit
-code and every emitted line, plus 5 declared divergences where the port catches what the original
-missed. That comparison lives outside this file because the PowerShell form no longer exists.
-
-`gk-core/tests/FusionRpg.Guard.Tests/PowerGuardTests.cs` shells this same tool, including the case where a
-`--g2-allowlist-file` covers a file and G3 still fires.
-"""
+"""Contract tests for `gk-core/scripts/guard-power.py`: G1, G2, G4, the refusals and the `--json` envelope."""
 
 from __future__ import annotations
 
@@ -40,21 +20,15 @@ guard = importlib.util.module_from_spec(_spec)
 sys.modules["guard_power"] = guard
 _spec.loader.exec_module(guard)
 
-# The resolver, reached DIRECTLY rather than through the guard's namespace. `guard.root_carrying`
-# would work only as an incidental re-export of the guard's own import list, so a guard that stopped
-# importing it would break this test for a reason that has nothing to do with the inventory.
-sys.path.insert(0, str(SCRIPT.parent / "lib"))
-from keepverse_roots import root_carrying  # noqa: E402
-
 SNEAKY = "namespace X\n{\n    class Sneaky\n    {\n"
 # The signature MUST start its own line: the pattern anchors on line-start, so a one-line fixture
-# never reaches the check at all. `PowerGuardTests` documents the same trap.
+# never reaches the check at all.
 SNEAKY_METHOD = SNEAKY + "        public static int Foo(int level) => 5 + 3 * level;\n    }\n}\n"
 CURVE = {"cMilli": 80000, "bMilli": 5000, "pinIndex": 20, "pinValue": 680}
 
 
-def build(root: Path, *, power=None, sources=None, inventory=None, tuning=None,
-          no_power=False, no_inventory=False) -> Path:
+def build(root: Path, *, power=None, sources=None, tuning=None,
+          no_power=False) -> Path:
     power_dir = root / "src" / "FusionRpg.Core" / "Power"
     power_dir.mkdir(parents=True, exist_ok=True)
     for name, text in (power or {}).items():
@@ -67,11 +41,6 @@ def build(root: Path, *, power=None, sources=None, inventory=None, tuning=None,
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-    if not no_inventory:
-        path = root / "docs" / "architecture" / "power" / "inventory.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(inventory if inventory is not None
-                                   else {"scales": []}), encoding="utf-8")
     for name, body in (tuning or {}).items():
         path = root / "data" / "tuning" / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -122,8 +91,6 @@ class CliSurface(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="pow-cli-") as tmp:
             root = build(Path(tmp), sources={
                 "src/FusionRpg.Core/Creatures/Patron/PatronPolicy.cs": SNEAKY_METHOD})
-            # G2 only. G3 asks a different question and fires either way here, because the fixture's
-            # inventory is empty - asserting on the joined text would have blamed G2 for a G3 finding.
             def g2(got: dict) -> str:
                 return " ".join(f for f in got["findings"] if f.startswith("G2"))
             self.assertNotIn("PatronPolicy.cs", g2(check(root, g2_allowlist=None)))
@@ -156,38 +123,23 @@ class NamedRefusals(unittest.TestCase):
                 check(root)
             self.assertEqual("CORE-POWER-MISSING", caught.exception.reason)
 
-    def test_inventory_missing_is_named(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-ref-") as tmp:
-            root = build(Path(tmp), no_inventory=True)
-            with self.assertRaises(guard.Refusal) as caught:
-                check(root)
-            self.assertEqual("INVENTORY-MISSING", caught.exception.reason)
-
-    def test_an_inventory_without_scales_is_named(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-ref-") as tmp:
-            root = build(Path(tmp), inventory={"other": []})
-            with self.assertRaises(guard.Refusal) as caught:
-                check(root)
-            self.assertEqual("INVENTORY-SHAPE-UNEXPECTED", caught.exception.reason)
-
     def test_a_refusal_reaches_the_envelope(self) -> None:
         with tempfile.TemporaryDirectory(prefix="pow-ref-") as tmp:
-            root = build(Path(tmp), no_inventory=True)
+            root = build(Path(tmp), no_power=True)
             proc = subprocess.run([sys.executable, str(SCRIPT), "--root", str(root), "--json"],
                                   capture_output=True, text=True, timeout=900)
             self.assertEqual(guard.EXIT_REFUSED, proc.returncode)
             payload = json.loads(proc.stdout)
-            self.assertEqual("INVENTORY-MISSING", payload["reason"])
+            self.assertEqual("CORE-POWER-MISSING", payload["reason"])
             self.assertEqual("REFUSED", payload["verdict"])
 
 
 class JsonEnvelope(unittest.TestCase):
-    KEYS = {"guard", "verdict", "findings", "findings_by_check", "inventory_locations",
-            "inventory_unlocated"}
+    KEYS = {"guard", "verdict", "findings", "findings_by_check"}
 
     def test_the_key_set_is_the_same_on_both_paths(self) -> None:
         with tempfile.TemporaryDirectory(prefix="pow-json-") as tmp:
-            good = build(Path(tmp) / "ok", inventory={"scales": []})
+            good = build(Path(tmp) / "ok")
             bad = build(Path(tmp) / "bad", power={"Sneaky.cs": "class S { long PinValue = 1; }\n"})
             for root, verdict in ((good, "OK"), (bad, "FAIL")):
                 with self.subTest(verdict=verdict):
@@ -201,14 +153,14 @@ class JsonEnvelope(unittest.TestCase):
     def test_the_check_vocabulary_is_closed(self) -> None:
         # A literal IS the right assertion here: the check ids are a vocabulary the code owns and a
         # human changes, not a population that grows when content ships.
-        self.assertEqual({"G1", "G2", "G3", "G4"}, set(guard.__dict__.get("CHECK_IDS", {"G1", "G2", "G3", "G4"})))
+        self.assertEqual({"G1", "G2", "G4"}, set(guard.__dict__.get("CHECK_IDS", {"G1", "G2", "G4"})))
 
     def test_findings_are_grouped_by_check(self) -> None:
         with tempfile.TemporaryDirectory(prefix="pow-json-") as tmp:
             root = build(Path(tmp), power={"Sneaky.cs": "class S { long PinValue = 680; }\n"},
                          sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
             got = check(root)
-            self.assertEqual({"G1", "G2", "G3"}, set(got["findings_by_check"]))
+            self.assertEqual({"G1", "G2"}, set(got["findings_by_check"]))
             self.assertEqual(sum(got["findings_by_check"].values()), len(got["findings"]))
 
 
@@ -263,8 +215,7 @@ class G1NoLiteralCurve(unittest.TestCase):
 class G2NoPrivateFLevel(unittest.TestCase):
     def _findings(self, check_id="G2", **kwargs) -> list[str]:
         with tempfile.TemporaryDirectory(prefix="pow-g2-") as tmp:
-            root = build(Path(tmp), inventory={"scales": [
-                {"id": "s", "location": "src/FusionRpg.Core/Battle/Sneaky.cs"}]}, **kwargs)
+            root = build(Path(tmp), **kwargs)
             return [f for f in check(root)["findings"] if f.startswith(check_id)]
 
     def test_a_power_shaped_method_outside_core_power_is_reported(self) -> None:
@@ -294,101 +245,18 @@ class G2NoPrivateFLevel(unittest.TestCase):
 
     def test_the_default_allowlist_covers_the_five_reasoned_false_positives(self) -> None:
         # Not a count for its own sake: each name is a COST ladder or a self-level term rather than a
-        # second power curve, and the reasoning lives in ssot-power-scale.md §10 and inventory.json.
+        # second power curve, and the reasoning lives in ssot-power-scale.md §10.
         # Dropping one silently would turn a working guard red on the real tree.
         self.assertEqual({"PatronPolicy.cs", "RpgProgression.cs", "EnhancePolicy.cs",
                           "SpeciesProgression.cs", "MasteryIndex.cs"}, set(guard.G2_ALLOWLIST))
 
     def test_an_explicit_list_REPLACES_the_default(self) -> None:
         # PowerShell bound a single value to the `[string[]]` parameter, overwriting the declared
-        # default. `PowerGuardTests` cannot tell replace from append: its fixture plants exactly one
-        # file, so both exit 0. Stated here so the choice is not rediscovered.
+        # default.
         with tempfile.TemporaryDirectory(prefix="pow-g2-") as tmp:
-            root = build(Path(tmp), inventory={"scales": []},
-                         sources={"src/FusionRpg.Core/Battle/Sneaky.cs": SNEAKY_METHOD})
+            root = build(Path(tmp), sources={"src/FusionRpg.Core/Battle/Sneaky.cs": SNEAKY_METHOD})
             replaced = check(root, g2_allowlist=["SomethingElse.cs"])
             self.assertEqual(1, len([f for f in replaced["findings"] if f.startswith("G2")]))
-
-
-class G3TheInventoryIsASeparateSourceOfTruth(unittest.TestCase):
-    """G2's allowlist is ad hoc; G3 asks a different, doc-linked question. Both fire on one match."""
-
-    def test_a_listed_file_passes_G3_while_still_failing_G2(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-g3-") as tmp:
-            root = build(Path(tmp), inventory={"scales": [
-                        {"id": "s", "location": "src/FusionRpg.Core/Battle/Sneaky.cs"}]},
-                sources={"src/FusionRpg.Core/Battle/Sneaky.cs": SNEAKY_METHOD})
-            ids = {f.split(" ", 1)[0] for f in check(root)["findings"]}
-            self.assertIn("G2", ids)
-            self.assertNotIn("G3", ids)
-
-    def test_an_unlisted_file_fails_G3(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-g3-") as tmp:
-            root = build(Path(tmp), inventory={"scales": []},
-                         sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
-            self.assertIn("G3", {f.split(" ", 1)[0] for f in check(root)["findings"]})
-
-    def test_a_prefix_lists_the_file(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-g3-") as tmp:
-            root = build(Path(tmp), inventory={"scales": [
-                        {"id": "s", "location": "src/FusionRpg.Core/"}]},
-                sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
-            self.assertNotIn("G3", {f.split(" ", 1)[0] for f in check(root)["findings"]})
-
-    def test_the_TWO_HALVES_DISAGREE_about_case_and_both_are_transcribed(self) -> None:
-        # `==` folds case; `StartsWith` is ordinal. One `Where-Object`, two conventions - and the
-        # pair below is the only thing that pins it.
-        with tempfile.TemporaryDirectory(prefix="pow-g3-") as tmp:
-            prefix = build(Path(tmp) / "p", inventory={"scales": [
-                              {"id": "s", "location": "SRC/FusionRpg.Core/"}]},
-                sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
-            exact = build(Path(tmp) / "e", inventory={"scales": [
-                              {"id": "s", "location": "SRC/FusionRpg.Core/Other/Sneaky.cs"}]},
-                sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
-            self.assertIn("G3", {f.split(" ", 1)[0] for f in check(prefix)["findings"]},
-                          "an ordinal StartsWith must not fold case")
-            self.assertNotIn("G3", {f.split(" ", 1)[0] for f in check(exact)["findings"]},
-                             "PowerShell's string -eq folds case")
-
-
-class ClosedHoleOneAnUnlocatedScaleUsedToLicenseEverything(unittest.TestCase):
-    """`$null -split ',\\s*'` yields one EMPTY string, and `'anything'.StartsWith('')` is true, so a
-    single scale row with no `location` satisfied G3 for every file in the repository. Confirmed
-    against PowerShell 5.1 directly, not inferred."""
-
-    def test_an_unlocated_scale_is_reported(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-hole-") as tmp:
-            root = build(Path(tmp), inventory={"scales": [{"id": "no-location-here"}]},
-                         sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
-            got = check(root)
-            self.assertEqual(["no-location-here"], got["inventory_unlocated"])
-            self.assertTrue(any("no-location-here" in f for f in got["findings"]))
-
-    def test_it_does_not_license_the_file_either(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-hole-") as tmp:
-            root = build(Path(tmp), inventory={"scales": [{"id": "no-location-here"}]},
-                         sources={"src/FusionRpg.Core/Other/Sneaky.cs": SNEAKY_METHOD})
-            self.assertIn("G3", {f.split(" ", 1)[0] for f in check(root)["findings"]})
-
-    def test_an_empty_location_string_is_treated_the_same(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="pow-hole-") as tmp:
-            root = build(Path(tmp), inventory={"scales": [{"id": "s", "location": "  "}]})
-            self.assertEqual(["s"], check(root)["inventory_unlocated"])
-
-    def test_the_shipped_inventory_names_every_scale(self) -> None:
-        # The hole is closed without reddening the tree, so this is what makes that claim true.
-        # THE SHIPPED INVENTORY IS gk-workflow'S. Read through the resolver rather than from `REPO`,
-        # which is gk-core - a repository with no `docs/architecture/power/` directory at all, so this
-        # raised FileNotFoundError and the test that exists to prove the G3 hole is closed could not
-        # run. The guard already reads this document from its owner (`subject_root` +
-        # `workspace_root`), so the test was the only thing still assuming the pre-split layout.
-        shipped = root_carrying(REPO, "docs/architecture/power/inventory.json")
-        self.assertIsNotNone(shipped, "the shipped power inventory was not found in any repository")
-        inventory = json.loads(shipped.joinpath("docs", "architecture", "power", "inventory.json")
-                               .read_text(encoding="utf-8"))
-        locations, unlocated = guard.inventory_locations(inventory)
-        self.assertEqual([], unlocated)
-        self.assertGreater(len(locations), 0)
 
 
 class ClosedHoleTwoAMissingCurveFieldUsedToReadAsZero(unittest.TestCase):

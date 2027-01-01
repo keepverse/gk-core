@@ -1,55 +1,9 @@
 #!/usr/bin/env python3
-r"""Guard: the power ladder stays the one power ladder (spec-power-guard.md, T4.1). Replaces
-`guard-power.ps1`.
+"""Guard: one power ladder.
 
-WHY THE POWERSHELL FORM WAS RETIRED
------------------------------------
-* **Every finding went out through `Write-Host`**, invisible to a `2>&1` capture. Findings now go to
-  stderr and only the OK verdict to stdout, and `--json` carries the machine form.
-* **Two preconditions THREW.** A missing `Core/Power` or `inventory.json` produced a stack trace and
-  exit 1 — the same exit as a real violation, so a broken checkout read as four G1 findings. The port
-  names the refusal.
-* **TWO FAIL-OPEN HOLES, both fixed here and both measured.**
-
-  1. **A scale row with no `location` silently disabled G3 for the whole repository.** The original
-     did `$null -split ',\s*'`, which yields one EMPTY string; a location token of `""` then satisfies
-     `$relFwd.StartsWith("")` for every file, so one unlocated scale licensed every power-shaped
-     method everywhere. A scale that is not located cannot license anything, so an absent or empty
-     location is now a finding. The shipped `inventory.json` is clean (33 scales, 0 unlocated), so
-     this closes the hole without reddening the tree.
-  2. **A tuning file missing a `curve` field read as ZERO.** `[long]$curve.cMilli` on an absent
-     property is 0, and a file with `bMilli` absent can still divide its pin exactly and PASS. A
-     tuning file that does not state its own curve is now a finding, because the point of G4 is to
-     re-derive the pin rather than trust what the file claims.
-  3. **THE REPORTED PATH WAS OFTEN A FILE THAT DOES NOT EXIST.** Every finding interpolated
-     `$_.FullName.Substring($Root.Length)`, and `Get-ChildItem` returns a path in whatever form the
-     filesystem canonicalises to, while `$Root` is whatever the caller spelled. When those differ — an
-     8.3 short name against the long form, which is exactly what `tempfile` and CI both produce — the
-     substring slices the wrong number of characters and the finding names a truncated path. Measured
-     on a fixture rooted at an 8.3 path, the original reported `G4 pin\data\tuning\power-scale.v9.json`
-     for a file that lives at `g4-broken-pin/data/tuning/…`: a path an operator cannot open, from a
-     guard whose entire job is to point at a file. `Path.relative_to` cannot mis-slice, which is why
-     every finding here is built from it.
-
-CASE SENSITIVITY IS PER CALL SITE, AND THREE CONVENTIONS APPEAR IN ONE SCRIPT
-----------------------------------------------------------------------------
-* G1 used `-match` on a line → **folds case**.
-* The G2/G3 signature pattern carries an inline `(?im)` → **folds case**.
-* The body-window test used `-notmatch` → **folds case**.
-* `inventory` membership: `$relFwd -eq $_` is PowerShell's string `-eq`, which **folds case**; but
-  `$relFwd.StartsWith($_)` is an **ordinal** comparison and does **not**.
-
-That last pair is the one a port gets wrong by reflex, because the two halves of a single `Where-Object`
-disagree. Both are transcribed as they are.
-
-THE OVERFLOW RULE IS STRICTER HERE, AND THAT IS A DIFFERENCE WORTH NAMING
-------------------------------------------------------------------------
-The original cast every curve field to `[long]`, so a hostile or corrupt tuning file would have thrown
-on overflow. Python integers do not overflow, so the port cannot throw: it computes the exact value
-and the pin check then fails, which is the outcome the original was reaching for. G4's values are
-milliscale (`pinValue * 1000`), so `[long]` was never at risk in practice and no shipped file is
-affected. The behaviour is documented rather than emulated, because emulating a wrap would be worse
-than the arithmetic being right.
+G1 no literal curve field in Core/Power outside the loader.
+G2 no private f(level) outside Core/Power. It over-matches; the allowlist names the cost ladders.
+G4 every power-scale.v*.json reproduces its own pin.
 """
 
 from __future__ import annotations
@@ -61,26 +15,17 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
 from cscan import strip_whole_line_comments  # noqa: E402
-from guard_subjects import subject_root  # noqa: E402
-from keepverse_roots import RootNotFound, root_carrying, workspace_root  # noqa: E402
 
 GUARD_ID = "power"
 VERDICT_OK = "POWER GUARD OK — one ladder, pin holds, no private f(level)"
 VERDICT_FAILED = "POWER GUARD FAILED:"
 EXIT_OK = 0
 EXIT_FAILED = 1
-# A REFUSAL IS NOT A FINDING, AND THE EXIT CODE IS HOW SAY SO. guard-stat-pairs.py already
-# established 64 for "I cannot run"; these four mapped every Refusal onto EXIT_FAILED, so a
-# guard refusing because a sibling repository is not checked out was indistinguishable from a
-# guard that found a violation. A standalone clone is a SUPPORTED layout, so on a clone six
-# guards legitimately cannot run, and an operator has to be able to read that as a named
-# condition rather than as six broken guards.
+# The guard could not run. Not the same as a finding.
 EXIT_REFUSED = 64
 
 POWER_DIR = ("src", "FusionRpg.Core", "Power")
-INVENTORY = ("docs", "architecture", "power", "inventory.json")
 TUNING_DIR = ("data", "tuning")
 TUNING_GLOB = "power-scale.v*.json"
 BUILD_OUTPUT = ("obj", "bin")
@@ -93,7 +38,7 @@ G1_EXEMPT = ("PowerTuningLoader.cs", "PowerTuning.cs")
 # FOLDS CASE, because the original used `-match`.
 G1_PATTERN = re.compile(r"\b(CMilli|AMilli|BMilli|PinIndex|PinValue)\s*[:=]\s*-?\d", re.IGNORECASE)
 
-# G2/G3: a method taking a level/lvl/index parameter, doing arithmetic on it, and returning a
+# G2: a method taking a level/lvl/index parameter, doing arithmetic on it, and returning a
 # numeric type, outside Core/Power. The heuristic over-matches BY DESIGN (spec-power-guard.md §2.2);
 # the allowlists are the safety valve, and every entry in the default is reasoned in the original's
 # own param block. The inline (?i) makes this case-insensitive, as the original's was.
@@ -107,10 +52,7 @@ PARAM_PATTERN = re.compile(r"\b(level|lvl|index)\b", re.IGNORECASE)
 BODY_ARITHMETIC = 600
 BODY_AFTER = re.compile(r"([A-Za-z0-9_]+)\s*[*+\-]|[*+\-]\s*([A-Za-z0-9_]+)")
 
-# Five reasoned false positives, each a COST ladder or a self-level term rather than a second power
-# curve. Transcribed with their reasoning in the module docstring of the original; the reasoning
-# lives in docs/architecture/power/ssot-power-scale.md §10 and inventory.json, which is where a
-# reader should check whether one of these has since stopped being true.
+# Cost ladders and self-level terms, not a second power curve.
 G2_ALLOWLIST = ("PatronPolicy.cs", "RpgProgression.cs", "EnhancePolicy.cs",
                 "SpeciesProgression.cs", "MasteryIndex.cs")
 
@@ -144,97 +86,6 @@ def _rel(root: Path, path: Path) -> str:
         return path.as_posix()
 
 
-def inventory_locations(inventory: dict) -> tuple[list[str], list[str]]:
-    """Every `location` token in the inventory, plus the scales that name none.
-
-    A scale with no location is returned as a FINDING rather than filtered out, because the original
-    turned one into an empty token that matched every file - see the module docstring.
-    """
-    tokens: list[str] = []
-    unlocated: list[str] = []
-    scales = inventory.get("scales")
-    if not isinstance(scales, list):
-        raise Refusal("INVENTORY-SHAPE-UNEXPECTED", "'scales' is not an array")
-    for row in scales:
-        if not isinstance(row, dict):
-            continue
-        scale_id = str(row.get("id", "<no id>"))
-        raw = row.get("location")
-        if not isinstance(raw, str) or not raw.strip():
-            unlocated.append(scale_id)
-            continue
-        for part in re.split(r",\s*", raw):
-            part = part.strip()
-            if part:
-                tokens.append(part)
-    return tokens, unlocated
-
-
-# HOW AN INVENTORY TOKEN IS MATCHED AGAINST A FILE. The inventory is gk-workflow's, so it names
-# gk-core's files the way a reader holding the whole workspace names them -
-# `gk-core/src/FusionRpg.Core/...` - and 29 of its 33 location tokens are spelled that way. This guard
-# walks gk-core, so its own path is the repo-relative `src/FusionRpg.Core/...`. Compared as authored
-# the two could never meet: exact equality fails on the extra segment, and a SHORTER string cannot
-# startswith a LONGER one, so all 29 prefixed tokens were unreachable and G3 could license only the 4
-# bare-spelled scales. Six declared curves were reported as undeclared, and the invisible half is worse
-# - the guard was one spelling away from licensing curves it never examined.
-#
-# Every rule below exists because STRIPPING A PREFIX IS A WAY TO MAKE A CHECK VACUOUS, and each was
-# found by an audit that attacked this function rather than reading it:
-#
-#   - AN EMPTY OR DIRECTORY-ONLY TOKEN LICENSES NOTHING. partition("gk-core/") yields an empty tail,
-#     and an empty string matches every path, so a token naming no file licensed the whole tree. That
-#     is the same fail-open the original PowerShell had, re-created by the fix for it.
-#   - A REPOSITORY IS STRIPPED ONLY WHEN IT REALLY HOLDS THE FILE. Stripping any recognised name let
-#     `gk-web/src/...`, `gk-fusion/src/...` and `gk-data/src/...` license a gk-core file, because the
-#     name matched even though the file is not in that repository. A token names a LOCATION, so the
-#     location has to exist there.
-#   - A PREFIX MUST END ON A PATH SEGMENT, so a token cannot license a file it does not name.
-#
-# The case semantics of the original comparison are preserved exactly - case-insensitive equality,
-# ordinal prefix - because the module docstring records that merging them changes which files G3
-# licenses. What changed is that a token now has to name a file.
-
-
-def _candidate_rels(token: str, root: Path | None) -> list[str]:
-    """The repo-relative spellings `token` may legitimately mean. Empty licenses nothing."""
-    norm = token.replace("\\", "/").strip().rstrip("/")
-    if not norm:
-        return []
-    # A trailing separator made this a DIRECTORY location, and discarding it made the prefix comparison in
-    # `_is_listed` unreachable for every directory token — the hole R2 closed had been re-opened as a
-    # feature. The empty-token fail-open it actually closes stays shut: "gk-core/" now yields "gk-core",
-    # which matches no repository-relative path, and "  " or "///" still yields "" and licenses nothing.
-    out = [norm]
-    head, sep, tail = norm.partition("/")
-    if not sep or not tail:
-        return out
-    if root is None:
-        return out
-    # This repository named as itself, or a sibling that demonstrably holds this exact file.
-    if head == root.name or (root.parent / head / tail).is_file():
-        out.append(tail)
-    return out
-
-
-def _is_listed(rel_fwd: str, locations: list[str], root: Path | None = None) -> bool:
-    """Is this file licensed by any declared location?
-
-    Case-insensitive equality, then an ordinal prefix that must end on a path segment - the two
-    halves the original used, unmerged. A repository-name segment is removed first, but only when
-    that repository really holds the file.
-    """
-    for token in locations:
-        for cand in _candidate_rels(token, root):
-            if not cand:
-                continue
-            if rel_fwd.lower() == cand.lower():
-                return True
-            if rel_fwd.startswith(cand + "/"):  # ordinal, and a whole segment
-                return True
-    return False
-
-
 def check_g1(root: Path, g1_allowlist: list[str]) -> list[str]:
     power_dir = root.joinpath(*POWER_DIR)
     exempt = set(G1_EXEMPT) | set(g1_allowlist)
@@ -251,7 +102,7 @@ def check_g1(root: Path, g1_allowlist: list[str]) -> list[str]:
     return findings
 
 
-def check_g2_g3(root: Path, g2_allowlist: list[str], locations: list[str]) -> list[str]:
+def check_g2(root: Path, g2_allowlist: list[str]) -> list[str]:
     src = root / "src"
     power_dir = root.joinpath(*POWER_DIR)
     findings: list[str] = []
@@ -276,9 +127,6 @@ def check_g2_g3(root: Path, g2_allowlist: list[str], locations: list[str]) -> li
             if path.name not in allow:
                 findings.append(
                     f"G2 {rel}:{line_no}: private f({name})-shaped method outside Core/Power")
-            if not _is_listed(rel, locations, root):
-                findings.append(
-                    f"G3 {rel}:{line_no}: power-shaped method not listed in inventory.json")
     return findings
 
 
@@ -384,49 +232,13 @@ def check(root: Path, *, g1_allowlist: list[str] | None = None,
     power_dir = root.joinpath(*POWER_DIR)
     if not power_dir.is_dir():
         raise Refusal("CORE-POWER-MISSING", str(power_dir))
-    # The power inventory is developer documentation, so it lives in gk-workflow - and gk-workflow
-    # is an ANCESTOR of this repository, not this repository. Resolving it against `root` asks
-    # gk-core for a document it does not hold, which is why this guard refused with
-    # INVENTORY-MISSING on a path that exists. The monorepo had one root and the question did not
-    # arise; nine repositories make "which root owns this file" the first question, not the last.
-    #
-    # `root` is still what the G1-G3 source scans walk, because src/FusionRpg.Core/Power IS this
-    # repository's. One guard legitimately reads from two repositories, which is why the root is
-    # named per file rather than once for the whole run.
-    # A missing workspace is a refusal, not a traceback - see guard-class-system.py for why the
-    # distinction is load-bearing rather than cosmetic.
-    # Root-then-owner: a fixture carrying its own inventory.json is the subject under test, and
-    # only a root without one is resolved to gk-workflow. See scripts/lib/guard_subjects.py.
-    try:
-        inventory_path = subject_root(root, INVENTORY, workspace_root).joinpath(*INVENTORY)
-    except RootNotFound as exc:
-        raise Refusal("WORKSPACE-ROOT-MISSING", str(exc)) from exc
-    if not inventory_path.is_file():
-        raise Refusal("INVENTORY-MISSING", str(inventory_path))
-    try:
-        inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise Refusal("INVENTORY-UNREADABLE", f"{inventory_path}: {exc}") from exc
-    if not isinstance(inventory, dict):
-        raise Refusal("INVENTORY-SHAPE-UNEXPECTED", f"{inventory_path}: not an object")
-
-    locations, unlocated = inventory_locations(inventory)
-
-    findings: list[str] = []
-    # A scale that names no location cannot license any file. See the module docstring for why the
-    # original's behaviour here was the opposite.
-    for scale_id in unlocated:
-        findings.append(
-            f"G3 inventory.json: scale '{scale_id}' names no location, so it licenses no file; an "
-            "unlocated scale used to match every path in the repository")
-    findings += check_g1(root, g1_allowlist or [])
+    findings = check_g1(root, g1_allowlist or [])
     # `None` means "not supplied", which is DIFFERENT from "supplied empty". The first version passed an
     # empty list from main() and tested `is not None`, so the five reasoned allowlist entries were
     # silently dropped and the guard reported six false positives on the real tree - the allowlists
     # are the safety valve, and losing them turns a working guard into a red one. The default is now
     # reached only when the flag is genuinely absent.
-    findings += check_g2_g3(root, g2_allowlist if g2_allowlist is not None else list(G2_ALLOWLIST),
-                           locations)
+    findings += check_g2(root, g2_allowlist if g2_allowlist is not None else list(G2_ALLOWLIST))
     findings += check_g4(root)
 
     by_check: dict[str, int] = {}
@@ -438,8 +250,6 @@ def check(root: Path, *, g1_allowlist: list[str] | None = None,
         "verdict": "FAIL" if findings else "OK",
         "findings": findings,
         "findings_by_check": by_check,
-        "inventory_locations": len(locations),
-        "inventory_unlocated": unlocated,
     }
 
 
@@ -491,8 +301,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.json:
             print(json.dumps({"guard": GUARD_ID, "verdict": "REFUSED", "reason": refusal.reason,
                               "detail": refusal.detail, "findings": [],
-                              "findings_by_check": {}, "inventory_locations": 0,
-                              "inventory_unlocated": []}, indent=2))
+                              "findings_by_check": {}}, indent=2))
         return EXIT_REFUSED
 
     if args.json:

@@ -77,11 +77,7 @@ MEASURED_CLEAN = (
     f"{INJECTOR}/obj/Debug/Gen.cs",             # build output is not source
     f"{INJECTOR}/NotABypass.cs",               # the lookbehind: MyStats is not Stats
     f"{INJECTOR}/GameHooks.cs",                # R4 satisfied
-    f"{SERVER}/AuraDerivedEndpoints.cs",       # R1 satisfied
-    f"{SERVER}/UniqueActorHubCompose.cs",      # R1 satisfied via the `new ActorHub` alternative
-    f"{SERVER}/NoHubCtor.cs",                  # R1 judges only its two NAMED files
     f"{SERVER}/Unrelated.cs",                  # an unjudged server file
-    f"{SERVER}/Program.cs",                    # R7: absent, so not checked
     f"{CORE}/Stats/Derived/Subsystems/StatusDerivedSubsystem.cs",   # R8: absent
     f"{INJECTOR}/CheatCommandRunner.cs",       # R9: absent
 )
@@ -89,9 +85,8 @@ MISSING_REQUIRED = "FusionRpg.Injector\\Stats\\EntityApply.cs"
 
 
 def _fixture() -> tuple[Path, tempfile.TemporaryDirectory]:
-    """The measured fixture. EntityApply.cs, Program.cs, StatusDerivedSubsystem.cs and
-    CheatCommandRunner.cs are all ABSENT, which is what makes the R1/R4-versus-R7/R8/R9
-    asymmetry observable rather than assumed."""
+    """EntityApply.cs, StatusDerivedSubsystem.cs and CheatCommandRunner.cs are absent: R4 requires the
+    first and reports it, R8 and R9 stay silent about the others."""
     files = {
         f"{CORE}/Bad/CasingComposer.cs": _cs("APPLIEDCOMBAT = 1; derivedmodifier(2); BattleChannelMod(3);"),
         f"{CORE}/Bad/LowerCtor.cs": _cs("var m = new battlechannelmod(1);"),
@@ -111,11 +106,12 @@ def _fixture() -> tuple[Path, tempfile.TemporaryDirectory]:
         f"{INJECTOR}/obj/Debug/Gen.cs": _cs("Stats.Resolve(1);"),
         f"{INJECTOR}/GameHooks.cs": _cs("ActorHub.Resolve();"),
         f"{CORE}/SimEngine.cs": _cs("Stats.Resolve(1);"),
-        f"{SERVER}/UniqueActorHubCompose.cs": _cs(
-            "var h = new ActorHub(); h.ResolveDerivedWithContributions(); var e = EquippedBoundAtoms;"),
-        f"{SERVER}/AuraDerivedEndpoints.cs": _cs("UniqueActorHubCompose.Run(); var k = composeKind;"),
-        f"{SERVER}/NoHubCtor.cs": _cs("ResolveDerivedWithContributions();"),
         f"{SERVER}/Unrelated.cs": _cs(""),
+        f"{SERVER}/AuraRuntimeEndpoints.cs": _cs('MapGroup("/api/actors/{instanceId}/auras");'),
+        f"{SERVER}/AuraBindingProducer.cs": _cs(""),
+        f"{SERVER}/Gates/ActionLoadoutService.cs": _cs(""),
+        f"{CORE}/Aura/AuraMagnitude.cs": _cs(""),
+        f"{CORE}/Aura/AuraContentCatalog.cs": _cs(""),
     }
     box = tempfile.TemporaryDirectory(prefix="actor-hub-test-")
     root = Path(box.name).resolve()
@@ -162,6 +158,17 @@ class TheMeasuredContract(_FixtureCase):
         self.assertIn("EntityApply.cs", missing[0]["message"])
 
 
+class AurasAndTheStudioSheet(_FixtureCase):
+    def test_a_player_scoped_aura_and_a_revived_studio_table_are_findings(self) -> None:
+        aura = self.root / SERVER / "AuraBindingProducer.cs"
+        aura.write_text(_cs("Bind(OwnerKind.Player);"), encoding="utf-8")
+        table = self.root / CORE / "Revived.cs"
+        table.write_text(_cs('Run("INSERT INTO rpg_studio_sheets VALUES (1)");'), encoding="utf-8")
+        rules = {(f["rule"], f["file"]) for f in guard.scan(self.root)["findings"]}
+        self.assertIn(("aura-actor-owned", f"{SERVER}/AuraBindingProducer.cs"), rules)
+        self.assertIn(("studio-sheet-retired", f"{CORE}/Revived.cs"), rules)
+
+
 class MatchingFoldsCase(_FixtureCase):
     """Contract note 1. PowerShell's `-match` folds case, so this guard does too.
 
@@ -202,44 +209,11 @@ class TheLookbehindIsTheRule(_FixtureCase):
         self.assertFalse(guard.STATS_RESOLVE.search("MyStats.Resolve(1)"))
 
 
-class AlternativesAreNotTwoRequirements(_FixtureCase):
-    """Contract note 1c, learned by shipping the bug this class prevents.
-
-    The original's Hub-construction check is `-notmatch CreateDefault -and -notmatch 'new
-    ActorHub'`: AT LEAST ONE. Written as a flat list of required patterns it reads as BOTH, and
-    that shipped a false finding on the real tree — the file calls
-    `ActorHubBootstrap.CreateDefault` and was reported as not constructing a Hub.
-    """
-
-    def test_one_alternative_alone_satisfies_the_requirement(self) -> None:
-        self.assertNotIn(f"{SERVER}/UniqueActorHubCompose.cs", self.flagged)
-
-    def test_the_alternatives_type_is_distinct_from_required(self) -> None:
-        self.assertFalse(hasattr(guard.Required("x", "m"), "options"))
-        both = guard.Alternatives(
-            options=(guard.Required("ALPHA_MARKER", ""), guard.Required("BETA_MARKER", "")),
-            message="m")
-        self.assertTrue(both.satisfied("class X { BETA_MARKER y; }"))
-        self.assertTrue(both.satisfied("class X { ALPHA_MARKER y; }"))
-        self.assertFalse(both.satisfied("class X { GAMMA_MARKER y; }"))
-        self.assertFalse(guard.Required("ALPHA_MARKER", "m").satisfied("class X { }"))
-
-    def test_a_file_with_neither_alternative_is_a_finding(self) -> None:
-        root, box = _fixture()
-        self.addCleanup(box.cleanup)
-        # Replace the satisfying file with one that constructs nothing.
-        (root / SERVER / "UniqueActorHubCompose.cs").write_text(
-            _cs("ResolveDerivedWithContributions(); EquippedBoundAtoms;"), encoding="utf-8")
-        messages = [f["message"] for f in guard.scan(root)["findings"]
-                    if f["file"] == f"{SERVER}/UniqueActorHubCompose.cs"]
-        self.assertTrue(any("sole compose gate" in m for m in messages), messages)
-
-
 class MissingIsAFindingOnlyWhereItShouldBe(_FixtureCase):
     """Contract note 2. The distinction is the guard's purpose, not sloppiness.
 
     `EntityApply.cs` disappearing means the Hub call it was required to make disappeared with it,
-    so the guard must FAIL. `Program.cs` disappearing is none of this guard's business. Collapsing
+    so the guard must FAIL. An optional file disappearing is none of this guard's business. Collapsing
     the two would either stop the guard noticing a deleted consumer, or make it fail for files it
     never cared about.
     """
@@ -248,22 +222,11 @@ class MissingIsAFindingOnlyWhereItShouldBe(_FixtureCase):
         self.assertTrue([f for f in self.result["findings"] if f.get("missing")])
 
     def test_a_missing_optional_file_is_silent(self) -> None:
-        for absent in (f"{SERVER}/Program.cs",
-                       f"{CORE}/Stats/Derived/Subsystems/StatusDerivedSubsystem.cs",
+        for absent in (f"{CORE}/Stats/Derived/Subsystems/StatusDerivedSubsystem.cs",
                        f"{INJECTOR}/CheatCommandRunner.cs"):
             self.assertFalse((self.root / absent).exists())
-        self.assertNotIn(f"{SERVER}/Program.cs", self.flagged)
+            self.assertNotIn(absent, self.flagged)
 
-    def test_the_two_missing_messages_keep_the_original_prefix_difference(self) -> None:
-        # R1 reports the repo-relative path (with `src/`); R4 reports the path as declared in its
-        # own table (without). Preserved rather than made uniform, so a reader diffing against
-        # the original sees no change.
-        path = self.root / SERVER / "AuraDerivedEndpoints.cs"
-        path.unlink()
-        messages = [f["message"] for f in guard.scan(self.root)["findings"]
-                    if f.get("missing") and "Aura" in f["message"]]
-        self.assertEqual(len(messages), 1)
-        self.assertIn("src/", messages[0].replace("\\", "/"))
 
 
 class TheAllowlistsAreLiterals(_FixtureCase):

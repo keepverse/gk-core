@@ -63,12 +63,7 @@ VERDICT_OK = "CLOCK SEAM GUARD OK"
 VERDICT_FAILED = "CLOCK SEAM GUARD FAILED ({count} violation(s)):"
 EXIT_OK = 0
 EXIT_FAILED = 1
-# A REFUSAL IS NOT A FINDING, AND THE EXIT CODE IS HOW SAY SO. guard-stat-pairs.py already
-# established 64 for "I cannot run"; these four mapped every Refusal onto EXIT_FAILED, so a
-# guard refusing because a sibling repository is not checked out was indistinguishable from a
-# guard that found a violation. A standalone clone is a SUPPORTED layout, so on a clone six
-# guards legitimately cannot run, and an operator has to be able to read that as a named
-# condition rather than as six broken guards.
+# The guard could not run, for example because gk-fusion is not checked out. Not the same as a finding.
 EXIT_REFUSED = 64
 
 # The one clock type: the file that IS the seam.
@@ -114,6 +109,14 @@ ALLOWLIST: dict[str, tuple[tuple[str, str], ...]] = {
          "The write the window above compares against. It must stay on the same clock as the read: a "
          "shifted write against a raw read (or the reverse) breaks the window just as surely as "
          "shifting the read alone."),
+    ),
+    "src/FusionRpg.Data/Kernel/DataKernel.cs": (
+        ("_clock = options.Clock ?? (() => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());",
+         "The kernel's own clock is injected; this is only its default."),
+        ("var deadline = DateTime.UtcNow + TimeSpan.FromMilliseconds(busyTimeoutMs);",
+         "A bound on waiting for a real SQLite file lock."),
+        ("if (DateTime.UtcNow >= deadline) throw;",
+         "The loop condition of the same wait for a real SQLite file lock."),
     ),
     "src/FusionRpg.Server/DebugEndpoints.cs": (
         ("var snapshotDeadline = DateTime.UtcNow.AddSeconds(15);",
@@ -177,11 +180,7 @@ ALLOWLIST: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     "src/FusionRpg.Injector/Effects/EffectRuntime.cs": (
         ("static readonly Core.Effects.AdvancedEffectClock _clock = new(DateTimeOffset.UtcNow);",
-         "SPEC 7's own list calls this site ALREADY INJECTABLE and correctly so - the effect "
-         "runtime's monotonic clock, fed by its host. Increment 4 tried sourcing it from ServerClock "
-         "and REVERTED, because PlayerSpeciesMaterialiseCallerGuardTests asserts this exact literal as "
-         "the proof that the wall clock is still the SOURCE and no round trip was added to the "
-         "injector's hot path. Spec 7 says increment 4 MAY source it, never that it must."),
+         "The effect runtime's monotonic clock, seeded once and then fed by its host."),
     ),
 }
 

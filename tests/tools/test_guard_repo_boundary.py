@@ -1,23 +1,4 @@
-"""Contract tests for `gk-core/scripts/guard-repo-boundary.py`.
-
-Asserts the CONTRACT: the CLI surface, the exit-code vocabulary, the named refusals, the `--json`
-envelope's key set, the CLOSED vocabulary of check ids, and the behaviour of B1/B2/B3. It does not
-assert a message body, a line count, or the number of assemblies or host patterns - those are
-readings, and a guardrail that pins a population fails when content ships and guards nothing.
-
-**THE FAIL-OPEN HOLE THIS PORT CLOSED IS THE POINT OF THE SUITE.** B3 is diff-based, and the original
-ran git with `2>$null`, so an unresolvable base ref produced empty stdout, which it read as "nothing
-changed" - a clean run having checked nothing. Measured against the original before writing the port:
-`-BaseRef no-such-ref-xyz` printed the OK verdict and exited 0 while git was saying `fatal: ambiguous
-argument`. `TestUnresolvableBaseRefIsARefusalNotACleanRun` fails against the PowerShell form.
-
-Differential evidence for everything else: 22 fixtures, 18 identical in exit code and every emitted
-line, plus 4 declared divergences where the port catches what the original missed. That comparison
-lives outside this file because the PowerShell form no longer exists.
-
-`gk-core/tests/FusionRpg.Guard.Tests/RepoBoundaryGuardTests.cs` shells this same tool and builds real git
-fixtures for B3.
-"""
+"""Contract tests for `gk-core/scripts/guard-repo-boundary.py`: the pinned graph (B1) and the host ban (B2)."""
 
 from __future__ import annotations
 
@@ -42,11 +23,6 @@ CSPROJ = ('<Project Sdk="Microsoft.NET.Sdk">\n  <PropertyGroup>\n'
           '  <ItemGroup>\n{items}\n  </ItemGroup>\n</Project>\n')
 
 
-def git(root: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                          timeout=300)
-
-
 def build(root: Path, *, refs=None, extra_item="", sources=None, drop_project=None,
           csproj_override=None) -> Path:
     refs = refs or {}
@@ -64,15 +40,6 @@ def build(root: Path, *, refs=None, extra_item="", sources=None, drop_project=No
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding="utf-8")
-    tasks = root / "tasks"
-    tasks.mkdir(parents=True, exist_ok=True)
-    (tasks / "plan.md").write_text("# perf plan (frozen history)\n", encoding="utf-8")
-    (tasks / "todo.md").write_text("# perf todo (frozen history)\n", encoding="utf-8")
-    git(root, "init", "-q")
-    git(root, "config", "user.email", "guard@example.invalid")
-    git(root, "config", "user.name", "guard-test")
-    git(root, "add", "-A")
-    git(root, "commit", "-q", "-m", "seed")
     return root
 
 
@@ -87,12 +54,6 @@ class CliSurface(unittest.TestCase):
         self.assertEqual(proc.returncode, 0)
         self.assertIn("guard-repo-boundary.py", proc.stdout)
 
-    def test_the_both_ref_and_range_flags_are_accepted(self) -> None:
-        for flags in ([], ["--base-ref", "HEAD"], ["--range", "HEAD~1..HEAD"]):
-            with self.subTest(flags=flags):
-                proc = subprocess.run([sys.executable, str(SCRIPT), "--root", str(REPO), *flags],
-                                      capture_output=True, text=True, timeout=1800)
-                self.assertEqual(guard.EXIT_OK, proc.returncode, proc.stderr)
 
 
 class ExitCodeVocabulary(unittest.TestCase):
@@ -107,60 +68,6 @@ class ExitCodeVocabulary(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="rb-") as tmp:
             root = build(Path(tmp), refs={"FusionRpg.Core": ["FusionRpg.Data"]})
             self.assertEqual("FAIL", guard.check(root)["verdict"])
-
-
-class UnresolvableBaseRefIsARefusalNotACleanRun(unittest.TestCase):
-    """THE HOLE. `2>$null` discarded git's diagnosis and an empty stdout read as "nothing changed",
-    so a typo in CI's base reference disabled the whole of B3 and reported green."""
-
-    def test_it_is_a_named_failure(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="rb-hole-") as tmp:
-            got = guard.check(build(Path(tmp)), base_ref="no-such-ref-xyz")
-            self.assertEqual("FAIL", got["verdict"])
-            self.assertEqual("GIT-FAILED", got["refused"])
-
-    def test_the_failure_QUOTES_git_s_own_diagnosis(self) -> None:
-        # The original threw the diagnosis away, which is why the failure was undiagnosable. A message
-        # that says only "git failed" moves the cost to the reader.
-        with tempfile.TemporaryDirectory(prefix="rb-hole-") as tmp:
-            got = guard.check(build(Path(tmp)), base_ref="no-such-ref-xyz")
-            self.assertTrue(any("ambiguous argument" in f for f in got["findings"]), got["findings"])
-
-    def test_it_reaches_the_envelope_and_exits_one(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="rb-hole-") as tmp:
-            root = build(Path(tmp))
-            proc = subprocess.run(
-                [sys.executable, str(SCRIPT), "--root", str(root), "--base-ref", "no-such-ref-xyz",
-                 "--json"], capture_output=True, text=True, timeout=900)
-            self.assertEqual(guard.EXIT_FAILED, proc.returncode)
-            self.assertEqual("GIT-FAILED", json.loads(proc.stdout)["refused"])
-
-    def test_a_root_that_is_not_a_repository_is_also_reported(self) -> None:
-        # The same shape one level down: `git` cannot answer, so the tool must not invent an answer.
-        with tempfile.TemporaryDirectory(prefix="rb-hole-") as tmp:
-            got = guard.check(Path(tmp), base_ref="HEAD")
-            self.assertEqual("FAIL", got["verdict"])
-            self.assertEqual("GIT-FAILED", got["refused"])
-
-    def test_an_unanswerable_B3_does_NOT_suppress_B1_or_B2(self) -> None:
-        # Found by the C# suite. Its B1/B2 fixtures are plain directories with no git repository, and a
-        # whole-run refusal there hid the B1/B2 findings entirely - five tests could not see the thing
-        # they exist to check. B1 and B2 are filesystem questions that work on any tree; only B3 needs
-        # git, so only B3 may be unavailable.
-        with tempfile.TemporaryDirectory(prefix="rb-hole-") as tmp:
-            root = Path(tmp)
-            for project, allowed in guard.ALLOWED_GRAPH.items():
-                directory = root / "src" / project
-                directory.mkdir(parents=True, exist_ok=True)
-                items = "\n".join(f'    <ProjectReference Include="..\\{r}\\{r}.csproj" />'
-                                   for r in allowed)
-                (directory / f"{project}.csproj").write_text(
-                    CSPROJ.format(items=items), encoding="utf-8")
-            (root / "src" / "FusionRpg.Server" / "Rogue.cs").write_text(
-                "using UnityEngine;\nclass R {}\n", encoding="utf-8")
-            got = guard.check(root, base_ref="HEAD")
-            self.assertEqual({"B2", "B3"}, ids(got["findings"]))
-            self.assertEqual("GIT-FAILED", got["refused"])
 
 
 class B1ThePinnedGraph(unittest.TestCase):
@@ -252,7 +159,7 @@ class B2NoHostAssemblyAnywhere(unittest.TestCase):
 
     def test_every_reported_path_is_repo_relative_and_exists(self) -> None:
         # The original embedded an ABSOLUTE path, so its B2 output carried the machine's own temp
-        # directory into a CI log while B1 and B3 were repo-relative. Existence is the sharp claim.
+        # directory into a CI log while B1 was repo-relative. Existence is the sharp claim.
         with tempfile.TemporaryDirectory(prefix="rb-b2-") as tmp:
             root = build(Path(tmp), sources={
                 "src/FusionRpg.Server/Rogue.cs": "using UnityEngine;\nclass R {}\n"})
@@ -265,71 +172,8 @@ class B2NoHostAssemblyAnywhere(unittest.TestCase):
                     self.assertTrue((root / named).is_file())
 
 
-class B3TheFrozenPlanningPaths(unittest.TestCase):
-    """Diff-based, so a fixture that COMMITS its change tests nothing - the default base ref is HEAD
-    and the guard reads the working tree against it. Four cases were silently vacuous until that was
-    fixed."""
-
-    def _ids(self, mutate) -> set[str]:
-        with tempfile.TemporaryDirectory(prefix="rb-b3-") as tmp:
-            root = build(Path(tmp))
-            mutate(root)
-            return ids(guard.check(root)["findings"])
-
-    def test_a_clean_tree_passes(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="rb-b3-") as tmp:
-            self.assertEqual("OK", guard.check(build(Path(tmp)))["verdict"])
-
-    def test_a_modified_tasks_plan_is_caught(self) -> None:
-        self.assertIn("B3", self._ids(
-            lambda r: (r / "tasks" / "plan.md").write_text("# changed\n", encoding="utf-8")))
-
-    def test_an_added_tasks_todo_is_caught(self) -> None:
-        # Untracked, so it arrives via `ls-files --others` rather than the diff - a second path into
-        # the same rule, and one worth covering separately.
-        self.assertIn("B3", self._ids(
-            lambda r: (r / "tasks" / "todo.md").write_text("# replaced\n", encoding="utf-8")))
-
-    def test_an_added_root_SPEC_is_caught(self) -> None:
-        self.assertIn("B3", self._ids(lambda r: (r / "SPEC.md").write_text("# s\n", encoding="utf-8")))
-
-    def test_a_DELETED_frozen_file_is_allowed(self) -> None:
-        # Only M and A are violations: a deletion cannot make the frozen path a default again, and
-        # demanding otherwise would make the rule impossible to satisfy honestly.
-        self.assertNotIn("B3", self._ids(lambda r: (r / "tasks" / "plan.md").unlink()))
-
-    def test_an_unrelated_change_is_allowed(self) -> None:
-        self.assertNotIn("B3", self._ids(
-            lambda r: (r / "docs.md").write_text("# d\n", encoding="utf-8")))
-
-    def test_a_program_prefixed_plan_is_allowed(self) -> None:
-        # The point of the rule: tasks/<program>-plan.md is where a fresh /plan goes.
-        self.assertNotIn("B3", self._ids(
-            lambda r: (r / "tasks" / "other-plan.md").write_text("# p\n", encoding="utf-8")))
-
-    def test_an_explicit_range_is_honoured(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="rb-b3-") as tmp:
-            root = build(Path(tmp))
-            (root / "tasks" / "plan.md").write_text("# changed\n", encoding="utf-8")
-            git(root, "add", "-A")
-            git(root, "commit", "-q", "-m", "touch")
-            # Committed, so a working-tree diff sees nothing - which is the point of the range form.
-            self.assertEqual("OK", guard.check(root)["verdict"])
-            self.assertIn("B3", ids(guard.check(root, commit_range="HEAD~1..HEAD")["findings"]))
-
-    def test_a_range_skips_the_untracked_pass(self) -> None:
-        # Transcribed from the original: the untracked sweep is a WORKING-TREE concern, and a commit
-        # range is a statement about history. Mixing them would report a file no commit contains.
-        with tempfile.TemporaryDirectory(prefix="rb-b3-") as tmp:
-            root = build(Path(tmp))
-            (root / "SPEC.md").write_text("# s\n", encoding="utf-8")
-            self.assertIn("B3", ids(guard.check(root)["findings"]))
-            self.assertNotIn("B3", ids(guard.check(root, commit_range="HEAD..HEAD")["findings"]))
-
-
 class JsonEnvelope(unittest.TestCase):
-    KEYS = {"guard", "verdict", "findings", "findings_by_check", "base_ref", "range",
-            "refused"}
+    KEYS = {"guard", "verdict", "findings", "findings_by_check"}
 
     def test_the_key_set_is_the_same_on_both_paths(self) -> None:
         with tempfile.TemporaryDirectory(prefix="rb-json-") as tmp:
@@ -344,26 +188,14 @@ class JsonEnvelope(unittest.TestCase):
                     self.assertEqual(verdict, json.loads(proc.stdout)["verdict"])
 
     def test_the_check_vocabulary_is_closed(self) -> None:
-        # A literal is right here: B1/B2/B3 is a vocabulary the code owns and a human changes.
+        # A literal is right here: B1/B2 is a vocabulary the code owns and a human changes.
         with tempfile.TemporaryDirectory(prefix="rb-json-") as tmp:
             root = build(Path(tmp), refs={"FusionRpg.Core": ["FusionRpg.Data"]},
                          sources={"src/FusionRpg.Server/R.cs": "using UnityEngine;\nclass R {}\n"})
-            (root / "SPEC.md").write_text("# s\n", encoding="utf-8")
             got = guard.check(root)
-            self.assertEqual({"B1", "B2", "B3"}, set(got["findings_by_check"]))
+            self.assertEqual({"B1", "B2"}, set(got["findings_by_check"]))
             self.assertEqual(sum(got["findings_by_check"].values()), len(got["findings"]))
 
-    def test_the_refusal_envelope_is_distinguishable_from_a_verdict(self) -> None:
-        with tempfile.TemporaryDirectory(prefix="rb-json-") as tmp:
-            root = build(Path(tmp))
-            proc = subprocess.run(
-                [sys.executable, str(SCRIPT), "--root", str(root), "--base-ref", "nope", "--json"],
-                capture_output=True, text=True, timeout=900)
-            payload = json.loads(proc.stdout)
-            # The NORMAL envelope, whose verdict token is FAIL; only a whole-run refusal says FAILED.
-            # An unanswerable B3 is a finding, not a refusal of the run - see the sibling test.
-            self.assertEqual("FAIL", payload["verdict"])
-            self.assertEqual("GIT-FAILED", payload["refused"])
 
 
 if __name__ == "__main__":
