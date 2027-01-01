@@ -1,0 +1,178 @@
+using System.Text.Json;
+using Xunit;
+
+namespace Keepverse.World.Tests;
+
+public class LandTests
+{
+    static int _keys;
+    static Order Go(int to) => new($"k{++_keys}", "go", "us", to);
+    static WorldStep Send(World w, string what, int to = -1, string with = "") => Small.Land.Send(w, new($"k{++_keys}", what, "us", to, with));
+
+    [Fact]
+    public void A_way_longer_than_a_day_goes_on_each_evening()
+    {
+        var w = Small.Draw("C...........");
+        var step = Small.Land.Send(w, Go(9));
+        Assert.Equal((6, 0), (Small.Us(step.World).At, Small.Us(step.World)[Marching.Effort]));
+        // The evening has no effort left; the next one has.
+        var next = Small.Land.Days(step.World, 1);
+        Assert.Equal((6, 6), (Small.Us(next.World).At, Small.Us(next.World)[Marching.Effort]));
+        Assert.Equal((9, 0), (Small.Us(Small.Land.Days(next.World, 1).World).At, Small.Us(Small.Land.Days(next.World, 1).World)[Marching.Goal]));
+    }
+
+    [Fact]
+    public void Something_new_in_sight_stops_a_march_and_is_told()
+    {
+        var step = Small.Land.Send(Small.Draw("C.....W....."), Go(11));
+        Assert.Equal(3, Small.Us(step.World).At);
+        Assert.Equal(("sighted", "wild-6"), (step.Told[^1].What, step.Told[^1].Whom));
+        // Seen once it stops nobody again, and whoever goes to them goes up to them.
+        Assert.Equal(5, Small.Us(Send(step.World, "go", 6).World).At);
+    }
+
+    [Fact]
+    public void Creeping_costs_double_and_sees_further()
+    {
+        var w = Small.Draw("C...T.......");
+        Assert.Empty(w.Memory.Pieces);
+        var low = Send(w, "creep").World;
+        Assert.Equal("bush-4", Assert.Single(low.Memory.Pieces).Piece.Id);
+        Assert.Equal(3, Small.Us(Send(low, "go", 9).World).At);
+        Assert.Equal("They creep already.", Send(low, "creep").Refusal);
+    }
+
+    [Fact]
+    public void Brush_hides_what_is_behind_it_but_not_itself()
+    {
+        var w = Small.Draw("C.b.");
+        Assert.Equal(new[] { 1, 1, 1, 0 }, w.Memory.Days);
+        Assert.Null(Small.Land.Believed(w).GroundAt(3));
+    }
+
+    [Fact]
+    public void A_thing_gives_once_and_time_fills_it_again()
+    {
+        var w = Small.Draw("CT..");
+        var used = Send(w, "use", with: "bush-1/hand");
+        Assert.Equal(3, used.Told.Single(t => t.What == "used").Numbers["berry"]);
+        Assert.Equal("Nothing comes of that.", Send(used.World, "use", with: "bush-1/hand").Refusal);
+        Assert.Equal(("bare", "full"), (Small.Land.Days(used.World, 1).World.Find("bush-1")!.State, Small.Land.Days(used.World, 2).World.Find("bush-1")!.State));
+    }
+
+    [Fact]
+    public void A_fight_costs_effort_and_who_is_beaten_falls_back()
+    {
+        var w = Small.Draw("C......", "..W....", ".......");
+        Assert.Equal("They are too far away. Walk up to them first.", Send(w, "meet", with: "wild-9").Refusal);
+        w = Send(w, "go", 9).World;
+        var met = Send(w, "meet", with: "wild-9");
+        Assert.Equal(("met", "wild-9", Small.Us(w)[Marching.Effort] - 2), (met.Told.Single().What, met.Told.Single().Whom, Small.Us(met.World)[Marching.Effort]));
+        var lost = Small.Land.Fought(met.World, "fight", "us", "wild-9", 2, 3, won: false);
+        Assert.Equal((0, 0, 2, 3), (Small.Us(lost).At, Small.Us(lost)[Marching.Effort], Small.Us(lost)[Marching.Bodies], lost.Find("wild-9")![Marching.Bodies]));
+        Assert.Equal(3, lost.Memory.Pieces.Single().Piece[Marching.Bodies]);
+        var won = Small.Land.Fought(met.World, "fight", "us", "wild-9", 5, 1, won: true);
+        Assert.True(won.Page.Grid.Distance(won.Find("wild-9")!.At, Small.Us(won).At) > 1);
+        Assert.Null(Small.Land.Fought(met.World, "fight", "us", "wild-9", 5, 0, won: true).Find("wild-9"));
+    }
+
+    [Fact]
+    public void The_same_order_twice_is_done_once_and_its_key_serves_no_other()
+    {
+        var order = Go(3);
+        var once = Small.Land.Send(Small.Draw("C......"), order);
+        var twice = Small.Land.Send(once.World, order);
+        Assert.Equal((Small.Text(once.World), 0), (Small.Text(twice.World), twice.Told.Count));
+        Assert.Equal("That order has been given already, and it was another one.", Small.Land.Send(once.World, order with { To = 5 }).Refusal);
+    }
+
+    [Fact]
+    public void What_changes_out_of_sight_is_not_known_until_somebody_looks()
+    {
+        var w = Send(Small.Draw("C........"), "go", 6).World;
+        var door = new Door(Small.Content, w);
+        door.Through(Hand.Sim, "test", new Change.Ground(0, "water"));
+        var belief = Small.Land.Believed(door.World);
+        Assert.Equal(("open", false), (belief.GroundAt(0)!.Id, belief.InSight(0)));
+        var back = Small.Land.Send(Small.Land.Days(door.World, 1).World, Go(1)).World;
+        Assert.Equal("water", Small.Land.Believed(back).GroundAt(0)!.Id);
+    }
+
+    [Fact]
+    public void Only_the_player_moves_a_legion()
+    {
+        var door = new Door(Small.Content, Small.Draw("C..."));
+        Assert.Throws<InvalidOperationException>(() => door.Through(Hand.Sim, "test", new Change.Move("us", 1)));
+        Assert.Throws<InvalidOperationException>(() => door.Through(Hand.Gm, "test", new Change.Take("us")));
+    }
+
+    /// <summary>A player who orders at random, always the same for the same seed.</summary>
+    static IEnumerable<Order> Wander(World w, RandomStream draw, int n)
+    {
+        for (var i = 0; i < n; i++)
+            yield return draw.Below(6) switch
+            {
+                0 => new($"o{i}", "creep", "us"), 1 => new($"o{i}", "rise", "us"), 2 => new($"o{i}", Land.EndOfDay),
+                _ => new($"o{i}", "go", "us", draw.Below(w.Page.Grid.Count)),
+            };
+    }
+
+    [Fact]
+    public void Same_seed_same_orders_same_world_and_ten_days_at_once_are_ten_times_one()
+    {
+        for (var seed = 1UL; seed <= 10; seed++)
+        {
+            var (a, b) = (Small.Enter(Small.Forge.Make("heath", seed).World), Small.Enter(Small.Forge.Make("heath", seed).World));
+            Assert.Equal(Small.Text(a), Small.Text(b));
+            foreach (var order in Wander(a, RandomStream.Of(seed, "wander"), 25))
+            {
+                a = Small.Land.Send(a, order).World;
+                // A save in between changes nothing.
+                b = JsonSerializer.Deserialize<World>(Small.Text(Small.Land.Send(b, order).World))!;
+            }
+            Assert.Equal(Small.Text(a), Small.Text(b));
+            var ten = Small.Land.Days(a, 10);
+            var one = a;
+            for (var i = 0; i < 10; i++) one = Small.Land.Days(one, 1).World;
+            Assert.Equal(Small.Text(ten.World), Small.Text(one));
+            Assert.Equal(a.Day + 10, one.Day);
+        }
+    }
+
+    [Fact]
+    public void A_preview_tells_nothing_that_was_not_seen()
+    {
+        for (var seed = 1UL; seed <= 10; seed++)
+        {
+            var (w, draw) = (Small.Enter(Small.Forge.Make("heath", seed).World), RandomStream.Of(seed, "wander"));
+            foreach (var order in Wander(w, draw, 12)) w = Small.Land.Send(w, order).World;
+            // The same land with everything nobody has seen turned into something else.
+            var unseen = Enumerable.Range(0, w.Page.Grid.Count).Where(h => w.Memory.Days[h] == 0).ToHashSet();
+            var other = w with
+            {
+                Page = w.Page with { Rows = Enumerable.Range(0, w.Page.High).Select(r => new string(Enumerable.Range(0, w.Page.Wide).Select(c => unseen.Contains(r * w.Page.Wide + c) ? '#' : w.Page.Rows[r][c]).ToArray())).ToArray() },
+                Pieces = w.Pieces.Where(p => !unseen.Contains(p.At)).ToArray(),
+            };
+            for (var i = 0; i < 20; i++)
+            {
+                var order = new Order($"p{i}", "go", "us", draw.Below(w.Page.Grid.Count));
+                var (one, two) = (Small.Land.ForeseeWhole(w, order), Small.Land.ForeseeWhole(other, order));
+                Assert.Equal((one.Refusal, JsonSerializer.Serialize(one.Told)), (two.Refusal, JsonSerializer.Serialize(two.Told)));
+            }
+        }
+    }
+
+    [Fact]
+    public void Forged_lands_hold_what_they_promise()
+    {
+        for (var seed = 1UL; seed <= 60; seed++)
+        {
+            var w = Small.Forge.Make("heath", seed).World;
+            var steps = w.Page.Grid.Steps(w.Page.Camp, h => Land.GroundAt(Small.Content, w, h).Cost is not null);
+            Assert.All(Enumerable.Range(0, w.Page.Grid.Count).Where(h => Land.GroundAt(Small.Content, w, h).Cost is not null), h => Assert.True(steps[h] >= 0));
+            Assert.Equal(5, w.Pieces.Count);
+            Assert.Equal(0, w.Page.ZoneAt(w.Page.Camp).Depth);
+            Assert.True(Assert.Single(w.Memory.Pieces).Hearsay);
+        }
+    }
+}

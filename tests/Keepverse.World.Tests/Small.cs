@@ -1,0 +1,52 @@
+using System.Text.Json;
+
+namespace Keepverse.World.Tests;
+
+/// <summary>A land for tests: few records, easy numbers, and pages drawn by hand.</summary>
+static class Small
+{
+    public static readonly WorldContent Content = WorldContent.Parse(new Dictionary<string, string>
+    {
+        ["tuning"] = """
+            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "fallBack": 2, "landmarks": 1, "rumourDays": 3, "ridge": "stone", "stream": "water", "thicket": "brush",
+              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
+            """,
+        ["grounds"] = """
+            [ { "id": "open", "cost": 1, "sign": "." }, { "id": "brush", "cost": 2, "hides": true, "sign": "b" },
+              { "id": "water", "cost": 3, "sign": "~" }, { "id": "stone", "hides": true, "sign": "#" } ]
+            """,
+        ["things"] = """
+            [ { "id": "bush", "name": "Bush", "text": "-", "only": "-", "start": "full", "states": {
+                "full": { "name": "Full", "text": "-", "on": [{ "with": "hand", "to": "bare", "effort": 1, "gives": { "berry": 3 } }] },
+                "bare": { "name": "Bare", "text": "-", "after": { "days": 2, "to": "full" } } } } ]
+            """,
+        ["lands"] = """
+            [ { "id": "heath", "name": "Heath", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "safe", "even", "bold", "bold"], "spare": "some", "ridges": "mixed",
+                "brush": "some", "water": "some", "stone": "some", "wild": [{ "what": "boar", "zone": 1 }, { "what": "boar", "zone": 2 }],
+                "things": [{ "what": "bush", "zone": 1 }, { "what": "bush", "zone": 2 }, { "what": "bush", "zone": 3 }], "names": ["A", "B", "C", "D", "E", "F"] } ]
+            """,
+    });
+
+    public static readonly Land Land = new(Content);
+    public static readonly Forge Forge = new(Content, (_, _, draw) => new Dictionary<string, int> { [Marching.Bodies] = draw.Between((3, 9)) });
+
+    /// <summary>A page out of its rows. 'C' is the camp, where the legion enters; 'W' a wild legion of four; 'T' a bush. All three stand on open ground.</summary>
+    public static World Draw(params string[] rows)
+    {
+        var (wide, all) = (rows[0].Length, string.Concat(rows));
+        var pieces = all.Select((c, h) => c switch
+        {
+            'W' => new Piece($"wild-{h}", Kinds.Wild, "boar", h, new Dictionary<string, int> { [Marching.Bodies] = 4 }),
+            'T' => new Piece($"bush-{h}", Kinds.Thing, "bush", h, new Dictionary<string, int>(), "full", 1),
+            _ => null,
+        }).OfType<Piece>().ToArray();
+        var page = new Page("heath", 0, 7, rows.Select(r => new string(r.Select(c => "CWT".Contains(c) ? '.' : c).ToArray())).ToArray(), rows.Select(_ => new string('a', wide)).ToArray(),
+            new[] { new Zone("A", 0, "camp", all.IndexOf('C')) }, all.IndexOf('C'));
+        return Enter(new(page, 1, new Dictionary<int, string>(), pieces, new Memory(new int[all.Length], new Dictionary<int, string>(), Array.Empty<Sighting>(), Array.Empty<int>()), Array.Empty<Done>()));
+    }
+
+    public static World Enter(World w) => Land.Enter(w, new("us", Kinds.Legion, "legion", 0, new Dictionary<string, int> { [Marching.Effort] = 6, [Marching.Day] = 6, [Marching.Bodies] = 5 }), "enter");
+
+    public static string Text(World w) => JsonSerializer.Serialize(w);
+    public static Piece Us(World w) => w.Find("us")!;
+}

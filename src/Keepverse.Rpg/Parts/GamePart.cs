@@ -42,7 +42,11 @@ public interface IGamePart
 
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin);
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin)
+{
+    /// <summary>Pages say who somebody is in one way.</summary>
+    internal CampPages Pages { get; init; } = null!;
+}
 
 /// <summary>Reads what a command was given.</summary>
 public static class Given

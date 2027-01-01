@@ -6,6 +6,9 @@ public sealed record RunStep(RunState Run, IReadOnlyList<BattleEvent> Events, st
     /// <summary>A page the player should look at next, when it is not simply where the run is.</summary>
     public string? Goes { get; init; }
 
+    /// <summary>What happened that is not of a battle, for the part that did it to pass on.</summary>
+    public IReadOnlyList<object> Told { get; init; } = Array.Empty<object>();
+
     internal static RunStep To(RunState run) => new(run, Array.Empty<BattleEvent>());
     internal static RunStep No(RunState? run, string why) => new(run ?? new RunState(), Array.Empty<BattleEvent>(), why);
 }
@@ -160,6 +163,7 @@ public sealed class Run
     {
         "battle" => "Finish the battle first.",
         "drop" => "Choose your reward first.",
-        _ => null,
+        "camp" => null,
+        _ => "Go back to camp first.",
     };
 }

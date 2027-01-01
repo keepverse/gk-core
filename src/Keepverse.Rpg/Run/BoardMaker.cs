@@ -52,7 +52,7 @@ internal static class BoardMaker
         return patch;
     }
 
-    static bool Connected(RpgContent c, Dictionary<int, string> board, IReadOnlyList<Foe> foes)
+    internal static bool Connected(RpgContent c, Dictionary<int, string> board, IReadOnlyList<Foe> foes)
     {
         var field = Grid.Hexagon(c.Tuning.Board.Radius);
         var seen = new HashSet<Hex> { c.Tuning.Starts.Hero };

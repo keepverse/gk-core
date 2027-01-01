@@ -21,6 +21,10 @@ public sealed record GroundAt(Hex At, string Ground);
 public sealed record Fight(string From, string Title, int Level, int Radius, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists,
     IReadOnlyList<GroundAt> Ground, string Opening, string? About = null)
 {
+    /// <summary>The day and the place it is fought, where there are days and places.</summary>
+    public int? Day { get; init; }
+    public string? Where { get; init; }
+
     public Foe? Captain => Foes.FirstOrDefault(f => f.Elite);
 
     /// <summary>Everyone who will stand against you, sooner or later.</summary>
