@@ -10,8 +10,6 @@ public sealed record TurnView(string Actor, string Round, string State);
 public sealed record Harm(string Actor, int Amount);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure)
 {
-    /// <summary>The hexes it will mark for a blow that lands later.</summary>
-    public IReadOnlyList<Hex> Marks { get; init; } = Array.Empty<Hex>();
     /// <summary>Everyone it will hurt in that turn and by how much, walls and bodies they are thrown against included.</summary>
     public IReadOnlyList<Harm> Harms { get; init; } = Array.Empty<Harm>();
     /// <summary>It will go over the rim.</summary>
@@ -27,7 +25,8 @@ public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyL
     IReadOnlyList<NeedView> Missing, int Reach);
 public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack);
 /// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
-public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From);
+/// <param name="Harms">What it would do as everybody stands now, also to its owner.</param>
+public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From, IReadOnlyList<Harm> Harms);
 public sealed record ContractBrief(int Level, string Offer);
 /// <summary>What happened before the player's first choice, from the field as it was set up.</summary>
 public sealed record Before(BattleView From, IReadOnlyList<BattleEvent> Events);
@@ -47,7 +46,7 @@ public static class BattlePages
     public static BattleView View(BattleState s, Fight fight, Offer? contract = null) => new(fight.Title, s.Round, s.Content.Tuning.Rounds, s.Radius, Tiles(s, _ => true),
         s.Fighters.Where(f => f.StartBodies > 0 && !f.Left).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
-        s.Marks.Where(m => !Aim.Lost(s, m)).Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, Aim.Covered(s, m).Select(i => s.Field.Hexes[i]).ToArray(), s.Content.Skills[m.Skill].Shape == Shape.Charge ? s.Field.Hexes[m.From] : null)).ToArray(),
+        s.Marks.Where(m => !Aim.Lost(s, m)).Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, Aim.Covered(s, m).Select(i => s.Field.Hexes[i]).ToArray(), s.Content.Skills[m.Skill].Shape == Shape.Charge ? s.Field.Hexes[m.From] : null, Forecast.Harms(s, m))).ToArray(),
         WordsOf(s), contract is null ? null : new ContractBrief(fight.Level, contract.Kind),
         CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null);
 
@@ -70,8 +69,12 @@ public static class BattlePages
         var acting = before.Current!.Name;
         var path = command.Do is "move" or "back" ? step.Events.OfType<Moved>().Where(m => m.Actor == acting).SelectMany(m => m.Path).ToArray() : Array.Empty<Hex>();
         var area = step.Events.OfType<Acted>().FirstOrDefault(a => a.Actor == acting && command.Do == "skill")?.Area ?? Array.Empty<Hex>();
-        var outcomes = after.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, step.Events, before.Content)).Where(o => o is not null).ToArray();
-        return new(path, area, outcomes!, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
+        // A blow that lands later is shown as it would land if nobody moved.
+        var (shown, events) = (after, step.Events);
+        if (command.Skill is { } used && before.Content.Skills[used].Prepared && after.Current == after.Fighters[before.Current!.Id]) (shown, events) = Forecast.Landed(after, before.Current.Id);
+        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content)).Where(o => o is not null)
+            .Select(o => shown == after ? o! : o! with { Notes = o!.Notes.Prepend(before.Content.Words.Say("note.later")).ToArray() }).ToArray();
+        return new(path, area, outcomes, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
             step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray());
     }
 
