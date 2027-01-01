@@ -18,6 +18,8 @@ internal sealed class CampPages
         return new(_rules, hero, run.March(_content, hero)[0]);
     }
 
+    public IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => Sheet(before).To(Sheet(after));
+
     public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
 
     public CreationView Creation()

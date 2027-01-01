@@ -1,0 +1,93 @@
+using System.Text.Json;
+using Keepverse.Actor;
+using Xunit;
+
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>A system comes from outside and brings all it needs. Nothing in the game is edited for it.</summary>
+public class PartTests
+{
+    /// <summary>Warmth: a number of its own, raised by a tag of its own, kept in the save, with a page, a command and a fight.</summary>
+    sealed class Warmth : IActorPart, IGamePart
+    {
+        public sealed record Coals(int Left);
+
+        readonly GameTable? _table;
+        public Warmth(GameTable? table = null) => _table = table;
+
+        public string Id => "warmth";
+        public Vocabulary Words => new(new[] { new ChannelWord("heat", 0, "heat") }, tags: new[] { "Liquid" }, actorTags: new[] { "Grounded" });
+        public IEnumerable<PerPoint> PerPoint(RpgContent content) => new[] { new PerPoint("red", "heat", Op.Flat, 2, TagSet.Any) };
+        public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Giver();
+
+        sealed class Giver : IContributor<Subject>
+        {
+            public string Id => "warmth";
+            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Grounded"), Need.None) }, "-");
+        }
+
+        static Coals Of(RunState run) => run.Kept.Of<Coals>("warmth") ?? new(3);
+        public IEnumerable<Page> Pages => new[] { new Page("warmth", run => new(Of(run))) };
+        public IEnumerable<Command> Commands => new[]
+        {
+            new Command("warmth.burn", (run, _) => Of(run) is { Left: > 0 } c ? Step(run with { Kept = run.Kept.With("warmth", new Coals(c.Left - 1)) }) : new(run, Array.Empty<BattleEvent>(), "No coals are left.")),
+            new Command("warmth.fight", (run, _) => _table!.Begin(run, new("warmth", "Cold", 1, 6, new[] { new Foe("foe.post", 2, false, null, new(1, 0)) }, null, Array.Empty<string>(), Array.Empty<GroundAt>(), _table.Rules.Content.Openings.All[0].Id))),
+        };
+        public RunStep Settle(RunState run) => Step(run with { Battle = null, Live = null, Kept = run.Kept.With("warmth", new Coals(99)) });
+        static RunStep Step(RunState run) => new(run, Array.Empty<BattleEvent>());
+    }
+
+    static readonly RpgContent Content = RpgContent.Load(Small.Folder, new Warmth());
+    static readonly JsonElement Nothing = JsonDocument.Parse("{}").RootElement;
+    static Game NewGame() => new(Content, () => 1, t => new Warmth(t));
+    static RunState SomeRun(Game g) => new()
+    {
+        Seed = 1, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("foe.post", 2) },
+    };
+
+    [Fact]
+    public void Its_channel_points_and_tags_reach_the_actor()
+    {
+        var actor = new RpgRules(Content).Stats(Small.Hero(red: 3)).Actor;
+        Assert.Equal((6, 11), (actor.Number("heat"), actor.Number("heat", TagSet.Of("Liquid"))));
+        Assert.True(actor.Tags.Has("Grounded"));
+        Assert.Equal("heat", Content.Words.Channel("heat"));
+    }
+
+    [Fact]
+    public void Its_page_and_command_answer_and_its_state_outlives_the_save()
+    {
+        var game = NewGame();
+        var run = SomeRun(game);
+        Assert.Equal(new Warmth.Coals(3), game.Read(run, "warmth").Value);
+        Assert.Null(game.Preview(run, "warmth.burn", Nothing).Refusal);
+        run = game.Load(game.Save(game.Send(run, "warmth.burn", Nothing).Run!));
+        Assert.Equal(new Warmth.Coals(2), game.Read(run, "warmth").Value);
+        // A game without the part carries its state along.
+        var without = new Game(Small.Rules.Content, () => 1);
+        Assert.Equal(new Warmth.Coals(2), game.Read(game.Load(without.Save(without.Load(game.Save(run)))), "warmth").Value);
+        Assert.Equal("There is no page 'warmth'.", without.Read(run, "warmth").Refusal);
+        Assert.Equal("There is no command 'warmth.burn'.", without.Send(run, "warmth.burn", Nothing).Refusal);
+    }
+
+    [Fact]
+    public void It_makes_a_fight_and_settles_it()
+    {
+        var game = NewGame();
+        var run = game.Send(SomeRun(game), "warmth.fight", Nothing).Run!;
+        Assert.Equal(("battle", 6), (run.Place, ((BattleView)game.Read(run, "battle").Value!).Radius));
+        run = game.Send(game.Load(game.Save(run)), "battle.leave", Nothing).Run!;
+        Assert.Equal(("camp", 99), (run.Place, run.Kept.Of<Warmth.Coals>("warmth")!.Left));
+    }
+
+    [Fact]
+    public void A_name_has_one_owner_and_a_pack_gets_what_it_needs()
+    {
+        Assert.Contains("brought twice", Assert.Throws<ArgumentException>(() => new Game(Content, () => 1, t => new Warmth(t), t => new Warmth(t))).Message);
+        Assert.Contains("channel 'heat' is brought by", Assert.Throws<ContentException>(() => RpgContent.Load(Small.Folder, new Warmth(), new Warmth())).Message);
+        var files = RpgContent.Files.ToDictionary(f => f, f => File.ReadAllText(Path.Combine(Small.Folder, f + ".json")));
+        files["tuning"] = files["tuning"].Insert(files["tuning"].IndexOf('{') + 1, "\"needs\": [\"warmth\"],");
+        Assert.Contains("'warmth' is missing", Assert.Throws<ActorRuleException>(() => new RpgRules(RpgContent.Parse(files))).Message);
+        Assert.NotNull(new RpgRules(RpgContent.Parse(files, new Warmth())));
+    }
+}

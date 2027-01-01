@@ -9,12 +9,13 @@ public sealed class Lexicon
 {
     readonly IReadOnlyDictionary<string, string> _channels, _phrases;
 
-    internal Lexicon(Node n)
+    internal Lexicon(Node n, Vocabulary words)
     {
-        _channels = n.Map("channels", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
-        foreach (var c in Words.OwnChannels)
-            if (!_channels.ContainsKey(c)) throw n.Wrong($"channel '{c}' has no name");
-        if (_channels.Keys.FirstOrDefault(c => !Words.OwnChannels.Contains(c)) is { } extra) throw n.Wrong($"unknown channel '{extra}'");
+        var channels = n.Map("channels", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        if (channels.Keys.FirstOrDefault(c => !words.Channels.Any(w => w.Id == c)) is { } extra) throw n.Wrong($"unknown channel '{extra}'");
+        foreach (var c in words.Channels)
+            if (!channels.ContainsKey(c.Id)) channels[c.Id] = c.Name ?? throw n.Wrong($"channel '{c.Id}' has no name");
+        _channels = channels;
         _phrases = n.Map("phrases", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         foreach (var p in Needed)
             if (!_phrases.ContainsKey(p)) throw n.Wrong($"phrase '{p}' is missing");

@@ -6,6 +6,9 @@ namespace Keepverse.Rpg;
 /// <summary>All content of one game, read once and checked whole.</summary>
 public sealed class RpgContent
 {
+    /// <summary>Every system that shapes actors here.</summary>
+    public IReadOnlyList<IActorPart> Parts { get; }
+    public Vocabulary Vocabulary { get; }
     public Tuning Tuning { get; }
     public Lexicon Words { get; }
     public Book<AttributeEntry> Attributes { get; }
@@ -34,22 +37,25 @@ public sealed class RpgContent
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
-    public static RpgContent Load(string folder) => Parse(Files.ToDictionary(f => f,
-        f => Path.Combine(folder, f + ".json") is var path && File.Exists(path) ? File.ReadAllText(path) : throw new ContentException($"{path}: the file is missing")));
+    /// <param name="more">Systems beside those every game has.</param>
+    public static RpgContent Load(string folder, params IActorPart[] more) => Parse(Files.ToDictionary(f => f,
+        f => Path.Combine(folder, f + ".json") is var path && File.Exists(path) ? File.ReadAllText(path) : throw new ContentException($"{path}: the file is missing")), more);
 
-    public static RpgContent Parse(IReadOnlyDictionary<string, string> files) => new(files);
+    public static RpgContent Parse(IReadOnlyDictionary<string, string> files, params IActorPart[] more) => new(files, more);
 
-    RpgContent(IReadOnlyDictionary<string, string> files)
+    RpgContent(IReadOnlyDictionary<string, string> files, IReadOnlyList<IActorPart> more)
     {
         _files = files;
-        Attributes = Read("attributes", EntryReader.Attribute);
-        Tuning = Tuning.Read(new Node(Root("tuning"), "tuning.json"), Attributes.All.Select(a => a.Id).ToArray());
+        Parts = ActorParts.Core.Concat(more).ToArray();
+        Vocabulary = Vocabulary.Join(Parts);
+        Attributes = Read("attributes", n => EntryReader.Attribute(n, Vocabulary));
+        Tuning = Tuning.Read(new Node(Root("tuning"), "tuning.json"), Attributes.All.Select(a => a.Id).ToArray(), Vocabulary);
         var read = new EntryReader(Tuning);
         Species = Read("species", read.Species, only: true);
         Skills = Read("skills", read.Skill, only: true);
         Statuses = Read("statuses", read.Status, only: true);
         Elements = Read("elements", EntryReader.Element);
-        Grounds = Read("grounds", EntryReader.Ground, only: true);
+        Grounds = Read("grounds", read.Ground, only: true);
         Bases = Read("bases", read.Base, only: true);
         Affixes = Read("affixes", read.Affix, only: true);
         Fabled = Read("fabled", read.Fabled, only: true);
@@ -59,7 +65,7 @@ public sealed class RpgContent
         Presets = Read("presets", read.Preset);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
-        Words = new Lexicon(new Node(Root("words"), "words.json"));
+        Words = new Lexicon(new Node(Root("words"), "words.json"), Vocabulary);
         ContentCheck.Links(this);
     }
 

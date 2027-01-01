@@ -9,16 +9,18 @@ internal sealed class EntryReader
 
     public EntryReader(Tuning tuning) => _tuning = tuning;
 
-    public static AttributeEntry Attribute(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Children("perPoint").Select(p =>
+    Vocabulary Known => _tuning.Vocabulary;
+
+    public static AttributeEntry Attribute(Node n, Vocabulary words) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Children("perPoint").Select(p =>
     {
         var channel = p.Text("number");
-        if (!Words.Channels.Contains(channel)) throw p.Wrong($"unknown channel '{channel}'");
-        var gift = new PointGift(channel, p.Word<Op>("op"), (double)p.Number("amount"), GiftSpec.Scope(p, "for"));
+        if (!words.HasChannel(channel)) throw p.Wrong($"unknown channel '{channel}'");
+        var gift = new PointGift(channel, p.Word<Op>("op"), (double)p.Number("amount"), GiftSpec.Scope(p, "for", words));
         p.End();
         return gift;
     }).ToArray());
 
-    public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags"), n.Word<Shape>("shape"),
+    public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
         n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.TextOrNull("status"), Need(n));
 
@@ -28,7 +30,7 @@ internal sealed class EntryReader
     public static ElementEntry Element(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("status"),
         n.Map("changes", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("conducts"), n.Number("conductShare", 0));
 
-    public static GroundEntry Ground(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Flag("plain"), n.Flag("blocksMove"), n.Flag("blocksSight"), n.Flag("breaks"),
+    public GroundEntry Ground(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Flag("plain"), n.Flag("blocksMove"), n.Flag("blocksSight"), n.Flag("breaks"),
         n.Number("cover", 0), n.Int("coverFrom", 0), OneTag(n), n.Int("cost", 1), n.Int("slides", 0), n.TextOrNull("grants"), n.Number("grantShare", 0),
         n.TextOrNull("clears"), n.Int("lasts", 0), n.TextOrNull("spreadsTo"));
 
@@ -41,7 +43,7 @@ internal sealed class EntryReader
         if (n.Has("blow"))
         {
             var b = n.Child("blow");
-            blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags"));
+            blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags", Known));
             b.End();
         }
         FoeRule? foe = null;
@@ -110,6 +112,6 @@ internal sealed class EntryReader
 
     Need Need(Node n) => GiftSpec.ReadNeed(n, _tuning.Scores);
 
-    static TagSet OneTag(Node n) => n.TextOrNull("tag") is not { } tag ? TagSet.Any
-        : Words.ActionTags.Contains(tag) ? TagSet.Of(tag) : throw n.Wrong($"unknown tag '{tag}'");
+    TagSet OneTag(Node n) => n.TextOrNull("tag") is not { } tag ? TagSet.Any
+        : Known.Tags.Contains(tag) ? TagSet.Of(tag) : throw n.Wrong($"unknown tag '{tag}'");
 }

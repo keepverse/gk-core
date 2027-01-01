@@ -50,6 +50,9 @@ public sealed record RunState
     public Spoils? Spoils { get; init; }
     public News? News { get; init; }
 
+    /// <summary>What parts of the game keep in a save, each under its own id.</summary>
+    public Kept Kept { get; init; } = Kept.Nothing;
+
     /// <summary>The battle now, so that a command need not replay it. Never saved: the log is the truth.</summary>
     [JsonIgnore]
     public BattleState? Live { get; init; }
