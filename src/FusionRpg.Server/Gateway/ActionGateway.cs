@@ -18,17 +18,20 @@ public sealed class ActionGateway : ActionGatewayPort
     readonly WorldForgeContentEngine _forge;
     readonly CombatResultApplyPort? _combatResultApply;
     readonly RewardApplyPort? _rewardApply;
+    readonly CharacterCreationCommandPort? _characterCreation;
 
     public ActionGateway(
         GameFlowStore flow,
         WorldForgeContentEngine? forge = null,
         CombatResultApplyPort? combatResultApply = null,
-        RewardApplyPort? rewardApply = null)
+        RewardApplyPort? rewardApply = null,
+        CharacterCreationCommandPort? characterCreation = null)
     {
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         _forge = forge ?? WorldForgeContentEngine.Create();
         _combatResultApply = combatResultApply;
         _rewardApply = rewardApply;
+        _characterCreation = characterCreation;
     }
 
     public Task<MutationResult<TResult>> ExecuteAsync<TArgs, TResult>(
@@ -63,10 +66,28 @@ public sealed class ActionGateway : ActionGatewayPort
             ActionName.RequestEncounter => RequestEncounter<TResult>(proposal, (RequestEncounterArgs)(object)proposal.Payload!, context),
             ActionName.EndEncounter => EndEncounter<TResult>(proposal, (EndEncounterArgs)(object)proposal.Payload!, context),
             ActionName.CreateWorldPreset => CreateWorldPreset<TResult>(proposal, (WorldPreset)(object)proposal.Payload!, context),
+            ActionName.CreateCharacter => CreateCharacter<TResult>(proposal, (CreateCharacterArgs)(object)proposal.Payload!, context),
             ActionName.ApplyCombatResult => ApplyCombatResult<TResult>(proposal, (CombatResultApplyRequest)(object)proposal.Payload!, context),
             ActionName.ApplyRewards => ApplyRewards<TResult>(proposal, (RewardApplyRequest)(object)proposal.Payload!, context),
             _ => Refused<TResult>("invalid_request", $"Unknown action \"{ActionNames.Of(proposal.Action)}\""),
         };
+    }
+
+    MutationResult<TResult> CreateCharacter<TResult>(ActionProposalBase proposal, CreateCharacterArgs args, ActionGatewayContext context)
+    {
+        if (_characterCreation is null)
+            return Refused<TResult>("domain_port_unavailable",
+                "domain port \"characterCreation\" is unavailable for create_character",
+                ("action", ActionNames.Of(ActionName.CreateCharacter)), ("port", "characterCreation"));
+        if (args.Preset is null || string.IsNullOrWhiteSpace(args.Preset.DisplayName))
+            return Refused<TResult>("invalid_payload", "create_character requires a resolved preset with displayName");
+        var result = _characterCreation.CreateCharacterAsync(
+            args.Preset, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+        if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
+        var value = (TResult)(object)result.Value!;
+        return result.Status == MutationStatus.Replayed
+            ? MutationResult<TResult>.Replayed(value, result.Receipt!)
+            : MutationResult<TResult>.Committed(value, result.Receipt!);
     }
 
     MutationResult<TResult> CreateWorldPreset<TResult>(ActionProposalBase proposal, WorldPreset preset, ActionGatewayContext context)

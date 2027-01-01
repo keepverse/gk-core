@@ -115,6 +115,21 @@ public static class GatewayEndpoints
             return ResultOf(result);
         });
 
+        g.MapPost("/create-character", async (
+            [FromBody] CreateCharacterArgs args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<CreateCharacterArgs, CreatedCharacterView>(ActionName.CreateCharacter)
+                {
+                    ProposalId = $"{ctx.RequestId}:create-character",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
         g.MapPost("/create-world-preset", async (
             [FromBody] WorldPreset preset,
             ActionGateway gateway, HttpContext http) =>
@@ -180,6 +195,7 @@ public static class GatewayEndpoints
     static StoryToolArgs ParseArgs(string? toolName, JsonElement? args) => toolName switch
     {
         "manage_party" => Parse<ManagePartyToolArgs>(args),
+        "create_character" => Parse<CreateCharacterToolArgs>(args),
         "propose_encounter" => Parse<ProposeEncounterToolArgs>(args),
         "get_character_projection" => Parse<GetCharacterProjectionToolArgs>(args),
         "get_story_event" => Parse<GetStoryEventArgs>(args),
@@ -221,15 +237,21 @@ public static class GatewayRegistration
         var forge = FusionRpg.Core.Content.WorldForgeContentEngine.Create();
         var combatResultApply = new FusionRpg.Data.Kernel.CombatResultApplicationStore(flow, kernel);
         var rewardApply = new FusionRpg.Data.Kernel.RewardApplicationStore(flow, kernel);
-        var gateway = new ActionGateway(flow, forge, combatResultApply, rewardApply);
+        var characterStore = new FusionRpg.Data.RpgStore(
+            System.IO.Path.Combine(dataDir, "gateway-characters.db"), inMemory);
+        var characterGateway = new CharacterGatewayService(characterStore, flow);
+        var gateway = new ActionGateway(flow, forge, combatResultApply, rewardApply, characterGateway);
         services.AddSingleton(kernel);
         services.AddSingleton(flow);
         services.AddSingleton(forge);
         services.AddSingleton<CombatResultApplyPort>(combatResultApply);
         services.AddSingleton<RewardApplyPort>(rewardApply);
+        services.AddSingleton(characterStore);
+        services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(characterGateway);
+        services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(characterGateway);
         services.AddSingleton(gateway);
         services.AddSingleton<ActionGatewayPort>(gateway);
-        services.AddSingleton(sp => new StoryToolGateway(gateway, flow, forge: forge));
+        services.AddSingleton(sp => new StoryToolGateway(gateway, flow, forge: forge, characterProjection: characterGateway));
         services.AddSingleton<StoryToolGatewayPort>(sp => sp.GetRequiredService<StoryToolGateway>());
         services.AddSingleton(sp => new Director(gateway));
         services.AddSingleton<EventPolicyPort, DefaultEventPolicy>();

@@ -18,6 +18,15 @@ public sealed record GetMapKnowledgeToolArgs : StoryToolArgs;
 
 public sealed record GetCharacterProjectionToolArgs(string? CharacterId = null) : StoryToolArgs;
 
+/// <summary>Blueprint tools.ts create_character args (CharacterCreationPreset fields).</summary>
+public sealed record CreateCharacterToolArgs(
+    string? Name = null,
+    string? DisplayName = null,
+    string? Concept = null,
+    string? AncestryHint = null,
+    string? ClassHint = null,
+    string? Tone = null) : StoryToolArgs;
+
 public sealed record GetStoryEventArgs(string EventId) : StoryToolArgs;
 
 public sealed record ListEventDefinitionsArgs(string? PresetId = null) : StoryToolArgs;

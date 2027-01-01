@@ -19,14 +19,16 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
     readonly Func<string, GameFlowState> _loadState;
     readonly WorldForgeContentEngine? _forge;
     readonly EncounterProposalFlow? _encounterProposal;
+    readonly CharacterProjectionReadPort? _characterProjection;
 
-    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null)
+    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null, CharacterProjectionReadPort? characterProjection = null)
     {
         _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         _loadState = loadState ?? (id => _flow.GetState());
         _forge = forge;
         _encounterProposal = forge is null ? null : new EncounterProposalFlow(gateway, flow, forge);
+        _characterProjection = characterProjection;
     }
 
     public async Task<StoryToolCallResult> ExecuteAsync(StoryToolCall call, ToolExecutionContext context)
@@ -109,8 +111,64 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                     ? new StoryToolCallResult.Proposed(result.Receipt!)
                     : new StoryToolCallResult.Refused(result.Refusal!);
             }
-            case "create_character":
-                return RefusedTool("action_not_wired", "create_character lands with the character wave");
+            case "create_character" when call.Args is CreateCharacterToolArgs charArgs:
+            {
+                foreach (var (field, raw) in new (string, string?)[] {
+                    ("name", charArgs.Name), ("displayName", charArgs.DisplayName), ("concept", charArgs.Concept),
+                    ("ancestryHint", charArgs.AncestryHint), ("classHint", charArgs.ClassHint), ("tone", charArgs.Tone) })
+                {
+                    if (raw is not null && raw.Length > 200)
+                        return RefusedTool("invalid_args", $"args.{field}: expected string up to 200 chars");
+                }
+                if (charArgs.Name is not null && charArgs.Name.Trim().Length == 0)
+                    return RefusedTool("invalid_args", "args.name: must be non-empty");
+                if (_forge is null)
+                    return RefusedTool("domain_port_unavailable", "create_character needs the content engine (forge not composed)");
+                var displayName = charArgs.Name?.Trim() is { Length: > 0 } n ? n
+                    : charArgs.DisplayName?.Trim() is { Length: > 0 } dn ? dn : "Adventurer";
+                var presetSpec = new CharacterCreationPreset(
+                    displayName, charArgs.Concept?.Trim(), charArgs.AncestryHint?.Trim(), charArgs.ClassHint?.Trim(), charArgs.Tone?.Trim());
+                var resolvedPreset = await _forge.ResolveCharacterPresetAsync(
+                    presetSpec, new ContentResolutionContext(
+                        context.RequestId, context.CampaignId, context.ChatSessionId, context.MapInstanceId, context.SeedRef));
+                if (!resolvedPreset.Ok)
+                    return RefusedTool(resolvedPreset.Refusal!.Code, resolvedPreset.Refusal.Message);
+                var proposal = new ActionProposal<CreateCharacterArgs, CreatedCharacterView>(ActionName.CreateCharacter)
+                {
+                    ProposalId = $"{context.RequestId}:create-character",
+                    Payload = new CreateCharacterArgs(resolvedPreset.Value!),
+                    Source = context.Source,
+                };
+                var created = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                if (!created.Ok || created.Receipt is null)
+                    return RefusedTool(created.Refusal?.Code ?? "create_failed", created.Refusal?.Message ?? "character creation failed");
+                var characterId = created.Value!.CharacterId;
+                if (!string.IsNullOrEmpty(context.ChatSessionId) && _flow.GetChatSession(context.ChatSessionId!) is { } session)
+                {
+                    if (!session.CharacterIds.Contains(characterId))
+                    {
+                        var commands = new List<GameFlowCommand>
+                        {
+                            new GameFlowCommand.AttachCharacterToSession(context.ChatSessionId!, characterId),
+                        };
+                        var party = _flow.GetPartyForChat(context.ChatSessionId!);
+                        if (party is not null)
+                        {
+                            if (!party.Members.Any(m => m.CharacterId == characterId))
+                                commands.Add(new GameFlowCommand.InviteMember(party.Id, characterId));
+                        }
+                        else if (!string.IsNullOrWhiteSpace(session.CampaignId))
+                        {
+                            commands.Add(new GameFlowCommand.CreateParty(
+                                $"party:{context.ChatSessionId}", session.CampaignId, context.ChatSessionId, characterId));
+                        }
+                        var applied = _flow.ApplyCommands(commands, new GameFlowCommitOptions { RequestId = $"{context.RequestId}:attach" });
+                        if (applied is GameFlowCommitResult.Refused refused)
+                            return RefusedTool(refused.Refusal.Code, refused.Refusal.Message);
+                    }
+                }
+                return new StoryToolCallResult.Proposed(created.Receipt);
+            }
             case "create_world_preset" when call.Args is CreateWorldPresetToolArgs presetArgs:
             {
                 // W5: wired through the Action Gateway like every other write tool.
@@ -149,8 +207,46 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
             }
             case "propose_world_patch":
                 return RefusedTool("action_not_wired", "propose_world_patch lands with the W9 map bridge (adventure-map patch ops)");
-            case "get_character_projection":
-                return RefusedTool("action_not_wired", "get_character_projection lands with the character wave (projection read port)");
+            case "get_character_projection" when call.Args is GetCharacterProjectionToolArgs projectionArgs:
+            {
+                if (_characterProjection is null)
+                    return RefusedTool("domain_port_unavailable", "get_character_projection needs the character projection read port");
+                var read = await _characterProjection.ReadCharacterProjectionAsync(
+                    new CharacterProjectionQuery(projectionArgs.CharacterId, context.ChatId),
+                    gatewayContext.ToOperationContext(context.Source));
+                if (!read.Ok)
+                    return RefusedTool(read.Refusal!.Code, read.Refusal.Message);
+                var view = read.Value!;
+                var node = new JsonObject
+                {
+                    ["characterId"] = view.CharacterId,
+                    ["revision"] = view.Revision,
+                    ["displayName"] = view.DisplayName,
+                };
+                if (view.Level is int level) node["level"] = level;
+                if (view.ContentDigest is not null) node["contentDigest"] = view.ContentDigest;
+                if (view.AutoFilled is not null)
+                {
+                    var arr = new JsonArray();
+                    foreach (var entry in view.AutoFilled)
+                    {
+                        var e = new JsonObject { ["path"] = entry.Path, ["strategy"] = entry.Strategy switch
+                        {
+                            AutoFillStrategy.ContentDefault => "content-default",
+                            AutoFillStrategy.RulesDefault => "rules-default",
+                            AutoFillStrategy.PartyScaling => "party-scaling",
+                            AutoFillStrategy.SeededChoice => "seeded-choice",
+                            _ => "policy-fallback",
+                        } };
+                        if (entry.SourceRef is not null)
+                            e["sourceRef"] = new JsonObject { ["kind"] = entry.SourceRef.Kind, ["id"] = entry.SourceRef.Id, ["version"] = entry.SourceRef.Version, ["digest"] = entry.SourceRef.Digest };
+                        if (entry.Digest is not null) e["digest"] = entry.Digest;
+                        arr.Add(e);
+                    }
+                    node["autoFilled"] = arr;
+                }
+                return new StoryToolCallResult.Value(node);
+            }
             case "get_story_event":
             case "list_event_definitions":
             case "propose_event_trigger":
