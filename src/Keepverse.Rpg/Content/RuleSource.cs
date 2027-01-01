@@ -16,6 +16,7 @@ internal static class RuleSource
     public const string Astray = "astray";
     public const string Leaderless = "leaderless";
     public const string Unled = "unled";
+    public const string Unrest = "unrest";
 
-    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, PartingBlow, Move, Turn, Round, Rounds, Battle, Leaving, Thwarted, Astray, Leaderless, Unled };
+    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, PartingBlow, Move, Turn, Round, Rounds, Battle, Leaving, Thwarted, Astray, Leaderless, Unled, Unrest };
 }

@@ -54,7 +54,7 @@ internal sealed class LegionPages
         var (kind, control) = (C.Species[s.Species], C.Tuning.Control);
         var obeys = Math.Max(share.Control, control.Least);
         return new(s.Id, s.Species, s.Bodies == 1 ? kind.One : kind.Name, kind.Text, s.Bodies, kind.Tier, _part.Tuning.Asks(kind).Select(a => new AskView(a.Key, C.Attributes[a.Key].Name, a.Value)).ToArray(),
-            share.Covered, share.Paid, share.Short, share.Short == 0 ? 100 : obeys, obeys < 100 ? Math.Round(100 / (100 - obeys), 1) : null, obeys < control.Wild, obeys < control.Late,
+            share.Covered, share.Paid, share.Short, obeys, obeys < 100 ? Math.Round(100 / (100 - obeys), 1) : null, obeys < control.Wild, obeys < control.Late,
             _legions.LeavingChance(share), stats is null ? Array.Empty<Fact>() : BattlePages.Numbers(C, stats, s.Bodies));
     }
 }

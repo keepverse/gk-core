@@ -43,6 +43,15 @@ public class LeadingTests
         Assert.Equal((0, 40), (Short(first, second), Short(second, first)));
     }
 
+    /// <summary>Everybody feels it when some have nobody to lead them, and the more the heavier those are.</summary>
+    [Fact]
+    public void One_dragon_nobody_leads_troubles_the_legion_more_than_one_spearman()
+    {
+        decimal Spearmen(Led more) => Leading.Of(new[] { Spears(80), more }, new[] { Hero(0, 0) }, 80, spreads: 50)["spears"].Control;
+        Assert.Equal((99.4m, 80.8m), (Spearmen(Spears(1, "one")), Spearmen(Dragons(1))));
+        Assert.Equal(100, Leading.Of(new[] { Spears(80), Dragons(1) }, new[] { Hero(1000) }, 80, spreads: 50)["spears"].Control);
+    }
+
     [Fact]
     public void A_commander_pays_for_its_own_first_and_only_who_helps_pays_for_others()
     {

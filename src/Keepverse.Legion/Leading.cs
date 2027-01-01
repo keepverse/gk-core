@@ -13,11 +13,14 @@ public sealed record Leader(string Id, IReadOnlyDictionary<string, decimal> Has,
 
 /// <param name="Covered">Bodies that ask nothing, because a legion has some for free.</param>
 /// <param name="Paid">Bodies somebody leads.</param>
-public sealed record Share(int Bodies, int Covered, int Paid)
+/// <param name="Unrest">Percent that everyone in the legion obeys less because of all who have nobody to lead them.</param>
+public sealed record Share(int Bodies, int Covered, int Paid, decimal Unrest)
 {
-    /// <summary>Percent of the stack that obeys, in tenths, never told too low.</summary>
-    public decimal Control => Bodies == 0 ? 100 : Math.Ceiling(1000m * (Covered + Paid) / Bodies) / 10;
     public int Short => Bodies - Covered - Paid;
+    /// <summary>Percent of the stack itself that is led, in tenths, never told too low.</summary>
+    public decimal Led => Bodies == 0 ? 100 : Math.Ceiling(1000m * (Covered + Paid) / Bodies) / 10;
+    /// <summary>Percent it obeys.</summary>
+    public decimal Control => Led * (100 - Unrest) / 100;
 }
 
 /// <summary>Who of a legion obeys. A whole body is led or it is not; on one that stays unled nothing is spent.</summary>
@@ -25,7 +28,9 @@ public static class Leading
 {
     /// <param name="stacks">In the player's order: the first are covered and paid for first.</param>
     /// <param name="free">How many bodies of a legion ask nothing.</param>
-    public static IReadOnlyDictionary<string, Share> Of(IReadOnlyList<Led> stacks, IReadOnlyList<Leader> leaders, int free)
+    /// <param name="spreads">How much of what is missing everybody feels, in percent. It is weighed by what the unled ask: one
+    /// dragon nobody can lead troubles a legion more than one spearman.</param>
+    public static IReadOnlyDictionary<string, Share> Of(IReadOnlyList<Led> stacks, IReadOnlyList<Leader> leaders, int free, int spreads = 0)
     {
         var covered = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var s in stacks)
@@ -39,7 +44,9 @@ public static class Leading
             foreach (var s in l.Own.Select(id => stacks.First(s => s.Id == id))) Pay(s, left[l.Id]);
         foreach (var l in leaders.Where(l => l.Helps))
             foreach (var s in stacks) Pay(s, left[l.Id]);
-        return stacks.ToDictionary(s => s.Id, s => new Share(s.Bodies, covered[s.Id], paid[s.Id]), StringComparer.Ordinal);
+        var (all, missing) = (stacks.Sum(s => s.Bodies * s.Each.Values.Sum()), stacks.Sum(s => (s.Bodies - covered[s.Id] - paid[s.Id]) * s.Each.Values.Sum()));
+        var unrest = all == 0 ? 0 : Math.Round(spreads * missing / all, 1);
+        return stacks.ToDictionary(s => s.Id, s => new Share(s.Bodies, covered[s.Id], paid[s.Id], unrest), StringComparer.Ordinal);
 
         void Pay(Led s, Dictionary<string, decimal> has)
         {

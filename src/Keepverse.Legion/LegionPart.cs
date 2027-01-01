@@ -30,7 +30,7 @@ public sealed class LegionPart : IActorPart
         var stacks = run.Stacks.Where(s => s.Legion == legion).Select(s => Tuning.Led(rules.Content, s)).ToArray();
         // Nobody but the hero leads yet; a legion that was split off has only its free bodies.
         var leaders = legion is null ? new[] { new Leader(RunState.HeroId, LeadershipOf(rules, run), stacks.Select(s => s.Id).ToArray(), Helps: true) } : Array.Empty<Leader>();
-        return Leading.Of(stacks, leaders, Tuning.Free);
+        return Leading.Of(stacks, leaders, Tuning.Free, Tuning.Unrest);
     }
 
     public IReadOnlyDictionary<string, decimal> LeadershipOf(RpgRules rules, RunState run)
@@ -44,8 +44,11 @@ public sealed class LegionPart : IActorPart
     sealed class Giver : IContributor<Subject>
     {
         public string Id => Name;
-        public Contributed From(Subject s) => s.Build.Known.Of<Share>(Name) is { Short: > 0 } share
-            ? Contributed.Of(new[] { new Contribution("unled", new Gift.Number("control", Op.Flat, (double)(share.Control - 100), TagSet.Any), Need.None) }, "")
-            : Contributed.Nothing("everyone in it is led, or needs no leading");
+        public Contributed From(Subject s)
+        {
+            if (s.Build.Known.Of<Share>(Name) is not { Control: < 100 } share) return Contributed.Nothing("the whole legion is led");
+            Contribution Less(string why, decimal percent) => new(why, new Gift.Number("control", Op.More, -(double)percent, TagSet.Any), Need.None);
+            return Contributed.Of(new[] { Less("unled", 100 - share.Led), Less("unrest", share.Unrest) }.Where(c => ((Gift.Number)c.Gives).Amount != 0), "");
+        }
     }
 }

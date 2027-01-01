@@ -99,7 +99,8 @@ public sealed class Stats
     /// <summary>What a hit or tick with these tags is multiplied by when it lands here.</summary>
     public decimal Taken(TagSet tags)
     {
-        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags);
+        // Whoever is not led does not hold the line either: the others take what was meant for them.
+        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags) / Heart;
         return v;
     }
 
