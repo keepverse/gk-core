@@ -18,7 +18,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   go Q,R | back | use SKILL WHERE | hold | end              fight; WHERE is Q,R or a letter from the field,
                                                             or nothing for whoever acts;
                                                             back takes a move back that came to nothing
-  flee | leave                                              one of yours goes over the rim, alive; walk off when it is over
+  flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   raise SCORE | reset | node NODE | forget                  points and nodes
 """
@@ -75,8 +75,13 @@ def at(h):
 
 def tags(view):
     """H is the hero, T the troops, letters are enemies."""
-    foes = iter("ABCDEFGHIJKLMNOPQRS".replace("H", ""))
-    return {a["id"]: {"hero": "H", "troops": "T"}.get(a["id"]) or next(foes) for a in view["actors"]}
+    return {a["id"]: letter(a["id"]) for a in view["actors"]}
+
+
+def letter(id):
+    """Of an actor, and the same one all fight long, whoever has gone."""
+    foe = id.split("-")[-1]
+    return {"hero": "H", "troops": "T"}.get(id) or ("ABCDEFGIJKLMNOPQRS"[int(foe) - 1] if foe.isdigit() and int(foe) < 19 else id)
 
 
 def place(view, text):
@@ -130,20 +135,38 @@ def field(view):
 
 
 def plans(view):
-    name = tags(view)
     for i in view["intents"]:
-        does = (f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"]
-                else f"prepare {word(view, i['skill'])} on {' '.join(at(h) for h in i['marks'])}" if i["marks"] else "LEAVE over the rim" if i["leaves"] else "wait" if not i["path"] else "come closer")
-        q = i["quick"]
-        also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
-        parts = [also if q and q["first"] else "", "walk to " + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
-        print(f"plan {name[i['actor']]}: {', '.join(p for p in parts if p)}{'' if i['sure'] else ' (may change)'}")
+        print(f"plan {plan(view, i)}")
+
+
+def plan(view, i):
+    name = tags(view)
+    does = (f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"]
+            else f"prepare {word(view, i['skill'])} on {' '.join(at(h) for h in i['marks'])}" if i["marks"] else "LEAVE over the rim" if i["leaves"] else "wait" if not i["path"] else walks(view, i))
+    q = i["quick"]
+    also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
+    parts = [also if q and q["first"] else "", "walk to " + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
+    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'' if i['sure'] else ' (may change)'}"
+
+
+def walks(view, intent):
+    """Where a walk leads, seen from whoever plays."""
+    me = next((a["at"] for a in view["actors"] if a["id"] == (view["choices"] or {"actor": "hero"})["actor"]), None)
+    start = next(a["at"] for a in view["actors"] if a["id"] == intent["actor"])
+    if not me: return "no blow"
+    was, now = apart(start, me), apart(intent["path"][-1], me)
+    return f"{'come closer' if now < was else 'back away' if now > was else 'circle'} ({now} from you)"
+
+
+def apart(a, b):
+    q, r = a["q"] - b["q"], a["r"] - b["r"]
+    return max(abs(q), abs(r), abs(q + r))
 
 
 def told(view, events):
     """One line for each turn."""
-    name, line = tags(view), []
-    def who(id): return name.get(id, "nobody")
+    line = []
+    def who(id): return letter(id) if id else "nobody"
     for e in events:
         kind = e["type"]
         if kind in ("RoundStart", "Turn"):
@@ -226,9 +249,9 @@ def page(p, name):
             for s in c["skills"]: print(f"  {s['name']}: {s['text']}")
             for g in c["parts"]: print(f"  {g['have']} {g['name']}. {g['text']}")
             for h in c["herds"]:
-                print(f"  {h['strength']} {h['level']}: {h['bodies']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
+                print(f"  {h['strength']} {h['level']}: {h['bodies']} of {h['full']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
             for r in c["recipes"]:
-                print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'you have one' if r['worn'] else 'ready' if r['ready'] else 'not yet'}; worn: {changes(r['changes'])}")
+                print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'ready' if r['ready'] else 'not yet'}{'' if r['owned'] is None else ', yours is of level %d' % r['owned']}; worn: {changes(r['changes'])}")
         if last := v["last"]:
             print(f"last time: {'won' if last['won'] else 'lost'}; {last['fell']} fell, {last['escaped']} got away, you lost {last['lost']} bodies; {last['dodged']} charges hit nobody, {last['walled']} ended at stone; {' '.join(last['notable'])}; parts " + ", ".join(f"{n} {g.split('.')[-1]}" for g, n in last["parts"].items()))
     elif name == "drop":
@@ -271,10 +294,13 @@ def act(p, words):
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
     elif do == "try":
-        v = p.read("battle"); print(f"  {' '.join(rest)}: {outcome(v, p.preview('battle.act', **order(v, rest)))}")
+        v = p.read("battle"); seen = p.preview("battle.act", **order(v, rest)); print(f"  {' '.join(rest)}: {outcome(v, seen)}")
+        was = [plan(v, i | {"sure": True}) for i in v["intents"]]
+        for i in seen["intents"]:
+            if plan(v, i | {"sure": True}) not in was: print(f"  then plan {plan(v, i)}")
     elif do == "tries":
         v = p.read("battle")
-        for s in (v["choices"] or {"skills": []})["skills"]:
+        for s in v["choices"]["skills"] if v["choices"] else []:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
     elif do in ("go", "back", "use", "hold", "end", "flee"):
@@ -283,6 +309,7 @@ def act(p, words):
         if do in ("hold", "end", "flee") or v["result"]: field(v)
         return {"round": v["round"], "result": v["result"], "hp": {a["id"]: a["hp"]["now"] for a in v["actors"]}, "events": r["events"]}
     elif do == "leave":
+        if p.read("battle")["result"] is None and rest != ["now"]: raise Refused("the fight still runs: `leave now` walks off with what has been won, `flee` takes one of yours over the rim")
         where = p.send("battle.leave")["place"]; page(p, where if where in ("drop", "compendium") else "camp")
     elif do == "pick":
         i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])

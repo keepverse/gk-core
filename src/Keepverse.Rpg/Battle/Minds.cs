@@ -149,6 +149,8 @@ internal static class Minds
                 {
                     var target = moved.S.At(at);
                     if (target is null) continue;
+                    // Nobody takes aim through a friend; who walks into the line later is another matter.
+                    if (a.Skill.Prepared && Aim.Area(moved.S, me.At, at, a).Select(moved.S.At).Any(o => o is not null && o.Id != me.Id && o.Side == me.Side)) continue;
                     var tried = new Resolver(moved.S.Copy());
                     tried.Use(tried.S.All[f.Id], a, at);
                     yield return new Option(Worth(s, tried, f, a, alone), i, target.Id, hex, a.Id, at);
