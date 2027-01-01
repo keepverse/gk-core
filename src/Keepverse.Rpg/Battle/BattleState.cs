@@ -1,0 +1,77 @@
+namespace Keepverse.Rpg;
+
+public enum Outcome { None, Won, Lost }
+
+/// <summary>Hexes that will be hit when their owner acts again.</summary>
+public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes);
+
+/// <summary>A battle at one moment. Callers treat it as a value: every command gives a new one.</summary>
+public sealed class BattleState
+{
+    internal BattleState(RpgRules rules, IReadOnlyList<string> twists)
+    {
+        (Rules, Twists) = (rules, twists);
+        Array.Fill(Grounds, rules.Content.PlainGround);
+    }
+
+    internal BattleState Copy()
+    {
+        var c = new BattleState(Rules, Twists)
+        {
+            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled,
+        };
+        Array.Copy(Grounds, c.Grounds, Grounds.Length);
+        Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
+        c.All.AddRange(All.Select(f => f.Copy()));
+        c.Strip.AddRange(Strip);
+        c.Used.AddRange(Used);
+        return c;
+    }
+
+    public RpgRules Rules { get; }
+    public RpgContent Content => Rules.Content;
+    public IReadOnlyList<string> Twists { get; }
+
+    internal readonly List<Fighter> All = new();
+    internal readonly GroundEntry[] Grounds = new GroundEntry[Field.Count];
+    /// <summary>Round ends until a ground goes out; 0 means it never does.</summary>
+    internal readonly int[] GroundLeft = new int[Field.Count];
+    internal readonly List<int> Strip = new();
+    /// <summary>Limited things already done: by whom, what, and whether the round or the activation clears it.</summary>
+    internal readonly List<(int Who, string What, bool Round)> Used = new();
+
+    public IReadOnlyList<Fighter> Fighters => All;
+    public int Round { get; internal set; }
+    /// <summary>This round's order, by fighter id.</summary>
+    public IReadOnlyList<int> Order => Strip;
+    public int Turn { get; internal set; }
+    public Outcome Outcome { get; internal set; }
+    public IReadOnlyList<Arrival> Arrivals { get; internal set; } = Array.Empty<Arrival>();
+    public IReadOnlyList<Mark> Marks { get; internal set; } = Array.Empty<Mark>();
+
+    internal bool Moved;
+    internal int Mains;
+    internal int Quicks;
+    internal int Travelled;
+
+    /// <summary>Who acts now, while the battle runs.</summary>
+    public Fighter? Current => Outcome == Outcome.None && Turn < Strip.Count ? All[Strip[Turn]] : null;
+
+    public GroundEntry GroundAt(int hex) => Grounds[hex];
+
+    public IEnumerable<Fighter> Living => All.Where(f => f.Alive);
+
+    public Fighter? At(int hex)
+    {
+        foreach (var f in All)
+            if (f.Alive && f.At == hex) return f;
+        return null;
+    }
+
+    public bool Adjacent(Fighter a, Fighter b) => a.Hex.DistanceTo(b.Hex) == 1;
+
+    public IEnumerable<Fighter> Beside(Fighter f) => Living.Where(o => o.Id != f.Id && Adjacent(o, f));
+
+    /// <summary>The order a round starting now would have.</summary>
+    public IReadOnlyList<int> NextOrder() => Living.OrderByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();
+}

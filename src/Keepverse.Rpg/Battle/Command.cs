@@ -1,0 +1,20 @@
+namespace Keepverse.Rpg;
+
+/// <summary>What a player can tell the active actor: move, skill, hold or end.</summary>
+public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = null, Hex? At = null)
+{
+    public static BattleCommand Move(Hex to) => new("move", To: to);
+    public static BattleCommand Use(string skill, Hex at) => new("skill", Skill: skill, At: at);
+    public static readonly BattleCommand Hold = new("hold");
+    public static readonly BattleCommand End = new("end");
+}
+
+/// <summary>A stack standing somewhere when the battle starts.</summary>
+public sealed record Placed(Build Build, Hex At);
+
+/// <summary>A stack that enters later.</summary>
+public sealed record Arrival(int Round, Build Build, Hex At);
+
+/// <summary>Everything a battle starts from. The same setup and commands always give the same battle.</summary>
+public sealed record BattleSetup(IReadOnlyList<Placed> Warband, IReadOnlyList<Placed> Enemies, IReadOnlyDictionary<Hex, string> Ground,
+    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals);
