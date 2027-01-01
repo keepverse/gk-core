@@ -138,7 +138,7 @@ public class LegionTests
         Assert.Equal(left, run.Stacks.Sum(s => s.Bodies));
         var after = View(run).After!;
         Assert.Equal(3 - left, after.Fell.Sum(f => f.Bodies));
-        Assert.Equal((beaten.Build.Species, Math.Max(1, beaten.StartBodies * 40 / 100)), (after.Yielded!.Kind, after.Yielded.Bodies));
+        Assert.Equal((beaten.Build.Species, 1), (after.Yielded!.Kind, after.Yielded.Bodies));
         run = Do(run, "legion.accept", new { bodies = 1 });
         Assert.Equal(left + 1, run.Stacks.Sum(s => s.Bodies));
         Assert.Equal("Nobody asks to march with you.", No(run, "legion.accept", new { bodies = 1 }));

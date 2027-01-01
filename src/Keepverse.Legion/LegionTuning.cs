@@ -12,7 +12,7 @@ namespace Keepverse.Legion;
 /// <param name="SplitOff">Most legions beside the hero's.</param>
 /// <param name="LeavesBelow">A stack that began a fight with less control may walk away after it.</param>
 /// <param name="LeavesPerPoint">Percent of a chance for each point below.</param>
-/// <param name="Yields">Percent of the largest beaten stack that lay down their arms and would march with the winner.</param>
+/// <param name="Yields">Percent of all beaten bodies that lay down their arms and would march with the winner.</param>
 public sealed record LegionTuning(int PerPoint, int Free, int FreeBelow, int Price, int LeastShare, int Stacks, int SplitOff, int LeavesBelow, int LeavesPerPoint, int Yields)
 {
     internal static LegionTuning Read(Node n)
