@@ -1,92 +1,11 @@
-# Nightly `full` profile: runs the whole Data suite UNFILTERED so a disk regression that the fast
-# default profile cannot see is caught within a day, instead of waiting for a release tag.
-# Default profile (`gk-core/scripts/test_fast.py`) excludes DiskSemantics/Heavy; this runs everything.
-# Standard: docs/contributing/testing-standard.md §6.
-name: Nightly full test profile
+name: Nightly
 
 on:
   schedule:
-    # 03:17 UTC daily — off the hour so it does not pile onto the many jobs that start at :00.
     - cron: "17 3 * * *"
   workflow_dispatch:
 
-concurrency:
-  group: nightly-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   full:
-    runs-on: windows-latest
-    # Same hang bound as ci.yml: a real .NET process-redirection deadlock can hang a run with no
-    # diagnostic; fail fast rather than idle toward the platform's 6-hour default.
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          # Nightly guards compare the complete merge-base range, never a shallow last commit.
-          fetch-depth: 0
-
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "8.0.x"
-
-      - name: Resolve nightly verification range
-        id: nightly-range
-        shell: pwsh
-        run: |
-          $event = Get-Content $env:GITHUB_EVENT_PATH -Raw | ConvertFrom-Json
-          $head = [string]$event.after
-          if ([string]::IsNullOrWhiteSpace($head) -or $head -match '^0+$') { $head = $env:GITHUB_SHA }
-          if ([string]::IsNullOrWhiteSpace($head) -or $head -match '^0+$') { throw "nightly cannot resolve HEAD" }
-          $defaultBranch = [string]$event.repository.default_branch
-          if ([string]::IsNullOrWhiteSpace($defaultBranch)) { $defaultBranch = 'main' }
-          $base = (git merge-base $head "origin/$defaultBranch").Trim()
-          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($base)) { throw "nightly cannot resolve an explicit base" }
-          $range = "$base..$head"
-          "range=$range" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "FUSIONRPG_NIGHTLY_RANGE=$range" | Out-File -FilePath $env:GITHUB_ENV -Append
-          Write-Host "Nightly verification range: $range"
-
-      - name: Nightly session boundary
-        shell: pwsh
-        run: |
-      # The session-boundary check does not run here. It was invoked as a literal relative path,
-      # `python .\scripts\session-boundary-check.py`, which resolves against THIS repository's
-      # checkout - and that file has never existed in this repository, because the split left the
-      # session records and their checker in the workflow repository at the workspace root (origin
-      # keepverse/gk-workflow). A CI runner has exactly one checkout, so the step could only fail.
-      #
-      # The enforcement registry row is deliberately NOT the bug: it names the script with no repository
-      # qualifier and run_guards.py resolves that across all eight workspace roots, which is how
-      # 23 gk-core guards, 4 gk-fusion guards and the 2 root-level ones stay addressable. The runner is
-      # correct; only the literal path in this workflow was wrong.
-      #
-      # The check is not lost. It runs in the repository that owns the records, in ci.yml, nightly.yml
-      # and release.yml there. Measured 2026-10-02: that copy of the registry had drifted (3 records
-      # still `active` where this workspace's copy had them `abandoned`, so the check exited 1 with
-      # DRIFT (111)); those 3 are now converged and all three of its workflows exit 0.
-
-      - name: Nightly guard runner
-        shell: pwsh
-        run: |
-          python .\scripts\run_guards.py --tier ci --ci-range $env:FUSIONRPG_NIGHTLY_RANGE
-          if ($LASTEXITCODE -ne 0) { throw "nightly run_guards.py --tier ci failed" }
-
-      - name: Full profile — Data suite, unfiltered
-        shell: pwsh
-        run: |
-          # NO --filter: this is the `full` profile by construction (DiskSemantics + Heavy included).
-          # The nightly's whole job is to prove the file-bound/disk tests still pass and clean up,
-          # so the leak alarm wraps the same unfiltered run.
-          python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
-          if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Data suite failed — a disk test broke or leaked" }
-          # Slow suite split out of Data.Tests 2026-12-31: same unfiltered full-profile run,
-          # so the Heavy/DiskSemantics classes still get their nightly disk-semantics pass.
-          python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
-          if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Data slow suite failed — a disk test broke or leaked" }
-          # Slow Server/Guard suites split out 2026-12-31: same unfiltered full-profile runs.
-          python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
-          if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Server slow suite failed" }
-          python scripts/test_substrate_leak_alarm.py --run dotnet test tests/FusionRpg.GuardSlow.Tests/FusionRpg.GuardSlow.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 15min
-          if ($LASTEXITCODE -ne 0) { throw "nightly full-profile Guard slow suite failed" }
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
