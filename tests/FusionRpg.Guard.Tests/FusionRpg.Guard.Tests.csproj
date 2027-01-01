@@ -16,36 +16,6 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <!-- The guard suite's own source uses FusionRpg.Core types directly (e.g. KeepverseRoots), so
-         without this reference the project does not compile at all: 226 CS0234 errors. It is absent
-         in the source repository too, so this is an inherited defect, not a split artefact - and it
-         meant the whole boundary-guard suite was silently excluded from every test count. -->
     <ProjectReference Include="..\..\src\FusionRpg.Core\FusionRpg.Core.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- Build-order only: ClassSystemBaselineRegenTests runs scripts/regen-class-system-baselines.ps1,
-         which launches these tools with dotnet run and no build step, in the tests' own configuration. The
-         reference makes building this project build them, so no test spawns a build and a fresh
-         checkout has the binaries (cold-process-test-build precedent). No assembly is referenced.
-         The gk-forge one is additionally Conditioned on $(GkForgeAvailable): DominanceBaseline is
-         gk-forge's project, so a standalone clone cannot build it, and an unconditioned reference to
-         an absent sibling made the whole solution build fail. Same relationship as CombatSim above —
-         a binary the tests spawn, never a type they compile against. -->
-    <ProjectReference Include="..\..\tools\CombatSim\CombatSim.csproj" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="$(GkForgeRoot)tools\DominanceBaseline\DominanceBaseline.csproj"
-                      Condition="'$(GkForgeAvailable)' == 'true'"
-                      ReferenceOutputAssembly="false" />
-  </ItemGroup>
-  <!--
-    OWNER RULING 2027-01-01 (lean-context pivot): documentation/context-completeness gates are
-    disabled as blocking tests. The markdown docs and the python guard scripts stay on disk; these
-    test classes are excluded from compilation so they run neither in CI nor the dev loop. Restore a
-    gate by deleting its Compile Remove line. Code-correctness guards (CI/shard wiring, test-substrate,
-    repo boundary, purity/architecture) remain active.
-  -->
-  <ItemGroup>
-    <Compile Remove="DocBoundaryTests.cs" />
-    <Compile Remove="NarrativeDoctrineReadingGuardTests.cs" />
-    <Compile Remove="StubRegisterTests.cs" />
   </ItemGroup>
 </Project>

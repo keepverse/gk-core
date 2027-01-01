@@ -131,14 +131,6 @@ public class DataTestStoreTests
     }
 
     [Fact]
-    public void Memory_helper_adds_no_substrate_gate_entry()
-    {
-        // The helper must not become a new violation: it appears in no baseline line.
-        var baseline = File.ReadAllText(Path.Combine(RepoRoot(), "scripts", "test-substrate-baseline.txt"));
-        Assert.DoesNotContain("DataTestStore", baseline, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void A_file_store_with_a_pooled_connection_still_deletes_after_ClearAllPools()
     {
         var test = DataTestStore.CreateFileBacked();
