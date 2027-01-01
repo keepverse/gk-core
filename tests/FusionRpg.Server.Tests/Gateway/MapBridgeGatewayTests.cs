@@ -169,6 +169,12 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.IsType<GameFlowCommitResult.Committed>(lease);
         Assert.True(_lifecycle.IsTickable("map-1"));
 
+        // Same request id replay while active attaches without repeating commands or mutating state.
+        var replay = await _lifecycle.EnterAsync("sess-1", "map-1", OpCtx("life-enter-1"));
+        Assert.True(replay.Ok, replay.Refusal?.Message);
+        Assert.Equal(MutationStatus.Replayed, replay.Status);
+        Assert.Equal(FsmMapInstanceState.RunningVcmi, _flow.GetState().MapInstances["map-1"].State);
+
         var exited = await _lifecycle.ExitAsync("sess-1", "map-1", "suspended", "save:1", OpCtx("life-exit-1"));
         Assert.True(exited.Ok, exited.Refusal?.Message);
         state = _flow.GetState();
