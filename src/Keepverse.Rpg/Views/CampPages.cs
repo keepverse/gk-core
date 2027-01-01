@@ -84,8 +84,8 @@ internal sealed class CampPages
     public TreeView Tree(RunState run)
     {
         var nodes = _content.Nodes.All.Select(n => new NodeView(n.Id, n.Name, n.Text, n.X, n.Y,
-            run.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, run.Nodes, n) && Rpg.Tree.Earned(run.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm));
-        return new(run.NodesLeft(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null)).ToArray(),
+            run.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, run.Nodes, n) && Rpg.Tree.Earned(run.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, run.Scores)));
+        return new(run.NodesLeft(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
             _content.Nodes.All.SelectMany(n => n.Links.Select(l => (IReadOnlyList<string>)new[] { l, n.Id })).ToArray());
     }
 

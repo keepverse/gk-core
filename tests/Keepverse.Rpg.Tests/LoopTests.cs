@@ -213,9 +213,35 @@ public sealed class LoopTests
         string Needs(JsonElement skills) => skills.EnumerateArray().Single(s => s.GetProperty("id").GetString() == "skill.cinder-sweep").GetProperty("missing").GetRawText();
         const string Sweep = """[{"score":"might","minimum":3,"met":true},{"score":"wits","minimum":3,"met":false}]""";
         Assert.Equal(Sweep, Needs(hero.GetProperty("skills")));
+        var node = p.Read("tree").GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("id").GetString() == "node.tempered");
+        Assert.Equal("""[{"score":"might","minimum":3,"met":true},{"score":"wits","minimum":3,"met":false}]""", node.GetProperty("missing").GetRawText());
         p.Send("contract.take", new { contract = p.Run.Offers[0].Id });
         while (p.Run!.Live!.Current!.Id != 0) p.Send("battle.act", new { @do = "end" });
         Assert.Equal(Sweep, Needs(p.Read("battle").GetProperty("choices").GetProperty("skills")));
+    }
+
+    [Fact]
+    public void Attribute_points_come_back_free_at_camp()
+    {
+        var p = new Player();
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        // Level 4: six points and three nodes, one of them without a need.
+        p.Run = p.Run! with { Xp = 525, Worn = new[] { Pack.Item("base.hook-axe", 1, "affix.heavy-handed"), p.Run.Worn[1] } };
+        foreach (var node in new[] { "node.heavy-hands", "node.follow-through", "node.thick-blood" }) p.Send("tree.open", new { node });
+        Assert.Equal(JsonValueKind.Null, p.Preview("attribute.reset", null).ValueKind);
+
+        var hero = p.Send("attribute.reset", null);
+        Assert.All(p.Run!.Scores.Values, v => Assert.Equal(1, v));
+        Assert.Equal(5 + 6, hero.GetProperty("hero").GetProperty("points").GetInt32());
+        Assert.Equal(new[] { "node.heavy-hands", "node.thick-blood" }, p.Run.Nodes);
+        Assert.Equal(1, hero.GetProperty("hero").GetProperty("nodes").GetInt32());
+        Assert.Contains(hero.GetProperty("locked").EnumerateArray(), g => g.GetProperty("from").GetString() == "affix.heavy-handed");
+
+        for (var i = 0; i < 11; i++) p.Send("attribute.raise", new { attribute = "wits" });
+        Assert.Equal(12, p.Run.Scores["wits"]);
+        Reload(p);
+        p.Send("contract.take", new { contract = p.Run.Offers[0].Id });
+        Assert.Contains("battle first", p.Refused("attribute.reset", null));
     }
 
     [Fact]

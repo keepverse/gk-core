@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg.Tests;
 
-/// <summary>The three presets, grown the way their players would, and a stubborn one: the Kiln whose every point after
-/// creation goes into Wits.</summary>
+/// <summary>The three presets, grown the way their players would, and five who put every point in one
+/// attribute.</summary>
 sealed record GrownHero(string Name, string Species, IReadOnlyDictionary<string, int> Scores, string Nodes, Item[] Gear, int Level)
 {
     public static GrownHero Of(string path, int level) => (path, level) switch
@@ -28,12 +28,28 @@ sealed record GrownHero(string Name, string Species, IReadOnlyDictionary<string,
             new[] { I("long-bow", 5, "keen"), I("coat", 5, "captains", "stout"), I("drum", 5) }, 5),
         ("Captain", 10) => new(path, "species.fenner", Pack.Scores(1, 8, 1, 6, 12), "drilled quick-march one-will crossed-lines true-aim soft-step open-season thick-blood answer-back",
             new[] { I("long-bow", 10, "keen", "farcast", "leeching"), I("coat", 10, "captains", "stout", "brisk"), I("drum", 10, "captains", "stout", "keen") }, 10),
-        ("Wits", 5) => new(path, "species.ashling", Pack.Scores(3, 1, 12, 1, 1), "kindling-mind wide-weather flashpoint thick-blood",
-            new[] { I("ember-staff", 5, "keen", "smouldering"), I("coat", 5, "stout"), I("lens", 5) }, 5),
-        ("Wits", 10) => new(path, "species.ashling", Pack.Scores(3, 1, 22, 1, 1), "kindling-mind wide-weather flashpoint thick-blood true-aim drilled heavy-hands",
-            new[] { I("ember-staff", 10, "keen", "smouldering", "leeching"), I("coat", 10, "stout", "leeching"), I("lens", 10, "keen", "smouldering", "stout") }, 10),
+        // Every point in one attribute, those of creation included, and the nodes and gear that go with it.
+        ("Might", _) => Single(path, level, "species.korrin", 0, "heavy-hands follow-through ram-the-wall thick-blood", "drilled true-aim kindling-mind",
+            "hook-axe keen leeching heavy-handed", "plate stout plated leeching", "drum stout keen"),
+        ("Finesse", _) => Single(path, level, "species.fenner", 1, "true-aim soft-step open-season thick-blood", "drilled heavy-hands kindling-mind",
+            "long-bow keen leeching farcast", "coat stout leeching brisk", "drum stout keen brisk"),
+        ("Wits", _) => Single(path, level, "species.ashling", 2, "kindling-mind wide-weather flashpoint thick-blood", "true-aim drilled heavy-hands",
+            "ember-staff smouldering leeching keen", "coat stout leeching", "lens stout keen smouldering"),
+        ("Vigour", _) => Single(path, level, "species.korrin", 3, "thick-blood answer-back bone-to-blade heavy-hands", "drilled true-aim kindling-mind",
+            "hook-axe keen leeching", "plate stout leeching", "drum stout keen"),
+        ("Command", _) => Single(path, level, "species.fenner", 4, "drilled quick-march one-will thick-blood", "true-aim heavy-hands kindling-mind",
+            "long-bow keen leeching", "coat captains stout leeching", "drum captains stout keen"),
         _ => throw new ArgumentException($"{path} {level}"),
     };
+
+    /// <summary>At level 5 each item has its first affix, at 10 all of them; gear drops in the same way for everyone.</summary>
+    static GrownHero Single(string path, int level, string species, int attribute, string nodes, string later, params string[] gear)
+    {
+        var scores = new[] { 1, 1, 1, 1, 1 };
+        scores[attribute] += 5 + 2 * (level - 1);
+        var items = gear.Select(g => g.Split(' ')).Select(g => I(g[0], level, g.Skip(1).Take(level < 10 ? 1 : 3).ToArray())).ToArray();
+        return new(path, species, Pack.Scores(scores[0], scores[1], scores[2], scores[3], scores[4]), level < 10 ? nodes : nodes + " " + later, items, level);
+    }
 
     static Item[] Start(string weapon) => new[] { I(weapon, 1), I("coat", 1) };
 

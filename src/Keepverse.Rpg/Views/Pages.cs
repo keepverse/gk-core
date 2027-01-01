@@ -39,7 +39,7 @@ public sealed record WornView(
 public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attributes, IReadOnlyList<NumberView> Numbers, IReadOnlyList<HeroSkill> Skills,
     WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked);
 
-public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm);
+public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing);
 public sealed record TreeView(int Points, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
 
 /// <summary>Where the player stands after a command.</summary>

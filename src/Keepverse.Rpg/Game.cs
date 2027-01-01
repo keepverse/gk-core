@@ -96,7 +96,7 @@ public sealed class Game
             return new(step.Run, command switch
             {
                 "battle.act" => new BattleReport(step.Events, BattlePages.View(step.Run.Live!, step.Run.Battle!.Offer)),
-                "gear.wear" or "gear.remove" or "attribute.raise" => _pages.Hero(step.Run),
+                "gear.wear" or "gear.remove" or "attribute.raise" or "attribute.reset" => _pages.Hero(step.Run),
                 "tree.open" or "tree.reset" => _pages.Tree(step.Run),
                 _ => new NowAt(step.Run.Place),
             });
@@ -115,6 +115,7 @@ public sealed class Game
         "gear.wear" => _run.Wear(run!, Text(give, "item")),
         "gear.remove" => Enum.TryParse<GearSlot>(Text(give, "slot"), out var slot) ? _run.Remove(run!, slot) : RunStep.No(run, "There is no such slot."),
         "attribute.raise" => _run.Raise(run!, Text(give, "attribute")),
+        "attribute.reset" => _run.ResetAttributes(run!),
         "tree.open" => _run.OpenNode(run!, Text(give, "node")),
         "tree.reset" => _run.ResetNodes(run!),
         _ => RunStep.No(run, $"There is no command '{command}'."),

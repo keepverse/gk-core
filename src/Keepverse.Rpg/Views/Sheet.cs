@@ -3,7 +3,8 @@ using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
 
-public sealed record NumberView(string Id, string Name, string Value, IReadOnlyList<GiftView> Gifts);
+/// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
+public sealed record NumberView(string Id, string Name, string Value, IReadOnlyList<GiftView> Gifts, string? Of);
 
 /// <summary>What a choice changes. Better is null when more is neither good nor bad.</summary>
 /// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
@@ -44,7 +45,7 @@ public sealed class Sheet
     public Stats Troop { get; }
 
     public IReadOnlyList<NumberView> Numbers => _lines.Where(l => l.Shown)
-        .Select(l => new NumberView(l.Id, l.Name, l.Text, l.From.Select(g => GiftText.Of(_content, g, _hero.Scores)).ToArray())).ToArray();
+        .Select(l => new NumberView(l.Id, l.Name, l.Text, l.From.Select(g => GiftText.Of(_content, g, _hero.Scores)).ToArray(), l.Of)).ToArray();
 
     /// <summary>One number by its id, unrounded; null when this hero has no such line.</summary>
     public decimal? ValueOf(string id) => _lines.Find(l => l.Id == id)?.Amount;
@@ -108,11 +109,11 @@ public sealed class Sheet
     {
         foreach (var c in s.Actor.Applied)
             if (c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Body)
-                if (_lines.All(l => l.Id != "rule/" + c.Source)) _lines.Add(new("rule/" + c.Source, _content.NameOf(c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
-        foreach (var id in _hero.Skills)
+                if ($"rule/{c.Source}/{c.Needs}" is var id && _lines.All(l => l.Id != id)) _lines.Add(new(id, _content.NameOf(c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
+        foreach (var skill in _hero.Skills)
         {
-            var open = s.Actor.Actions.Contains(id);
-            _lines.Add(new("skill/" + id, _content.Skills[id].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), id));
+            var open = s.Actor.Actions.Contains(skill);
+            _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
         }
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" })
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Body))

@@ -167,6 +167,16 @@ public sealed class ContentTests
         IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.Hero(c)).Actor.Actions.Select(id => c.Skills[id]);
     }
 
+    [Fact]
+    public void A_node_keeps_something_for_a_master_and_an_elite_shadow_does_not_get_it()
+    {
+        Build Hero(int wits) => ContentTests.Hero(10, Pack.Scores(1, 1, wits, 1, 1), "flashpoint", Pack.Item("base.ember-staff", 1));
+        int Wards(Build b) => Pack.Rules.Stats(b).Triggers(Moment.ActivationEnd).Count();
+        Assert.Equal((0, 1), (Wards(Hero(12)), Wards(Hero(13))));
+        Assert.Contains(new Sheet(Pack.Rules, Hero(12)).To(new Sheet(Pack.Rules, Hero(13))), c => c.Name == "Flashpoint");
+        Assert.Equal(0, Wards(Build.EliteFoe(Pack.Content, "unit.spearman", 10, "E", null, new[] { "node.flashpoint" })));
+    }
+
     static RunState RandomHero(Random random, ulong seed)
     {
         var c = Pack.Content;

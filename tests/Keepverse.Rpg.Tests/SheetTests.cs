@@ -88,6 +88,9 @@ public sealed class SheetTests
         var before = new Sheet(Small.Rules, Small.Hero());
         Assert.All(before.To(new Sheet(Small.Rules, Small.Hero("troop"))), c => Assert.Equal("foe.post", c.Of));
         Assert.Null(before.To(new Sheet(Small.Rules, Small.Hero("move"))).Single().Of);
+        Assert.Equal(("skill.hit", "foe.post", null), (Of("hero/skill.hit/damage"), Of("troop/bodies"), Of("hero/health")));
+
+        string? Of(string id) => before.Numbers.Single(n => n.Id == id).Of;
     }
 
     [Theory]
@@ -107,7 +110,7 @@ public sealed class SheetTests
     {
         var closed = new Sheet(Small.Rules, Small.Hero("gated", red: 2));
         var waiting = Assert.Single(closed.Locked);
-        Assert.Equal(new NeedView("Red", 3, false), Assert.Single(waiting.Needs));
+        Assert.Equal(new NeedView("red", 3, false), Assert.Single(waiting.Needs));
         Assert.Equal(10, Battles["hero/skill.hit/damage"](Small.Hero("gated", red: 2)));
         Assert.Equal(20, Battles["hero/skill.hit/damage"](Small.Hero("gated", red: 3)));
         var change = closed.To(new Sheet(Small.Rules, Small.Hero("gated", red: 3)));

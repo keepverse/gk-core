@@ -109,6 +109,15 @@ public sealed class Run
         return RunStep.To(run with { Scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? 1 : 0)), StringComparer.Ordinal) });
     }
 
+    /// <summary>Takes every attribute point back, those of creation too. What is worn stays on, its gifts waiting; a node
+    /// whose need is no longer met closes, and so does one that hung on it.</summary>
+    public RunStep ResetAttributes(RunState run)
+    {
+        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        var scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, _ => 1), StringComparer.Ordinal);
+        return RunStep.To(run with { Scores = scores, Nodes = Tree.Standing(_content, run.Nodes, scores) });
+    }
+
     public RunStep OpenNode(RunState run, string node)
     {
         if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
