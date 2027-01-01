@@ -735,4 +735,335 @@ public static class SceneLedgerCore
         foreach (var item in output) result.Add(item);
         return result;
     }
+
+    sealed class SelItem
+    {
+        public JsonNode? Turn { get; init; }
+        public object? TurnEntry { get; init; }
+        public double TurnNumber { get; init; }
+        public JsonObject Block { get; init; } = new();
+        public int BlockIndex { get; init; }
+        public long OrderIndex { get; init; }
+        public string Key { get; init; } = "";
+        public JsonObject? Source { get; init; }
+    }
+    sealed class SelEntry
+    {
+        public JsonObject Turn { get; init; } = new();
+        public double TurnNumber { get; init; }
+        public int Index { get; init; }
+        public List<SelItem> Blocks { get; } = new();
+    }
+    sealed class SelResult
+    {
+        public List<SelEntry> TurnEntries { get; } = new();
+        public Dictionary<string, SelItem> ByKey { get; } = new(StringComparer.Ordinal);
+        public List<SelItem> Selected { get; } = new();
+    }
+
+    static double? IntegerOrUndefined(JsonNode? node, double min = 0)
+    {
+        var n = NumberOrUndefined(node);
+        if (!n.HasValue || Math.Floor(n.Value) != n.Value || n.Value < min) return null;
+        return n.Value;
+    }
+    static string JsToString(JsonNode? node)
+    {
+        if (node is null) return "null";
+        if (node is JsonValue v)
+        {
+            if (v.TryGetValue<string>(out var s)) return s;
+            if (v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+            return JsJson.Stringify(v);
+        }
+        if (node is JsonArray arr) return string.Join(",", arr.Select(item => item is null ? "" : JsToString(item)));
+        return "[object Object]";
+    }
+    static string JsPropText(JsonObject obj, string key) =>
+        !obj.ContainsKey(key) ? "undefined" : JsToString(obj[key]);
+    static string NumberTemplate(double value) =>
+        Math.Floor(value) == value && Math.Abs(value) <= 9007199254740991 ? ((long)value).ToString(System.Globalization.CultureInfo.InvariantCulture) : JsJson.Stringify(JsonValue.Create(value));
+    static string BlockKey(JsonObject? block, double turn, int index)
+    {
+        if (block is not null && block.ContainsKey("key") && block["key"] is not null) return JsToString(block["key"]);
+        return NumberTemplate(turn) + "." + index;
+    }
+    static JsonObject? NormalizeSource(JsonNode? sourceNode)
+    {
+        if (sourceNode is not JsonObject source) return null;
+        var rawMessage = GetOpt(source, "message");
+        JsonNode? messageNode;
+        if (rawMessage.Exists && rawMessage.Value is not null) messageNode = rawMessage.Value;
+        else
+        {
+            var messageId = GetOpt(source, "messageId");
+            if (messageId.Exists && messageId.Value is not null) messageNode = messageId.Value;
+            else
+            {
+                var id = GetOpt(source, "id");
+                messageNode = id.Exists && id.Value is not null ? id.Value : null;
+            }
+        }
+        if (messageNode is null || JsToString(messageNode) == "") return null;
+        var swipe = IntegerOrUndefined(GetOpt(source, "swipe").Value, 0)
+            ?? IntegerOrUndefined(GetOpt(source, "swipeIndex").Value, 0)
+            ?? 0;
+        var result = new JsonObject
+        {
+            ["message"] = JsToString(messageNode),
+            ["swipe"] = (long)swipe,
+        };
+        if (source.ContainsKey("hash") && source["hash"] is JsonValue hv && hv.TryGetValue<string>(out var hs))
+            result["hash"] = hs;
+        return result;
+    }
+    static List<JsonObject> TurnSources(JsonNode? turnNode)
+    {
+        var output = new List<JsonObject>();
+        if (turnNode is not JsonObject turn) return output;
+        var raw = new List<JsonNode?>();
+        var sourceOpt = GetOpt(turn, "source");
+        if (sourceOpt.Exists && sourceOpt.Value is JsonArray srcArr) raw.AddRange(srcArr);
+        else
+        {
+            var sourcesOpt = GetOpt(turn, "sources");
+            if (sourcesOpt.Exists && sourcesOpt.Value is JsonArray srcsArr) raw.AddRange(srcsArr);
+            else if (sourceOpt.Exists && Truthy(sourceOpt.Value)) raw.Add(sourceOpt.Value);
+        }
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in raw)
+        {
+            var src = NormalizeSource(item);
+            if (src is null) continue;
+            var key = SourceKey(src);
+            if (!seen.Add(key)) continue;
+            output.Add(src);
+        }
+        if (output.Count == 0 && turn["blocks"] is JsonArray blocks)
+        {
+            foreach (var blockNode in blocks)
+            {
+                var block = blockNode as JsonObject;
+                var src = block is null ? null : NormalizeSource(GetOpt(block, "source").Value);
+                if (src is null) continue;
+                var key = SourceKey(src);
+                if (!seen.Add(key)) continue;
+                output.Add(src);
+            }
+        }
+        return output;
+    }
+    static string SourceKey(JsonObject source) =>
+        (Str(source["message"]) ?? JsToString(source["message"])) + ":" + (Num(source["swipe"]) is { } sw ? NumberTemplate(sw) : "0");
+    static List<(bool IsNum, double Num, string Text)> NaturalKeyParts(string key)
+    {
+        var output = new List<(bool, double, string)>();
+        foreach (var part in key.Split('.'))
+        {
+            var n = NumberOrUndefined(JsonValue.Create(part));
+            if (n.HasValue) output.Add((true, n.Value, ""));
+            else output.Add((false, 0, part));
+        }
+        return output;
+    }
+    static int CompareBlockKeys(string a, string b)
+    {
+        var pa = NaturalKeyParts(a);
+        var pb = NaturalKeyParts(b);
+        var len = Math.Max(pa.Count, pb.Count);
+        for (var i = 0; i < len; i++)
+        {
+            var hasA = i < pa.Count;
+            var hasB = i < pb.Count;
+            if (!hasA && !hasB) continue;
+            if (hasA && hasB)
+            {
+                if (pa[i].IsNum && pb[i].IsNum)
+                {
+                    if (pa[i].Num == pb[i].Num) continue;
+                    return pa[i].Num < pb[i].Num ? -1 : 1;
+                }
+                if (!pa[i].IsNum && !pb[i].IsNum && pa[i].Text == pb[i].Text) continue;
+            }
+            var sa = hasA ? (pa[i].IsNum ? NumberTemplate(pa[i].Num) : pa[i].Text) : "";
+            var sb = hasB ? (pb[i].IsNum ? NumberTemplate(pb[i].Num) : pb[i].Text) : "";
+            var cmp = string.CompareOrdinal(sa, sb);
+            if (cmp != 0) return cmp < 0 ? -1 : 1;
+        }
+        var final = string.CompareOrdinal(a, b);
+        return final < 0 ? -1 : final > 0 ? 1 : 0;
+    }
+    static SelResult ResolveSelection(JsonObject input, JsonArray turnsInput)
+    {
+        var result = new SelResult();
+        for (var index = 0; index < turnsInput.Count; index++)
+        {
+            if (turnsInput[index] is not JsonObject turn) continue;
+            var turnNumber = IntegerOrUndefined(GetOpt(turn, "turn").Value, 1) ?? index + 1;
+            var entry = new SelEntry { Turn = turn, TurnNumber = turnNumber, Index = index };
+            result.TurnEntries.Add(entry);
+            var blocks = turn["blocks"] as JsonArray ?? new JsonArray();
+            for (var blockIndex = 0; blockIndex < blocks.Count; blockIndex++)
+            {
+                if (blocks[blockIndex] is not JsonObject block) continue;
+                var key = BlockKey(block, turnNumber, blockIndex);
+                var sources = TurnSources(turn);
+                var explicitSource = NormalizeSource(GetOpt(block, "source").Value);
+                JsonObject? source;
+                if (explicitSource is not null) source = explicitSource;
+                else if (Str(GetOpt(block, "role").Value) == "player")
+                    source = sources.Count > 0 ? sources[0] : null;
+                else source = sources.Count > 0 ? (sources[^1] ?? sources[0]) : null;
+                var item = new SelItem
+                {
+                    Turn = turn,
+                    TurnEntry = entry,
+                    TurnNumber = turnNumber,
+                    Block = block,
+                    BlockIndex = blockIndex,
+                    OrderIndex = (long)result.TurnEntries.Count * 100000 + blockIndex,
+                    Key = key,
+                    Source = source,
+                };
+                entry.Blocks.Add(item);
+                if (!result.ByKey.ContainsKey(key)) result.ByKey[key] = item;
+            }
+        }
+        var explicitBlocks = input.ContainsKey("blocks") && input["blocks"] is JsonArray blocksArr && blocksArr.Count > 0;
+        HashSet<string>? selectedKeys = null;
+        if (input.ContainsKey("selectedKeys"))
+        {
+            selectedKeys = new HashSet<string>(StringComparer.Ordinal);
+            if (input["selectedKeys"] is JsonArray sk)
+                foreach (var k in sk) selectedKeys.Add(JsToString(k));
+        }
+        var seenEntries = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        if (explicitBlocks)
+        {
+            var inputBlocks = (JsonArray)input["blocks"]!;
+            for (var index = 0; index < inputBlocks.Count; index++)
+            {
+                if (inputBlocks[index] is not JsonObject block) continue;
+                var key = block.ContainsKey("key") ? JsToString(block["key"]) : "";
+                result.ByKey.TryGetValue(key, out var found);
+                if (key.Length == 0) found = null;
+                var turnOpt = GetOpt(block, "turn");
+                JsonNode? turnObj = found?.Turn ?? (turnOpt.Value is JsonObject turnObjCandidate ? turnObjCandidate : null);
+                var turnNumber = IntegerOrUndefined(turnOpt.Value, 1)
+                    ?? found?.TurnNumber
+                    ?? IntegerOrUndefined(turnObj is JsonObject tro ? GetOpt(tro, "turn").Value : null, 1)
+                    ?? 0;
+                var source = NormalizeSource(GetOpt(block, "source").Value) ?? found?.Source;
+                var item = new SelItem
+                {
+                    Turn = turnObj,
+                    TurnEntry = found?.TurnEntry,
+                    TurnNumber = turnNumber,
+                    Block = block,
+                    BlockIndex = found?.BlockIndex ?? index,
+                    OrderIndex = found?.OrderIndex ?? index,
+                    Key = key.Length > 0 ? key : BlockKey(block, turnNumber, index),
+                    Source = source,
+                };
+                var identity = (object?)found ?? item;
+                if (!seenEntries.Add(identity)) continue;
+                result.Selected.Add(item);
+            }
+        }
+        else
+        {
+            foreach (var entry in result.TurnEntries)
+            {
+                foreach (var item in entry.Blocks)
+                {
+                    if (selectedKeys is not null && !selectedKeys.Contains(item.Key)) continue;
+                    if (!seenEntries.Add(item)) continue;
+                    result.Selected.Add(item);
+                }
+            }
+        }
+        result.Selected.Sort((a, b) =>
+        {
+            var c = a.TurnNumber.CompareTo(b.TurnNumber);
+            if (c != 0) return c;
+            c = a.OrderIndex.CompareTo(b.OrderIndex);
+            if (c != 0) return c;
+            return CompareBlockKeys(a.Key, b.Key);
+        });
+        return result;
+    }
+    static string RevisionText(JsonNode? turnNode)
+    {
+        if (turnNode is not JsonObject turn) return "";
+        var revision = GetOpt(turn, "revision");
+        if (!revision.Exists) return "";
+        if (revision.Value is JsonValue sv && sv.TryGetValue<string>(out var s)) return s;
+        return JsToString(revision.Value);
+    }
+    public static JsonArray CollectSourceRevisions(JsonNode? turnsInput, JsonNode? selectedKeys = null)
+    {
+        var turns = turnsInput as JsonArray ?? new JsonArray();
+        var input = new JsonObject();
+        if (selectedKeys is not null) input["selectedKeys"] = Clone(selectedKeys);
+        var selection = ResolveSelection(input, turns);
+        var byTurn = new Dictionary<double, List<SelItem>>();
+        foreach (var item in selection.Selected)
+        {
+            if (!byTurn.TryGetValue(item.TurnNumber, out var list)) byTurn[item.TurnNumber] = list = new List<SelItem>();
+            list.Add(item);
+        }
+        var output = new JsonArray();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var turnNumber in byTurn.Keys.OrderBy(x => x))
+        {
+            var items = byTurn[turnNumber];
+            var turn = items[0].Turn;
+            var turnRevision = RevisionText(turn);
+            var sources = new List<JsonObject>(TurnSources(turn));
+            foreach (var item in items) if (item.Source is not null) sources.Add(item.Source);
+            foreach (var source in sources)
+            {
+                var key = SourceKey(source);
+                if (!seen.Add(key)) continue;
+                output.Add(new JsonObject
+                {
+                    ["messageId"] = Clone(source["message"]),
+                    ["swipeIndex"] = Clone(source["swipe"]),
+                    ["hash"] = source.ContainsKey("hash") && source["hash"] is JsonValue hv && hv.TryGetValue<string>(out var hs) ? hs : "",
+                    ["turnRevision"] = turnRevision,
+                });
+            }
+        }
+        return output;
+    }
+    public static bool SameSourceRevisions(JsonNode? ledgerNode, JsonNode? turnsInput)
+    {
+        if (ledgerNode is not JsonObject ledger || ledger["sourceRevisions"] is not JsonArray revisions) return false;
+        var turns = turnsInput as JsonArray ?? new JsonArray();
+        var current = new Dictionary<string, (string Hash, string TurnRevision)>(StringComparer.Ordinal);
+        for (var index = 0; index < turns.Count; index++)
+        {
+            if (turns[index] is not JsonObject turn) continue;
+            var turnRevision = RevisionText(turn);
+            _ = IntegerOrUndefined(GetOpt(turn, "turn").Value, 1) ?? index + 1;
+            foreach (var source in TurnSources(turn))
+            {
+                var hash = source.ContainsKey("hash") && source["hash"] is JsonValue hv && hv.TryGetValue<string>(out var hs) ? hs : "";
+                current[SourceKey(source)] = (hash, turnRevision);
+            }
+        }
+        foreach (var entryNode in revisions)
+        {
+            if (entryNode is not JsonObject entry) return false;
+            var key = JsPropText(entry, "messageId") + ":" + JsPropText(entry, "swipeIndex");
+            if (!current.TryGetValue(key, out var found)) return false;
+            var hashOpt = GetOpt(entry, "hash");
+            var expectedHash = !hashOpt.Exists || hashOpt.Value is null ? "" : Str(hashOpt.Value);
+            if (expectedHash is null || found.Hash != expectedHash) return false;
+            var revOpt = GetOpt(entry, "turnRevision");
+            var expectedRev = !revOpt.Exists || revOpt.Value is null ? "" : Str(revOpt.Value);
+            if (expectedRev is null || found.TurnRevision != expectedRev) return false;
+        }
+        return true;
+    }
 }
