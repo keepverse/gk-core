@@ -207,9 +207,3 @@ skills-lock.json
 # Perch Desktop local config (project rules + memory, machine-local)
 .perch/
 
-# Observer run files: the tool's own scratch output, which its Options docstring calls "never a repo path a
-# caller did not explicitly choose" -- but its DEFAULT is a bare relative filename, and the wrapper
-# runs it with the tool directory as the working directory, so the default DOES land inside the
-# repository. Tracked as ignored rather than left untracked-and-noisy: a real run is how the tool is
-# proven, and every such run otherwise shows up as an untracked file.
-tools/LawnCombatObserver/lawn-combat-observer-run.json

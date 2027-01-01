@@ -79,45 +79,16 @@ if _SHARED_LIB.is_dir() and str(_SHARED_LIB) not in sys.path:
     sys.path.insert(0, str(_SHARED_LIB))
 
 
-# ---------------------------------------------------------------------------
-# ADDITION 9(a): gk-core's tests must RUN with every private sibling absent.
-# ---------------------------------------------------------------------------
-#
-# MEASURED, before this section existed: a standalone `git clone` of gk-core with no siblings could not
-# COLLECT fifteen modules under tests/tools/, all failing with
-# `keepverse_roots.RootNotFound: no legacy repo or Keepverse workspace above <path>`. A collection error
-# aborts what follows it, so a developer in a clean clone got no result at all.
-#
-# Those fifteen are the tests of WORKSPACE-WIDE tools — the guard runner, the
-# session-boundary checker, the append-only resolver, the live-slot and live-probe helpers. Their subjects
-# resolve a Keepverse workspace at import time, and the resolver raises rather than guessing a root, which
-# is correct behaviour for a tool and wrong for a test run.
-#
-# So the modules are IGNORED, never silently, and only when there is genuinely no workspace. Two properties
-# keep this honest, and both are asserted rather than assumed:
-#
-#   1. When a workspace IS present the ignore set is EMPTY. The mechanism cannot hide a single test in the
-#      normal case, so it can never make a failure disappear where it matters.
-#   2. The set UNDER-approximates on purpose. A workspace-scoped test added later is not in this list, so it
-#      fails loudly at collection instead of vanishing — the safe direction for a list to fail in.
-#
-# That is the opposite of the failure this workspace has hit repeatedly: an `Assert.All` over an empty
-# collection passes, and a scan of an empty tree reads as green. Fifteen uncollected files that look like
-# fifteen passing tests is the same defect wearing a different hat.
+# These test scripts that read a sibling repository at import. Without a workspace they are ignored, so a
+# standalone clone can still run the rest; inside a workspace nothing is ignored.
 WORKSPACE_SCOPED_TESTS: tuple[str, ...] = (
-    "tests/tools/test_bcu212_full_run.py",
-    "tests/tools/test_f13_schema_upgrade_proof.py",
     "tests/tools/test_guard_funnel_delta.py",
     "tests/tools/test_guard_game_profile.py",
     "tests/tools/test_guard_injector_compile.py",
     "tests/tools/test_guard_single_writer.py",
-    "tests/tools/test_lawn_combat_observer.py",
     "tests/tools/test_live_slot.py",
     "tests/tools/test_prove_actor_hud_live.py",
-    "tests/tools/test_prove_hub_combat.py",
     "tests/tools/test_reemit_colliding_item_names.py",
-    "tests/tools/test_session_boundary_check.py",
-    "tests/tools/test_union_append_only.py",
 )
 
 
