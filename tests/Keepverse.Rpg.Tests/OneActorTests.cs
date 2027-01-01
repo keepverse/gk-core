@@ -32,7 +32,7 @@ public sealed class OneActorTests
     {
         var hero = Build.Of(C, "H", "species.korrin", 3, Pack.Scores(4, 1, 1, 3, 3), Array.Empty<string>(), new[] { Pack.Item("base.hook-axe", 3) });
         var (own, foe) = (Build.Stack(C, species, 3, 3, Side.Warband, hero), Build.Stack(C, species, 3, 3, Side.Enemy));
-        var state = Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new("hero", hero, new(-3, 2)), new("troops", own, new(-3, 1)) }, new Placed[] { new("foe-1", foe, new(2, -1)) },
+        var state = Battle.Start(Pack.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(-3, 2)), new("troops", own, new(-3, 1)) }, new Placed[] { new("foe-1", foe, new(2, -1)) },
             new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
         Assert.Equal((3, 3), (state.Fighters[1].Bodies, state.Fighters[2].Bodies));
         while (state.Outcome == Outcome.None) state = Battle.Apply(state, Greedy.Choose(state)).State;

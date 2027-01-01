@@ -16,7 +16,8 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 /// <summary>Where the warband stands at first.</summary>
 public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Stacks);
 
-public sealed record BoardTuning(string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
+/// <param name="Radius">Of the field of a contract.</param>
+public sealed record BoardTuning(int Radius, string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
     (int Least, int Most) First, (int Least, int Most) Second, int SecondWithin, int Tries);
 
 /// <summary>Every number a balance pass may change, outside the records.</summary>
@@ -139,7 +140,7 @@ public sealed class Tuning
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
             d.Map("affixes", (x, k) => x.Int(k)).ToDictionary(x => Enum.Parse<Rarity>(x.Key, ignoreCase: true), x => x.Value), d.Int("tiers"), d.Int("levelsPerTier")));
         var b = n.Child("board");
-        Board = End(b, new BoardTuning(b.Text("stone"), Pair(b, "stones"), b.Int("stoneWithin"), b.Texts("grounds"), Pair(b, "first"), Pair(b, "second"), b.Int("secondWithin"), b.Int("tries")));
+        Board = End(b, new BoardTuning(b.Int("radius"), b.Text("stone"), Pair(b, "stones"), b.Int("stoneWithin"), b.Texts("grounds"), Pair(b, "first"), Pair(b, "second"), b.Int("secondWithin"), b.Int("tries")));
     }
 
     static IReadOnlyList<int> Ints(Node n, string name) => n.Numbers(name).Select(x => (int)x).ToArray();

@@ -9,14 +9,15 @@ public readonly record struct Cooldown(string Skill, int Left, bool Fresh);
 public sealed class Fighter
 {
     readonly RpgRules _rules;
+    readonly Grid _field;
     readonly IReadOnlyList<string> _twists;
     // Trials by enemy minds meet the same few sets of statuses again and again, so copies share what was resolved.
     readonly ConcurrentDictionary<string, Stats> _resolved;
     Stats? _stats;
 
-    internal Fighter(RpgRules rules, int id, string name, Build build, int at, IReadOnlyList<string> twists)
+    internal Fighter(RpgRules rules, Grid field, int id, string name, Build build, int at, IReadOnlyList<string> twists)
     {
-        (_rules, Id, Name, Build, At, _twists) = (rules, id, name, build, at, twists);
+        (_rules, _field, Id, Name, Build, At, _twists) = (rules, field, id, name, build, at, twists);
         _resolved = new();
         Hp = Stats.MaxHp;
         StartBodies = Stats.StartBodies;
@@ -24,7 +25,7 @@ public sealed class Fighter
 
     Fighter(Fighter f)
     {
-        (_rules, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
+        (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
         (At, Hp, StartBodies, Statuses, Cooldowns, Begun, Held) = (f.At, f.Hp, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held);
     }
 
@@ -52,7 +53,7 @@ public sealed class Fighter
     internal bool Begun { get; set; }
     public bool Held { get; internal set; }
 
-    public Hex Hex => Field.Hexes[At];
+    public Hex Hex => _field.Hexes[At];
     public bool Alive => Hp > 0;
     public int MaxHp => Stats.BodyHp * StartBodies;
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;

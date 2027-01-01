@@ -7,7 +7,7 @@ internal static class DropMaker
     public static IReadOnlyList<Item> Draw(RpgContent c, RunState run, Offer offer, bool heroFell)
     {
         var t = c.Tuning.Contract;
-        var draw = RandomStream.Of(run.Seed, "drop", run.Contract, offer.Id);
+        var draw = run.Draw("drop", offer.Id);
         var table = new List<Item> { offer.Promised };
         // The win that always offers a fabled item; the promise may already be it.
         var owed = run.Won + 1 == t.FabledWin && offer.Promised.Fabled is null;

@@ -8,7 +8,7 @@ internal sealed partial class Resolver
         // Making a ground again renews it, but never puts a limit on one that stays.
         if (same && S.GroundLeft[hex] == 0) return;
         (S.Grounds[hex], S.GroundLeft[hex]) = (ground, forGood ? 0 : ground.Lasts);
-        if (!same) Emit(source, new Ground(Field.Hexes[hex], ground.Id));
+        if (!same) Emit(source, new Ground(S.Field.Hexes[hex], ground.Id));
     }
 
     /// <summary>What the elements of a hit do to the hex it lands on.</summary>
@@ -29,7 +29,7 @@ internal sealed partial class Resolver
         var found = new List<int> { hex };
         for (var i = 0; i < found.Count; i++)
             for (var d = 0; d < 6; d++)
-                if (Field.Neighbour(found[i], d) is var n and >= 0 && S.Grounds[n] == S.Grounds[hex] && !found.Contains(n)) found.Add(n);
+                if (S.Field.Neighbour(found[i], d) is var n and >= 0 && S.Grounds[n] == S.Grounds[hex] && !found.Contains(n)) found.Add(n);
         return found;
     }
 
@@ -48,20 +48,20 @@ internal sealed partial class Resolver
     void EndRoundGround()
     {
         Beat();
-        var spreading = Enumerable.Range(0, Field.Count).Where(i => S.Grounds[i].SpreadsTo is not null).ToArray();
+        var spreading = Enumerable.Range(0, S.Field.Count).Where(i => S.Grounds[i].SpreadsTo is not null).ToArray();
         foreach (var i in spreading)
         {
             var ground = S.Grounds[i];
             for (var d = 0; d < 6; d++)
-                if (Field.Neighbour(i, d) is var n and >= 0 && S.Grounds[n].Id == ground.SpreadsTo) SetGround(n, ground, ground.Id);
+                if (S.Field.Neighbour(i, d) is var n and >= 0 && S.Grounds[n].Id == ground.SpreadsTo) SetGround(n, ground, ground.Id);
         }
-        for (var i = 0; i < Field.Count; i++)
+        for (var i = 0; i < S.Field.Count; i++)
             if (S.GroundLeft[i] > 0 && --S.GroundLeft[i] == 0) SetGround(i, C.PlainGround, S.Grounds[i].Id);
         foreach (var (id, ring) in S.Twists.Select(id => (id, C.Twists[id].Ring)))
         {
             if (ring is null || S.Round < ring.Round) continue;
-            var closing = Field.Radius - (S.Round - ring.Round);
-            foreach (var i in Enumerable.Range(0, Field.Count).Where(i => Field.RingOf(Field.Hexes[i]) == closing && !S.Grounds[i].BlocksMove))
+            var closing = S.Radius - (S.Round - ring.Round);
+            foreach (var i in Enumerable.Range(0, S.Field.Count).Where(i => S.Field.Hexes[i].DistanceTo(default) == closing && !S.Grounds[i].BlocksMove))
                 SetGround(i, C.Grounds[ring.Ground], id, forGood: true);
         }
     }

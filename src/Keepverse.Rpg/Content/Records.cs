@@ -2,13 +2,6 @@ using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
 
-/// <summary>What every content record has: an id, a name and one line of text for the player.</summary>
-public abstract record Entry(string Id, string Name, string Text)
-{
-    /// <summary>What no other record of its kind does. A record that cannot say it should not exist.</summary>
-    public string Only { get; internal set; } = "";
-}
-
 public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For);
 
 public sealed record AttributeEntry(string Id, string Name, string Text, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);

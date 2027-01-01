@@ -12,11 +12,11 @@ internal static class Aim
             case Shape.Dash:
                 return s.Living.Where(o => o.Side != f.Side && DashPath(s, f, a, o.At) is not null).Select(o => o.At);
             case Shape.Arc:
-                return Hexes(i => i != f.At && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
+                return Hexes(s, i => i != f.At && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
             case Shape.Line:
-                return Hexes(i => f.Hex.StraightTo(Field.Hexes[i]) >= 0 && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
+                return Hexes(s, i => f.Hex.StraightTo(s.Field.Hexes[i]) >= 0 && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
             case Shape.Leap:
-                return Hexes(i => s.At(i) is null && !s.Grounds[i].BlocksMove && f.Hex.DistanceTo(Field.Hexes[i]) <= a.Range);
+                return Hexes(s, i => s.At(i) is null && !s.Grounds[i].BlocksMove && f.Hex.DistanceTo(s.Field.Hexes[i]) <= a.Range);
             case Shape.Friend:
                 return s.Living.Where(o => o.Side == f.Side && f.Hex.DistanceTo(o.Hex) <= a.Range).Select(o => o.At);
             case Shape.Order:
@@ -28,12 +28,12 @@ internal static class Aim
 
     /// <summary>In range, and in sight when the skill is ranged.</summary>
     public static bool Reaches(BattleState s, int from, int to, Ability a) =>
-        Field.Hexes[from].DistanceTo(Field.Hexes[to]) <= a.Range && (!a.Ranged || Field.Clear(from, to, i => s.Grounds[i].BlocksSight));
+        s.Field.Hexes[from].DistanceTo(s.Field.Hexes[to]) <= a.Range && (!a.Ranged || s.Field.Clear(from, to, i => s.Grounds[i].BlocksSight));
 
     /// <summary>Every hex the skill covers when aimed there, in the order they are hit.</summary>
     public static IReadOnlyList<int> Area(BattleState s, int from, int at, Ability a)
     {
-        var (origin, target) = (Field.Hexes[from], Field.Hexes[at]);
+        var (origin, target) = (s.Field.Hexes[from], s.Field.Hexes[at]);
         switch (a.Skill.Shape)
         {
             case Shape.Arc:
@@ -45,13 +45,13 @@ internal static class Aim
                     arc.Add(ring[(middle + i) % ring.Count]);
                     if (arc.Count < ring.Count) arc.Add(ring[(middle - i + ring.Count) % ring.Count]);
                 }
-                return arc.Select(Field.IndexOf).Where(i => i >= 0).ToArray();
+                return arc.Select(s.Field.IndexOf).Where(i => i >= 0).ToArray();
             case Shape.Line:
                 var direction = Hex.Directions[origin.DirectionTo(target)];
-                var line = Enumerable.Range(1, origin.DistanceTo(target)).Select(i => Field.IndexOf(origin + direction * i));
-                return line.Concat(Within(target, a.Radius)).Where(i => i != from).Distinct().ToArray();
+                var line = Enumerable.Range(1, origin.DistanceTo(target)).Select(i => s.Field.IndexOf(origin + direction * i));
+                return line.Concat(Within(s, target, a.Radius)).Where(i => i != from).Distinct().ToArray();
             case Shape.Burst:
-                return Within(target, a.Radius).ToArray();
+                return Within(s, target, a.Radius).ToArray();
             default:
                 return new[] { at };
         }
@@ -60,11 +60,11 @@ internal static class Aim
     /// <summary>The hexes a dash enters before it hits, or null when the way is not free.</summary>
     public static IReadOnlyList<int>? DashPath(BattleState s, Fighter f, Ability a, int at)
     {
-        var target = Field.Hexes[at];
+        var target = s.Field.Hexes[at];
         var direction = f.Hex.StraightTo(target);
         var distance = f.Hex.DistanceTo(target);
         if (direction < 0 || distance > a.Range) return null;
-        var path = Enumerable.Range(1, distance - 1).Select(i => Field.IndexOf(f.Hex + Hex.Directions[direction] * i)).ToArray();
+        var path = Enumerable.Range(1, distance - 1).Select(i => s.Field.IndexOf(f.Hex + Hex.Directions[direction] * i)).ToArray();
         var flies = f.Stats.Is("Flying");
         bool Free(int i) => s.At(i) is null && !s.Grounds[i].BlocksMove;
         return path.Length == 0 || (flies ? Free(path[^1]) : path.All(Free)) ? path : null;
@@ -86,9 +86,9 @@ internal static class Aim
         return paths.Reachable.Select(paths.To).Where(p => p.Count <= march && Reaches(s, p[^1], target.At, strike)).OrderBy(p => p.Count).FirstOrDefault();
     }
 
-    static IEnumerable<int> Hexes(Func<int, bool> fits) => Enumerable.Range(0, Field.Count).Where(fits);
+    static IEnumerable<int> Hexes(BattleState s, Func<int, bool> fits) => Enumerable.Range(0, s.Field.Count).Where(fits);
 
-    static IEnumerable<int> Within(Hex centre, int radius) => Hexes(i => Field.Hexes[i].DistanceTo(centre) <= radius).OrderBy(i => Field.Hexes[i].DistanceTo(centre)).ThenBy(i => i);
+    static IEnumerable<int> Within(BattleState s, Hex centre, int radius) => Hexes(s, i => s.Field.Hexes[i].DistanceTo(centre) <= radius).OrderBy(i => s.Field.Hexes[i].DistanceTo(centre)).ThenBy(i => i);
 
     static List<Hex> Ring(Hex centre, int radius)
     {

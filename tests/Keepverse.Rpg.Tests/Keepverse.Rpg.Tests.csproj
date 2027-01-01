@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keepverse.Rpg\Keepverse.Rpg.csproj" />
+    <Using Include="Keepverse.Kernel" />
   </ItemGroup>
 </Project>

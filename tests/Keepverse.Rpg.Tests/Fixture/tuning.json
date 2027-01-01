@@ -18,5 +18,5 @@
   "offers": [{ "id": "only", "name": "Even", "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
   "drop": { "fabled": 0, "fabledPerLevel": 0, "wrought": 0, "wroughtPerLevel": 0, "sameWeapon": 50, "affixes": { "plain": 1, "wrought": 1, "fabled": 0 }, "tiers": 2, "levelsPerTier": 1 },
   "starts": { "hero": [-3, 2], "stacks": [[-3, 1]] },
-  "board": { "stone": "ground.rock", "stones": [1, 1], "stoneWithin": 2, "grounds": ["ground.grass", "ground.lake"], "first": [1, 1], "second": [1, 1], "secondWithin": 1, "tries": 5 }
+  "board": { "radius": 4, "stone": "ground.rock", "stones": [1, 1], "stoneWithin": 2, "grounds": ["ground.grass", "ground.lake"], "first": [1, 1], "second": [1, 1], "secondWithin": 1, "tries": 5 }
 }

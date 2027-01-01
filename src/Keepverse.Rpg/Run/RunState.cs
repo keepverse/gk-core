@@ -25,6 +25,9 @@ public sealed record RunState
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
     public ulong Seed { get; init; }
+
+    /// <summary>The stream for one thing drawn in the time of one contract.</summary>
+    internal RandomStream Draw(string what, string forWhom = "") => RandomStream.Of(Seed, FormattableString.Invariant($"{what}/{Contract}/{forWhom}"));
     public string Name { get; init; } = "";
     public string Species { get; init; } = "";
     public IReadOnlyDictionary<string, int> Scores { get; init; } = new Dictionary<string, int>();

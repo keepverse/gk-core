@@ -12,6 +12,7 @@ balance numbers. This is the repo most gameplay work lands in.
 | Path | What it is |
 |---|---|
 | `src/Keepverse.Actor` | The actor platform: contributors in, one resolved actor out. No game words and no dependency, so any game can use it; `samples/Starport` is one that does. |
+| `src/Keepverse.Kernel` | Hexes and grids, ways over them, repeatable chance, records read strictly from JSON. Knows nothing above it. |
 | `src/Keepverse.Rpg` | The game's rules: builds, battle, loot, contracts. Same seed and same commands, same game. |
 | `src/Keepverse.Server` | The game's thin host: saves, and the client's files. Start here to play. |
 | `src/FusionRpg.Contracts` | DTOs shared by every process. Changing one is a wire change. |
