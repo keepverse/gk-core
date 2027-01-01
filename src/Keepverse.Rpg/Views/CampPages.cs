@@ -12,11 +12,7 @@ internal sealed class CampPages
 
     public CampPages(RpgRules rules, Run run) => (_rules, _content, _run, _gear) = (rules, rules.Content, run, new GearContributor(rules.Content));
 
-    public Sheet Sheet(RunState run)
-    {
-        var hero = run.Hero(_content);
-        return new(_rules, hero, run.March(_content, hero)[0]);
-    }
+    public Sheet Sheet(RunState run) => Rpg.Sheet.Of(_rules, run);
 
     public IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => Sheet(before).To(Sheet(after));
 
@@ -77,7 +73,8 @@ internal sealed class CampPages
     {
         var now = Sheet(run);
         return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Scores), Wearing(run, now, i))).ToArray(),
-            run.News?.Xp ?? 0, run.News?.Levelled ?? false);
+            run.News?.Xp ?? 0, run.News?.Levelled ?? false,
+            run.Spoils is { Forgone: > 0 } s ? _content.Words.Say("drop.fell", run.Name, s.Forgone, s.Items.Count + s.Forgone) : null);
     }
 
     public HeroView Hero(RunState run)

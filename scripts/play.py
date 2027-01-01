@@ -14,7 +14,8 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   look | plans                                              the field; what the enemy means to do
   tries                                                     what every ready skill would do to every target
   try go Q,R | try use SKILL WHERE                          what one command would lead to
-  go Q,R | use SKILL WHERE | hold | end | leave             fight; WHERE is Q,R or a letter from the field
+  go Q,R | back | use SKILL WHERE | hold | end | leave      fight; WHERE is Q,R or a letter from the field;
+                                                            back takes a move back that came to nothing
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   raise SCORE | reset | node NODE | forget                  points and nodes
 """
@@ -117,7 +118,7 @@ def field(view):
     if view["result"]:
         print(f"*** {view['result']} ***  (leave)")
     elif choices := view["choices"]:
-        print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}")
+        print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}{'; or back' if choices['canTakeBack'] else ''}")
         for s in choices["skills"]:
             if s["open"]:
                 print(f"  {s['id'].split('.')[-1]} ({s['slot']}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
@@ -207,6 +208,7 @@ def page(p, name):
             near = [names[b if a == n["id"] else a] for a, b in v["links"] if n["id"] in (a, b)]
             print(f"  {n['state']:6} {n['name']}{' (needs ' + n['needs'] + ')' if n['needs'] else ''}: {n['text']} ~ {', '.join(near)}")
     elif name == "drop":
+        if v["cost"]: print(v["cost"])
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
 
 
@@ -242,7 +244,7 @@ def act(p, words):
         for s in v["choices"]["skills"]:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
-    elif do in ("go", "use", "hold", "end"):
+    elif do in ("go", "back", "use", "hold", "end"):
         r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
         told(v, r["events"])
         if do in ("hold", "end") or v["result"]: field(v)

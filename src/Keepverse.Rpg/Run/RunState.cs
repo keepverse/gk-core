@@ -6,7 +6,8 @@ namespace Keepverse.Rpg;
 public sealed record BattleLog(Fight Fight, IReadOnlyList<BattleCommand> Commands);
 
 /// <summary>Drops waiting for a choice.</summary>
-public sealed record Spoils(IReadOnlyList<Item> Items);
+/// <param name="Forgone">Prizes that are not there because the hero fell.</param>
+public sealed record Spoils(IReadOnlyList<Item> Items, int Forgone = 0);
 
 /// <summary>How the last contract ended.</summary>
 public sealed record News(bool Won, int Xp, bool Levelled);
@@ -44,6 +45,8 @@ public sealed record RunState
     public IReadOnlyList<Offer> Offers { get; init; } = Array.Empty<Offer>();
     /// <summary>Of the last board drawn, so that the next one is different.</summary>
     public IReadOnlyList<Captain> Captains { get; init; } = Array.Empty<Captain>();
+    /// <summary>Fabled items shown to this hero, by id, since all that could be were last seen.</summary>
+    public IReadOnlyList<string> Seen { get; init; } = Array.Empty<string>();
     /// <summary>The contract being carried out.</summary>
     public Offer? Taken { get; init; }
     public BattleLog? Battle { get; init; }
@@ -71,6 +74,9 @@ public sealed record RunState
 
     /// <summary>Nodes a hero owns at the last level, and never more.</summary>
     public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
+
+    /// <summary>What would be worn with this item in the place of its slot.</summary>
+    internal IReadOnlyList<Item> WornWith(RpgContent c, Item item) => Worn.Where(i => c.Bases[i.Base].Slot != c.Bases[item.Base].Slot).Append(item).OrderBy(i => c.Bases[i.Base].Slot).ToArray();
 
     public Build Hero(RpgContent c) => Build.Of(c, Name, Species, Level(c), Scores, Nodes, Worn);
 

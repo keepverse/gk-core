@@ -46,7 +46,8 @@ public sealed record ContractView(string Id, string Offer, int Level, string Tit
     IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<ChangeView> Changes, OpeningView Opening);
 
 public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
-public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled);
+/// <param name="Cost">What it cost that the hero fell, as a sentence; none when the hero stood.</param>
+public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled, string? Cost);
 
 public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing);
 public sealed record WornView(

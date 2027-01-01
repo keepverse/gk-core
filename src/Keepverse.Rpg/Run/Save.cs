@@ -90,6 +90,7 @@ public static class Save
         _ = c.Species[run.Species];
         foreach (var s in run.Stacks) _ = c.Species[s.Species];
         foreach (var n in run.Nodes) _ = c.Nodes[n];
+        foreach (var f in run.Seen) _ = c.Fabled[f];
         foreach (var s in run.Scores.Keys) _ = c.Attributes[s];
         var offers = run.Taken is null ? run.Offers : run.Offers.Append(run.Taken);
         var fights = offers.Select(o => o.Fight).Concat(run.Battle is { } log ? new[] { log.Fight } : Array.Empty<Fight>()).ToArray();

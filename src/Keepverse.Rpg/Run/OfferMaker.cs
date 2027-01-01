@@ -4,14 +4,15 @@ namespace Keepverse.Rpg;
 internal static class OfferMaker
 {
     /// <summary>A contract before anyone has a place on its field.</summary>
-    sealed record Draft(OfferRule Rule, int Level, string Title, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists, Item Promised, int Xp);
+    sealed record Draft(OfferRule Rule, int Level, string Title, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists, int Xp);
 
-    public static IReadOnlyList<Offer> Draw(RpgContent c, RunState run)
+    public static IReadOnlyList<Offer> Draw(RpgContent c, RunState run, DropMaker prizes)
     {
         var drafts = new List<Draft>();
         foreach (var rule in c.Tuning.Offers)
             drafts.Add(Write(c, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray()));
-        return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o)).ToArray();
+        var promised = Promises(c, run, drafts, prizes);
+        return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
     }
 
     /// <param name="captains">Species that already lead a contract of this board.</param>
@@ -29,11 +30,28 @@ internal static class OfferMaker
             late = new LateFoe(bell.Round, new Foe(species.Id, (int)(bell.Budget / species.Cost), false, null, default));
         }
         var title = draw.Pick(c.Words.TitleFirst) + " " + draw.Pick(c.Words.TitleSecond);
-        // An elite wears what it promises, so its weapon must suit how it fights.
-        var wearer = foes.Where(f => f.Elite).Select(f => c.Species[f.Species]).FirstOrDefault();
-        var promised = DropMaker.Make(c, run, draw.Pick(Enum.GetValues<GearSlot>()), level, rule.Least, $"i{run.Contract}-{rule.Id}", draw, Array.Empty<string>(), b => wearer is null || b.Slot != GearSlot.Weapon || b.Melee == wearer.Melee);
         var xp = (t.Xp + t.XpPerLevel * level) * (100 + t.XpPerTwist * twists.Count) / 100;
-        return new Draft(rule, level, title, foes, late, twists, promised, xp);
+        return new Draft(rule, level, title, foes, late, twists, xp);
+    }
+
+    /// <summary>What each contract promises. The more a contract dares, the better its prize: each rolls how rare one is, and
+    /// the rarest goes to the hardest. Nothing else is rarer than what the hardest pays.</summary>
+    static IReadOnlyDictionary<Draft, Item> Promises(RpgContent c, RunState run, IReadOnlyList<Draft> drafts, DropMaker prizes)
+    {
+        var hardest = drafts.OrderByDescending(d => d.Rule.Levels).Select(d => (Draft: d, Draw: run.Draw("prize", d.Rule.Id))).ToArray();
+        var rarest = hardest.Select(x => prizes.Roll(x.Draft.Level, x.Draw) is var r && r < x.Draft.Rule.Least ? x.Draft.Rule.Least : r).OrderByDescending(r => r).ToArray();
+        var (promised, slots) = (new Dictionary<Draft, Item>(), Enum.GetValues<GearSlot>());
+        Rarity? most = null;
+        foreach (var ((d, draw), rolled) in hardest.Zip(rarest))
+        {
+            // An elite wears what it promises, so its weapon must suit how it fights.
+            var wearer = d.Foes.Where(f => f.Elite).Select(f => c.Species[f.Species]).FirstOrDefault();
+            var item = prizes.Make(draw.Pick(slots, slots.Length), d.Level, rolled < (most ?? rolled) ? rolled : most ?? rolled, _ => $"i{run.Contract}-{d.Rule.Id}", draw,
+                most ?? Rarity.Wrought, b => wearer is null || b.Slot != GearSlot.Weapon || b.Melee == wearer.Melee);
+            promised[d] = item;
+            most ??= item.Rarity;
+        }
+        return promised;
     }
 
     /// <summary>One opening for each contract: as different on one board as their levels allow, and never the same
@@ -48,13 +66,13 @@ internal static class OfferMaker
         return run.Draw("opening").Pick(ways.Where(w => w.Distinct().Count() == most).ToArray());
     }
 
-    static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening)
+    static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening, Item promised)
     {
         var (melee, ranged) = (new Queue<Hex>(opening.Melee), new Queue<Hex>(opening.Ranged));
-        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = f.Elite ? d.Promised : null };
+        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = f.Elite ? promised : null };
         var foes = d.Foes.Select(At).ToArray();
         var fight = new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), opening.Id);
-        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, d.Promised, d.Xp);
+        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, promised, d.Xp);
     }
 
     /// <summary>The species that fill the ranks of a contract of this level.</summary>

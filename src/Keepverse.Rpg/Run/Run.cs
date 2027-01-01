@@ -50,8 +50,9 @@ public sealed class Run
 
     RunState Board(RunState run)
     {
-        var offers = OfferMaker.Draw(_content, run);
-        return run with { Offers = offers, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
+        var prizes = new DropMaker(_rules, run);
+        var offers = OfferMaker.Draw(_content, run, prizes);
+        return run with { Offers = offers, Seen = prizes.Seen, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 
     public RunStep Take(RunState run, string offer)
@@ -89,8 +90,9 @@ public sealed class Run
         var after = run with { Battle = null, Live = null, Taken = null, Xp = run.Xp + xp };
         after = after with { News = new News(won, xp, after.Level(_content) > run.Level(_content)) };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
-        var spoils = new Spoils(DropMaker.Draw(_content, run, contract, heroFell: live.Fighters[0].Fell));
-        return RunStep.To(after with { Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
+        var prizes = new DropMaker(_rules, after);
+        var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);
+        return RunStep.To(after with { Seen = prizes.Seen, Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
     }
 
     public RunStep TakeDrop(RunState run, string item)
@@ -147,7 +149,7 @@ public sealed class Run
     /// <summary>One line about where a run stands, for a list of saves.</summary>
     internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
 
-    internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.Worn.Where(i => SlotOf(i) != SlotOf(item)).Append(item).OrderBy(SlotOf).ToArray();
+    internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.WornWith(_content, item);
 
     internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
 
