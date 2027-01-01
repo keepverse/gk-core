@@ -41,6 +41,8 @@ public sealed record RunState
     public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
     /// <summary>Everyone without a name, wherever they stand, in the order of their places.</summary>
     public IReadOnlyList<Stack> Stacks { get; init; } = Array.Empty<Stack>();
+    /// <summary>How many people there ever were beside the hero, for the id of the next.</summary>
+    public int Named { get; init; }
     /// <summary>How many stacks there ever were, for the id of the next.</summary>
     public int Born { get; init; }
 

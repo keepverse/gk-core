@@ -47,6 +47,9 @@ public interface IGamePart
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
+    /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
+    RunStep? Welcome(RunState run, string species, int bodies) => null;
+
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
 }
@@ -68,8 +71,9 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
+/// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell);
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome);
 
 /// <summary>Reads what a command was given.</summary>
 public static class Given

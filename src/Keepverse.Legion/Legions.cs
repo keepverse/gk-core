@@ -115,21 +115,18 @@ internal sealed class Legions
         var state = LegionState.Of(run);
         if (state.After?.Yielded is not { } offer) return No(run, "Nobody asks to march with you.");
         if (bodies < 1 || bodies > offer.Bodies) return No(run, $"Take from 1 to {offer.Bodies}.");
-        var kin = In(run, null).FirstOrDefault(s => s.Species == offer.Species);
-        if (kin is null && Full(run, null) is { } full) return No(run, full);
-        run = (state with { After = state.After with { Yielded = null } }).In(run);
-        return Done(Welcome(run, offer.Species, bodies, kin));
+        var step = Welcome(run, offer.Species, bodies);
+        return step.Refusal is null ? Done((state with { After = state.After with { Yielded = null } }).In(step.Run)) : step;
     }
 
-    RunState Welcome(RunState run, string species, int bodies, Stack? kin)
+    /// <summary>Bodies that come to march with the hero, wherever from: to their own kind, or to a place of their own.</summary>
+    public RunStep Welcome(RunState run, string species, int bodies)
     {
-        if (kin is null)
-        {
-            run = run.WithStack(species, bodies);
-            return _tell(run, new StackChange(StackChange.Came, run.Stacks[^1].Id, null, bodies, bodies));
-        }
-        run = run with { Stacks = run.Stacks.Select(s => s.Id == kin.Id ? s with { Bodies = s.Bodies + bodies } : s).ToArray() };
-        return _tell(run, new StackChange(StackChange.Came, kin.Id, null, bodies, kin.Bodies + bodies));
+        var kin = In(run, null).FirstOrDefault(s => s.Species == species);
+        if (kin is null && Full(run, null) is { } full) return No(run, full);
+        if (kin is null) run = run.WithStack(species, bodies);
+        else run = run with { Stacks = run.Stacks.Select(s => s.Id == kin.Id ? s with { Bodies = s.Bodies + bodies } : s).ToArray() };
+        return Done(_tell(run, new StackChange(StackChange.Came, kin?.Id ?? run.Stacks[^1].Id, null, bodies, (kin?.Bodies ?? 0) + bodies)));
     }
 
     (RunState Run, Stack Part) SplitOff(RunState run, Stack troop, int bodies, string? legion)

@@ -35,6 +35,8 @@ public sealed class LegionGamePart : IGamePart
 
     public RunState Ended(RunState before, FightStory story, RunState after) => _legions.Ended(before, story, after);
 
+    public RunStep? Welcome(RunState run, string species, int bodies) => _legions.Welcome(run, species, bodies);
+
     public RunState Opened(RunState run)
     {
         var state = LegionState.Of(run);
