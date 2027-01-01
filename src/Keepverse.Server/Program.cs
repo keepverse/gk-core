@@ -76,7 +76,7 @@ if (Directory.Exists(client))
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
     app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
 }
-else app.Logger.LogWarning("No client at {Client}: only /api/play answers", client);
+else app.Logger.LogWarning("No client at {Client}, so only /api/play answers. Build it with `npm ci && npm run build` in gk-web/web/keepverse-game", client);
 
 app.Run();
 
