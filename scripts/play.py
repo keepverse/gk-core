@@ -306,7 +306,11 @@ def act(p, words):
         r = find([r for c in p.read("compendium")["creatures"] for r in c["recipes"]], " ".join(rest), "id"); p.send("good.make", recipe=r["id"])
         page(p, "hero"); return {"made": r["makes"]["name"]}
     elif do == "what":
-        words = p.read("battle")["words"]; known = find([{"id": k, **w} for k, w in words.items()], " ".join(rest), "id", "name"); print(f"  {known['name']}: {known['text']}")
+        try: words = [{"id": k, **w} for k, w in p.read("battle")["words"].items()]
+        except Refused: words = p.read("hero")["skills"] + [s for c in p.read("compendium")["creatures"] for s in c["skills"]]
+        # A skill and the status it gives may share a name; then both are told.
+        sought = " ".join(rest).lower().replace(" ", "-"); same = [w for w in words if w["id"].split(".")[-1] == sought] or [find(words, sought, "id", "name")]
+        for w in {w["text"]: w for w in same}.values(): print(f"  {w['name']}: {w['text']}")
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
     elif do == "try":
