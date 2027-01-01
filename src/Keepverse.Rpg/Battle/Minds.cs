@@ -134,7 +134,7 @@ internal static class Minds
     {
         // Whoever holds its ground fights from there: it neither walks nor charges.
         var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a).Slot == Slot.Main && (!s.Waiting || f.Stats.Ability(a).Skill.Shape != Shape.Dash)).ToArray();
-        foreach (var hex in s.Waiting || s.Moved ? new[] { f.At } : paths.Reachable.Prepend(f.At))
+        foreach (var hex in s.Waiting || s.Moved ? new[] { f.At } : Unmet(s, f) ? Unreached(s, f, paths) : paths.Reachable.Prepend(f.At))
         {
             var moved = new Resolver(s.Copy());
             var me = moved.S.All[f.Id];
@@ -162,6 +162,14 @@ internal static class Minds
     /// <summary>Nobody of the other side has acted yet. A mind takes its place first and sees who comes, so no fight is decided
     /// before the first order.</summary>
     static bool Unmet(BattleState s, Fighter f) => s.Round == 1 && !s.Order.Take(s.Turn).Concat(s.Order.Where(id => s.All[id].Held)).Any(id => s.All[id].Side != f.Side);
+
+    /// <summary>Where nobody of the other side could strike it in their next turn. Coming closer without striking would only be a
+    /// gift.</summary>
+    static IEnumerable<int> Unreached(BattleState s, Fighter f, Paths paths)
+    {
+        var foes = s.Living.Where(o => o.Side != f.Side && o.Stats.Strike is not null).Select(o => (Steps: Paths.Steps(s, o.At, o.Stats.Is("Flying")), Far: o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range)).ToArray();
+        return paths.Reachable.Where(h => foes.All(o => o.Steps[h] < 0 || o.Steps[h] > o.Far)).Prepend(f.At);
+    }
 
     /// <summary>A prepared blow is worth a part of what it would do if nobody moved. That somebody will is no thought of theirs.</summary>
     static decimal Worth(BattleState before, Resolver tried, Fighter f, Ability a, bool alone)

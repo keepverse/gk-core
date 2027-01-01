@@ -261,16 +261,16 @@ public sealed class LoopTests
     }
 
     [Fact]
-    public void A_battle_the_rules_no_longer_give_goes_on_from_its_last_good_command()
+    public void A_battle_the_rules_no_longer_give_starts_again()
     {
         var p = new Player();
         p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
         p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
+        var start = p.Game.Save(p.Run!);
         p.Send("battle.act", new { @do = "end" });
-        var good = p.Game.Save(p.Run!);
         var log = p.Run!.Battle!;
         var old = p.Run with { Battle = log with { Commands = log.Commands.Append(BattleCommand.Move(new(9, 9))).Append(BattleCommand.End).ToArray() } };
-        Assert.Equal(good, p.Game.Save(p.Game.Load(p.Game.Save(old))));
+        Assert.Equal(start, p.Game.Save(p.Game.Load(p.Game.Save(old))));
     }
 
     [Fact]

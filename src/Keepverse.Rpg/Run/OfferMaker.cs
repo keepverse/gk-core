@@ -65,19 +65,22 @@ internal static class OfferMaker
         var bases = rules.Content.Bases.All;
         Stats With(Item item) => rules.Stats(wearer with { Gear = new[] { item } });
         decimal Strikes(BaseEntry b) => With(Run.Plain("", b.Id)) is { Strike: { } id } s ? s.Ability(id).Damage : 0;
-        var weapon = bases.Where(b => b.Slot == GearSlot.Weapon).MaxBy(Strikes)!;
+        // One that strikes nearly as hard does as well: it may reach further, or shove.
+        const decimal Nearly = 0.85m;
+        var strikes = bases.Where(b => b.Slot == GearSlot.Weapon).ToDictionary(b => b.Id, Strikes);
+        var weapons = strikes.Where(x => x.Value >= strikes.Values.Max() * Nearly).Select(x => x.Key).ToHashSet();
         bool Works(string source, Item item)
         {
             var s = With(item with { Level = level });
             // A gift for some blows is for nothing when it has none of them; what it suffers comes from others.
-            bool Idle(Contribution g) => g.Gives is Gift.Number { Channel: not ("taken" or "stacks" or "cost") } n && !s.Actor.Actions.Any(a => n.For.Covers(s.Ability(a).Tags));
+            bool Idle(Contribution g) => g.Gives is Gift.Number { Channel: not ("taken" or "stacks" or "cost") } n && !s.Actor.Actions.Select(s.Ability).Any(a => n.For.Covers(a.Tags) || a.Push > 0 && n.For.Covers(a.ImpactTags));
             return !s.Actor.Locked.Concat(s.Actor.Applied.Where(Idle)).Any(g => g.Source == source);
         }
         return e => e switch
         {
-            BaseEntry b => b.Slot == GearSlot.Weapon ? b == weapon : Works(b.Id, Run.Plain("", b.Id)),
+            BaseEntry b => b.Slot == GearSlot.Weapon ? weapons.Contains(b.Id) : Works(b.Id, Run.Plain("", b.Id)),
             FabledEntry f => Works(f.Id, Run.Plain("", f.Base) with { Fabled = f.Id }),
-            AffixEntry a => Works(a.Id, Run.Plain("", a.Slots.Contains(GearSlot.Weapon) ? weapon.Id : bases.First(b => a.Slots.Contains(b.Slot)).Id) with { Affixes = new[] { a.Id } }),
+            AffixEntry a => (a.Slots.Contains(GearSlot.Weapon) ? weapons : bases.Where(b => a.Slots.Contains(b.Slot)).Take(1).Select(b => b.Id)).All(on => Works(a.Id, Run.Plain("", on) with { Affixes = new[] { a.Id } })),
             _ => true,
         };
     }

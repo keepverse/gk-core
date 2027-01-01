@@ -42,13 +42,14 @@ public static class Forecast
         IReadOnlyList<Hex> Steps(Func<Moved, bool> which) => turn.OfType<Moved>().Where(m => m.Actor == f.Name && m.How is not "pushed" && which(m)).SelectMany(m => m.Path).ToArray();
         var path = Steps(m => m.Source != quick?.Skill);
         var hits = turn.SkipWhile(e => e != act).OfType<Hit>().Where(h => h.By == f.Name).ToArray();
-        // Being thrown into something is part of the blow.
-        var thrown = turn.SkipWhile(e => e != act).OfType<Impact>().Where(i => i.Actor == hits.FirstOrDefault()?.Actor && i.Source == act?.Skill).Sum(i => i.Amount);
+        // All that comes of the blow belongs to it: being thrown into something, and whatever that sets off.
+        var harms = turn.SkipWhile(e => e != act).Select(e => e switch { Hit h => (h.Actor, h.Amount), Impact i => (i.Actor, i.Amount), _ => (Actor: "", Amount: 0) })
+            .Where(x => x.Amount > 0).GroupBy(x => x.Actor, StringComparer.Ordinal).Select(g => new Harm(g.Key, g.Sum(x => x.Amount))).ToArray();
         var healed = turn.SkipWhile(e => e != act).OfType<Healed>().FirstOrDefault(h => h.Source == act?.Skill);
         var target = act is null ? null : hits.FirstOrDefault()?.Actor ?? healed?.Actor;
         var (ready, leaves) = (turn.OfType<Prepared>().LastOrDefault(p => p.Actor == f.Name && p.Source != quick?.Skill), turn.OfType<Left>().Any(l => l.Actor == f.Name));
         var with = quick is null ? null : new QuickIntent(quick.Skill, quick.Target, Steps(m => m.Source == quick.Skill) is { Count: > 0 } steps ? steps : quick.Area, act is null || Array.IndexOf(turn, quick) < Array.IndexOf(turn, act));
         if (ready is not null && target is null) return new(f.Name, path, null, ready.Skill, 0, sure) { Marks = ready.Area, Quick = with };
-        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? hits.Where(h => h.Actor == target).Sum(h => h.Amount) + thrown : healed!.Amount, sure) { Leaves = leaves, Quick = with };
+        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? harms.First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms };
     }
 }

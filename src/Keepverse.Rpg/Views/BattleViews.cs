@@ -7,10 +7,13 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
     IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn);
 public sealed record TileView(Hex At, string Ground);
 public sealed record TurnView(string Actor, string Round, string State);
+public sealed record Harm(string Actor, int Amount);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure)
 {
     /// <summary>The hexes it will mark for a blow that lands later.</summary>
     public IReadOnlyList<Hex> Marks { get; init; } = Array.Empty<Hex>();
+    /// <summary>Everyone it will hurt in that turn and by how much, walls and bodies they are thrown against included.</summary>
+    public IReadOnlyList<Harm> Harms { get; init; } = Array.Empty<Harm>();
     /// <summary>It will go over the rim.</summary>
     public bool Leaves { get; init; }
     /// <summary>The Quick it adds to this turn.</summary>
@@ -133,22 +136,24 @@ public static class BattlePages
         facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Species)));
         facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
-        if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build));
+        if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build, f.Stats));
         return facts;
     }
 
-    /// <summary>What makes someone of the other side more than a body of its species: its trait, its points, what it wears
-    /// and the nodes it has.</summary>
-    public static IEnumerable<Fact> Known(RpgContent c, Build b)
+    /// <summary>What makes someone of the other side more than a body of its species: its level, its trait, its points, what it
+    /// wears, what it can do and the nodes it has.</summary>
+    public static IEnumerable<Fact> Known(RpgContent c, Build b, Stats stats)
     {
+        if (!b.Unique) yield break;
         var say = c.Words;
         Fact Of(string kind, string id) => new(say.Say("fact." + kind), $"{c.NameOf(id)}: {c.TextOf(id)}", kind);
         Fact Names(string kind, IEnumerable<string> ids) => new(say.Say("fact." + kind), string.Join(", ", ids.Select(c.NameOf)), kind);
+        yield return new(say.Say("fact.level"), GiftText.Plain(b.Level), "level");
         foreach (var t in b.Traits) yield return Of("trait", t);
-        if (b.Scores.Count > 0) yield return new(say.Say("fact.scores"), string.Join(", ", c.Attributes.All.Where(a => b.Scores[a.Id] > 1).OrderByDescending(a => b.Scores[a.Id]).Select(a => $"{a.Name} {b.Scores[a.Id]}")), "scores");
+        yield return new(say.Say("fact.scores"), string.Join(", ", c.Attributes.All.Where(a => b.Scores[a.Id] > 1).OrderByDescending(a => b.Scores[a.Id]).Select(a => $"{a.Name} {b.Scores[a.Id]}")), "scores");
         foreach (var i in b.Gear)
             foreach (var id in (i.Fabled is { } f ? new[] { f } : new[] { i.Base }).Concat(i.Affixes)) yield return Of("carries", id);
-        var learned = b.Learns.Where(s => c.Skills[s].Need.Scores.All(n => b.Scores.GetValueOrDefault(n.Key) >= n.Value)).ToArray();
+        var learned = stats.Actor.Actions.Except(c.Species[b.Species].Skills).ToArray();
         if (learned.Length > 0) yield return Names("skills", learned);
         if (b.Nodes.Count > 0) yield return Names("nodes", b.Nodes);
     }

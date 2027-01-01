@@ -60,12 +60,16 @@ internal sealed class CampPages
     {
         var f = o.Fight;
         FoeView Foe(Foe x, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, x.Bodies, x.Elite, late,
-            x.Elite ? BattlePages.Known(_content, f.Elite(_content, x, run.Hero(_content))).ToArray() : Array.Empty<Fact>());
+            x.Elite ? Captain(f.Elite(_content, x, run.Hero(_content))) : Array.Empty<Fact>());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select(x => Foe(x, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
             f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
             grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
     }
+
+    /// <summary>A captain before the fight: what it takes and gives, and what it is made of.</summary>
+    IReadOnlyList<Fact> Captain(Build b) => _rules.Stats(b) is var stats
+        ? BattlePages.Numbers(_content, stats, 1).Prepend(new Fact(_content.Words.Say("number.health"), GiftText.Plain(stats.MaxHp))).Concat(BattlePages.Known(_content, b, stats)).ToArray() : Array.Empty<Fact>();
 
     public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
 

@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Keepverse.Rpg;
 
 /// <summary>A run as text and back. A battle is replayed from its commands, so a save cannot hold a battle the
-/// rules would not have given. When the rules have changed since, it goes on from the last command that still stands.</summary>
+/// rules would not have given. When the rules have changed since and a command no longer stands, the fight starts again.</summary>
 public static class Save
 {
     internal static readonly JsonSerializerOptions Options = new()
@@ -26,14 +26,14 @@ public static class Save
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
         var step = Battle.Start(rules, run.Meet(rules.Content, log.Fight));
-        var stands = 0;
+        var first = step.State;
         foreach (var c in log.Commands)
         {
-            var next = Battle.Apply(step.State, c);
-            if (next.Refusal is not null) break;
-            (step, stands) = (next, stands + 1);
+            step = Battle.Apply(step.State, c);
+            // The rules have changed since. Half of an old fight under new rules is nobody's fight, so it starts again.
+            if (step.Refusal is not null) return run with { Battle = log with { Commands = Array.Empty<BattleCommand>() }, Live = first };
         }
-        return run with { Battle = log with { Commands = log.Commands.Take(stands).ToArray() }, Live = step.State };
+        return run with { Live = step.State };
     }
 
     static JsonNode Upgraded(RpgContent c, string json)

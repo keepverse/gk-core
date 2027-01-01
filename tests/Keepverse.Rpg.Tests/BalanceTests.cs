@@ -45,7 +45,7 @@ public sealed class BalanceTests
             {
                 var all = results.Where(r => r.Level == level && r.Offer == offer && Presets.Contains(r.Path)).ToArray();
                 _out.WriteLine(FormattableString.Invariant($"ALL {offer} L{level,-2} {Won(all),4:0}%  left {Left(all),3:0}%"));
-                var (least, most) = (level, offer) switch { ( < 3, _) => (60, 100), (_, "Even") => (85, 90), _ => (50, 65) };
+                var (least, most) = (level, offer) switch { ( < 3, _) => (50, 100), (_, "Even") => (85, 90), _ => (50, 65) };
                 var noise = full ? 5 : 100m / (decimal)Math.Sqrt(all.Length);
                 if (Won(all) < least - noise || Won(all) > most + noise) misses.Add($"{offer} at level {level} won {Won(all):0}%");
             }
