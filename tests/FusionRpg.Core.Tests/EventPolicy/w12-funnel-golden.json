@@ -1,0 +1,2629 @@
+{
+  "pack": {
+    "schemaVersion": 1,
+    "id": "gm-machine-default",
+    "version": "1.0.0",
+    "engine": {
+      "min": 1,
+      "max": 1
+    },
+    "defaultPreset": "balanced",
+    "files": {
+      "qualities": "qualities.json",
+      "presetsDir": "presets",
+      "rulesDir": "rules"
+    },
+    "defaults": {
+      "noMatchAction": "fold",
+      "recentTypesLimit": 12,
+      "maxRuleDepth": 12,
+      "maxRuleNodes": 200
+    },
+    "qualities": [
+      {
+        "id": "pressure",
+        "initial": 0,
+        "min": 0,
+        "max": 100,
+        "decayPerMinute": 4,
+        "updates": [
+          {
+            "on": [
+              "BattleStart"
+            ],
+            "add": 18
+          },
+          {
+            "on": [
+              "BattleAttack"
+            ],
+            "add": 3
+          },
+          {
+            "on": [
+              "BattleEnded"
+            ],
+            "add": 10
+          },
+          {
+            "on": [
+              "HeroLevelUp"
+            ],
+            "add": 8
+          },
+          {
+            "on": [
+              "HeroVisit"
+            ],
+            "when": {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            },
+            "add": 2
+          }
+        ],
+        "description": "Áp lực/kịch tính tích luỹ; decay theo thời gian event."
+      },
+      {
+        "id": "stepsSinceTurn",
+        "initial": 0,
+        "min": 0,
+        "max": 1000,
+        "decayPerMinute": 0,
+        "updates": [
+          {
+            "on": [
+              "TryMoveHero"
+            ],
+            "add": 1
+          },
+          {
+            "on": [
+              "PlayerStartsTurn",
+              "NewTurn"
+            ],
+            "set": 0
+          }
+        ],
+        "description": "Số bước di chuyển hợp lệ kể từ đầu lượt (reset ở PlayerStartsTurn/NewTurn)."
+      },
+      {
+        "id": "battleCount",
+        "initial": 0,
+        "min": 0,
+        "max": 100000,
+        "decayPerMinute": 0,
+        "updates": [
+          {
+            "on": [
+              "BattleStart"
+            ],
+            "add": 1
+          }
+        ],
+        "description": "Số trận bắt đầu trong session; quan sát/debug."
+      }
+    ],
+    "qualityById": {
+      "pressure": {
+        "id": "pressure",
+        "initial": 0,
+        "min": 0,
+        "max": 100,
+        "decayPerMinute": 4,
+        "updates": [
+          {
+            "on": [
+              "BattleStart"
+            ],
+            "add": 18
+          },
+          {
+            "on": [
+              "BattleAttack"
+            ],
+            "add": 3
+          },
+          {
+            "on": [
+              "BattleEnded"
+            ],
+            "add": 10
+          },
+          {
+            "on": [
+              "HeroLevelUp"
+            ],
+            "add": 8
+          },
+          {
+            "on": [
+              "HeroVisit"
+            ],
+            "when": {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            },
+            "add": 2
+          }
+        ],
+        "description": "Áp lực/kịch tính tích luỹ; decay theo thời gian event."
+      },
+      "stepsSinceTurn": {
+        "id": "stepsSinceTurn",
+        "initial": 0,
+        "min": 0,
+        "max": 1000,
+        "decayPerMinute": 0,
+        "updates": [
+          {
+            "on": [
+              "TryMoveHero"
+            ],
+            "add": 1
+          },
+          {
+            "on": [
+              "PlayerStartsTurn",
+              "NewTurn"
+            ],
+            "set": 0
+          }
+        ],
+        "description": "Số bước di chuyển hợp lệ kể từ đầu lượt (reset ở PlayerStartsTurn/NewTurn)."
+      },
+      "battleCount": {
+        "id": "battleCount",
+        "initial": 0,
+        "min": 0,
+        "max": 100000,
+        "decayPerMinute": 0,
+        "updates": [
+          {
+            "on": [
+              "BattleStart"
+            ],
+            "add": 1
+          }
+        ],
+        "description": "Số trận bắt đầu trong session; quan sát/debug."
+      }
+    },
+    "presets": {
+      "balanced": {
+        "id": "balanced",
+        "description": "Preset khởi điểm: nhịp cân bằng, trigger cách nhau tối thiểu 10s, digest tối thiểu 5s, tối đa 4 trigger + 6 digest/5 phút. Số liệu là điểm bắt đầu tunable bằng playtest, không phải cam kết production.",
+        "thresholds": {
+          "pressurePeak": 70,
+          "visitSteps": 2,
+          "quietMs": 120000
+        },
+        "budget": {
+          "windowMs": 300000,
+          "maxTriggerStory": 4,
+          "minTriggerGapMs": 10000,
+          "maxDigest": 6,
+          "minDigestGapMs": 5000
+        },
+        "categoryWeights": {
+          "combat": 1.2,
+          "hero": 1.1,
+          "visit": 1,
+          "dialog": 1,
+          "world": 1,
+          "turn": 0.8,
+          "save": 0.7,
+          "fallback": 1,
+          "pacing": 0.5,
+          "travel": 0.7
+        },
+        "categoryCooldowns": {
+          "combat": 30000,
+          "hero": 60000,
+          "visit": 30000,
+          "dialog": 20000,
+          "world": 30000,
+          "turn": 60000,
+          "save": 300000,
+          "fallback": 120000
+        },
+        "ruleWeights": {
+          "combat.battle_result": 1.2
+        },
+        "disabledRules": [],
+        "chanceMultiplier": 1
+      }
+    },
+    "presetIds": [
+      "balanced"
+    ],
+    "rules": [
+      {
+        "id": "combat.battle_result",
+        "category": "combat",
+        "version": 1,
+        "priority": 12,
+        "weight": 10,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.combat.battle_result",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "BattleResult",
+              "BattleEnded",
+              "BattleResultsApplied",
+              "BattleResultAccepted"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.battleID"
+        },
+        "hints": {
+          "intent": "battle_result",
+          "focusTypes": [
+            "BattleStart",
+            "BattleResult",
+            "BattleEnded",
+            "BattleResultsApplied",
+            "BattleResultAccepted"
+          ],
+          "tags": [
+            "combat",
+            "milestone"
+          ]
+        },
+        "file": "rules/combat.json"
+      },
+      {
+        "id": "combat.battle_start",
+        "category": "combat",
+        "version": 1,
+        "priority": 11,
+        "weight": 5,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.combat.battle_start",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "BattleStart"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 60000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.battleID"
+        },
+        "hints": {
+          "intent": "battle_start",
+          "focusTypes": [
+            "BattleStart",
+            "PlayerBlocked"
+          ],
+          "tags": [
+            "combat"
+          ]
+        },
+        "file": "rules/combat.json"
+      },
+      {
+        "id": "dialog.question",
+        "category": "dialog",
+        "version": 1,
+        "priority": 10,
+        "weight": 7,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.dialog.question",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "BlockingDialog",
+              "TeleportDialog",
+              "ExchangeDialog"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 15000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.questionID"
+        },
+        "hints": {
+          "intent": "dialog_question",
+          "focusTypes": [
+            "BlockingDialog",
+            "TeleportDialog",
+            "ExchangeDialog",
+            "QuestionAnswer"
+          ],
+          "tags": [
+            "dialog"
+          ]
+        },
+        "file": "rules/dialog.json"
+      },
+      {
+        "id": "dialog.info_window_digest",
+        "category": "dialog",
+        "version": 1,
+        "priority": 4,
+        "weight": 3,
+        "chance": 0.5,
+        "action": "digest",
+        "reason": "rule.dialog.info_window_digest",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "InfoWindow"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "info_digest",
+          "focusTypes": [
+            "InfoWindow"
+          ],
+          "tags": [
+            "dialog"
+          ]
+        },
+        "file": "rules/dialog.json"
+      },
+      {
+        "id": "fallback.quiet_digest",
+        "category": "fallback",
+        "version": 1,
+        "priority": 6,
+        "weight": 1,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.fallback.quiet_digest",
+        "enabled": true,
+        "when": {
+          "gte": [
+            "context.sinceStoryMs",
+            "context.preset.thresholds.quietMs"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 120000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "quiet_digest",
+          "focusTypes": [
+            "NewTurn",
+            "PlayerStartsTurn",
+            "HeroVisit"
+          ],
+          "tags": [
+            "pacing"
+          ]
+        },
+        "file": "rules/fallback.json"
+      },
+      {
+        "id": "pacing.default_fold",
+        "category": "pacing",
+        "version": 1,
+        "priority": 0,
+        "weight": 100,
+        "chance": 1,
+        "action": "fold",
+        "reason": "rule.pacing.default_fold",
+        "enabled": true,
+        "when": {
+          "all": []
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/fallback.json"
+      },
+      {
+        "id": "hero.level_up",
+        "category": "hero",
+        "version": 1,
+        "priority": 12,
+        "weight": 12,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.hero.level_up",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "HeroLevelUp"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.heroId"
+        },
+        "hints": {
+          "intent": "hero_progress",
+          "focusTypes": [
+            "HeroLevelUp",
+            "HeroVisit",
+            "SetPrimarySkill"
+          ],
+          "tags": [
+            "hero",
+            "milestone"
+          ]
+        },
+        "file": "rules/hero.json"
+      },
+      {
+        "id": "hero.recruited",
+        "category": "hero",
+        "version": 1,
+        "priority": 11,
+        "weight": 8,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.hero.recruited",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "HeroRecruited",
+              "HireHero"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 60000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.heroType"
+        },
+        "hints": {
+          "intent": "hero_joined",
+          "focusTypes": [
+            "HeroRecruited",
+            "HireHero",
+            "HeroVisit"
+          ],
+          "tags": [
+            "hero",
+            "recruit"
+          ]
+        },
+        "file": "rules/hero.json"
+      },
+      {
+        "id": "pacing.player_blocked_drop",
+        "category": "pacing",
+        "version": 1,
+        "priority": 3,
+        "weight": 100,
+        "chance": 1,
+        "action": "drop",
+        "reason": "rule.pacing.player_blocked_drop",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "PlayerBlocked"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/pacing.json"
+      },
+      {
+        "id": "pacing.combat_noise_fold",
+        "category": "pacing",
+        "version": 1,
+        "priority": 1,
+        "weight": 100,
+        "chance": 1,
+        "action": "fold",
+        "reason": "rule.pacing.combat_noise_fold",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "BattleAttack",
+              "BattleStackMoved",
+              "BattleLogMessage",
+              "StartAction",
+              "EndAction",
+              "MakeAction",
+              "BattleSetActiveStack",
+              "ChangeObjectVisitors",
+              "SetResources",
+              "SetAvailableCreatures",
+              "SetAvailableHero",
+              "SaveLocalState",
+              "QuestionAnswer",
+              "RemoveObject",
+              "SetObjectProperty"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/pacing.json"
+      },
+      {
+        "id": "save.milestone",
+        "category": "save",
+        "version": 1,
+        "priority": 8,
+        "weight": 2,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.save.milestone",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "SaveGame"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 300000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "save_milestone",
+          "focusTypes": [
+            "SaveGame"
+          ],
+          "tags": [
+            "save",
+            "milestone"
+          ]
+        },
+        "file": "rules/save.json"
+      },
+      {
+        "id": "pacing.travel_step_fold",
+        "category": "pacing",
+        "version": 1,
+        "priority": 1,
+        "weight": 100,
+        "chance": 1,
+        "action": "fold",
+        "reason": "rule.pacing.travel_step_fold",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "TryMoveHero",
+              "MoveHero"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/travel.json"
+      },
+      {
+        "id": "visit.journey",
+        "category": "visit",
+        "version": 1,
+        "priority": 9,
+        "weight": 8,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.visit.journey",
+        "enabled": true,
+        "when": {
+          "all": [
+            {
+              "eq": [
+                "event.name",
+                "HeroVisit"
+              ]
+            },
+            {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            },
+            {
+              "gte": [
+                "quality.stepsSinceTurn",
+                "context.preset.thresholds.visitSteps"
+              ]
+            }
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 180000,
+          "key": "event.payload.objId"
+        },
+        "hints": {
+          "intent": "travel_journey",
+          "focusTypes": [
+            "TryMoveHero",
+            "HeroVisit"
+          ],
+          "tags": [
+            "travel",
+            "visit"
+          ]
+        },
+        "file": "rules/travel.json"
+      },
+      {
+        "id": "visit.castle",
+        "category": "visit",
+        "version": 1,
+        "priority": 8,
+        "weight": 5,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.visit.castle",
+        "enabled": true,
+        "when": {
+          "all": [
+            {
+              "eq": [
+                "event.name",
+                "HeroVisitCastle"
+              ]
+            },
+            {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            }
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "castle_visit",
+          "focusTypes": [
+            "HeroVisitCastle"
+          ],
+          "tags": [
+            "visit",
+            "castle"
+          ]
+        },
+        "file": "rules/travel.json"
+      },
+      {
+        "id": "visit.object",
+        "category": "visit",
+        "version": 1,
+        "priority": 7,
+        "weight": 4,
+        "chance": 0.6,
+        "action": "trigger_story",
+        "reason": "rule.visit.object",
+        "enabled": true,
+        "when": {
+          "all": [
+            {
+              "eq": [
+                "event.name",
+                "HeroVisit"
+              ]
+            },
+            {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            }
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 180000,
+          "key": "event.payload.objId"
+        },
+        "hints": {
+          "intent": "object_visit",
+          "focusTypes": [
+            "HeroVisit",
+            "RemoveObject"
+          ],
+          "tags": [
+            "visit"
+          ]
+        },
+        "file": "rules/travel.json"
+      },
+      {
+        "id": "turn.new_day_digest",
+        "category": "turn",
+        "version": 1,
+        "priority": 5,
+        "weight": 10,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.turn.new_day_digest",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "NewTurn"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 60000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "new_day_digest",
+          "focusTypes": [
+            "NewTurn",
+            "PlayerStartsTurn"
+          ],
+          "tags": [
+            "turn",
+            "day"
+          ]
+        },
+        "file": "rules/turn.json"
+      },
+      {
+        "id": "world.structure_built",
+        "category": "world",
+        "version": 1,
+        "priority": 10,
+        "weight": 8,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.world.structure_built",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "NewStructures"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "building_done",
+          "focusTypes": [
+            "NewStructures",
+            "BuildStructure"
+          ],
+          "tags": [
+            "world",
+            "building"
+          ]
+        },
+        "file": "rules/world.json"
+      },
+      {
+        "id": "world.structure_razed",
+        "category": "world",
+        "version": 1,
+        "priority": 10,
+        "weight": 6,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.world.structure_razed",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "RazeStructures"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "building_razed",
+          "focusTypes": [
+            "RazeStructures"
+          ],
+          "tags": [
+            "world",
+            "building"
+          ]
+        },
+        "file": "rules/world.json"
+      },
+      {
+        "id": "world.recruit_creatures_digest",
+        "category": "world",
+        "version": 1,
+        "priority": 4,
+        "weight": 3,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.world.recruit_creatures_digest",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "RecruitCreatures"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "recruit_digest",
+          "focusTypes": [
+            "RecruitCreatures"
+          ],
+          "tags": [
+            "world",
+            "recruit"
+          ]
+        },
+        "file": "rules/world.json"
+      }
+    ],
+    "ruleById": {
+      "combat.battle_result": {
+        "id": "combat.battle_result",
+        "category": "combat",
+        "version": 1,
+        "priority": 12,
+        "weight": 10,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.combat.battle_result",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "BattleResult",
+              "BattleEnded",
+              "BattleResultsApplied",
+              "BattleResultAccepted"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.battleID"
+        },
+        "hints": {
+          "intent": "battle_result",
+          "focusTypes": [
+            "BattleStart",
+            "BattleResult",
+            "BattleEnded",
+            "BattleResultsApplied",
+            "BattleResultAccepted"
+          ],
+          "tags": [
+            "combat",
+            "milestone"
+          ]
+        },
+        "file": "rules/combat.json"
+      },
+      "combat.battle_start": {
+        "id": "combat.battle_start",
+        "category": "combat",
+        "version": 1,
+        "priority": 11,
+        "weight": 5,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.combat.battle_start",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "BattleStart"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 60000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.battleID"
+        },
+        "hints": {
+          "intent": "battle_start",
+          "focusTypes": [
+            "BattleStart",
+            "PlayerBlocked"
+          ],
+          "tags": [
+            "combat"
+          ]
+        },
+        "file": "rules/combat.json"
+      },
+      "dialog.question": {
+        "id": "dialog.question",
+        "category": "dialog",
+        "version": 1,
+        "priority": 10,
+        "weight": 7,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.dialog.question",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "BlockingDialog",
+              "TeleportDialog",
+              "ExchangeDialog"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 15000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.questionID"
+        },
+        "hints": {
+          "intent": "dialog_question",
+          "focusTypes": [
+            "BlockingDialog",
+            "TeleportDialog",
+            "ExchangeDialog",
+            "QuestionAnswer"
+          ],
+          "tags": [
+            "dialog"
+          ]
+        },
+        "file": "rules/dialog.json"
+      },
+      "dialog.info_window_digest": {
+        "id": "dialog.info_window_digest",
+        "category": "dialog",
+        "version": 1,
+        "priority": 4,
+        "weight": 3,
+        "chance": 0.5,
+        "action": "digest",
+        "reason": "rule.dialog.info_window_digest",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "InfoWindow"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "info_digest",
+          "focusTypes": [
+            "InfoWindow"
+          ],
+          "tags": [
+            "dialog"
+          ]
+        },
+        "file": "rules/dialog.json"
+      },
+      "fallback.quiet_digest": {
+        "id": "fallback.quiet_digest",
+        "category": "fallback",
+        "version": 1,
+        "priority": 6,
+        "weight": 1,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.fallback.quiet_digest",
+        "enabled": true,
+        "when": {
+          "gte": [
+            "context.sinceStoryMs",
+            "context.preset.thresholds.quietMs"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 120000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "quiet_digest",
+          "focusTypes": [
+            "NewTurn",
+            "PlayerStartsTurn",
+            "HeroVisit"
+          ],
+          "tags": [
+            "pacing"
+          ]
+        },
+        "file": "rules/fallback.json"
+      },
+      "pacing.default_fold": {
+        "id": "pacing.default_fold",
+        "category": "pacing",
+        "version": 1,
+        "priority": 0,
+        "weight": 100,
+        "chance": 1,
+        "action": "fold",
+        "reason": "rule.pacing.default_fold",
+        "enabled": true,
+        "when": {
+          "all": []
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/fallback.json"
+      },
+      "hero.level_up": {
+        "id": "hero.level_up",
+        "category": "hero",
+        "version": 1,
+        "priority": 12,
+        "weight": 12,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.hero.level_up",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "HeroLevelUp"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.heroId"
+        },
+        "hints": {
+          "intent": "hero_progress",
+          "focusTypes": [
+            "HeroLevelUp",
+            "HeroVisit",
+            "SetPrimarySkill"
+          ],
+          "tags": [
+            "hero",
+            "milestone"
+          ]
+        },
+        "file": "rules/hero.json"
+      },
+      "hero.recruited": {
+        "id": "hero.recruited",
+        "category": "hero",
+        "version": 1,
+        "priority": 11,
+        "weight": 8,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.hero.recruited",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "HeroRecruited",
+              "HireHero"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 60000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.heroType"
+        },
+        "hints": {
+          "intent": "hero_joined",
+          "focusTypes": [
+            "HeroRecruited",
+            "HireHero",
+            "HeroVisit"
+          ],
+          "tags": [
+            "hero",
+            "recruit"
+          ]
+        },
+        "file": "rules/hero.json"
+      },
+      "pacing.player_blocked_drop": {
+        "id": "pacing.player_blocked_drop",
+        "category": "pacing",
+        "version": 1,
+        "priority": 3,
+        "weight": 100,
+        "chance": 1,
+        "action": "drop",
+        "reason": "rule.pacing.player_blocked_drop",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "PlayerBlocked"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/pacing.json"
+      },
+      "pacing.combat_noise_fold": {
+        "id": "pacing.combat_noise_fold",
+        "category": "pacing",
+        "version": 1,
+        "priority": 1,
+        "weight": 100,
+        "chance": 1,
+        "action": "fold",
+        "reason": "rule.pacing.combat_noise_fold",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "BattleAttack",
+              "BattleStackMoved",
+              "BattleLogMessage",
+              "StartAction",
+              "EndAction",
+              "MakeAction",
+              "BattleSetActiveStack",
+              "ChangeObjectVisitors",
+              "SetResources",
+              "SetAvailableCreatures",
+              "SetAvailableHero",
+              "SaveLocalState",
+              "QuestionAnswer",
+              "RemoveObject",
+              "SetObjectProperty"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/pacing.json"
+      },
+      "save.milestone": {
+        "id": "save.milestone",
+        "category": "save",
+        "version": 1,
+        "priority": 8,
+        "weight": 2,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.save.milestone",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "SaveGame"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 300000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "save_milestone",
+          "focusTypes": [
+            "SaveGame"
+          ],
+          "tags": [
+            "save",
+            "milestone"
+          ]
+        },
+        "file": "rules/save.json"
+      },
+      "pacing.travel_step_fold": {
+        "id": "pacing.travel_step_fold",
+        "category": "pacing",
+        "version": 1,
+        "priority": 1,
+        "weight": 100,
+        "chance": 1,
+        "action": "fold",
+        "reason": "rule.pacing.travel_step_fold",
+        "enabled": true,
+        "when": {
+          "in": [
+            "event.name",
+            [
+              "TryMoveHero",
+              "MoveHero"
+            ]
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 0,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": null,
+        "file": "rules/travel.json"
+      },
+      "visit.journey": {
+        "id": "visit.journey",
+        "category": "visit",
+        "version": 1,
+        "priority": 9,
+        "weight": 8,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.visit.journey",
+        "enabled": true,
+        "when": {
+          "all": [
+            {
+              "eq": [
+                "event.name",
+                "HeroVisit"
+              ]
+            },
+            {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            },
+            {
+              "gte": [
+                "quality.stepsSinceTurn",
+                "context.preset.thresholds.visitSteps"
+              ]
+            }
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 180000,
+          "key": "event.payload.objId"
+        },
+        "hints": {
+          "intent": "travel_journey",
+          "focusTypes": [
+            "TryMoveHero",
+            "HeroVisit"
+          ],
+          "tags": [
+            "travel",
+            "visit"
+          ]
+        },
+        "file": "rules/travel.json"
+      },
+      "visit.castle": {
+        "id": "visit.castle",
+        "category": "visit",
+        "version": 1,
+        "priority": 8,
+        "weight": 5,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.visit.castle",
+        "enabled": true,
+        "when": {
+          "all": [
+            {
+              "eq": [
+                "event.name",
+                "HeroVisitCastle"
+              ]
+            },
+            {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            }
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 120000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "castle_visit",
+          "focusTypes": [
+            "HeroVisitCastle"
+          ],
+          "tags": [
+            "visit",
+            "castle"
+          ]
+        },
+        "file": "rules/travel.json"
+      },
+      "visit.object": {
+        "id": "visit.object",
+        "category": "visit",
+        "version": 1,
+        "priority": 7,
+        "weight": 4,
+        "chance": 0.6,
+        "action": "trigger_story",
+        "reason": "rule.visit.object",
+        "enabled": true,
+        "when": {
+          "all": [
+            {
+              "eq": [
+                "event.name",
+                "HeroVisit"
+              ]
+            },
+            {
+              "eq": [
+                "event.payload.starting",
+                true
+              ]
+            }
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 180000,
+          "key": "event.payload.objId"
+        },
+        "hints": {
+          "intent": "object_visit",
+          "focusTypes": [
+            "HeroVisit",
+            "RemoveObject"
+          ],
+          "tags": [
+            "visit"
+          ]
+        },
+        "file": "rules/travel.json"
+      },
+      "turn.new_day_digest": {
+        "id": "turn.new_day_digest",
+        "category": "turn",
+        "version": 1,
+        "priority": 5,
+        "weight": 10,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.turn.new_day_digest",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "NewTurn"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 60000,
+          "categoryMs": null,
+          "keyMs": 0
+        },
+        "hints": {
+          "intent": "new_day_digest",
+          "focusTypes": [
+            "NewTurn",
+            "PlayerStartsTurn"
+          ],
+          "tags": [
+            "turn",
+            "day"
+          ]
+        },
+        "file": "rules/turn.json"
+      },
+      "world.structure_built": {
+        "id": "world.structure_built",
+        "category": "world",
+        "version": 1,
+        "priority": 10,
+        "weight": 8,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.world.structure_built",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "NewStructures"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "building_done",
+          "focusTypes": [
+            "NewStructures",
+            "BuildStructure"
+          ],
+          "tags": [
+            "world",
+            "building"
+          ]
+        },
+        "file": "rules/world.json"
+      },
+      "world.structure_razed": {
+        "id": "world.structure_razed",
+        "category": "world",
+        "version": 1,
+        "priority": 10,
+        "weight": 6,
+        "chance": 1,
+        "action": "trigger_story",
+        "reason": "rule.world.structure_razed",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "RazeStructures"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "building_razed",
+          "focusTypes": [
+            "RazeStructures"
+          ],
+          "tags": [
+            "world",
+            "building"
+          ]
+        },
+        "file": "rules/world.json"
+      },
+      "world.recruit_creatures_digest": {
+        "id": "world.recruit_creatures_digest",
+        "category": "world",
+        "version": 1,
+        "priority": 4,
+        "weight": 3,
+        "chance": 1,
+        "action": "digest",
+        "reason": "rule.world.recruit_creatures_digest",
+        "enabled": true,
+        "when": {
+          "eq": [
+            "event.name",
+            "RecruitCreatures"
+          ]
+        },
+        "cooldown": {
+          "ruleMs": 30000,
+          "categoryMs": null,
+          "keyMs": 60000,
+          "key": "event.payload.townId"
+        },
+        "hints": {
+          "intent": "recruit_digest",
+          "focusTypes": [
+            "RecruitCreatures"
+          ],
+          "tags": [
+            "world",
+            "recruit"
+          ]
+        },
+        "file": "rules/world.json"
+      }
+    }
+  },
+  "presetId": "balanced",
+  "seedRef": "seed-funnel",
+  "limits": {
+    "windowSize": 3,
+    "packetMaxEvents": 2,
+    "packetMaxBytes": 4096,
+    "storyLogCapacity": 8,
+    "decisionLogCapacity": 8,
+    "packetLogCapacity": 8
+  },
+  "inputs": [
+    {
+      "name": "BattleStart",
+      "sessionId": "s1",
+      "seq": 1,
+      "ts": "2026-01-01T12:00:00.000Z",
+      "payload": {
+        "battleID": "b1",
+        "actorId": "h1"
+      }
+    },
+    {
+      "name": "PackageApplied",
+      "sessionId": "s1",
+      "seq": 2,
+      "ts": "2026-01-01T12:00:01.000Z",
+      "payload": {}
+    },
+    {
+      "name": "BattleStart",
+      "sessionId": "s1",
+      "seq": 3,
+      "ts": "2026-01-01T12:00:02.000Z",
+      "payload": {
+        "battleID": "b2",
+        "actorIds": [
+          "h1",
+          2
+        ]
+      }
+    },
+    {
+      "name": "BattleStart",
+      "sessionId": "s1",
+      "seq": 3,
+      "ts": "2026-01-01T12:00:03.000Z",
+      "payload": {
+        "battleID": "b2"
+      }
+    },
+    {
+      "name": "BattleAttack",
+      "sessionId": "s1",
+      "seq": 4,
+      "ts": "2026-01-01T12:00:04.000Z",
+      "payload": {
+        "battleID": "b1"
+      }
+    },
+    {
+      "name": "InfoWindow",
+      "sessionId": "s1",
+      "seq": 5,
+      "ts": "2026-01-01T12:00:05.000Z",
+      "payload": {
+        "text": "x",
+        "pos": [
+          1,
+          2
+        ],
+        "clientSeq": 99
+      },
+      "clientSeq": 7,
+      "eventId": "raw-x",
+      "source": "test"
+    },
+    {
+      "name": "BattleResult",
+      "sessionId": "s1",
+      "seq": 6,
+      "ts": "2026-01-01T12:00:06.000Z",
+      "payload": {
+        "battleID": "b9",
+        "worldPlace": "place-1"
+      }
+    },
+    {
+      "name": "NewTurn",
+      "sessionId": "s2",
+      "seq": 1,
+      "ts": "2026-01-01T12:00:07.000Z",
+      "payload": {}
+    },
+    {
+      "name": "HeroVisit",
+      "sessionId": "s1",
+      "seq": 7,
+      "ts": "2026-01-01T12:00:08.000Z",
+      "payload": {
+        "starting": true,
+        "objId": "o1",
+        "place": "town"
+      }
+    },
+    {
+      "name": "PlayerBlocked",
+      "sessionId": "s1",
+      "seq": 8,
+      "ts": "2026-01-01T12:00:09.000Z",
+      "payload": {}
+    },
+    {
+      "name": "BadNoSession",
+      "seq": 1
+    },
+    {
+      "name": "HeroLevelUp",
+      "sessionId": "s1",
+      "seq": 9,
+      "ts": "2026-01-01T12:00:01.000Z",
+      "payload": {
+        "heroId": "h1"
+      }
+    },
+    {
+      "name": "BattleStart",
+      "sessionId": "s1",
+      "seq": 1,
+      "ts": "2026-01-01T12:00:00.000Z",
+      "payload": {
+        "battleID": "b1"
+      }
+    }
+  ],
+  "results": [
+    {
+      "ok": true,
+      "raw": {
+        "seq": 1,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:00.000Z",
+        "name": "BattleStart",
+        "payload": {
+          "battleID": "b1",
+          "actorId": "h1"
+        },
+        "clientSeq": 1
+      },
+      "storyEvent": {
+        "id": "evt-s1-1",
+        "sessionId": "s1",
+        "seq": 1,
+        "ts": "2026-01-01T12:00:00.000Z",
+        "type": "BattleStart",
+        "actorIds": [
+          "h1"
+        ],
+        "eventIds": [
+          "raw:1"
+        ],
+        "payload": {
+          "battleID": "b1",
+          "actorId": "h1"
+        },
+        "clientSeq": 1,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-1",
+        "seq": 1,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-1"
+        ],
+        "action": "trigger_story",
+        "reason": "rule.combat.battle_start",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:00.000Z",
+        "ruleId": "combat.battle_start",
+        "category": "combat",
+        "score": 6,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.5929999377060007
+        },
+        "hints": {
+          "intent": "battle_start",
+          "focusTypes": [
+            "BattleStart",
+            "PlayerBlocked"
+          ],
+          "tags": [
+            "combat"
+          ]
+        }
+      },
+      "packet": {
+        "schemaVersion": 1,
+        "id": "pkt-s1-1",
+        "sessionId": "s1",
+        "createdAt": "2026-01-01T12:00:00.000Z",
+        "trigger": {
+          "type": "BattleStart",
+          "eventId": "evt-s1-1",
+          "reason": "rule.combat.battle_start",
+          "ruleId": "combat.battle_start",
+          "action": "trigger_story",
+          "category": "combat",
+          "hints": {
+            "intent": "battle_start",
+            "focusTypes": [
+              "BattleStart",
+              "PlayerBlocked"
+            ],
+            "tags": [
+              "combat"
+            ]
+          }
+        },
+        "eventIds": [
+          "evt-s1-1"
+        ],
+        "pointers": [
+          {
+            "eventId": "evt-s1-1",
+            "summary": "BattleStart@1"
+          }
+        ],
+        "beats": [
+          {
+            "eventId": "evt-s1-1",
+            "type": "BattleStart",
+            "seq": 1,
+            "ts": "2026-01-01T12:00:00.000Z"
+          }
+        ],
+        "recap": null,
+        "pinned": null,
+        "allowedTools": [],
+        "budget": null
+      }
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 2,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:01.000Z",
+        "name": "PackageApplied",
+        "payload": {},
+        "clientSeq": 2
+      },
+      "storyEvent": {
+        "id": "evt-s1-2",
+        "sessionId": "s1",
+        "seq": 2,
+        "ts": "2026-01-01T12:00:01.000Z",
+        "type": "PackageApplied",
+        "actorIds": [],
+        "eventIds": [
+          "raw:2"
+        ],
+        "payload": {},
+        "clientSeq": 2,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-2",
+        "seq": 2,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-2"
+        ],
+        "action": "drop",
+        "reason": "noise",
+        "policy": "filter",
+        "createdAt": "2026-01-01T12:00:01.000Z",
+        "ruleId": "filter.noise:PackageApplied"
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 3,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:02.000Z",
+        "name": "BattleStart",
+        "payload": {
+          "battleID": "b2",
+          "actorIds": [
+            "h1",
+            2
+          ]
+        },
+        "clientSeq": 3
+      },
+      "storyEvent": {
+        "id": "evt-s1-3",
+        "sessionId": "s1",
+        "seq": 3,
+        "ts": "2026-01-01T12:00:02.000Z",
+        "type": "BattleStart",
+        "actorIds": [
+          "h1",
+          "2"
+        ],
+        "eventIds": [
+          "raw:3"
+        ],
+        "payload": {
+          "battleID": "b2",
+          "actorIds": [
+            "h1",
+            2
+          ]
+        },
+        "clientSeq": 3,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-3",
+        "seq": 3,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-3"
+        ],
+        "action": "fold",
+        "reason": "rule.pacing.default_fold",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:02.000Z",
+        "ruleId": "pacing.default_fold",
+        "category": "pacing",
+        "score": 50,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.8982025867024639
+        }
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 4,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:03.000Z",
+        "name": "BattleStart",
+        "payload": {
+          "battleID": "b2"
+        },
+        "clientSeq": 3
+      },
+      "storyEvent": {
+        "id": "evt-s1-4",
+        "sessionId": "s1",
+        "seq": 4,
+        "ts": "2026-01-01T12:00:03.000Z",
+        "type": "BattleStart",
+        "actorIds": [],
+        "eventIds": [
+          "raw:4"
+        ],
+        "payload": {
+          "battleID": "b2"
+        },
+        "clientSeq": 3,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-4",
+        "seq": 4,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-4"
+        ],
+        "action": "drop",
+        "reason": "duplicate",
+        "policy": "normalize-dedupe",
+        "createdAt": "2026-01-01T12:00:03.000Z",
+        "ruleId": "dedupe.key"
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 5,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:04.000Z",
+        "name": "BattleAttack",
+        "payload": {
+          "battleID": "b1"
+        },
+        "clientSeq": 4
+      },
+      "storyEvent": {
+        "id": "evt-s1-5",
+        "sessionId": "s1",
+        "seq": 5,
+        "ts": "2026-01-01T12:00:04.000Z",
+        "type": "BattleAttack",
+        "actorIds": [],
+        "eventIds": [
+          "raw:5"
+        ],
+        "payload": {
+          "battleID": "b1"
+        },
+        "clientSeq": 4,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-5",
+        "seq": 5,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-5"
+        ],
+        "action": "fold",
+        "reason": "rule.pacing.combat_noise_fold",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:04.000Z",
+        "ruleId": "pacing.combat_noise_fold",
+        "category": "pacing",
+        "score": 50,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.8037144311883537
+        }
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 6,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "test",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:05.000Z",
+        "name": "InfoWindow",
+        "payload": {
+          "text": "x",
+          "pos": [
+            1,
+            2
+          ],
+          "clientSeq": 99
+        },
+        "clientSeq": 5
+      },
+      "storyEvent": {
+        "id": "evt-s1-6",
+        "sessionId": "s1",
+        "seq": 6,
+        "ts": "2026-01-01T12:00:05.000Z",
+        "type": "InfoWindow",
+        "actorIds": [],
+        "eventIds": [
+          "raw:6"
+        ],
+        "payload": {
+          "text": "x",
+          "pos": [
+            1,
+            2
+          ],
+          "clientSeq": 99
+        },
+        "worldPlace": [
+          1,
+          2
+        ],
+        "clientSeq": 5,
+        "source": "test"
+      },
+      "decision": {
+        "id": "dec-s1-6",
+        "seq": 6,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-6"
+        ],
+        "action": "digest",
+        "reason": "rule.dialog.info_window_digest",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:05.000Z",
+        "ruleId": "dialog.info_window_digest",
+        "category": "dialog",
+        "score": 3,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.886342363429172,
+          "chanceRoll": 0.48887266940192475
+        },
+        "hints": {
+          "intent": "info_digest",
+          "focusTypes": [
+            "InfoWindow"
+          ],
+          "tags": [
+            "dialog"
+          ]
+        }
+      },
+      "packet": {
+        "schemaVersion": 1,
+        "id": "pkt-s1-6",
+        "sessionId": "s1",
+        "createdAt": "2026-01-01T12:00:05.000Z",
+        "trigger": {
+          "type": "InfoWindow",
+          "eventId": "evt-s1-6",
+          "reason": "rule.dialog.info_window_digest",
+          "ruleId": "dialog.info_window_digest",
+          "action": "digest",
+          "category": "dialog",
+          "hints": {
+            "intent": "info_digest",
+            "focusTypes": [
+              "InfoWindow"
+            ],
+            "tags": [
+              "dialog"
+            ]
+          }
+        },
+        "eventIds": [
+          "evt-s1-5",
+          "evt-s1-6"
+        ],
+        "pointers": [
+          {
+            "eventId": "evt-s1-5",
+            "summary": "BattleAttack@5"
+          },
+          {
+            "eventId": "evt-s1-6",
+            "summary": "InfoWindow@6"
+          }
+        ],
+        "beats": [
+          {
+            "eventId": "evt-s1-5",
+            "type": "BattleAttack",
+            "seq": 5,
+            "ts": "2026-01-01T12:00:04.000Z"
+          },
+          {
+            "eventId": "evt-s1-6",
+            "type": "InfoWindow",
+            "seq": 6,
+            "ts": "2026-01-01T12:00:05.000Z",
+            "worldPlace": [
+              1,
+              2
+            ]
+          }
+        ],
+        "recap": null,
+        "pinned": null,
+        "allowedTools": [],
+        "budget": null
+      }
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 7,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:06.000Z",
+        "name": "BattleResult",
+        "payload": {
+          "battleID": "b9",
+          "worldPlace": "place-1"
+        },
+        "clientSeq": 6
+      },
+      "storyEvent": {
+        "id": "evt-s1-7",
+        "sessionId": "s1",
+        "seq": 7,
+        "ts": "2026-01-01T12:00:06.000Z",
+        "type": "BattleResult",
+        "actorIds": [],
+        "eventIds": [
+          "raw:7"
+        ],
+        "payload": {
+          "battleID": "b9",
+          "worldPlace": "place-1"
+        },
+        "worldPlace": "place-1",
+        "clientSeq": 6,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-7",
+        "seq": 7,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-7"
+        ],
+        "action": "fold",
+        "reason": "rule.pacing.default_fold",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:06.000Z",
+        "ruleId": "pacing.default_fold",
+        "category": "pacing",
+        "score": 50,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.5292859728256794
+        }
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 8,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s2",
+        "ts": "2026-01-01T12:00:07.000Z",
+        "name": "NewTurn",
+        "payload": {},
+        "clientSeq": 1
+      },
+      "storyEvent": {
+        "id": "evt-s2-8",
+        "sessionId": "s2",
+        "seq": 8,
+        "ts": "2026-01-01T12:00:07.000Z",
+        "type": "NewTurn",
+        "actorIds": [],
+        "eventIds": [
+          "raw:8"
+        ],
+        "payload": {},
+        "clientSeq": 1,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s2-8",
+        "seq": 8,
+        "sessionId": "s2",
+        "eventIds": [
+          "evt-s2-8"
+        ],
+        "action": "digest",
+        "reason": "rule.turn.new_day_digest",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:07.000Z",
+        "ruleId": "turn.new_day_digest",
+        "category": "turn",
+        "score": 8,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.8897293768588526
+        },
+        "hints": {
+          "intent": "new_day_digest",
+          "focusTypes": [
+            "NewTurn",
+            "PlayerStartsTurn"
+          ],
+          "tags": [
+            "turn",
+            "day"
+          ]
+        }
+      },
+      "packet": {
+        "schemaVersion": 1,
+        "id": "pkt-s2-8",
+        "sessionId": "s2",
+        "createdAt": "2026-01-01T12:00:07.000Z",
+        "trigger": {
+          "type": "NewTurn",
+          "eventId": "evt-s2-8",
+          "reason": "rule.turn.new_day_digest",
+          "ruleId": "turn.new_day_digest",
+          "action": "digest",
+          "category": "turn",
+          "hints": {
+            "intent": "new_day_digest",
+            "focusTypes": [
+              "NewTurn",
+              "PlayerStartsTurn"
+            ],
+            "tags": [
+              "turn",
+              "day"
+            ]
+          }
+        },
+        "eventIds": [
+          "evt-s2-8"
+        ],
+        "pointers": [
+          {
+            "eventId": "evt-s2-8",
+            "summary": "NewTurn@8"
+          }
+        ],
+        "beats": [
+          {
+            "eventId": "evt-s2-8",
+            "type": "NewTurn",
+            "seq": 8,
+            "ts": "2026-01-01T12:00:07.000Z"
+          }
+        ],
+        "recap": null,
+        "pinned": null,
+        "allowedTools": [],
+        "budget": null
+      }
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 9,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:08.000Z",
+        "name": "HeroVisit",
+        "payload": {
+          "starting": true,
+          "objId": "o1",
+          "place": "town"
+        },
+        "clientSeq": 7
+      },
+      "storyEvent": {
+        "id": "evt-s1-9",
+        "sessionId": "s1",
+        "seq": 9,
+        "ts": "2026-01-01T12:00:08.000Z",
+        "type": "HeroVisit",
+        "actorIds": [],
+        "eventIds": [
+          "raw:9"
+        ],
+        "payload": {
+          "starting": true,
+          "objId": "o1",
+          "place": "town"
+        },
+        "worldPlace": "town",
+        "clientSeq": 7,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-9",
+        "seq": 9,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-9"
+        ],
+        "action": "fold",
+        "reason": "budget_exhausted",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:08.000Z",
+        "ruleId": "visit.object",
+        "category": "visit",
+        "score": 4,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.34898143379453117,
+          "chanceRoll": 0.347809788365101
+        },
+        "hints": {
+          "intent": "object_visit",
+          "focusTypes": [
+            "HeroVisit",
+            "RemoveObject"
+          ],
+          "tags": [
+            "visit"
+          ]
+        },
+        "outcome": "budget_exhausted"
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 10,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:09.000Z",
+        "name": "PlayerBlocked",
+        "payload": {},
+        "clientSeq": 8
+      },
+      "storyEvent": {
+        "id": "evt-s1-10",
+        "sessionId": "s1",
+        "seq": 10,
+        "ts": "2026-01-01T12:00:09.000Z",
+        "type": "PlayerBlocked",
+        "actorIds": [],
+        "eventIds": [
+          "raw:10"
+        ],
+        "payload": {},
+        "clientSeq": 8,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-10",
+        "seq": 10,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-10"
+        ],
+        "action": "drop",
+        "reason": "rule.pacing.player_blocked_drop",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:09.000Z",
+        "ruleId": "pacing.player_blocked_drop",
+        "category": "pacing",
+        "score": 50,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.6917909952654924
+        }
+      },
+      "packet": null
+    },
+    {
+      "ok": false,
+      "error": "raw event sessionId is required"
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 11,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:01.000Z",
+        "name": "HeroLevelUp",
+        "payload": {
+          "heroId": "h1"
+        },
+        "clientSeq": 9
+      },
+      "storyEvent": {
+        "id": "evt-s1-11",
+        "sessionId": "s1",
+        "seq": 11,
+        "ts": "2026-01-01T12:00:01.000Z",
+        "type": "HeroLevelUp",
+        "actorIds": [
+          "h1"
+        ],
+        "eventIds": [
+          "raw:11"
+        ],
+        "payload": {
+          "heroId": "h1"
+        },
+        "clientSeq": 9,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-11",
+        "seq": 11,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-11"
+        ],
+        "action": "fold",
+        "reason": "budget_exhausted",
+        "policy": "gm-machine",
+        "createdAt": "2026-01-01T12:00:01.000Z",
+        "ruleId": "hero.level_up",
+        "category": "hero",
+        "score": 13.200000000000001,
+        "rng": {
+          "seedRef": "seed-funnel",
+          "selectRoll": 0.64826113155722
+        },
+        "hints": {
+          "intent": "hero_progress",
+          "focusTypes": [
+            "HeroLevelUp",
+            "HeroVisit",
+            "SetPrimarySkill"
+          ],
+          "tags": [
+            "hero",
+            "milestone"
+          ]
+        },
+        "outcome": "budget_exhausted"
+      },
+      "packet": null
+    },
+    {
+      "ok": true,
+      "raw": {
+        "seq": 12,
+        "receivedAt": "2026-01-01T00:00:00.000Z",
+        "schemaVersion": 1,
+        "source": "vcmi",
+        "sessionId": "s1",
+        "ts": "2026-01-01T12:00:00.000Z",
+        "name": "BattleStart",
+        "payload": {
+          "battleID": "b1"
+        },
+        "clientSeq": 1
+      },
+      "storyEvent": {
+        "id": "evt-s1-12",
+        "sessionId": "s1",
+        "seq": 12,
+        "ts": "2026-01-01T12:00:00.000Z",
+        "type": "BattleStart",
+        "actorIds": [],
+        "eventIds": [
+          "raw:12"
+        ],
+        "payload": {
+          "battleID": "b1"
+        },
+        "clientSeq": 1,
+        "source": "vcmi"
+      },
+      "decision": {
+        "id": "dec-s1-12",
+        "seq": 12,
+        "sessionId": "s1",
+        "eventIds": [
+          "evt-s1-12"
+        ],
+        "action": "drop",
+        "reason": "duplicate",
+        "policy": "normalize-dedupe",
+        "createdAt": "2026-01-01T12:00:00.000Z",
+        "ruleId": "dedupe.key"
+      },
+      "packet": null
+    }
+  ],
+  "counts": {
+    "rawTotal": 12,
+    "storyTotal": 12,
+    "decisionTotal": 12,
+    "packetTotal": 3,
+    "rawTypes": {
+      "BattleStart": 4,
+      "PackageApplied": 1,
+      "BattleAttack": 1,
+      "InfoWindow": 1,
+      "BattleResult": 1,
+      "NewTurn": 1,
+      "HeroVisit": 1,
+      "PlayerBlocked": 1,
+      "HeroLevelUp": 1
+    },
+    "storyTypes": {
+      "BattleStart": 4,
+      "PackageApplied": 1,
+      "BattleAttack": 1,
+      "InfoWindow": 1,
+      "BattleResult": 1,
+      "NewTurn": 1,
+      "HeroVisit": 1,
+      "PlayerBlocked": 1,
+      "HeroLevelUp": 1
+    },
+    "actions": {
+      "pass": 0,
+      "drop": 4,
+      "fold": 5,
+      "digest": 2,
+      "trigger_story": 1
+    },
+    "reasons": {
+      "rule.combat.battle_start": 1,
+      "noise": 1,
+      "rule.pacing.default_fold": 2,
+      "duplicate": 2,
+      "rule.pacing.combat_noise_fold": 1,
+      "rule.dialog.info_window_digest": 1,
+      "rule.turn.new_day_digest": 1,
+      "budget_exhausted": 2,
+      "rule.pacing.player_blocked_drop": 1
+    }
+  }
+}

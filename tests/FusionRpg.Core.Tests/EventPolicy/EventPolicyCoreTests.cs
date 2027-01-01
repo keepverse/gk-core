@@ -181,4 +181,23 @@ public class EventPolicyCoreTests
         }
     }
 
+    [Fact]
+    public void Funnel_pipeline_ingest_counts_and_packets_match_node_golden()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "EventPolicy", "w12-funnel-golden.json");
+        var fixture = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        var pack = (JsonObject)fixture["pack"]!;
+        var preset = (JsonObject)pack["presets"]![fixture["presetId"]!.GetValue<string>()]!;
+        var funnel = new EventFunnelCore(pack, preset, fixture["seedRef"]!.GetValue<string>(), fixture["limits"] as JsonObject);
+        var inputs = (JsonArray)fixture["inputs"]!;
+        var expected = (JsonArray)fixture["results"]!;
+        for (var i = 0; i < inputs.Count; i++)
+        {
+            var input = inputs[i] as JsonObject;
+            var actual = funnel.Ingest(input, "", "vcmi", "2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z");
+            Same(expected[i], actual);
+        }
+        Same(fixture["counts"], funnel.GetCounts());
+    }
+
 }
