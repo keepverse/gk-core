@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Characters;
 using FusionRpg.Core.GameFlow;
@@ -13,21 +14,23 @@ namespace FusionRpg.Server;
 /// (idempotent by requestId), reads a bounded character projection, and applies
 /// canonical absolute-attribute sheet allocation through the store CAS.
 /// </summary>
-public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort, CharacterSheetCommandPort, CharacterSheetHistoryReadPort
+public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort, CharacterSheetCommandPort, CharacterSheetHistoryReadPort, CharacterInventoryReadPort
 {
     readonly RpgStore _store;
     readonly GameFlowStore? _flow;
     readonly long? _defaultPlayerId;
     readonly CharacterProvenanceStorePort? _provenance;
+    readonly CharacterCarriedInventoryStore? _inventory;
 
     public CharacterGatewayService(
         RpgStore store, GameFlowStore? flow = null, long? defaultPlayerId = null,
-        CharacterProvenanceStorePort? provenance = null)
+        CharacterProvenanceStorePort? provenance = null, CharacterCarriedInventoryStore? inventory = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _flow = flow;
         _defaultPlayerId = defaultPlayerId;
         _provenance = provenance;
+        _inventory = inventory;
     }
 
     static Refusal Refuse(string code, string message) => new(code, message);
@@ -270,6 +273,46 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             .ToList();
         return Task.FromResult(ReadResult<CharacterSheetHistoryView>.Success(
             new CharacterSheetHistoryView(actorId, rows)));
+    }
+
+    public Task<ReadResult<CharacterInventoryView>> ReadInventoryAsync(
+        CharacterProjectionQuery query, OperationContext context)
+    {
+        var (actorId, scopeRefusal) = ResolveActorId(query?.CharacterId, context, query?.ChatId);
+        if (scopeRefusal is not null)
+            return Task.FromResult(ReadResult<CharacterInventoryView>.Refused(scopeRefusal));
+        if (string.IsNullOrEmpty(actorId))
+            return Task.FromResult(ReadResult<CharacterInventoryView>.Refused(
+                Refuse("character_not_found", "No character id or chat party member available for inventory")));
+        if (_inventory is null)
+            return Task.FromResult(ReadResult<CharacterInventoryView>.Refused(
+                Refuse("domain_port_unavailable", "carried inventory store is not composed")));
+        var projection = _inventory.ReadProjection(actorId);
+        var items = new List<CharacterInventoryItemView>();
+        if (projection["stacks"] is JsonArray stacks)
+            foreach (var node in stacks.OfType<JsonObject>())
+            {
+                ContentRef? itemRef = null;
+                if (node["itemRef"] is JsonObject r)
+                {
+                    string S(string k) => r[k] is JsonValue v && v.TryGetValue<string>(out var text) ? text : "";
+                    itemRef = new ContentRef(S("kind"), S("id"), S("version"),
+                        r["digest"] is JsonValue dv && dv.TryGetValue<string>(out var d) ? d : null);
+                }
+                items.Add(new CharacterInventoryItemView(
+                    node["id"] is JsonValue iv && iv.TryGetValue<string>(out var id) ? id : "",
+                    node["name"] is JsonValue nv && nv.TryGetValue<string>(out var name) ? name : "",
+                    node["quantity"] is JsonValue qv && qv.TryGetValue<int>(out var qi) ? qi
+                        : (node["quantity"] is JsonValue qd && qd.TryGetValue<double>(out var qv2) ? (int)qv2 : 1),
+                    itemRef));
+            }
+        Dictionary<string, double>? coins = null;
+        if (projection["coins"] is JsonObject c)
+            coins = c.ToDictionary(p => p.Key, p => p.Value is JsonValue v && v.TryGetValue<double>(out var d) ? d : 0, StringComparer.Ordinal);
+        var revision = projection["revision"] is JsonValue rv && rv.TryGetValue<int>(out var ri) ? ri
+            : (projection["revision"] is JsonValue rl && rl.TryGetValue<long>(out var rll) ? (int)rll : 0);
+        return Task.FromResult(ReadResult<CharacterInventoryView>.Success(
+            new CharacterInventoryView(actorId, revision, items, coins)));
     }
 
     static ReceiptRef? ReceiptFor(CharacterAttributeState? state, string actorId, OperationContext context)

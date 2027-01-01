@@ -147,7 +147,7 @@ public static class GatewayEndpoints
 
         g.MapGet("/character-sheet-history", async (
             string? characterId, string? chatId,
-            CharacterSheetHistoryReadPort history, HttpContext http) =>
+            [FromServices] CharacterSheetHistoryReadPort history, HttpContext http) =>
         {
             var ctx = ContextOf(http);
             var result = await history.ReadHistoryAsync(
@@ -157,6 +157,57 @@ public static class GatewayEndpoints
             return result.Ok
                 ? Results.Ok(new { result = result.Value })
                 : RefusalResult(result.Refusal!);
+        });
+
+        g.MapGet("/character-inventory", async (
+            string? characterId, string? chatId,
+            [FromServices] CharacterInventoryReadPort inventoryRead, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await inventoryRead.ReadInventoryAsync(
+                new CharacterProjectionQuery(characterId, chatId),
+                ctx.ToOperationContext(OperationSource.Tool));
+            return result.Ok
+                ? Results.Ok(new { result = result.Value })
+                : RefusalResult(result.Refusal!);
+        });
+
+        g.MapGet("/party-experience/{sessionId}", async (
+            string sessionId, [FromServices] FusionRpg.Data.Kernel.PartyExperienceStore store) =>
+        {
+            var state = store.Read(sessionId);
+            return state is null ? Results.NotFound() : Results.Ok(new { result = state });
+        });
+
+        g.MapPost("/party-experience", async (
+            [FromBody] JsonElement body, [FromServices] FusionRpg.Data.Kernel.PartyExperienceStore store, HttpContext http) =>
+        {
+            if (body.ValueKind != JsonValueKind.Object) return RefusalResult(new Refusal("invalid_payload", "state object is required"));
+            var root = JsonNode.Parse(body.GetRawText()) as JsonObject;
+            var state = root?["state"] as JsonObject ?? root;
+            int? expected = root?["expectedRevision"] is JsonValue ev && ev.TryGetValue<int>(out var er) ? er : null;
+            if (state is null) return RefusalResult(new Refusal("invalid_payload", "state object is required"));
+            var ctx = ContextOf(http);
+            var saved = store.Save(state, expected, ctx.ToOperationContext(OperationSource.Tool));
+            return ResultOf(saved);
+        });
+
+        g.MapGet("/npc-trade/{campaignId}/{npcId}", async (
+            string campaignId, string npcId, [FromServices] FusionRpg.Data.Kernel.NpcTradeHostService host) =>
+        {
+            var npc = host.ReadNpc(campaignId, npcId);
+            return npc is null ? Results.NotFound() : Results.Ok(new { result = npc });
+        });
+
+        g.MapPost("/npc-trade", async (
+            [FromBody] JsonElement body, [FromServices] FusionRpg.Data.Kernel.NpcTradeHostService host, HttpContext http) =>
+        {
+            if (body.ValueKind != JsonValueKind.Object) return RefusalResult(new Refusal("invalid_payload", "trade request object is required"));
+            var request = JsonNode.Parse(body.GetRawText()) as JsonObject;
+            if (request is null) return RefusalResult(new Refusal("invalid_payload", "trade request object is required"));
+            var ctx = ContextOf(http);
+            var result = host.ExecuteTrade(request, ctx.ToOperationContext(OperationSource.Tool));
+            return Results.Ok(new { result });
         });
 
         g.MapPost("/apply-map-outcome", async (
@@ -329,6 +380,13 @@ public static class GatewayRegistration
                 sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton(sp => new FusionRpg.Data.Kernel.CharacterCarriedInventoryStore(
             sp.GetRequiredService<DataKernel>()));
+        services.AddSingleton(sp => new FusionRpg.Data.Kernel.PartyExperienceStore(
+            sp.GetRequiredService<DataKernel>()));
+        services.AddSingleton(sp => new FusionRpg.Data.Kernel.NpcTradeHostService(
+            sp.GetRequiredService<DataKernel>(),
+            sp.GetRequiredService<FusionRpg.Data.Kernel.CharacterCarriedInventoryStore>(),
+            sp.GetRequiredService<FusionRpg.Data.RpgStore>(),
+            sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton<FusionRpg.Contracts.RewardSheetMutationPort>(sp =>
             new FusionRpg.Data.Kernel.RewardSheetMutationAdapter(
                 sp.GetRequiredService<DataKernel>(),
@@ -340,11 +398,13 @@ public static class GatewayRegistration
         services.AddSingleton(sp => new CharacterGatewayService(
             sp.GetRequiredService<FusionRpg.Data.RpgStore>(),
             sp.GetRequiredService<GameFlowStore>(),
-            provenance: sp.GetRequiredService<FusionRpg.Contracts.CharacterProvenanceStorePort>()));
+            provenance: sp.GetRequiredService<FusionRpg.Contracts.CharacterProvenanceStorePort>(),
+            inventory: sp.GetRequiredService<FusionRpg.Data.Kernel.CharacterCarriedInventoryStore>()));
         services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterSheetHistoryReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton<FusionRpg.Contracts.CharacterInventoryReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton(sp => new MapLifecycleService(sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton(sp => new MapGatewayService(
             sp.GetRequiredService<MapLifecycleService>(), sp.GetService<FusionRpg.Contracts.HeroRespawnPort>()));

@@ -103,3 +103,21 @@ public interface CharacterSheetHistoryReadPort
     Task<ReadResult<CharacterSheetHistoryView>> ReadHistoryAsync(
         CharacterSheetHistoryQuery query, OperationContext context);
 }
+/// <summary>W11 T11.5e canonical carried-inventory read contract.</summary>
+public sealed record CharacterInventoryItemView(
+    string Id,
+    string Name,
+    int Quantity,
+    ContentRef? ItemRef);
+
+public sealed record CharacterInventoryView(
+    string CharacterId,
+    int Revision,
+    IReadOnlyList<CharacterInventoryItemView> Items,
+    IReadOnlyDictionary<string, double>? Coins);
+
+public interface CharacterInventoryReadPort
+{
+    Task<ReadResult<CharacterInventoryView>> ReadInventoryAsync(
+        CharacterProjectionQuery query, OperationContext context);
+}

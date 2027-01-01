@@ -164,6 +164,11 @@ public class RewardSheetMutationGatewayTests : IDisposable
             Assert.Contains(stacks.OfType<JsonObject>(), s => NameOf(s["name"]) == "sword" && NumOf(s["quantity"]) == 2);
         }
         Assert.NotNull(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-1:sha256:rew"));
+        var gatewayService = new CharacterGatewayService(_store, _flow, _playerId, inventory: _inventory);
+        var invView = gatewayService.ReadInventoryAsync(
+            new CharacterProjectionQuery(a), new OperationContext("inv-read", OperationSource.Tool)).GetAwaiter().GetResult();
+        Assert.True(invView.Ok, invView.Refusal?.Message);
+        Assert.Contains(invView.Value!.Items, i => i.Name == "sword" && i.Quantity == 2 && i.ItemRef?.Id == "sword");
         Assert.Equal(true, _rewardSheet.ReadFlag("campaign", "", "won")!.GetValue<bool>());
         var proj = _inventory.ReadProjection(a);
         Assert.Contains(proj["stacks"] is JsonArray ps ? ps.OfType<JsonObject>() : Enumerable.Empty<JsonObject>(),

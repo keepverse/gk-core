@@ -33,6 +33,7 @@ public sealed class CharacterCarriedInventoryStore
             issues.Add("actorId is required");
         if (o["stacks"] is not JsonArray) issues.Add("stacks must be an array");
         if (o["itemRefs"] is not null && o["itemRefs"] is not JsonObject) issues.Add("itemRefs must be an object");
+        if (o["coins"] is not null && o["coins"] is not JsonObject) issues.Add("coins must be an object");
         return issues.Count == 0 ? null : issues;
     }
 
@@ -51,6 +52,125 @@ public sealed class CharacterCarriedInventoryStore
         var record = _kernel.GetRecord(KindName, actorId.Trim());
         if (record?.Data is not JsonObject data) return new JsonArray();
         return data["stacks"] is JsonArray stacks ? (JsonArray)JsonNode.Parse(stacks.ToJsonString())! : new JsonArray();
+    }
+
+    public JsonObject ReadStateForTrade(string actorId)
+    {
+        var id = actorId?.Trim() ?? "";
+        var record = _kernel.GetRecord(KindName, id);
+        var data = record?.Data as JsonObject;
+        var coins = FusionRpg.Core.Trade.TradeInventoryCore.NormalizeCoins(data?["coins"]);
+        var inventory = new JsonArray();
+        if (data?["stacks"] is JsonArray stacks)
+            foreach (var node in stacks.OfType<JsonObject>())
+            {
+                var name = node["name"] is JsonValue nv && nv.TryGetValue<string>(out var ns) ? ns : "";
+                var refs = data?["itemRefs"] as JsonObject;
+                var refObj = refs is not null && refs[name] is JsonObject ro ? ro : null;
+                var item = new JsonObject
+                {
+                    ["kind"] = refObj?["kind"] is JsonValue kv && kv.TryGetValue<string>(out var ks) ? ks : "other",
+                    ["id"] = refObj?["id"] is JsonValue iv && iv.TryGetValue<string>(out var ids) ? ids : name,
+                    ["version"] = refObj?["version"] is JsonValue vv && vv.TryGetValue<string>(out var vs) ? vs : "1",
+                };
+                if (refObj is not null && refObj["digest"] is JsonValue dv && dv.TryGetValue<string>(out var dig)) item["digest"] = dig;
+                inventory.Add(new JsonObject
+                {
+                    ["id"] = node["id"] is JsonValue idv && idv.TryGetValue<string>(out var sid) ? sid : name,
+                    ["item"] = item,
+                    ["quantity"] = node["quantity"] is JsonValue qv && qv.TryGetValue<double>(out var qd) ? qd : 1,
+                });
+            }
+        return new JsonObject
+        {
+            ["revision"] = record?.Revision ?? 1,
+            ["state"] = new JsonObject
+            {
+                ["id"] = id,
+                ["values"] = new JsonObject
+                {
+                    ["coinCp"] = JsonNode.Parse(coins["cp"]!.ToJsonString()),
+                    ["coinSp"] = JsonNode.Parse(coins["sp"]!.ToJsonString()),
+                    ["coinGp"] = JsonNode.Parse(coins["gp"]!.ToJsonString()),
+                    ["coinPp"] = JsonNode.Parse(coins["pp"]!.ToJsonString()),
+                },
+                ["inventory"] = inventory,
+            },
+        };
+    }
+
+    public MutationResult<JsonObject> CreditCoins(string actorId, JsonObject coinsDelta, OperationContext context)
+    {
+        if (string.IsNullOrWhiteSpace(actorId))
+            return MutationResult<JsonObject>.Refused(new Refusal("invalid_request", "actorId is required"));
+        var id = actorId.Trim();
+        var existing = _kernel.GetRecord(KindName, id);
+        var payloadData = existing?.Data as JsonObject;
+        var currentCoins = FusionRpg.Core.Trade.TradeInventoryCore.NormalizeCoins(payloadData?["coins"]);
+        var deltaCp = FusionRpg.Core.Trade.TradeInventoryCore.CoinsToCp(coinsDelta);
+        var nextCoins = FusionRpg.Core.Trade.TradeInventoryCore.AddCopper(currentCoins, deltaCp);
+        var payload = payloadData is null ? new JsonObject() : (JsonObject)JsonNode.Parse(payloadData.ToJsonString())!;
+        payload["actorId"] = id;
+        payload["stacks"] = payload["stacks"] is JsonArray st ? st : new JsonArray();
+        payload["revision"] = existing?.Revision ?? 0;
+        payload["coins"] = nextCoins;
+        var commit = _kernel.Commit(new CommitRequest(Owner, context.RequestId,
+            CanonicalJson.ComputeIntentHash(payload),
+            new KernelOperation[] { new PutOperation(KindName, id, SchemaVersion, payload, existing?.Revision ?? 0) }));
+        return commit switch
+        {
+            CommitResult.Committed committed => MutationResult<JsonObject>.Committed(payload,
+                new ReceiptRef(committed.Receipt.ReceiptId, committed.Receipt.RequestId, committed.Receipt.IntentHash, committed.Receipt.Profile)),
+            CommitResult.Replayed replayed => MutationResult<JsonObject>.Replayed(payload,
+                new ReceiptRef(replayed.Receipt.ReceiptId, replayed.Receipt.RequestId, replayed.Receipt.IntentHash, replayed.Receipt.Profile)),
+            CommitResult.Refused refused => MutationResult<JsonObject>.Refused(
+                refused.RefusalDetail ?? new Refusal("invalid_request", "coin credit refused")),
+            _ => MutationResult<JsonObject>.Refused(new Refusal("invalid_request", "unknown kernel commit result")),
+        };
+    }
+
+    public static JsonObject TradePayloadFromState(string actorId, JsonObject characterState, int revision)
+    {
+        var values = characterState["values"] as JsonObject ?? new JsonObject();
+        static double N(JsonNode? node) => node is JsonValue v
+            ? (v.TryGetValue<double>(out var d) ? d : (v.TryGetValue<int>(out var i) ? i : (v.TryGetValue<long>(out var l) ? l : 0)))
+            : 0;
+        var coins = new JsonObject
+        {
+            ["cp"] = N(values["coinCp"]), ["sp"] = N(values["coinSp"]),
+            ["gp"] = N(values["coinGp"]), ["pp"] = N(values["coinPp"]),
+        };
+        var stacks = new JsonArray();
+        var refs = new JsonObject();
+        if (characterState["inventory"] is JsonArray inventory)
+            foreach (var entry in inventory.OfType<JsonObject>())
+            {
+                var item = entry["item"] as JsonObject ?? new JsonObject();
+                var itemId = item["id"] is JsonValue iv && iv.TryGetValue<string>(out var ids) ? ids : "";
+                var quantity = entry["quantity"] is JsonValue qv && qv.TryGetValue<double>(out var qd) ? qd : (entry["quantity"] is JsonValue ql && ql.TryGetValue<long>(out var qlg) ? qlg : 1);
+                stacks.Add(new JsonObject
+                {
+                    ["id"] = entry["id"] is JsonValue idv && idv.TryGetValue<string>(out var sid) ? sid : itemId,
+                    ["name"] = itemId,
+                    ["quantity"] = quantity,
+                });
+                var refObj = new JsonObject
+                {
+                    ["kind"] = item["kind"] is JsonValue kv && kv.TryGetValue<string>(out var ks) ? ks : "other",
+                    ["id"] = itemId,
+                    ["version"] = item["version"] is JsonValue vv && vv.TryGetValue<string>(out var vs) ? vs : "1",
+                };
+                if (item["digest"] is JsonValue dv && dv.TryGetValue<string>(out var dig)) refObj["digest"] = dig;
+                refs[itemId] = refObj;
+            }
+        return new JsonObject
+        {
+            ["actorId"] = actorId,
+            ["stacks"] = stacks,
+            ["itemRefs"] = refs,
+            ["coins"] = coins,
+            ["revision"] = revision,
+        };
     }
 
     public JsonObject ReadProjection(string actorId)
@@ -73,12 +193,14 @@ public sealed class CharacterCarriedInventoryStore
             }
             outStacks.Add(copy);
         }
-        return new JsonObject
+        var projection = new JsonObject
         {
             ["actorId"] = actorId?.Trim() ?? "",
             ["revision"] = IntOf(data?["revision"]),
             ["stacks"] = outStacks,
         };
+        if (data?["coins"] is JsonObject c) projection["coins"] = FusionRpg.Core.Trade.TradeInventoryCore.NormalizeCoins(c);
+        return projection;
     }
 
     public MutationResult<int> AddItem(string actorId, string itemId, int quantity, ContentRef? itemRef = null)
@@ -136,6 +258,7 @@ public sealed class CharacterCarriedInventoryStore
             ["revision"] = (existing?.Revision ?? 0) + 1,
             ["itemRefs"] = refs,
         };
+        if (payloadData?["coins"] is JsonObject existingCoins) payload["coins"] = JsonNode.Parse(existingCoins.ToJsonString());
         var expectedRevision = existing?.Revision ?? 0;
         var commit = _kernel.Commit(new CommitRequest(
             Owner,
