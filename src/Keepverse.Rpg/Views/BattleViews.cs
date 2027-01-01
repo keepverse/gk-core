@@ -15,7 +15,7 @@ public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? T
 }
 public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets,
     IReadOnlyList<NeedView> Missing);
-public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave);
+public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack);
 /// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From);
 public sealed record ContractBrief(int Level, string Offer);
@@ -58,7 +58,7 @@ public static class BattlePages
     {
         var after = step.State;
         var acting = before.Current!.Name;
-        var path = command.Do == "move" ? step.Events.OfType<Moved>().Where(m => m.Actor == acting).SelectMany(m => m.Path).ToArray() : Array.Empty<Hex>();
+        var path = command.Do is "move" or "back" ? step.Events.OfType<Moved>().Where(m => m.Actor == acting).SelectMany(m => m.Path).ToArray() : Array.Empty<Hex>();
         var area = step.Events.OfType<Acted>().FirstOrDefault(a => a.Actor == acting && command.Do == "skill")?.Area ?? Array.Empty<Hex>();
         var outcomes = after.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, step.Events, before.Content)).Where(o => o is not null).ToArray();
         return new(path, area, outcomes!, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
@@ -146,7 +146,7 @@ public static class BattlePages
     static Choices? ChoicesOf(BattleState s)
     {
         if (s.Current is not { Begun: true } f) return null;
-        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s));
+        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s), Battle.CanTakeBack(s));
     }
 
     static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)

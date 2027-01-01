@@ -28,7 +28,7 @@ public sealed record Left(string Actor, int Bodies) : BattleEvent;
 public sealed record Arrived(string Actor, Hex At) : BattleEvent;
 
 /// <param name="Path">The hexes entered, in order.</param>
-/// <param name="How">walk, fly, dash, leap, pushed or charge.</param>
+/// <param name="How">walk, back, fly, dash, leap, pushed or charge.</param>
 public sealed record Moved(string Actor, IReadOnlyList<Hex> Path, string How) : BattleEvent;
 
 /// <param name="Amount">All of it, the part its Ward absorbed included.</param>

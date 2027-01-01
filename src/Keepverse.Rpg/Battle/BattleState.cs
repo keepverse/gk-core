@@ -34,6 +34,10 @@ public sealed class BattleState
     /// has it: a copy, and so every state after a command, does not.</summary>
     internal (BattleState From, IReadOnlyList<BattleEvent> Events)? Before { get; set; }
 
+    /// <summary>The state before the move that led here, while that move can be taken back. A copy does not have it, so
+    /// whatever is done next settles the move.</summary>
+    internal BattleState? Unmoved { get; set; }
+
     public RpgRules Rules { get; }
     public RpgContent Content => Rules.Content;
     /// <summary>The field is a hexagon this far from its centre to its rim.</summary>
