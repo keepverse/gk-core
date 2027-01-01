@@ -90,7 +90,7 @@ public sealed record AptitudeMagnitudeRead(long ShareExponentMilli);
 /// hold all the way to the real resolve path, matching <see cref="PointBudget.SkillPointsFor"/>'s own
 /// sibling refusal. That theory did not survive contact with the actual call graph: dozens of real
 /// regression fixtures — <c>TerminationGuardTests</c>, <c>DominanceGuardTests</c>, <c>BossBuildTests</c>,
-/// <c>ZombossPatternTests</c>, <c>ChannelModsHubParityTests</c>, <c>DominanceBaselineTests</c>,
+/// <c>ZombossPatternTests</c>, <c>ChannelModsHubParityTests</c>,
 /// <c>ProveAptitudeJsonEmitTests</c> — deliberately pin an exact OLD file (`aptitudes.v1.json`,
 /// `v2.json`) and then genuinely RESOLVE against it, on purpose, to prove a numbered historical
 /// behaviour never drifts; that is a stronger and more common real usage than the "nothing resolves

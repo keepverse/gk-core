@@ -64,11 +64,6 @@
          Referencing each tool makes `dotnet test` build it in the same configuration, so the
          no-build invocation finds a binary that matches the source. This mirrors the apphost
          convention FusionRpg.AtomImporter.Tests established for the same reason. -->
-    <!-- No ReferenceOutputAssembly here either, for the reason the CreatureQualityReport row above
-         gives in full: this project's apphost (DominanceBaseline.exe) is copied but its .dll is not, so a
-         process launched from this directory dies with "The application to execute does not exist". The
-         CONDITION is what keeps the standalone case honest; the assembly relationship is not. -->
-    <ProjectReference Include="$(GkForgeRoot)tools\DominanceBaseline\DominanceBaseline.csproj" Condition="'$(GkForgeAvailable)' == 'true'" />
     <ProjectReference Include="..\..\tools\ResidualFitLoop\ResidualFitLoop.csproj" />
     <ProjectReference Include="..\..\tools\RealDataAggregate\RealDataAggregate.csproj" />
     <ProjectReference Include="..\..\tools\CombatSim\CombatSim.csproj" />
