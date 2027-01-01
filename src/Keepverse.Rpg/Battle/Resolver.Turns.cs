@@ -54,7 +54,7 @@ internal sealed partial class Resolver
         S.Used.RemoveAll(u => !u.Round);
         (S.Moved, S.Mains, S.Quicks, S.Travelled) = (false, f.Stats.Mains, 1, 0);
         Beat();
-        Emit("turn", new Turn(f.Name));
+        Emit(RuleSource.Turn, new Turn(f.Name));
         if (!f.Begun)
         {
             f.Begun = true;
@@ -88,7 +88,7 @@ internal sealed partial class Resolver
         S.Turn = 0;
         S.Used.Clear();
         Beat();
-        Emit("round", new RoundStart(S.Round));
+        Emit(RuleSource.Round, new RoundStart(S.Round));
         foreach (var a in S.Arrivals.Where(a => a.Round == S.Round)) Arrive(a);
         S.Arrivals = S.Arrivals.Where(a => a.Round > S.Round).ToArray();
         foreach (var f in S.All) (f.Begun, f.Held) = (false, false);
@@ -111,7 +111,7 @@ internal sealed partial class Resolver
         EndRoundStatuses();
         if (S.Round >= T.Rounds) S.Outcome = Outcome.Lost;
         else return;
-        Emit("rounds", new Ended("lost"));
+        Emit(RuleSource.Rounds, new Ended("lost"));
     }
 
     void CoolStilled()
@@ -128,7 +128,7 @@ internal sealed partial class Resolver
         if (S.Outcome != Outcome.None) return true;
         if ((S.Outcome = Winner()) == Outcome.None) return false;
         Beat();
-        Emit("battle", new Ended(S.Outcome == Outcome.Won ? "won" : "lost"));
+        Emit(RuleSource.Battle, new Ended(S.Outcome == Outcome.Won ? "won" : "lost"));
         return true;
     }
 }

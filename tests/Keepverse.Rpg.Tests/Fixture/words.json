@@ -34,7 +34,6 @@
   "gift.less": "{0}% less {1}",
   "gift.scoped": "{0} {1}",
   "gift.troop": "troop {0}",
-  "source.elite": "elite",
   "number.health": "health",
   "number.armour": "armour",
   "number.move": "move",
@@ -66,9 +65,6 @@
   "fact.speed": "speed",
   "fact.armour": "armour",
   "fact.move": "move",
-  "note.pincer": "pincer",
-  "note.momentum": "momentum",
-  "note.parting-blow": "parting-blow",
   "note.impact": "impact",
   "note.frozen": "frozen",
   "camp.points": "You have {0} attribute points to spend.",
@@ -89,5 +85,43 @@
   "second": [
    "b"
   ]
+ },
+ "rules": {
+  "pincer": {
+   "name": "pincer",
+   "text": "-"
+  },
+  "momentum": {
+   "name": "momentum",
+   "text": "-"
+  },
+  "parting-blow": {
+   "name": "parting-blow",
+   "text": "-"
+  },
+  "move": {
+   "name": "move",
+   "text": "-"
+  },
+  "turn": {
+   "name": "turn",
+   "text": "-"
+  },
+  "round": {
+   "name": "round",
+   "text": "-"
+  },
+  "rounds": {
+   "name": "rounds",
+   "text": "-"
+  },
+  "battle": {
+   "name": "battle",
+   "text": "-"
+  },
+  "elite": {
+   "name": "elite",
+   "text": "-"
+  }
  }
 }

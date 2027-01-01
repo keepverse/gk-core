@@ -83,9 +83,14 @@ public sealed class RpgContent
     }
 
     /// <summary>The name a player sees for any source of a gift or event.</summary>
-    public string NameOf(string id) => Find(id)?.Name ?? id;
+    public string NameOf(string id) => WordOf(id)?.Name ?? id;
 
-    public string TextOf(string id) => Find(id)?.Text ?? "";
+    public string TextOf(string id) => WordOf(id)?.Text ?? "";
+
+    public Word? WordOf(string id) => Find(id) is { } e ? new Word(e.Name, e.Text) : Words.Rules.GetValueOrDefault(id);
+
+    /// <summary>The base of the weapon among these items.</summary>
+    public string? WeaponOf(IEnumerable<Item> worn) => worn.FirstOrDefault(i => Bases[i.Base].Slot == GearSlot.Weapon)?.Base;
 
     Entry? Find(string id) => new Entry?[]
     {

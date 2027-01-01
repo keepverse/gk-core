@@ -110,7 +110,9 @@ public sealed class TriggerTests
     public void A_mark_lands_where_it_was_put()
     {
         var s = new Scene().At(-2, 0).Foe("seer", 4, 0).End();
-        Assert.Contains(new Hex(-2, 0), s.State.Marks.Single().Hexes.Select(i => Field.Hexes[i]));
+        var mark = Assert.Single(BattlePages.View(s.State, null).Marks);
+        Assert.Equal(("foe-1", "skill.mark"), (mark.Actor, mark.Skill));
+        Assert.Contains(new Hex(-2, 0), mark.Hexes);
         // The mark's 10, then the burn it left ticks for 5.
         Assert.Equal(85, new Scene().At(-2, 0).Foe("seer", 4, 0).End().End().Hero.Hp);
         Assert.Equal(100, s.Move(-4, 0).End().Hero.Hp);

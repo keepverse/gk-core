@@ -81,7 +81,7 @@ internal sealed class CampPages
     public HeroBrief Brief(RunState run)
     {
         var level = run.Level(_content);
-        return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content));
+        return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content), _content.WeaponOf(run.Worn));
     }
 
     public ItemView Item(Item i, IReadOnlyDictionary<string, int>? scores)

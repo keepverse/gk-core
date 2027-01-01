@@ -107,7 +107,7 @@ public sealed class Sheet
     {
         foreach (var c in s.Actor.Applied)
             if (c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Body)
-                if (_lines.All(l => l.Id != "rule/" + c.Source)) _lines.Add(new("rule/" + c.Source, GiftText.NameOf(_content, c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
+                if (_lines.All(l => l.Id != "rule/" + c.Source)) _lines.Add(new("rule/" + c.Source, _content.NameOf(c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
         foreach (var id in _hero.Skills)
         {
             var open = s.Actor.Actions.Contains(id);
@@ -115,7 +115,7 @@ public sealed class Sheet
         }
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" })
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Body))
-                _lines.Add(new($"gift/{channel}/{c.Source}", GiftText.NameOf(_content, c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));
+                _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));
     }
 
     void Number(string id, string name, decimal amount, int moreIs, Stats s, bool shown, params string[] channels) =>

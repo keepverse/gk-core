@@ -24,7 +24,7 @@ internal sealed class BodyContributor : IContributor<Subject>
         gifts.AddRange(u.Strike.Select(tag => Flat(Words.GainsPrefix + tag, 1, "Strike")));
         gifts.AddRange(u.Gifts.Select(g => g.From(u.Id, t)));
         if (b.Captain is not null) gifts.AddRange(t.TroopGifts.Select(g => g.From(u.Id, t)));
-        if (b.Elite) gifts.AddRange(t.EliteGifts.Select(g => g.From("elite", t)));
+        if (b.Elite) gifts.AddRange(t.EliteGifts.Select(g => g.From(RuleSource.Elite, t)));
         return Contributed.Of(gifts, "this body gives nothing");
 
         Contribution Flat(string channel, decimal amount, params string[] scope) =>

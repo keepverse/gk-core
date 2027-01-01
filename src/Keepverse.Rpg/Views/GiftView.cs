@@ -22,14 +22,12 @@ internal static class GiftText
         };
         var needs = c.Attributes.All.Where(a => gift.Needs.Scores.ContainsKey(a.Id))
             .Select(a => new NeedView(a.Name, (int)gift.Needs.Scores[a.Id], (scores?.GetValueOrDefault(a.Id) ?? 0) >= gift.Needs.Scores[a.Id])).ToArray();
-        return new GiftView(NameOf(c, gift.Source), TextOf(c, gift), op, tags, needs);
+        return new GiftView(c.NameOf(gift.Source), TextOf(c, gift), op, tags, needs);
     }
-
-    public static string NameOf(RpgContent c, string source) => c.Words.Has("source." + source) ? c.Words.Say("source." + source) : c.NameOf(source);
 
     /// <summary>A number says itself; anything else is what its record says it does.</summary>
     static string TextOf(RpgContent c, Contribution gift) => gift.Gives is Gift.Number n && !n.Channel.StartsWith(Words.GainsPrefix, StringComparison.Ordinal)
-        ? NumberText(c, n.Channel, n.Op, n.Amount, n.For) : c.TextOf(gift.Source) is { Length: > 0 } text ? text : NameOf(c, gift.Source);
+        ? NumberText(c, n.Channel, n.Op, n.Amount, n.For) : c.TextOf(gift.Source) is { Length: > 0 } text ? text : c.NameOf(gift.Source);
 
     public static string NumberText(RpgContent c, string channel, Op op, double amount, TagSet scope)
     {

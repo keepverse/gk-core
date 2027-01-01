@@ -2,7 +2,7 @@ namespace Keepverse.Rpg;
 
 // The pages of the client, field for field. The client's port is the contract; names here follow it.
 
-public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes);
+public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, string? Weapon);
 public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts);
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
 public sealed record NamedKind(string Kind, string Name);

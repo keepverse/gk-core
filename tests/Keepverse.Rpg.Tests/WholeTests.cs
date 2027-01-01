@@ -8,7 +8,7 @@ namespace Keepverse.Rpg.Tests;
 public sealed class WholeTests
 {
     static string Text(object? o) => JsonSerializer.Serialize(o, Game.Json);
-    static string Board(BattleState s) => Text(BattlePages.View(s, "")) + Text(s.Marks) + Text(s.Arrivals) + Text(s.Fighters.Select(f => new { f.Name, f.Statuses, f.Cooldowns }));
+    static string Board(BattleState s) => Text(BattlePages.View(s, null)) + Text(s.Marks) + Text(s.Arrivals) + Text(s.Fighters.Select(f => new { f.Name, f.Statuses, f.Cooldowns }));
 
     static Scene Random(int seed)
     {

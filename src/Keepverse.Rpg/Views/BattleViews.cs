@@ -3,26 +3,44 @@ namespace Keepverse.Rpg;
 public sealed record Meter(int Now, int Max);
 public sealed record Fact(string Name, string Value);
 public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
-    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts);
+    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon);
 public sealed record TileView(Hex At, string Ground);
 public sealed record TurnView(string Actor, string Round, string State);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount);
 public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets);
 public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold);
+public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes);
+public sealed record ContractBrief(int Level, string Offer);
 public sealed record BattleView(string Title, int Round, int LastRound, int Radius, IReadOnlyList<TileView> Tiles, IReadOnlyList<ActorView> Actors,
-    IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result);
+    IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result,
+    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract);
 
 public sealed record Change(int Before, int After);
 public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes);
-public sealed record BattlePreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Area, IReadOnlyList<ActorOutcome> Outcomes, IReadOnlyList<TileView> Grounds, IReadOnlyList<IntentView> Intents);
+public sealed record BattlePreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Area, IReadOnlyList<ActorOutcome> Outcomes, IReadOnlyList<TileView> Grounds, IReadOnlyList<IntentView> Intents,
+    IReadOnlyList<BattleEvent> Events);
 public sealed record BattleReport(IReadOnlyList<BattleEvent> Events, BattleView View);
 
 /// <summary>A battle as screens see it.</summary>
 public static class BattlePages
 {
-    public static BattleView View(BattleState s, string title) => new(title, s.Round, s.Content.Tuning.Rounds, Field.Radius, Tiles(s, _ => true),
-        s.Fighters.Where(f => f.StartBodies > 0).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s),
-        ResultOf(s));
+    public static BattleView View(BattleState s, Offer? contract) => new(contract?.Title ?? "", s.Round, s.Content.Tuning.Rounds, Field.Radius, Tiles(s, _ => true),
+        s.Fighters.Where(f => f.StartBodies > 0).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
+        s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
+        s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, m.Hexes.Select(i => Field.Hexes[i]).ToArray())).ToArray(),
+        WordsOf(s), contract is null ? null : new ContractBrief(contract.Level, contract.Kind));
+
+    /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
+    /// that anyone here, or still to come, is made of.</summary>
+    static IReadOnlyDictionary<string, Word> WordsOf(BattleState s)
+    {
+        var c = s.Content;
+        var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists);
+        foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
+            ids = ids.Append(b.Body).Concat(b.Skills).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
+                .Concat(c.Units.Find(b.Body)?.Gifts.Where(g => g.Rule is { Effect: Effect.DelayedHit }).Select(g => g.Rule!.What!) ?? Array.Empty<string>());
+        return ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToDictionary(id => id, id => c.WordOf(id)!);
+    }
 
     /// <summary>What a command leads to: the rules run on a copy, then both boards are compared.</summary>
     public static BattlePreview Preview(BattleState before, BattleStep step, BattleCommand command)
@@ -32,7 +50,8 @@ public static class BattlePages
         var path = command.Do == "move" ? step.Events.OfType<Moved>().Where(m => m.Actor == acting).SelectMany(m => m.Path).ToArray() : Array.Empty<Hex>();
         var area = step.Events.OfType<Acted>().FirstOrDefault(a => a.Actor == acting && command.Do == "skill")?.Area ?? Array.Empty<Hex>();
         var outcomes = after.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, step.Events, before.Content)).Where(o => o is not null).ToArray();
-        return new(path, area, outcomes!, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after));
+        return new(path, area, outcomes!, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
+            step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray());
     }
 
     static string? ResultOf(BattleState s) => s.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => null };
@@ -53,8 +72,8 @@ public static class BattlePages
             switch (e)
             {
                 case Hit h when h.Actor == f.Name:
-                    if (c.Words.Has("note." + h.Source)) notes.Add(c.Words.Say("note." + h.Source));
-                    notes.AddRange(h.Boosts.Select(b => c.Words.Has("note." + b) ? c.Words.Say("note." + b) : c.NameOf(b)));
+                    if (c.Words.Rules.TryGetValue(h.Source, out var rule)) notes.Add(rule.Name);
+                    notes.AddRange(h.Boosts.Select(c.NameOf));
                     break;
                 case Impact i when i.Actor == f.Name: notes.Add(c.Words.Say("note.impact")); break;
                 case Triggered t when t.Actor == f.Name: notes.Add(t.Name); break;
@@ -69,7 +88,8 @@ public static class BattlePages
     static ActorView Actor(BattleState s, Fighter f)
     {
         var rank = f.Stats.Is("Hero") ? "hero" : f.Build.Elite ? "elite" : "troop";
-        return new(f.Name, f.Build.Body, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f));
+        return new(f.Name, f.Build.Body, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f),
+            f.Build.Elite ? null : s.Content.WeaponOf(f.Build.Gear));
     }
 
     static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()

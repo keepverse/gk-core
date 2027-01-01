@@ -4,8 +4,6 @@ namespace Keepverse.Rpg;
 
 internal sealed partial class Resolver
 {
-    public const string PartingBlow = "parting-blow";
-
     public void Move(Fighter f, IReadOnlyList<int> path)
     {
         S.Moved = true;
@@ -16,7 +14,7 @@ internal sealed partial class Resolver
             if (!f.Stats.Is("Evasive")) PartingBlows(f, Field.Hexes[path[i]]);
             if (!f.Alive) return;
             Beat();
-            Enter(f, path[i], flies ? "fly" : "walk", "move", null, lands: !flies || i == path.Count - 1);
+            Enter(f, path[i], flies ? "fly" : "walk", RuleSource.Move, null, lands: !flies || i == path.Count - 1);
             S.Travelled++;
         }
         foreach (var o in S.Living.Where(o => Hostile(o, f)).ToArray())
@@ -27,8 +25,8 @@ internal sealed partial class Resolver
     {
         foreach (var o in S.Living.Where(o => Hostile(o, leaver) && S.Adjacent(o, leaver) && o.Hex.DistanceTo(next) > 1).ToArray())
         {
-            if (!leaver.Alive || !CanStrike(o, leaver, anyRange: false, answers: true) || !FirstUse(o, PartingBlow, Limit.Round)) continue;
-            FreeStrike(o, leaver, T.PartingBlow, PartingBlow, noPush: true);
+            if (!leaver.Alive || !CanStrike(o, leaver, anyRange: false, answers: true) || !FirstUse(o, RuleSource.PartingBlow, Limit.Round)) continue;
+            FreeStrike(o, leaver, T.PartingBlow, RuleSource.PartingBlow, noPush: true);
         }
     }
 

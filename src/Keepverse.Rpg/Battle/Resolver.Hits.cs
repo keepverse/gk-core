@@ -49,12 +49,12 @@ internal sealed partial class Resolver
         if (by == S.Current && by.Stats.Share("momentum") is var momentum and > 0 && S.Travelled > 0)
         {
             damage *= 1 + momentum / 100 * Math.Min(S.Travelled, T.MomentumHexes);
-            boosts.Add("momentum");
+            boosts.Add(RuleSource.Momentum);
         }
         if (a.Pincer > 0 && S.Living.Any(f => f.Side == by.Side && f.Id != by.Id && S.Adjacent(f, target) && !S.Adjacent(f, by)))
         {
             damage *= 1 + a.Pincer / 100;
-            boosts.Add("pincer");
+            boosts.Add(RuleSource.Pincer);
         }
         foreach (var s in had.Where(s => C.Statuses[s.Id] is { HitMore: > 0 } e && !s.Immune && !e.Tag.Covers(a.Tags)))
         {

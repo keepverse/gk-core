@@ -73,6 +73,7 @@ public sealed class LoopTests
                 var preview = p.Preview("battle.act", command);
                 var step = p.Send("battle.act", command);
                 Assert.Equal(preview.GetProperty("intents").GetRawText(), step.GetProperty("view").GetProperty("intents").GetRawText());
+                Explained(preview, step);
                 if (reload) Reload(p);
             }
             var won = p.Run.Live.Outcome == Outcome.Won;
@@ -92,6 +93,24 @@ public sealed class LoopTests
             if (reload) Reload(p);
         }
         return p;
+    }
+
+    /// <summary>A screen finds words for every source and boost, and a preview holds what giving the command returned
+    /// before an enemy acted.</summary>
+    static void Explained(JsonElement preview, JsonElement step)
+    {
+        var (view, events) = (step.GetProperty("view"), step.GetProperty("events").EnumerateArray().ToArray());
+        var words = view.GetProperty("words");
+        foreach (var e in events)
+        {
+            Assert.True(words.TryGetProperty(e.GetProperty("source").GetString()!, out _), e.GetRawText());
+            if (e.TryGetProperty("boosts", out var boosts))
+                foreach (var b in boosts.EnumerateArray()) Assert.True(words.TryGetProperty(b.GetString()!, out _), e.GetRawText());
+        }
+        var mine = events.TakeWhile(e => e.GetProperty("type").GetString() != "Turn" || !e.GetProperty("actor").GetString()!.StartsWith("foe", StringComparison.Ordinal));
+        Assert.Equal(mine.Select(e => e.GetRawText()), preview.GetProperty("events").EnumerateArray().Select(e => e.GetRawText()));
+        Assert.Equal(JsonValueKind.String, view.GetProperty("actors")[0].GetProperty("weapon").ValueKind);
+        Assert.True(view.GetProperty("contract").GetProperty("level").GetInt32() > 0);
     }
 
     static void Reload(Player p)
