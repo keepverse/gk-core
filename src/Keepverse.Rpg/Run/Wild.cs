@@ -23,7 +23,7 @@ internal static class WildMaker
     /// <summary>One legion for every strength; those who are still out there stay as they are.</summary>
     public static Wild Filled(RpgContent c, RunState run, Wild wild)
     {
-        var (herds, drawn) = (wild.Herds.Where(h => c.Tuning.Offers.FirstOrDefault(o => o.Id == h.Strength) is { } o && h.Level + Outgrown(h) > run.Level(c) + o.Levels).ToList(), wild.Drawn);
+        var (herds, drawn) = (wild.Herds.Where(h => c.Tuning.Offers.FirstOrDefault(o => o.Id == h.Strength) is { } o && h.Level + Outgrown(h) > run.Hero.Level(c) + o.Levels).ToList(), wild.Drawn);
         foreach (var rule in c.Tuning.Offers.Where(o => herds.All(h => h.Strength != o.Id)))
         {
             var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
