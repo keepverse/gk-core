@@ -121,7 +121,7 @@ def field(view):
         print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '} " for q, r in row))
     print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else ""))
     for m in view["marks"]:
-        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again")
+        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again{', as they stand: ' + ', '.join('%s %d' % (letter(h['actor']), h['amount']) for h in m['harms']) if m['harms'] else ', nobody stands there'}")
     for a in view["actors"]:
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"])
@@ -147,10 +147,10 @@ def plans(view):
 def plan(view, i):
     name = tags(view)
     does = (f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"]
-            else f"prepare {word(view, i['skill'])} on {' '.join(at(h) for h in i['marks'])}" if i["marks"] else "LEAVE over the rim" if i["leaves"] else "wait" if not i["path"] else walks(view, i))
+            else f"prepare {word(view, i['skill'])} at someone" if i["skill"] and not i["path"] else "LEAVE over the rim" if i["leaves"] else "wait" if not i["path"] else walks(view, i))
     q = i["quick"]
     also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
-    parts = [also if q and q["first"] else "", "walk to " + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
+    parts = [also if q and q["first"] else "", ("run to " if any(m["actor"] == i["actor"] and m["from"] for m in view["marks"]) else "walk to ") + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
     return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'' if i['sure'] else ' (may change)'}"
 
 
@@ -181,7 +181,7 @@ def told(view, events):
         elif kind == "Acted": line.append(word(view, e["skill"]) + (f" on {who(e['target'])}" if e.get("target") else ""))
         elif kind == "Prepared": line.append(f"{who(e['actor'])} prepares {word(view, e['skill'])} on {' '.join(at(h) for h in e['area'])}")
         elif kind == "Left": line.append(f"{who(e['actor'])} LEAVES with {e['bodies']} alive")
-        elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
+        elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' as a parting blow' if e['source'] == 'parting-blow' else ''}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
         elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
         elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
         elif kind == "Healed": line.append(f"{who(e['actor'])} healed {e['amount']}")
@@ -259,7 +259,7 @@ def page(p, name):
         for c in v["creatures"]:
             print(f"{c['name']}: {c['text']} {c['habit']} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
             for s in c["skills"]: print(f"  {s['name']}: {s['text']}")
-            for g in c["parts"]: print(f"  {g['have']} {g['name']}. {g['text']}")
+            for g in c["parts"]: print(f"  {g['have']} {g['name']}, for the {' and the '.join(g['uses'])}. {g['text']}")
             for h in c["herds"]:
                 print(f"  {h['strength']} {h['level']}: {h['bodies']} of {h['full']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
             for r in c["recipes"]:
@@ -342,12 +342,17 @@ def act(p, words):
         r = find([r for c in p.read("compendium")["creatures"] for r in c["recipes"]], " ".join(rest), "id"); p.send("good.make", recipe=r["id"])
         page(p, "hero"); return {"made": r["makes"]["name"]}
     elif do == "what":
-        words = p.read("battle")["words"]; known = find([{"id": k, **w} for k, w in words.items()], " ".join(rest), "id", "name"); print(f"  {known['name']}: {known['text']}")
+        try: words = [{"id": k, **w} for k, w in p.read("battle")["words"].items()]
+        except Refused: words = p.read("hero")["skills"] + [s for c in p.read("compendium")["creatures"] for s in c["skills"]]
+        # A skill and the status it gives may share a name; then both are told.
+        sought = " ".join(rest).lower().replace(" ", "-"); same = [w for w in words if w["id"].split(".")[-1] == sought] or [find(words, sought, "id", "name")]
+        for w in {w["text"]: w for w in same}.values(): print(f"  {w['name']}: {w['text']}")
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
     elif do == "try":
-        v = p.read("battle"); seen = p.preview("battle.act", **order(v, rest)); print(f"  {' '.join(rest)}: {outcome(v, seen)}")
+        v = p.read("battle"); said = order(v, rest); seen = p.preview("battle.act", **said); print(f"  {' '.join(rest)}: {outcome(v, seen)}")
         was = [plan(v, i | {"sure": True}) for i in v["intents"]]
+        if "to" in said: next(a for a in v["actors"] if a["id"] == v["choices"]["actor"])["at"] = said["to"]
         for i in seen["intents"]:
             if plan(v, i | {"sure": True}) not in was: print(f"  then plan {plan(v, i)}")
     elif do == "tries":

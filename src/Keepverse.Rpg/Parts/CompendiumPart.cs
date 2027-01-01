@@ -3,9 +3,10 @@ using System.Text.Json;
 namespace Keepverse.Rpg;
 
 /// <summary>What the player knows of a wild creature, where its legions are, and what its parts make.</summary>
+/// <param name="Uses">The names of what it goes into, also of what nobody can make yet.</param>
 /// <param name="Owned">The level of the one the player has.</param>
 /// <param name="From">The name of the thing the player has that is used up in it.</param>
-public sealed record GoodView(string Id, string Name, string Text, int Have);
+public sealed record GoodView(string Id, string Name, string Text, int Have, IReadOnlyList<string> Uses);
 public sealed record HerdView(string Id, string Strength, int Level, int Bodies, int Met, int Full, IReadOnlyList<string> Grounds, OpeningView Opening, IReadOnlyDictionary<string, Word> Words);
 public sealed record RecipeView(string Id, ItemView Makes, IReadOnlyList<RecipeNeed> Needs, bool Ready, int? Owned, string? From, IReadOnlyList<ChangeView> Changes);
 public sealed record RecipeNeed(string Good, string Name, int Needs, int Have);
@@ -135,7 +136,7 @@ internal sealed class CompendiumPart : IGamePart
         var parts = c.Goods.All.Where(g => g.From == s.Id).ToArray();
         return new(s.Id, s.Name, s.Text, s.Wild!.Habit,
             s.Skills.Select(id => c.Skills[id]).Select(k => new HeroSkill(k.Id, k.Name, k.Slot.ToString(), CampPages.SkillTags(one, k), k.Text, true, "", Array.Empty<NeedView>())).ToArray(),
-            BattlePages.Numbers(c, one, 1), parts.Select(g => new GoodView(g.Id, g.Name, g.Text, run.Goods.GetValueOrDefault(g.Id))).ToArray(),
+            BattlePages.Numbers(c, one, 1), parts.Select(g => new GoodView(g.Id, g.Name, g.Text, run.Goods.GetValueOrDefault(g.Id), c.Recipes.All.Where(r => r.Needs.ContainsKey(g.Id)).Select(r => c.Bases[r.Makes].Name).ToArray())).ToArray(),
             book.Wild.Herds.Where(h => h.Species == s.Id).Select(h => Herd(run, h)).ToArray(),
             c.Recipes.All.Where(r => Next(run, r) && r.Needs.Keys.Any(n => parts.Any(g => g.Id == n))).Select(r => Recipe(run, r)).ToArray());
     }
