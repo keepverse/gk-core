@@ -107,7 +107,7 @@ public sealed class MaterialRecipeRejection : Exception
 }
 
 /// <summary>
-/// Load, validate and resolve the recipe corpus (`gk-data/packs/fusion/data/seed/items/recipes/*.json`).
+/// Load, validate and resolve the recipe corpus (`gk-data/packs/sunpetal/data/seed/items/recipes/*.json`).
 ///
 /// <para><b>The SC7 line:</b> adding a base type's forge recipe is one recipe row plus two or three
 /// cost rows and <b>no code</b>. Adding an <i>operation verb</i> is code, because a verb needs an

@@ -10,7 +10,7 @@ namespace FusionRpg.Data.Tests;
 /// `tasks/seed-to-concrete-open-decisions.md`) acceptance: equipping an atom-backed item now produces
 /// a real <c>effect_binding</c> row through <see cref="OwnerKind.UniqueActor"/>, not just the legacy
 /// <c>mods_json</c> blob — proven end to end against the REAL shipped seed tree
-/// (<c>data/seed/atoms/fx-*.json</c>, <c>gk-data/packs/fusion/data/seed/containers/unique-equip.json</c>), the same files
+/// (<c>data/seed/atoms/fx-*.json</c>, <c>gk-data/packs/sunpetal/data/seed/containers/unique-equip.json</c>), the same files
 /// <c>EffectCatalogExecutionParityTests</c> (Core) already proves round-trip through
 /// <see cref="AtomCompiler"/>.
 /// </summary>

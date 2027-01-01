@@ -23,7 +23,7 @@ public sealed record SpeciesImportOutcome(
 
 /// <summary>
 /// `species-import` (T4.6, `spec-species-generator.md`'s downstream consumer, creature-seed module 13) —
-/// `gk-data/packs/fusion/data/generated/creatures/**` -> the `creature_species`/`creature_species_magnitude` tables, one transaction.
+/// `gk-data/packs/sunpetal/data/generated/creatures/**` -> the `creature_species`/`creature_species_magnitude` tables, one transaction.
 /// </summary>
 public sealed partial class RpgStore
 {

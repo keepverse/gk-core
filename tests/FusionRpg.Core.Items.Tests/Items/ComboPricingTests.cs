@@ -24,7 +24,7 @@ public class ComboPricingTests
 {
     // ── fixtures ────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The shipped ten rungs, verbatim from `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` (the same
+    /// <summary>The shipped ten rungs, verbatim from `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` (the same
     /// fixture `RarityPowerCeilingTests` pins, so a seed edit shows up as a diff rather than a
     /// re-derived expectation). Five of its nine steps buy nothing — the pairs that share an affix
     /// count — which is why the exclusion rule is exercised on real data below.</summary>

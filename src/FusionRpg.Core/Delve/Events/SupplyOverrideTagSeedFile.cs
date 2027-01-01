@@ -76,7 +76,7 @@ public static class SupplyOverrideTagSeedFile
 /// never their own signature, only a real function to compute it from.
 ///
 /// <para><b>Confirmed, not assumed: zero real content exercises this path today.</b> All 31 real
-/// `gk-data/packs/fusion/data/seed/dungeon/supplies/*.json` anchors carry an EMPTY `overrideTags` array, and all 54 real
+/// `gk-data/packs/sunpetal/data/seed/dungeon/supplies/*.json` anchors carry an EMPTY `overrideTags` array, and all 54 real
 /// event anchors carry `supplyOverride: "none"` (D3.9's own already-confirmed finding) — so this
 /// bridge is provably correct against real content structurally, but every real call today would
 /// return `false` on any tag, the same "provably correct, zero production exercise" posture this

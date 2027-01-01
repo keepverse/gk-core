@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Items;
 
 /// <summary>
-/// Reads <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> into <see cref="AffixFamilySource"/> rows — the
+/// Reads <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> into <see cref="AffixFamilySource"/> rows — the
 /// production counterpart of <c>RoleFamilyTableTests.LoadFamilies</c>, which has read this exact
 /// content since `affix-legality` (item module 8) landed 2026-09-04, but only ever inside that one
 /// test file. <see cref="RoleFamilyTable.Derive"/> and <see cref="AffixFilters"/> are real, pure, and

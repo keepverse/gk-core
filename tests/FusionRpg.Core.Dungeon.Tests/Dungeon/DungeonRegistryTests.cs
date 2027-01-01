@@ -6,7 +6,7 @@ namespace FusionRpg.Core.Tests.Dungeon;
 
 /// <summary>D1.1/D1.2 — the nine registry files, their loader and their catalogs
 /// (spec-dungeon-registries.md). Reads the real, shipped
-/// <c>gk-data/packs/fusion/data/seed/dungeon/_registry/*.json</c> — a fixture copy could drift from what ships.</summary>
+/// <c>gk-data/packs/sunpetal/data/seed/dungeon/_registry/*.json</c> — a fixture copy could drift from what ships.</summary>
 public class DungeonRegistryTests
 {
     static DungeonRegistries LoadReal() => DungeonRegistryLoader.LoadAll(DungeonTestFiles.RegistryDir());
@@ -16,7 +16,7 @@ public class DungeonRegistryTests
     {
         var registries = LoadReal();
         // Canonical site (population-pin SE3.3, 2026-09-19) -- each count is owned by the real shipped
-        // registry file it is read from (gk-data/packs/fusion/data/seed/dungeon/_registry/*.json, a hand-authored closed
+        // registry file it is read from (gk-data/packs/sunpetal/data/seed/dungeon/_registry/*.json, a hand-authored closed
         // set per AGENTS.md, not a `gk-core/data/tuning/*.json` the `immutable` marker kind is scoped to);
         // Configuring_the_hub_wires_every_one_of_the_nine_catalogs below compares its own catalog
         // counts against THESE, never a second copy of the same literal.

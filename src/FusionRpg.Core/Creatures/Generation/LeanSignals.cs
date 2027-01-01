@@ -171,7 +171,7 @@ public static class LeanSignals
     }
 }
 
-/// <summary>One row of the committed game capture `gk-data/packs/fusion/data/seed/creatures/_dump/type-base-stats.json`:
+/// <summary>One row of the committed game capture `gk-data/packs/sunpetal/data/seed/creatures/_dump/type-base-stats.json`:
 /// the two stats the specialisation rank reads, joined to an anchor on `(side, gameTypeId)`
 /// (911 entries on 2026-09-17 — a reading, never a constant).</summary>
 public sealed record BaseStatRow(string Side, int GameTypeId, double HpBase, double AttackBase);

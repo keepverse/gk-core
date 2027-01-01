@@ -34,7 +34,7 @@ public class ActorChannelsTests
     public void FiveExhaustionDebuffsStack()
     {
         // spec §2.1 -- the exhaustion debuffs (stamina, hunger, spirit, qi, poise -- hp's depletion
-        // is death, never an exhaustion debuff per gk-data/packs/fusion/data/seed/resources/roster.json) stacking on one
+        // is death, never an exhaustion debuff per gk-data/packs/sunpetal/data/seed/resources/roster.json) stacking on one
         // actor at once. Property 4: same five
         // compose kinds, same per-channel caps, no new ordering rule -- this actually runs the
         // combination for the first time. Two debuffs land on qi's efficiency specifically so the cap

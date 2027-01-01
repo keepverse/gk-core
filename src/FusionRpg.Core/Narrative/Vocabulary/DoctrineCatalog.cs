@@ -14,7 +14,7 @@ public sealed record DoctrineDef(
     IReadOnlyDictionary<string, int> OrderWeightMilli);
 
 /// <summary>
-/// `§1`: the doctrine catalog. It accepts an EMPTY list on purpose — `gk-data/packs/fusion/data/seed/narrative/_registry/doctrines.v1.json`
+/// `§1`: the doctrine catalog. It accepts an EMPTY list on purpose — `gk-data/packs/sunpetal/data/seed/narrative/_registry/doctrines.v1.json`
 /// carries an empty `doctrines` object until `counter-doctrine` lands a reviewed row — so an empty file is a
 /// legal, configured catalog, never a missing-registry rejection.
 /// </summary>

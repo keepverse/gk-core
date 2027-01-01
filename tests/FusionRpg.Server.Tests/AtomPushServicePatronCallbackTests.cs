@@ -77,7 +77,7 @@ public class AtomPushServicePatronCallbackTests : IDisposable
         _testStore.Dispose();
     }
 
-    /// <summary>The REAL committed `gk-data/packs/fusion/data/seed/atoms/patron-aura.json` + the real `patron.aura` shape,
+    /// <summary>The REAL committed `gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json` + the real `patron.aura` shape,
     /// loaded from disk rather than hand-typed — this suite is worthless if it silently drifts from
     /// what the game actually ships. Mirrors `PatronAbsorptionGridEqualityTests`' own load pattern.</summary>
     void SeedRealPatronAuraContent()

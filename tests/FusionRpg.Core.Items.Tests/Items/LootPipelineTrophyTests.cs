@@ -11,7 +11,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// resolve-time (spend) mechanism for the drop-time (grant) side. Every fixture here is synthetic (a
 /// two-group table: one species-trophy leg, one family-trophy leg, each entry vs `Nothing` in its own
 /// group per § Design 5's own "independent draw unit" framing) — real trophy content in
-/// `gk-data/packs/fusion/data/seed/loot/tables-creature.json` is a separate, content-authoring concern this test file does
+/// `gk-data/packs/sunpetal/data/seed/loot/tables-creature.json` is a separate, content-authoring concern this test file does
 /// not depend on.
 /// </summary>
 public class LootPipelineTrophyTests

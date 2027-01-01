@@ -10,7 +10,7 @@ namespace FusionRpg.Core.Delve.Roll;
 /// room's `kind`/`climate` — fields no existing reader exposes (room's own C# consumer, per D1.10's
 /// own scope-down, is Python-side only). This is the smallest reader that closes that gap: exactly
 /// the three fields <see cref="RoomPaletteEntry"/> names, read directly from
-/// `gk-data/packs/fusion/data/seed/dungeon/rooms/*.json`, mirroring <see cref="LayoutSeedFile"/>'s own established
+/// `gk-data/packs/sunpetal/data/seed/dungeon/rooms/*.json`, mirroring <see cref="LayoutSeedFile"/>'s own established
 /// direct-file-read shape rather than inventing a fuller room anchor type nothing else needs today.
 /// </summary>
 public static class RoomPaletteSeedFile

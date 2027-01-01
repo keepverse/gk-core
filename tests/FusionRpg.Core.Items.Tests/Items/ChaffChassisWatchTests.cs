@@ -20,7 +20,7 @@ namespace FusionRpg.Core.Tests.Items;
 ///
 /// <para><b>Why it could not be answered until now, and can be now.</b> The bullet said it was
 /// "unanswerable before module 21 `strain-splice-gen` exists". It exists, and its authoring pass ran
-/// partially: `gk-data/packs/fusion/data/seed/items/combinations/` ships `splices.json` and `strains.json`, and each entry
+/// partially: `gk-data/packs/sunpetal/data/seed/items/combinations/` ships `splices.json` and `strains.json`, and each entry
 /// declares its granted atoms BY ID (`combo.splice-agility-bulwark` →
 /// `["atom.evd-harden", "atom.tempo-pulse"]`), which is exactly what a price needs.</para>
 ///
@@ -32,7 +32,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// the one cost function, which is `ImplicitShare`'s own stated property.</para>
 ///
 /// <para>⭐ <b>Which TIER is priced, and why it changed.</b> The first cut of this measurement priced
-/// each family's WORST tier, because `gk-data/packs/fusion/data/seed/items/combinations/**` carries no `grantedTier`. That
+/// each family's WORST tier, because `gk-data/packs/sunpetal/data/seed/items/combinations/**` carries no `grantedTier`. That
 /// is no longer the right reading: SSH7.5/7.6 (`spec-tier-ladder` §3) moved the tier a shape grants to
 /// TUNING and re-emitted the corpus with no tier number, so the shipped tier is
 /// <c>StrainSpliceTuning.BaseTierFor(shape) + ladder[rung].grantDelta + attuned bonus</c> — a real,
@@ -56,7 +56,7 @@ public class ChaffChassisWatchTests
         return KeepverseRoots.Core();
     }
 
-    /// <summary>The shipped ten rungs, verbatim from `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` — written out,
+    /// <summary>The shipped ten rungs, verbatim from `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` — written out,
     /// the same idiom `RarityPowerCeilingTests` uses, so a seed edit shows up as a diff.</summary>
     static IReadOnlyList<RarityRow> Ladder() => new[]
     {
@@ -90,7 +90,7 @@ public class ChaffChassisWatchTests
 
     static int? ShareOf(string rarityId) => Shares.TryGetValue(rarityId, out var v) ? v : null;
 
-    /// <summary>Every authored atom, grouped by FAMILY — the whole `gk-data/packs/fusion/data/seed/atoms/**` tree,
+    /// <summary>Every authored atom, grouped by FAMILY — the whole `gk-data/packs/sunpetal/data/seed/atoms/**` tree,
     /// `generated/` included, because that is where the splice grants live. Grouped by family because a
     /// combination's `grants` name **families** (`atom.evd-harden`), and — see the class doc — the
     /// corpus authors NO `grantedTier`, so the tier is not a fact this measurement may assume. It
@@ -135,7 +135,7 @@ public class ChaffChassisWatchTests
         return result;
     }
 
-    /// <summary>The shipped channel-pool catalog (`gk-data/packs/fusion/data/seed/channel-pools/pools.v1.json`) by id — what
+    /// <summary>The shipped channel-pool catalog (`gk-data/packs/sunpetal/data/seed/channel-pools/pools.v1.json`) by id — what
     /// `CostFunction.Price` needs to price a <c>channel: {pool: …}</c> atom as
     /// <c>count × weighted_mean(price(member))</c>. Without it a pooled atom is Unpriced, which is how
     /// the first cut of this measurement priced only 36 of the 82 combinations.</summary>

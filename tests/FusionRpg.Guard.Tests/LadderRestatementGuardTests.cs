@@ -7,7 +7,7 @@ namespace FusionRpg.Guard.Tests;
 /// <summary>
 /// tier-propagation-contract T-2 (spec-tier-propagation-contract.md Testing strategy, Success
 /// criteria 3): no C# or Python file outside the declaring site restates a ladder's ids. The
-/// rarity ladder is declared by <c>gk-data/packs/fusion/data/seed/rarity/ladder.v1.json</c> (read in C# by the
+/// rarity ladder is declared by <c>gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json</c> (read in C# by the
 /// <c>AtomSeedFile.ReadRarity</c> import pipeline and in seedsmith by <c>seedsmith.ladders</c>);
 /// the threat ladder by <c>gk-core/data/tuning/creature-threat.v2.json</c> (read in C# by
 /// <c>CreatureThreatTuningLoader</c>, in seedsmith by the same leaf module).

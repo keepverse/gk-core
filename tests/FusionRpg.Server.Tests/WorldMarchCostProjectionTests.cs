@@ -41,7 +41,7 @@ public class WorldMarchCostProjectionTests : IAsyncLifetime
         // rather than inheriting whatever ran last. `BannerElement.Of` SKIPS members whose species the
         // catalog does not know, and this legion's three members (peashooterzombie / conezombie /
         // paperzombie) exist only in the COMPILED default — they are absent from the imported roster,
-        // verified against every file in gk-data/packs/fusion/data/generated/creatures/. So with the imported catalog
+        // verified against every file in gk-data/packs/sunpetal/data/generated/creatures/. So with the imported catalog
         // installed the banner stops being Ice, d-flank-1's believed Earth matches instead, and the ley
         // discount applies: 576 rather than 720.
         //

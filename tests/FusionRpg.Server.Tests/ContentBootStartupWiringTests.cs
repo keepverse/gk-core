@@ -12,7 +12,7 @@ namespace FusionRpg.Server.Tests;
 /// <see cref="SeedImportRunner.RunSelfHealing"/> if it is zero, record the outcome, then load runtime
 /// tables. <see cref="SeedImportRunnerTests"/> in <c>FusionRpg.Data.Tests</c> already covers the
 /// routine's decision logic in isolation with synthetic fixtures; this file proves the SAME wiring
-/// against the repo's OWN real <c>gk-data/packs/fusion/data/seed</c> tree — the shape a player's actual first launch hits —
+/// against the repo's OWN real <c>gk-data/packs/sunpetal/data/seed</c> tree — the shape a player's actual first launch hits —
 /// rather than inventing another synthetic one, following this project's own precedent
 /// (<c>WalkingSkeletonTests</c>'s "never invented from nothing where a real one exists").
 ///
@@ -86,8 +86,8 @@ public class ContentBootStartupWiringTests : IDisposable
     [Fact]
     public void A_boot_with_no_reachable_seed_tree_still_boots_and_reports_the_fallback()
     {
-        // No gk-data/packs/fusion/data/seed anywhere above an isolated temp directory — the shape a distributed player zip
-        // is in today, since publish_player.py does not bundle gk-data/packs/fusion/data/seed (see this module's own
+        // No gk-data/packs/sunpetal/data/seed anywhere above an isolated temp directory — the shape a distributed player zip
+        // is in today, since publish_player.py does not bundle gk-data/packs/sunpetal/data/seed (see this module's own
         // report: a real, separate packaging gap this test documents but does not fix).
         var isolatedSearchStart = Path.Combine(Path.GetTempPath(), "fusionrpg-no-seed-wiring-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(isolatedSearchStart);

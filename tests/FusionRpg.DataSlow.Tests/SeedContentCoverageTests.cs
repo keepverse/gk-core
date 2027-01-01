@@ -38,7 +38,7 @@ public class SeedContentCoverageTests
         // KNOWN, PRE-EXISTING GAP — found BY this test while building E46, not introduced by it, and
         // not E46's to fix (E46 is the import TRIGGER, not the import's own coverage). Verified
         // 2026-09-03: SeedContent.ChannelPools is populated by AtomSeedFile.Collect (ReadChannelPool),
-        // and real authored content already exists on disk (gk-data/packs/fusion/data/seed/channel-pools/pools.v1.json),
+        // and real authored content already exists on disk (gk-data/packs/sunpetal/data/seed/channel-pools/pools.v1.json),
         // but RpgStore.ImportContent never references content.ChannelPools at all — there is no
         // channel_pool table, no UpsertChannelPool, no reader anywhere in FusionRpg.Data.
         // ProduceAndBind instead takes a caller-supplied `Func<string, ChannelPoolRow?> lookupPool`

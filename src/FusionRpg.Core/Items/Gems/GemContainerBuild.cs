@@ -21,9 +21,9 @@ namespace FusionRpg.Core.Items.Gems;
 /// <para><b>Most gems refuse today, and that is correctly a content gap, not a code defect</b> — the
 /// same shape already proven for uniques (`unique-corpus-atom-family-gap`: 144 anchors name 68
 /// families, only 28 are real, 4/144 buildable). Measured directly against the REAL production atom
-/// catalog — `gk-data/packs/fusion/data/seed/items/affix-families/*.json` expanded through `FamilyExpansion.Expand`, the
+/// catalog — `gk-data/packs/sunpetal/data/seed/items/affix-families/*.json` expanded through `FamilyExpansion.Expand`, the
 /// exact pipeline `AtomImporter` runs at server boot (`Server/Program.cs:810`), NOT the separate,
-/// much smaller `gk-data/packs/fusion/data/seed/atoms/generated/*.json` snapshot (only 3 partitions, never read at boot,
+/// much smaller `gk-data/packs/sunpetal/data/seed/atoms/generated/*.json` snapshot (only 3 partitions, never read at boot,
 /// and not what this module resolves against): of the 60 shipped gem entries, 27 resolve as of
 /// 2026-09-07 — the rest name a family the affix-family corpus does not carry yet, or a family/element
 /// combination it never authored. <see cref="TryBuildOne"/> refuses each by name rather than guessing

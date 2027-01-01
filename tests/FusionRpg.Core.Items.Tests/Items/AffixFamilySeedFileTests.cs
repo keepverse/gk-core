@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// 2026-09-07) — the production reader `RoleFamilyTable.Derive`/`AffixFilters` (item module 8) always
 /// needed but never had outside `RoleFamilyTableTests.LoadFamilies`. Deliberately tested against both a
 /// hand-built temp corpus (full control over malformed rows) and the real, shipped
-/// `gk-data/packs/fusion/data/seed/items/affix-families/**` tree — the same two-fixture split
+/// `gk-data/packs/sunpetal/data/seed/items/affix-families/**` tree — the same two-fixture split
 /// `BaseTypeSeedFileTests`/`RoleFamilyTableTests` already established for this program's other seed
 /// readers.
 /// </summary>

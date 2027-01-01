@@ -51,7 +51,7 @@ namespace FusionRpg.Core.Creatures;
 /// this fix used <c>typeId == 0</c> itself as the "board does not know this ptr" signal, on the documented
 /// belief that <c>0</c> is this codebase's universal "no entity" sentinel (mirroring
 /// <c>ZombieType.Nothing</c>). That belief is false for THIS game build: live evidence
-/// (<c>gk-data/packs/fusion/data/generated/creatures/Peashooter.json</c> and <c>NormalZombie.json</c>, both
+/// (<c>gk-data/packs/sunpetal/data/generated/creatures/Peashooter.json</c> and <c>NormalZombie.json</c>, both
 /// <c>"gameTypeId": 0</c>; confirmed via `debug.spawn.plant`/`debug.spawn.zombie` events showing
 /// <c>type:0, typeName:"Peashooter"</c> / <c>typeName:"NormalZombie"</c> — the two most common default
 /// test subjects) proves species index <c>0</c> is a real, ordinary creature on both sides, not a sentinel.

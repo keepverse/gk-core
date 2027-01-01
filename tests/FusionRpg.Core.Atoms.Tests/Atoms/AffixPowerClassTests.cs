@@ -14,7 +14,7 @@ namespace FusionRpg.Core.Tests.Atoms;
 /// <summary>
 /// EPL1.1 acceptance (`docs/architecture/effect-pipeline/spec-affix-power-class.md`, module 11) —
 /// the L0 classification half's closed structural vocabulary: the enum, its checked-in registry
-/// (`gk-data/packs/fusion/data/seed/items/_registry/power-classes.v1.json`), and the mirror agreement between them.
+/// (`gk-data/packs/sunpetal/data/seed/items/_registry/power-classes.v1.json`), and the mirror agreement between them.
 ///
 /// <para><b>What this pins, and why a literal is right here.</b> The roster is a CLOSED vocabulary
 /// (spec "Boundaries": *ask first* before adding a sixth class, exactly as the 12 atom kinds and 8

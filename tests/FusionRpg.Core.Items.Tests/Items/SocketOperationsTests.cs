@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
 /// spec-sockets.md §11/§12 — the four operations and the refusals, plus the corpus facts the shipped
-/// <c>gk-data/packs/fusion/data/seed/items/gems/**</c> and <c>gk-data/packs/fusion/data/seed/items/socket-words/**</c> files carry today.
+/// <c>gk-data/packs/sunpetal/data/seed/items/gems/**</c> and <c>gk-data/packs/sunpetal/data/seed/items/socket-words/**</c> files carry today.
 /// </summary>
 public class SocketOperationsTests
 {

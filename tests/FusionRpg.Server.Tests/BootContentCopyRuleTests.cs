@@ -18,7 +18,7 @@ namespace FusionRpg.Server.Tests;
 /// content must not fail it, and deleting a copy rule must.</para>
 ///
 /// <para><b>What it does not cover.</b> Trees a boot reader derives for itself rather than naming as a
-/// literal — `PassiveTreeImportRunner`'s `gk-data/packs/fusion/data/generated/passive-tree` — are reached through a walk-up
+/// literal — `PassiveTreeImportRunner`'s `gk-data/packs/sunpetal/data/generated/passive-tree` — are reached through a walk-up
 /// from the exe, so no `Path.Combine(AppContext.BaseDirectory, ...)` names them and this scan cannot see
 /// them. They are the same defect class and are recorded separately rather than silently assumed fixed.</para>
 ///
@@ -175,7 +175,7 @@ public class BootContentCopyRuleTests
     /// while this class says thirteen are not. Two implementations of one function disagreeing is not
     /// something to resolve by modelling the function a third time. It is resolved by having the function
     /// say what it produced, and this assertion is written so that message lands in the failure output: if
-    /// <c>gk-data/packs/fusion/data/seed/atoms</c> is absent from the parsed bases, the parser disagrees with the model and the
+    /// <c>gk-data/packs/sunpetal/data/seed/atoms</c> is absent from the parsed bases, the parser disagrees with the model and the
     /// printed list is the evidence; if it is present, the parser is right and <see cref="Covered"/> is what
     /// disagrees.</para>
     ///
@@ -220,9 +220,9 @@ public class BootContentCopyRuleTests
                     "a directory rule must still cover files beneath it");
     }
 
-    /// <summary>A boot read names either a file or a whole directory (`gk-data/packs/fusion/data/seed/loot`), so a rule covers
+    /// <summary>A boot read names either a file or a whole directory (`gk-data/packs/sunpetal/data/seed/loot`), so a rule covers
     /// it when the rule's own base is that path or an ancestor of it. That equality is what makes this
-    /// guard catch the live defect: before ST4.5 no rule had `gk-data/packs/fusion/data/seed/actions` as its base at all.</summary>
+    /// guard catch the live defect: before ST4.5 no rule had `gk-data/packs/sunpetal/data/seed/actions` as its base at all.</summary>
     static bool Covered(string path, IReadOnlyList<(string BaseDir, string? Exact)> rules) =>
         rules.Any(r => r.Exact is { } exact
             ? string.Equals(path, exact, StringComparison.Ordinal)
@@ -273,7 +273,7 @@ public class BootContentCopyRuleTests
             var relative = "data/seed/" + folder;
             var repoPath = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
             if (!Directory.Exists(repoPath)) continue;   // not on this checkout
-            // A folder holding no *.json has nothing to copy (`gk-data/packs/fusion/data/seed/curves` is a README today).
+            // A folder holding no *.json has nothing to copy (`gk-data/packs/sunpetal/data/seed/curves` is a README today).
             if (!Directory.EnumerateFiles(repoPath, "*.json", SearchOption.AllDirectories).Any()) continue;
             var copied = Path.Combine(AppContext.BaseDirectory, relative.Replace('/', Path.DirectorySeparatorChar));
             if (!Directory.Exists(copied)) missing.Add(relative);

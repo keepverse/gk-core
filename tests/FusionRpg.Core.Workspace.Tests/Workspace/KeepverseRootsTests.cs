@@ -16,7 +16,7 @@ namespace FusionRpg.Core.Tests.Workspace;
 /// MSBuild the workspace roots — <c>GkDataRoot</c> and friends in <c>Directory.Build.props</c> — and
 /// gave the running program none, so the solution built with 0 errors and then
 /// <c>FusionRpg.E2E.Tests</c> failed 296 of 296 at runtime with
-/// <c>FileNotFoundException: gk-data/packs/fusion/data/seed/saves/_registry/new-save-empires.v1.json not found</c> on a
+/// <c>FileNotFoundException: gk-data/packs/sunpetal/data/seed/saves/_registry/new-save-empires.v1.json not found</c> on a
 /// path that demonstrably existed. A resolver only the tests can see is a resolver the product cannot
 /// use. <see cref="KeepverseRoots"/> is the production half, and these tests hold it to the same
 /// contract the test-support resolver already met.
@@ -30,7 +30,7 @@ namespace FusionRpg.Core.Tests.Workspace;
 [Trait("VerificationId", "core.keepverse-roots")]
 public sealed class KeepverseRootsTests
 {
-    /// <summary>A legacy checkout: FusionRpg.slnx next to gk-data/packs/fusion/data/seed, with gk-core/data/tuning beside it.</summary>
+    /// <summary>A legacy checkout: FusionRpg.slnx next to gk-data/packs/sunpetal/data/seed, with gk-core/data/tuning beside it.</summary>
     private static string LegacyLayout(out string cleanup)
     {
         var root = Directory.CreateTempSubdirectory("kv-legacy-").FullName;
@@ -183,7 +183,7 @@ public sealed class KeepverseRootsTests
         try
         {
             var roots = KeepverseRoots.Roots(ws);
-            // Three, not one: SeedImportRunner.FindUp is handed gk-data/packs/fusion/data/seed and gk-core/data/tuning by different
+            // Three, not one: SeedImportRunner.FindUp is handed gk-data/packs/sunpetal/data/seed and gk-core/data/tuning by different
             // callers and they live in different repositories after the split, so it cannot be told
             // which root owns a path. Trying them all lets the filesystem decide. Authored content
             // (gk-content) is in the list because gk-content/content/display/en.json lives there and is NOT

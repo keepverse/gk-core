@@ -131,7 +131,7 @@ public static class MaterialCatalog
 
     /// <summary>
     /// Host-injected at boot from the deterministic planner's own generated output
-    /// (<c>gk-data/packs/fusion/data/seed/items/materials/trophy-registry.json</c>, species-gear-chain T34) — the set of
+    /// (<c>gk-data/packs/sunpetal/data/seed/items/materials/trophy-registry.json</c>, species-gear-chain T34) — the set of
     /// every CONCRETE trophy id (<c>trophy.{species|family}.{scopeKey}.{slot}</c>) this build
     /// recognizes. <see cref="ClassOf"/> resolves a trophy id to <see cref="MaterialClass.Trophy"/>
     /// only if this set holds it; a scope TOKEN (<c>trophy.{species|family}.{slot}</c>, the shape a

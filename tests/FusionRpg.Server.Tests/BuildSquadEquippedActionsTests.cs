@@ -432,7 +432,7 @@ public class BuildSquadEquippedActionsTests : IDisposable
     /// <c>BattleHubCompose.Compose</c> and changes a derived channel by the declared magnitude.</para>
     ///
     /// <para><b>Why a synthetic atom+container, not a real catalogued item.</b> Every real, shipped
-    /// item today (`gk-data/packs/fusion/data/seed/containers/unique-equip.json`) wraps a `stat.modify` atom, never
+    /// item today (`gk-data/packs/sunpetal/data/seed/containers/unique-equip.json`) wraps a `stat.modify` atom, never
     /// `stat.derived` -- confirmed directly (`atom.fx-passive-atk-flat.t1`'s `KindId` is
     /// `"stat.modify"`), and `EquipAtomSource.EquippedDerived`'s own filter correctly, by design,
     /// consumes only `stat.derived`. That is a CONTENT gap (no equippable item wraps the one atom

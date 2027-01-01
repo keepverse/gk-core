@@ -31,7 +31,7 @@ Bans, per `docs/contributing/testing-standard.md`:
                         enumeration of a `"data","seed"` root, read with string literals KEPT. The
                         corpus is DATA - a suite needing the shipped rows plus one of its own appends
                         them in memory (`StructureCorpus.FromRows`/`WithRows`) and does not materialise
-                        `gk-data/packs/fusion/data/seed/**` on the developer's SSD every run.
+                        `gk-data/packs/sunpetal/data/seed/**` on the developer's SSD every run.
   temp-corpus-write     the write-shaped sibling: a `tests/**` file that writes a structure-corpus
                         document into a temp directory and loads it back (temp path +
                         `File.WriteAllText` + `StructureCorpus.Load`). Deliberately a second contract
@@ -45,7 +45,7 @@ event.
 WHY THE POWERSHELL FORM WAS RETIRED
 -----------------------------------
 * **ONE PASS OVER THE TEXT, AND IT IS LOAD-BEARING.** The first version stripped block comments before
-  line comments with a regex, so a `/**` inside prose - the path literal `gk-data/packs/fusion/data/seed/items/charms/**`
+  line comments with a regex, so a `/**` inside prose - the path literal `gk-data/packs/sunpetal/data/seed/items/charms/**`
   in a doc comment - opened a phantom block comment whose match ran forward to the next real `*/`,
   often 150+ lines below, deleting the `Dispose` from the scanned text and making a real swallowed
   delete INVISIBLE. 15 test files contain such prose, so the gate silently passed on them; two really

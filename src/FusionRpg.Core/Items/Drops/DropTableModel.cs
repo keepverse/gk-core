@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Items.Drops;
 /// <para>⚠ <b>Ten values, not seven.</b> spec-drop-volume.md's Data-shape table carries I12's
 /// original seven (<c>equipment|material|currency|insert|charm|table|nothing</c>). The authoritative
 /// seed-side contract — <c>entry-shapes.md</c> §9, and the 40-table corpus already shipped at
-/// <c>gk-data/packs/fusion/data/seed/items/drop-tables/</c> — was a <b>nine</b>-value enum: wave R2 (2026-08-23) added
+/// <c>gk-data/packs/sunpetal/data/seed/items/drop-tables/</c> — was a <b>nine</b>-value enum: wave R2 (2026-08-23) added
 /// <c>unique</c> and <c>consumable</c> because the corpus held 144 uniques and 60 consumables that no
 /// table could yield. <c>gk-forge/tools/ItemSeedValidator/Checks/DropTableCheck.cs</c> already enforces the
 /// nine. The shipped contract wins over the spec's stale list.</para>

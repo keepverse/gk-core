@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// <summary>
 /// Task 1 (spec-species-rank.md §2, §6): the rank tuning table and its loader. The axis vocabularies
 /// are READ from their declaring files — the rarity ladder's ids off <see cref="CreatureRarityLadder"/>
-/// (itself guard-pinned to <c>gk-data/packs/fusion/data/seed/rarity/ladder.v1.json</c>) and the threat rungs off
+/// (itself guard-pinned to <c>gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json</c>) and the threat rungs off
 /// <c>creature-threat.v2.json</c> — never restated here, and no cell count is pinned: the grid's shape
 /// is <c>threatBands × rarities</c>, expressed over those two closed vocabularies.
 /// </summary>

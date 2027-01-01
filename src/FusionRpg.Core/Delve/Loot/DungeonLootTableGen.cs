@@ -26,9 +26,9 @@ namespace FusionRpg.Core.Delve.Loot;
 /// piece is missing. (2) No planner-JSON → `DropTableRow` band/weight resolver exists ANYWHERE in this
 /// codebase — not even for the 40 already-shipped item-corpus tables, which still author raw
 /// `dropBand` strings today — so the real weight for `dropBand: exceptional`/`staple`
-/// (`gk-data/packs/fusion/data/seed/items/_registry/bands.v1.json:463-484`: 7 and 1000) is a caller-supplied `int`, never
+/// (`gk-data/packs/sunpetal/data/seed/items/_registry/bands.v1.json:463-484`: 7 and 1000) is a caller-supplied `int`, never
 /// re-derived or hardcoded here. (3) No real per-domain planner JSON exists on disk at all
-/// (`gk-data/packs/fusion/data/seed/dungeon/domains/` is empty) — this file builds the GROUP from an in-memory candidate
+/// (`gk-data/packs/sunpetal/data/seed/dungeon/domains/` is empty) — this file builds the GROUP from an in-memory candidate
 /// list, provable today against a small hand-built input; running it over real domains is D4.30's own
 /// separately-blocked job.</para>
 /// </summary>
@@ -70,7 +70,7 @@ public static class DungeonLootTableGen
     /// owner confirmed commander gear IS meant to be lootable, just at a properly RARE weight, with
     /// boss/treasure-type tables offering better odds than a normal room's table. The narrower reason
     /// `core-guard` still stays the placeholder HERE: every `role: "standard"` base-type entry that
-    /// exists today (`gk-data/packs/fusion/data/seed/items/base-types/{plant,humanoid}-standard.json`) is authored
+    /// exists today (`gk-data/packs/sunpetal/data/seed/items/base-types/{plant,humanoid}-standard.json`) is authored
     /// `"enabled": false` — content-not-ready, not "can never exist" — so drawing one right now would
     /// resolve to nothing live. **Separately found while checking this:** neither real C# reader of
     /// this corpus (`BaseTypeSeedFile.cs`, `FusionRpg.Server.ItemBaseTypeCorpus.Load`) actually checks

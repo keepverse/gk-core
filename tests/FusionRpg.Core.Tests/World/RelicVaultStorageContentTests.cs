@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.World;
 
 /// <summary>
 /// Task 4B.2 (empire-inventory-surfaces `storage-content` §Design 1 + §Design 3): the hand-authored
-/// `relic-vault` ItemStorage row at `gk-data/packs/fusion/data/seed/structures/store/relic-vault.json` — catalog loads
+/// `relic-vault` ItemStorage row at `gk-data/packs/sunpetal/data/seed/structures/store/relic-vault.json` — catalog loads
 /// it, `SectorItemCapacity` reads it, `BuildResolver` offers it. Reads the REAL committed corpus
 /// (this row IS committed content, so no temp corpus and no `Configure` — nothing to restore).
 /// </summary>

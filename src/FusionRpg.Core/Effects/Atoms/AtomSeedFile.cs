@@ -119,7 +119,7 @@ public sealed record SeedCollectResult(SeedContent Content, IReadOnlyList<SeedEr
 /// bumps <c>revision</c> — a hashed column — and so moves the content hash for an edit that changed
 /// no content at all.</para>
 ///
-/// <para><b>The kind comes from the file, not the folder.</b> <c>gk-data/packs/fusion/data/seed/atoms/</c> is a convention
+/// <para><b>The kind comes from the file, not the folder.</b> <c>gk-data/packs/sunpetal/data/seed/atoms/</c> is a convention
 /// for humans; a file that says <c>"kind": "atom"</c> is an atom file wherever it sits. Encoding the
 /// layout twice means two places to be wrong.</para>
 /// </summary>

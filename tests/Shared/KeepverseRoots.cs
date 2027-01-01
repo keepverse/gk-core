@@ -2,7 +2,7 @@
 // Resolver contract: tasks/keepverse-split-plan.md "Resolver contract". Same rules as
 // gk-forge/tools/seedsmith/seedsmith/workspace_roots.py and scripts/lib/KeepverseRoots.ps1: the KEEPVERSE_*_ROOT env
 // override wins; otherwise walk up from the test binary to the first legacy repo (FusionRpg.slnx next to
-// gk-data/packs/fusion/data/seed/) or Keepverse workspace (gk-core/ next to gk-data/). Nothing found throws.
+// gk-data/packs/sunpetal/data/seed/) or Keepverse workspace (gk-core/ next to gk-data/). Nothing found throws.
 //
 // Compiled into every *.Tests project by Directory.Build.props (linked, not copied).
 
@@ -16,7 +16,7 @@ namespace FusionRpg.TestSupport;
 internal static class KeepverseLayout
 {
     // Structural: the pack the current corpus ships as (decision D7), not a balance number.
-    internal const string DefaultPack = "fusion";
+    internal const string DefaultPack = "sunpetal";
 
     internal static (bool Legacy, string Root) Find(string? start = null)
     {
@@ -51,7 +51,7 @@ internal static class KeepverseLayout
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
 }
 
-/// <summary>Root that repo-relative content paths (gk-data/packs/fusion/data/seed, gk-data/packs/fusion/data/generated, content) resolve from.</summary>
+/// <summary>Root that repo-relative content paths (gk-data/packs/sunpetal/data/seed, gk-data/packs/sunpetal/data/generated, content) resolve from.</summary>
 internal static class ContentRoot
 {
     internal static string Path => Resolve();

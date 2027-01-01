@@ -19,7 +19,7 @@ So a change set that modifies a provenance-carrying file under a generated tree,
 that tree's generator, tuning or registry, is a finding.
 
 A file is inspected only when BOTH hold: its path is under a generated tree, and its JSON carries
-generator provenance. The second half is why `gk-data/packs/fusion/data/seed/items/_registry/**` is correctly ignored — it
+generator provenance. The second half is why `gk-data/packs/sunpetal/data/seed/items/_registry/**` is correctly ignored — it
 lives under a generated root but is authored.
 
 THIS GUARD ALREADY FAILED CLOSED, AND THAT IS WORTH SAYING
@@ -112,8 +112,8 @@ PROVENANCE_KEYS = ("model", "promptVersion", "batch")
 # `--relative` IS LOAD-BEARING, and its absence is a measured green-over-nothing.
 #
 # `git diff --name-only` prints paths relative to the REPOSITORY root, always — not to the directory the
-# command ran in. The corpus repository is `gk-data`, whose trees live at `packs/fusion/data/seed/**`, so
-# a run rooted at the pack asked for `data/seed/items/` and received `packs/fusion/data/seed/items/`.
+# command ran in. The corpus repository is `gk-data`, whose trees live at `packs/sunpetal/data/seed/**`, so
+# a run rooted at the pack asked for `data/seed/items/` and received `packs/sunpetal/data/seed/items/`.
 # Every `TREES` pattern is ANCHORED with `^`, so not one of them could match, and the guard reported:
 #
 #     [guard-generated-seed] clean (43 changed file(s) inspected)      exit 0

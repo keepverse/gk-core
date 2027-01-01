@@ -43,7 +43,7 @@ public class PatronAuraScopeTests
 
     /// <summary>
     /// The REAL transport shape, built the way production builds it: the seed's own
-    /// <c>stat.derived</c> atom (<c>gk-data/packs/fusion/data/seed/atoms/patron-aura.json</c>: channel/op/amount, icdKey
+    /// <c>stat.derived</c> atom (<c>gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json</c>: channel/op/amount, icdKey
     /// <c>fx.patron_aura</c>) through <see cref="AtomCompiler"/>, then
     /// <see cref="AtomPushCodec.ToDef"/> — the same conversion the injector's push receiver performs.
     /// Nothing here hand-writes a <c>ModifyDerivedStat</c> row.

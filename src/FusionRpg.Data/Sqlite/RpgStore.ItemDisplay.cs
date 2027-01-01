@@ -24,7 +24,7 @@ public partial class RpgStore
     }
 
     /// <summary>Seed `item_display_template` from the parsed rows — idempotent, safe on every boot.
-    /// The rows themselves come from `gk-data/packs/fusion/data/seed/items/display-templates/*.json` via
+    /// The rows themselves come from `gk-data/packs/sunpetal/data/seed/items/display-templates/*.json` via
     /// <see cref="DisplayTemplates.Parse"/>, never hand-typed here.</summary>
     public void SeedItemDisplayTemplates(IEnumerable<DisplayTemplateRow> rows)
     {

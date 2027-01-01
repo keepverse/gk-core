@@ -21,7 +21,7 @@ public class SlotRoleBootWiringTests
     RpgStore Store => _testStore.Store;
 
     /// <summary>The exact path <c>Program.cs</c> reads, relative to the deployed server — the same
-    /// <c>AppContext.BaseDirectory</c> + <c>gk-data/packs/fusion/data/seed/items/_registry</c> shape the workbench block
+    /// <c>AppContext.BaseDirectory</c> + <c>gk-data/packs/sunpetal/data/seed/items/_registry</c> shape the workbench block
     /// beside it uses, and the reason that block's own named blocker ("where does this file live at
     /// runtime") no longer applies.</summary>
     static string DeployedRegistryPath() => Path.Combine(

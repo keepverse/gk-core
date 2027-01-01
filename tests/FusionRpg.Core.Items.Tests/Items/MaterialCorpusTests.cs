@@ -9,8 +9,8 @@ namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
 /// `salvage-craft` (item module 14) against the REAL shipped files — `gk-core/data/tuning/materials.v1.json`,
-/// `gk-data/packs/fusion/data/seed/items/recipes/recipes.json`, `gk-data/packs/fusion/data/seed/items/materials/materials.json` and the FROZEN
-/// `gk-data/packs/fusion/data/seed/items/_registry/bands.v1.json`. Nothing here is synthetic.
+/// `gk-data/packs/sunpetal/data/seed/items/recipes/recipes.json`, `gk-data/packs/sunpetal/data/seed/items/materials/materials.json` and the FROZEN
+/// `gk-data/packs/sunpetal/data/seed/items/_registry/bands.v1.json`. Nothing here is synthetic.
 /// </summary>
 public class MaterialCorpusTests
 {
@@ -460,7 +460,7 @@ public class MaterialCorpusTests
     public void The_shipped_materials_display_corpus_now_carries_every_issuable_id()
     {
         // ⭐ Defect 3 CLOSED 2026-09-07 by `materials-gen` (item module 3,
-        // gk-forge/tools/seedsmith/seedsmith/adapters/items/materialgen): gk-data/packs/fusion/data/seed/items/materials/materials.json
+        // gk-forge/tools/seedsmith/seedsmith/adapters/items/materialgen): gk-data/packs/sunpetal/data/seed/items/materials/materials.json
         // grew from 21 to 31 display rows — the ten real `shard.{rung}` ids (material.022-031,
         // `_meta.amendments[0]`) that CreatureRarityLadder actually mints. The four legacy
         // `shard.{common,rare,epic,legendary}` rows (material.007-010) are untouched: they still

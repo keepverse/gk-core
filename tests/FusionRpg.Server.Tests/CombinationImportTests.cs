@@ -9,7 +9,7 @@ namespace FusionRpg.Server.Tests;
 
 /// <summary>
 /// Item module 3 (<c>recipe-import</c>, spec-recipe-import.md §2/§4) — the boot import against a real
-/// in-memory store and the repo's OWN real <c>gk-data/packs/fusion/data/seed/items/combinations</c> tree, the shape
+/// in-memory store and the repo's OWN real <c>gk-data/packs/sunpetal/data/seed/items/combinations</c> tree, the shape
 /// <c>Program.cs</c> actually runs. No invented corpus where a real one exists.
 /// </summary>
 public class CombinationImportTests : IDisposable

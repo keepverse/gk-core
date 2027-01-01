@@ -77,7 +77,7 @@
         "gk-core/tests/FusionRpg.Server.Tests/SpeciesLayerPathTests.cs"
       ],
       "paths": [
-        "gk-data/packs/fusion/data/seed/creatures/species",
+        "gk-data/packs/sunpetal/data/seed/creatures/species",
         "gk-core/src/FusionRpg.Core/Creatures/CreatureSpeciesCatalog.cs"
       ]
     },
@@ -109,7 +109,7 @@
         "gk-core/tests/FusionRpg.Core.Tests/Combat/ElementalResolverTests.cs"
       ],
       "paths": [
-        "gk-data/packs/fusion/data/seed/elements",
+        "gk-data/packs/sunpetal/data/seed/elements",
         "gk-core/src/FusionRpg.Core/Combat/Element/ElementalResolver.cs"
       ]
     },
@@ -125,8 +125,8 @@
         "gk-core/tests/FusionRpg.Server.Tests/ProjectStandingTests.cs"
       ],
       "paths": [
-        "gk-data/packs/fusion/data/seed/items",
-        "gk-data/packs/fusion/data/seed/containers"
+        "gk-data/packs/sunpetal/data/seed/items",
+        "gk-data/packs/sunpetal/data/seed/containers"
       ]
     },
     {
@@ -141,7 +141,7 @@
         "gk-core/tests/FusionRpg.Server.Tests/ProjectStandingTests.cs"
       ],
       "paths": [
-        "gk-data/packs/fusion/data/seed/actions",
+        "gk-data/packs/sunpetal/data/seed/actions",
         "gk-core/data/tuning/action-rungs.v4.json"
       ]
     },
@@ -173,7 +173,7 @@
         "gk-core/tests/FusionRpg.Server.Tests/PassiveTreeEndpointsTests.cs"
       ],
       "paths": [
-        "gk-data/packs/fusion/data/seed/passive-tree/identity",
+        "gk-data/packs/sunpetal/data/seed/passive-tree/identity",
         "gk-core/src/FusionRpg.Server/TreeBoundAtoms.cs",
         "gk-core/src/FusionRpg.Core/PassiveTree/Resolve/TreeAtomSource.cs"
       ]
@@ -189,8 +189,8 @@
         "gk-core/tests/FusionRpg.Server.Tests/ActorSheetHotLiveStateTests.cs"
       ],
       "paths": [
-        "gk-data/packs/fusion/data/seed/statuses/roster.json",
-        "gk-data/packs/fusion/data/seed/effects"
+        "gk-data/packs/sunpetal/data/seed/statuses/roster.json",
+        "gk-data/packs/sunpetal/data/seed/effects"
       ]
     },
     {

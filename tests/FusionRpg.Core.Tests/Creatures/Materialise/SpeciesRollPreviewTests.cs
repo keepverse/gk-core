@@ -123,8 +123,8 @@ public class SpeciesRollPreviewTests
     /// seed-to-concrete Checkpoint 7's own closing line ("two players' rosters differ, and each
     /// player's own roster is stable across sessions"), restated on the delayed preview after
     /// `species-progression` SP0.6 retired the eager `MaterialisePlayerSpecies` this fact used to
-    /// exercise. Imports the REAL `gk-data/packs/fusion/data/seed/effects/affixes/all.json` and the REAL
-    /// `gk-data/packs/fusion/data/seed/creatures/species-effects/**` pilot batch through the SAME `AtomSeedFile.Collect`
+    /// exercise. Imports the REAL `gk-data/packs/sunpetal/data/seed/effects/affixes/all.json` and the REAL
+    /// `gk-data/packs/sunpetal/data/seed/creatures/species-effects/**` pilot batch through the SAME `AtomSeedFile.Collect`
     /// path a live server uses (never a hand-built row), then previews — never persists — each real
     /// species for two different world seeds. Reads through `FusionRpg.TestSupport.ContentRoot`
     /// (keepverse-split L3), not a hand-rolled directory walk.

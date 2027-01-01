@@ -16,7 +16,7 @@ public readonly record struct DraughtManifestEntry(string ContainerId, int Qty);
 /// which is 0 and not a default.
 ///
 /// <para>⏸ <b>A wiring gap, named with that word:</b> <c>consumableSlots</c> is a base-type property
-/// module 6 has not authored yet — a fresh grep over <c>gk-data/packs/fusion/data/seed/items/base-types/</c> finds the key
+/// module 6 has not authored yet — a fresh grep over <c>gk-data/packs/sunpetal/data/seed/items/base-types/</c> finds the key
 /// nowhere. So the count arrives here as a parameter rather than being read from the equipped item,
 /// and the day module 6 authors it the caller changes, not this type.</para>
 /// </summary>
@@ -50,7 +50,7 @@ public readonly record struct BeltCapacity(int Slots)
 /// <c>RpgStore.UpsertConsumableDef</c> only from <c>RunDraughtStoreTests</c>;
 /// <c>ListConsumableDefs</c>/<c>GetConsumableDef</c> have no caller at all; and <c>consumable_def</c>
 /// is not in <c>ContentHashRegistry</c> — so the shipped corpus
-/// (<c>gk-data/packs/fusion/data/seed/items/consumables/*.json</c>, six files) reaches no table and no surface in
+/// (<c>gk-data/packs/sunpetal/data/seed/items/consumables/*.json</c>, six files) reaches no table and no surface in
 /// production. See <c>ITEM-consumable-1</c> in tasks/item-todo.md for the whole chain and for what a
 /// real caller would have to supply.</para>
 /// </summary>

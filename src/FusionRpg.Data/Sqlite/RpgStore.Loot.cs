@@ -433,7 +433,7 @@ public sealed partial class RpgStore
     /// (`view with { Mint = grant => mintAt(...) }`).
     ///
     /// <para><b>`BaseTypesFor` RESOLVED 2026-09-07, same day</b> — reads the real `item_base_type` table
-    /// (<see cref="RpgStore.BaseTypeIdsFor"/>), imported from `gk-data/packs/fusion/data/seed/items/base-types/**/*.json` via
+    /// (<see cref="RpgStore.BaseTypeIdsFor"/>), imported from `gk-data/packs/sunpetal/data/seed/items/base-types/**/*.json` via
     /// <see cref="FusionRpg.Core.Items.Drops.BaseTypeSeedFile"/>. The earlier "no Core-side reader
     /// either" claim was a stale grep result: `FusionRpg.Server.ItemBaseTypeCorpus` already read this
     /// exact content (for the item-card display shape) — wrong layer for `RpgStore` to depend on, and
@@ -442,7 +442,7 @@ public sealed partial class RpgStore
     /// </summary>
     /// <param name="familyMap">
     /// species-gear-chain T34c — the species -> family ids map (<c>FamilyMap.Parse</c> over
-    /// `gk-data/packs/fusion/data/seed/actions/_generated/family-map.json`), wired even though no live caller supplies it
+    /// `gk-data/packs/sunpetal/data/seed/actions/_generated/family-map.json`), wired even though no live caller supplies it
     /// yet, the SAME "wire it now, real callers catch up later" precedent this method's own
     /// `SocketKindFor` parameter already set (T4). An optional PARAMETER, never a file read inside
     /// this Data-layer method — the host loads and injects.
@@ -705,7 +705,7 @@ public sealed partial class RpgStore
                     (materials ??= new List<(string, long)>()).Add((grant.RefId, grant.Count));
                     break;
                 case DropEntryKind.Currency when grant.Count > 0:
-                    // The loot corpus's one currency id is `souls` (gk-data/packs/fusion/data/seed/loot/tables.v1.json).
+                    // The loot corpus's one currency id is `souls` (gk-data/packs/sunpetal/data/seed/loot/tables.v1.json).
                     // Anything else is a content gap the validator already refuses, so it is a
                     // by-name refusal here rather than a silent skip.
                     if (!string.Equals(grant.RefId, SoulsCurrencyId, StringComparison.Ordinal))

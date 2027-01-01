@@ -19,7 +19,7 @@ namespace FusionRpg.Core.Tests.Match;
 /// own atomic-per-actor cutover, not a read-through).
 ///
 /// <para><b>Real seed tree, not invented fixtures</b> — the same
-/// <c>data/seed/atoms/fx-*.json</c> + <c>gk-data/packs/fusion/data/seed/containers/unique-equip.json</c>
+/// <c>data/seed/atoms/fx-*.json</c> + <c>gk-data/packs/sunpetal/data/seed/containers/unique-equip.json</c>
 /// <see cref="UniqueEquipmentAtomBindingTests"/> imports, so a container miss here would be a real
 /// regression, not a test-only illusion.</para>
 /// </summary>

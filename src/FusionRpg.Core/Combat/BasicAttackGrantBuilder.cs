@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Combat;
 /// lawn-combat-wire T10 (spec-basic-attack-grant.md): the one construction site for the per-actor
 /// basic-attack effect grant that makes <c>EffectRuntime.HasOnDamageDealtGrant()</c> true on the lawn.
 ///
-/// <para>The def is already shipped, purpose-built (`gk-data/packs/fusion/data/seed/atoms/fx-core.json:33`, compiled into
+/// <para>The def is already shipped, purpose-built (`gk-data/packs/sunpetal/data/seed/atoms/fx-core.json:33`, compiled into
 /// <c>EffectAtomCatalog.CreateAll()</c> as <see cref="EffectId"/>): <c>kind: resource.delta</c>,
 /// <c>trigger: OnDamageDealt</c>. Nothing binds it to any actor today — this is that bind, built the
 /// SAME shape <c>AtomCompiler.EmitDefAndGrant</c> already bakes for a compiled owner (Phase 7 F3.1):

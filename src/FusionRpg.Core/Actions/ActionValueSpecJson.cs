@@ -7,7 +7,7 @@ namespace FusionRpg.Core.Actions;
 /// Reads and writes a <see cref="ValueSpec"/> in the exact canonical JSON shape
 /// <see cref="AtomJson.TryReadValueSpec"/> already reads (definitions.md §2). No second scaling
 /// mechanism, no second JSON grammar — this only adds the write direction the atom program never
-/// needed, because atoms are authored in `gk-data/packs/fusion/data/seed/` files this program does not touch.
+/// needed, because atoms are authored in `gk-data/packs/sunpetal/data/seed/` files this program does not touch.
 /// </summary>
 public static class ActionValueSpecJson
 {

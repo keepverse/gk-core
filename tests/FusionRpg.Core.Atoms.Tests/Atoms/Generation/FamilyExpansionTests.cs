@@ -19,7 +19,7 @@ namespace FusionRpg.Core.Tests.Atoms.Generation;
 /// </summary>
 public class FamilyExpansionTests
 {
-    /// <summary>The <c>data</c> directory: the pack holds gk-data/packs/fusion/data/seed and gk-data/packs/fusion/data/generated, gk-core
+    /// <summary>The <c>data</c> directory: the pack holds gk-data/packs/sunpetal/data/seed and gk-data/packs/sunpetal/data/generated, gk-core
     /// holds gk-core/data/tuning. Callers join "seed" or "tuning" onto this with no "data" segment,
     /// so the segment has to survive the change of repository - an earlier version returned
     /// the pack root and every read became &lt;pack&gt;/seed/... and missed.
@@ -36,7 +36,7 @@ public class FamilyExpansionTests
         // the same defect fixed in gk-forge/tools/FamilyExpandGen/Program.cs — this file's own tests exist to
         // prove FamilyExpansion against "the real, shipped corpus" (its own class doc comment), which
         // means the real, LATEST published tuning, not a frozen v1 snapshot several versions behind
-        // what's actually committed to gk-data/packs/fusion/data/seed/atoms/generated/ today.
+        // what's actually committed to gk-data/packs/sunpetal/data/seed/atoms/generated/ today.
         var tierBands = TierBandsFile.Read(File.ReadAllText(TierBandsFile.FindLatestPath(Path.Combine(itemsRoot, "_tuning"))));
 
         var families = new List<FamilyEntryInput>();
@@ -115,7 +115,7 @@ public class FamilyExpansionTests
         return familyId => rows.TryGetValue(familyId, out var row) ? row : null;
     }
 
-    /// <summary>Real, already-shipped pool catalog (`gk-data/packs/fusion/data/seed/channel-pools/pools.v1.json`, E30) —
+    /// <summary>Real, already-shipped pool catalog (`gk-data/packs/sunpetal/data/seed/channel-pools/pools.v1.json`, E30) —
     /// needed once the real corpus (via `LoadReal`'s own 2026-09-08 fix) started emitting real
     /// pool-referencing `stat.derived` rows (`evd-flinch`/`evd-harden`/`evd-seal`/`shld-breach`),
     /// which `CostFunction.Price` cannot price without a `lookupPool`. Mirrors

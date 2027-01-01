@@ -22,7 +22,7 @@ namespace FusionRpg.Core.Effects;
 /// the atom migration and never depended on it being production code — moving it here changes nothing
 /// about what they test.</para>
 ///
-/// <para><b>Do not add new defs here.</b> A new effect belongs in <c>gk-data/packs/fusion/data/seed/atoms/</c> as a row;
+/// <para><b>Do not add new defs here.</b> A new effect belongs in <c>gk-data/packs/sunpetal/data/seed/atoms/</c> as a row;
 /// this class is a closed, historical snapshot of the 16 (+1 unused, <c>PatronAuraMarker</c>) defs
 /// that existed before the migration, kept byte-identical to what it always was.</para>
 /// </summary>

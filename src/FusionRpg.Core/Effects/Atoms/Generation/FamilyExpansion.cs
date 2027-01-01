@@ -301,7 +301,7 @@ public static class FamilyExpansion
                     // reasoning that the schema takes a float — it does not. `duration` is a
                     // ParamKind.Value, and AtomJson refuses a non-integer magnitude ("magnitudes are
                     // integers — see definitions §2 on units"). The hand-authored precedent this block
-                    // cites, gk-data/packs/fusion/data/seed/atoms/fx-status.json, carries whole seconds (3, 4) and agrees.
+                    // cites, gk-data/packs/sunpetal/data/seed/atoms/fx-status.json, carries whole seconds (3, 4) and agrees.
                     // With the 1.40 duration ladder off a 2000 ms t1, every tier above t1 landed
                     // fractional (2.8, 3.92, 5.488, 7.683), so 56 of the 70 generated rows were
                     // rejected — and because a seed import is all-or-nothing, the whole tree failed to

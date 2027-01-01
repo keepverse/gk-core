@@ -205,7 +205,7 @@ public class ItemUpgradeEndpointTests : IAsyncLifetime
     /// base-type tree upgrades to the successor its AUTHORED edge names, through the real endpoint,
     /// consuming the input. Every other case in this file drives the verb with a fabricated edge; this
     /// one configures the hub from the emitted corpus the server boots with
-    /// (`ItemUpgradeEdgeCorpusReader` over `gk-data/packs/fusion/data/seed/items/base-types/**`, the same read
+    /// (`ItemUpgradeEdgeCorpusReader` over `gk-data/packs/sunpetal/data/seed/items/base-types/**`, the same read
     /// `Program.cs`'s `ItemUpgradeEdgeHub.Configure` performs) and uses two real armour ids.
     /// </summary>
     [Fact]

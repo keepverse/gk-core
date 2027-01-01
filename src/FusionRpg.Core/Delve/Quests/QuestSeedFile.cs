@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Delve.Quests;
 
 /// <summary>
-/// D4.30's real prerequisite chain (2026-09-07): reads `gk-data/packs/fusion/data/seed/dungeon/quests/*.json` into
+/// D4.30's real prerequisite chain (2026-09-07): reads `gk-data/packs/sunpetal/data/seed/dungeon/quests/*.json` into
 /// `QuestRow` rows -- the same direct-file-read shape `Delve.Roll.LayoutSeedFile`/
 /// `DungeonRegistryLoader` already use for committed seed content (Core reads it directly; this is
 /// not player data, so `guard-dal.ps1`'s SQL-only boundary does not apply). This is genuinely NOT

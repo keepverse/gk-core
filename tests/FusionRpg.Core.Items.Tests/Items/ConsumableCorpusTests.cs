@@ -8,7 +8,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
-/// Module 18 against the <b>real shipped corpus</b> — <c>gk-data/packs/fusion/data/seed/items/consumables/*.json</c>,
+/// Module 18 against the <b>real shipped corpus</b> — <c>gk-data/packs/sunpetal/data/seed/items/consumables/*.json</c>,
 /// 60 rows across three partitions, authored 2026-08-22 and read by nothing until this module.
 ///
 /// <para>Nothing here is fixtured: the grade map is checked against the real frozen

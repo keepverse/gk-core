@@ -12,7 +12,7 @@ namespace FusionRpg.Core.Tests.Delve.Pack;
 
 /// <summary>
 /// D3.19 (spec-loot-pack.md §2) — `PackFootprintTable.Build` at load. Reads the REAL, shipped
-/// `dungeon.v1.json` and the real `gk-data/packs/fusion/data/seed/items/base-types/` corpus (`DungeonTestFiles`'s own
+/// `dungeon.v1.json` and the real `gk-data/packs/sunpetal/data/seed/items/base-types/` corpus (`DungeonTestFiles`'s own
 /// established reason: "the balance surface is the file", not a fixture that can drift from it) —
 /// this is also the regression that proves `dungeon.v1.json`'s `pack.footprint.role`/`.massStep`/
 /// `pack.stack.materialClass` blocks actually use real `ItemRole`/mass-class/`MaterialClass`

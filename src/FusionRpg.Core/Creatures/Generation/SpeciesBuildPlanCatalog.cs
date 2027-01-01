@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Creatures.Generation;
 
 /// <summary>
-/// The committed plan (`gk-data/packs/fusion/data/generated/creatures/_species-build-plan.json`), read back at runtime by
+/// The committed plan (`gk-data/packs/sunpetal/data/generated/creatures/_species-build-plan.json`), read back at runtime by
 /// `creature-type-allocation` (module 5) to compose a species' baseline allocation
 /// (spec-creature-type-allocation.md: `baseline(player, species) = plan.shares[species] ⊗
 /// PointBudget.PointsFor(...)`). Configured once by the SERVER HOST from the generated file — the same

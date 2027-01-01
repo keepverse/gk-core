@@ -288,7 +288,7 @@ public class KindValueGuardTests
         return result;
     }
 
-    /// <summary>The <c>data</c> directory: the pack holds gk-data/packs/fusion/data/seed and gk-data/packs/fusion/data/generated, gk-core
+    /// <summary>The <c>data</c> directory: the pack holds gk-data/packs/sunpetal/data/seed and gk-data/packs/sunpetal/data/generated, gk-core
     /// holds gk-core/data/tuning. Callers join "seed" or "tuning" onto this with no "data" segment,
     /// so the segment has to survive the change of repository - an earlier version returned
     /// the pack root and every read became &lt;pack&gt;/seed/... and missed.

@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Delve.Roll;
 /// <summary>
 /// D4.30's real prerequisite chain (2026-09-07) — `LayoutTemplateCatalog`/`LayoutSeedFile`, closing
 /// D4.19/D4.21's own named "no `LayoutTemplateCatalog` exists" gap now that real content exists
-/// (`gk-data/packs/fusion/data/seed/dungeon/layouts/*.json`, six entries, `layouts.py`).
+/// (`gk-data/packs/sunpetal/data/seed/dungeon/layouts/*.json`, six entries, `layouts.py`).
 /// </summary>
 public class LayoutTemplateCatalogTests
 {

@@ -12,7 +12,7 @@ namespace FusionRpg.Core.Tests.Items;
 ///
 /// <para>A creature kill is a loot source with its own per-rung tables. The source row is resolved
 /// at kill time (per-kill source id, never authored), the tables are authored per rung in
-/// `gk-data/packs/fusion/data/seed/loot/tables-creature.json`, and the two lists the validator warns about — the kind
+/// `gk-data/packs/sunpetal/data/seed/loot/tables-creature.json`, and the two lists the validator warns about — the kind
 /// vocabulary and the `LootCorrelation.Derive` arms — land together.</para>
 /// </summary>
 [Trait("VerificationId", "core.creature-kill-loot")]

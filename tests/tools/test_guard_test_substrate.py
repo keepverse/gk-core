@@ -18,7 +18,7 @@ THE FIVE FACTS THIS GUARD EXISTS TO HOLD
     `catch { /* best effort */ }` counts. A catch with a real body does not, and a nested brace inside
     the body must not end it early.
   * The one-pass stripper is load-bearing. The first version stripped block comments before line
-    comments with a regex, so a `/**` inside prose - the path literal `gk-data/packs/fusion/data/seed/items/charms/**` in a
+    comments with a regex, so a `/**` inside prose - the path literal `gk-data/packs/sunpetal/data/seed/items/charms/**` in a
     doc comment - opened a phantom block comment that ran to the next real `*/`, deleted the `Dispose`
     from the scanned text, and made a real swallowed delete INVISIBLE. Fifteen files contain such prose
     and two really were violating. `a_doc_comment_naming_a_glob_path_does_not_eat_the_next_real_comment`

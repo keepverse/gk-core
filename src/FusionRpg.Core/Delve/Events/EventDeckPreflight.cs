@@ -210,7 +210,7 @@ public static class EventDeckPreflight
     /// container" — scoped to the containers an event's own outcome ACTUALLY instantiates. That scope is
     /// the only sound one: a whole-corpus scan would refuse most of the item/trait/species-passive corpus
     /// on day one, because real item-affix content legitimately carries kinds outside this module's five
-    /// (`gk-data/packs/fusion/data/seed/atoms/generated/family-expand.g-attack.json`'s 15 `stat.modify` atoms, drawn by a real
+    /// (`gk-data/packs/sunpetal/data/seed/atoms/generated/family-expand.g-attack.json`'s 15 `stat.modify` atoms, drawn by a real
     /// item container's pool on every rung) — confirmed by reading the real content, not assumed. See
     /// <see cref="CheckNoNerveTargetInAnyContainer"/>'s own doc comment for the same scope reasoning
     /// applied to the sibling conjunct.
@@ -300,7 +300,7 @@ public static class EventDeckPreflight
     /// a container for holding a kind outside this module's own five (spec §5: `resource.delta`,
     /// `status.apply`, `shield.grant`, `stat.derived`, `ui.present`). That scope is empirically wrong, not
     /// just theoretically risky:
-    /// `gk-data/packs/fusion/data/seed/atoms/generated/family-expand.g-attack.json` — real, shipped item-affix content —
+    /// `gk-data/packs/sunpetal/data/seed/atoms/generated/family-expand.g-attack.json` — real, shipped item-affix content —
     /// carries 15 `stat.modify` atoms (a real, registered kind, `AtomKindRegistry.cs:494`, not one of
     /// the five), which a real item container's pool draws through `effect_affix_ref` on every rung
     /// (confirmed live via the same shape `RpgStore.ListActionContainers` in `FusionRpg.Data` already

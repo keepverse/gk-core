@@ -14,7 +14,7 @@ public sealed record ChannelPoolMember(string Channel, int WeightMilli);
 /// precedent of a fully-tested Core layer shipping ahead of its storage wiring).</summary>
 public sealed record ChannelPoolRow(string PoolId, string? Note, IReadOnlyList<ChannelPoolMember> Members);
 
-/// <summary>Pure parser for the <c>channel-pool</c> envelope (<c>gk-data/packs/fusion/data/seed/channel-pools/pools.v1.json</c>,
+/// <summary>Pure parser for the <c>channel-pool</c> envelope (<c>gk-data/packs/sunpetal/data/seed/channel-pools/pools.v1.json</c>,
 /// §3.1). No I/O — the caller reads the file, this parses the string, matching every other seed-file
 /// parser in this directory (<c>AtomSeedFile</c>, <c>EnablerPayoffPairings</c>).</summary>
 public static class ChannelPoolFile

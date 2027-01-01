@@ -25,7 +25,7 @@ public sealed class SpeciesBuildRefusal : Exception
 }
 
 /// <summary>
-/// The committed plan's canonical form (`gk-data/packs/fusion/data/generated/creatures/_species-build-plan.json`,
+/// The committed plan's canonical form (`gk-data/packs/sunpetal/data/generated/creatures/_species-build-plan.json`,
 /// spec-redistribution-plan.md §"Shape": "speciesId → { aptitudeId: sharePermille }"). Sorted keys at
 /// every level — species by id, aptitudes by id — so a rerun over the same corpus is byte-identical,
 /// the same discipline `ConcreteSpeciesSerializer` already established for the per-species tree.

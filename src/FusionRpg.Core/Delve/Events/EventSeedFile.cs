@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Delve.Events;
 
 /// <summary>
-/// D1.10's real remaining scope, event half (2026-09-07): reads `gk-data/packs/fusion/data/seed/dungeon/events/*.json`
+/// D1.10's real remaining scope, event half (2026-09-07): reads `gk-data/packs/sunpetal/data/seed/dungeon/events/*.json`
 /// into <see cref="EventRow"/> rows -- the same direct-file-read shape `Quests.QuestSeedFile`/
 /// `Roll.LayoutSeedFile` already use for committed seed content, proving real seedsmith-authored
 /// content against the real <see cref="EventCatalog"/> validator rather than a hand-built fixture.

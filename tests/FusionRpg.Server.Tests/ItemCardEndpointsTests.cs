@@ -33,10 +33,10 @@ namespace FusionRpg.Server.Tests;
 /// returned 200" from "the player can read the item".</para>
 ///
 /// <para>⛔ <b>Nothing here is a fixture atom.</b> The catalog is the REAL
-/// <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> corpus through the REAL <c>FamilyExpansion</c> and
+/// <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> corpus through the REAL <c>FamilyExpansion</c> and
 /// <c>AffixLibraryGenerator</c>, the display templates are the REAL
-/// <c>gk-data/packs/fusion/data/seed/items/display-templates/*.json</c> rows, the gem is the REAL
-/// <c>gk-data/packs/fusion/data/seed/items/gems/*.json</c> entry, and both items are minted by the REAL
+/// <c>gk-data/packs/sunpetal/data/seed/items/display-templates/*.json</c> rows, the gem is the REAL
+/// <c>gk-data/packs/sunpetal/data/seed/items/gems/*.json</c> entry, and both items are minted by the REAL
 /// <c>Instantiator</c>. A route that rendered something merely plausible fails the fingerprint
 /// assertions below.</para>
 /// </summary>

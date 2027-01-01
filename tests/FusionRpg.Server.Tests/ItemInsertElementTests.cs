@@ -24,7 +24,7 @@ namespace FusionRpg.Server.Tests;
 /// <c>Element: ""</c> while <c>CombinationEvaluator</c> matches ingredients on
 /// <c>Insert.Element</c> — so every element-shaped resonance (Pure, Ring, Eclipse, and Diversity's
 /// distinct-element count) was unreachable through the combinations route no matter what the player
-/// had socketed. The element was never missing content: <c>gk-data/packs/fusion/data/seed/items/gems/*.json</c> authors it
+/// had socketed. The element was never missing content: <c>gk-data/packs/sunpetal/data/seed/items/gems/*.json</c> authors it
 /// per gem, and <see cref="GemInsertCorpus"/> already read it for the card route.</para>
 ///
 /// <para>Everything below runs against the <b>real</b> shipped gem corpus, the real socket tuning,

@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 
 /// <summary>
 /// D2.6 (spec-encounter-generator.md §6) — `EliteAffix` and the seventh `ContainerKind`. The real
-/// `gk-data/packs/fusion/data/seed/effects/affixes/all.json` carries zero rows tagged for enemies today (no `tags` concept
+/// `gk-data/packs/sunpetal/data/seed/effects/affixes/all.json` carries zero rows tagged for enemies today (no `tags` concept
 /// exists on `AffixRow` at all yet) — the happy-path tests below use a small, hand-built pool, exactly
 /// the "already-filtered pool as a plain parameter" shape `EliteAffix.cs`'s own class doc describes;
 /// the degradation tests use the REAL empty state directly.

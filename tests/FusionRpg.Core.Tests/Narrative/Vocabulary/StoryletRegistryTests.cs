@@ -10,7 +10,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Narrative.Vocabulary;
 
 /// <summary>Fixture paths for the narrative registries. The real files are narrative-seed's
-/// `gk-data/packs/fusion/data/seed/narrative/_registry/**` (plan §8.1 defers the commit that reads them); until then the runtime
+/// `gk-data/packs/sunpetal/data/seed/narrative/_registry/**` (plan §8.1 defers the commit that reads them); until then the runtime
 /// loader is proven against `gk-core/tests/fixtures/narrative/_registry/`, which carries the row shape of
 /// `narrative-seed/spec-storylet-vocab.md` §2.</summary>
 static class NarrativeFixtureFiles

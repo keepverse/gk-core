@@ -8,10 +8,10 @@ namespace FusionRpg.Core.Tests.Match;
 /// <summary>
 /// T6.1 (`mods-absorption`) — real, tested groundwork, honestly separated from the part that stays
 /// blocked. This session found the earlier "no atom exists for these effect ids" conclusion was
-/// wrong (`gk-data/packs/fusion/data/seed/atoms/fx-core.json`/`fx-status.json` already carry real atoms for
+/// wrong (`gk-data/packs/sunpetal/data/seed/atoms/fx-core.json`/`fx-status.json` already carry real atoms for
 /// `fx.passive_atk_flat`/`fx.butter_on_hit`/`fx.shield_grant`/`fx.cold_on_hit` — `EffectAtomCatalog.
 /// Generated.cs`'s own header already proves they round-trip through `AtomCompiler`), and built
-/// `gk-data/packs/fusion/data/seed/containers/unique-equip.json` plus <see cref="UniqueEquipmentCatalog.TryGetAtomBackedContainerId"/>
+/// `gk-data/packs/sunpetal/data/seed/containers/unique-equip.json` plus <see cref="UniqueEquipmentCatalog.TryGetAtomBackedContainerId"/>
 /// to make that real. What stopped here, found only by actually attempting the write-path wiring:
 /// no <see cref="OwnerKind"/> value fits a PERSISTENT `rpg_unique_actor` (`Entity` is explicitly
 /// session-scoped and cleared on session end — using it would silently wipe equipment bindings every
@@ -25,7 +25,7 @@ public class UniqueEquipmentAtomMappingTests
     static string RepoRoot()
     {
         // Resolver contract (tasks/keepverse-split-plan.md "Resolver contract"; gk-core/tests/Shared/KeepverseRoots.cs):
-        // the content root, so every `gk-data/packs/fusion/data/seed` read below stays valid once content moves to the
+        // the content root, so every `gk-data/packs/sunpetal/data/seed` read below stays valid once content moves to the
         // gk-data pack. Hunting for that directory was a private, split-fragile root signal.
         return FusionRpg.TestSupport.ContentRoot.Path;
     }
@@ -57,7 +57,7 @@ public class UniqueEquipmentAtomMappingTests
     [Fact]
     public void The_new_container_seed_file_parses_and_every_atom_it_references_is_present_in_the_real_atom_seed()
     {
-        // Real end to end: read gk-data/packs/fusion/data/seed/containers/unique-equip.json through the SAME
+        // Real end to end: read gk-data/packs/sunpetal/data/seed/containers/unique-equip.json through the SAME
         // AtomSeedFile.Collect entry point AtomImporter itself uses, alongside the real
         // fx-core.json/fx-status.json atom seed files — proves the four containers this task
         // added actually resolve against real, already-shipped atom content, not an invented id.

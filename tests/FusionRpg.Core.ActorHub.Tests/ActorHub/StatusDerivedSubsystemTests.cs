@@ -99,7 +99,7 @@ public class StatusDerivedSubsystemTests
     /// it writes, `status.resist.*` included. `ResistanceEvaluator` already reads the defender's
     /// snapshot, so a host carrying a resist-granting status is measurably harder to afflict next.
     ///
-    /// <para>This changes no shipped content — no status in `gk-data/packs/fusion/data/seed/` authors a stat overlay — so
+    /// <para>This changes no shipped content — no status in `gk-data/packs/sunpetal/data/seed/` authors a stat overlay — so
     /// the order-sensitivity it introduces is a constraint on future authoring, not a regression.</para>
     /// </summary>
     [Fact]

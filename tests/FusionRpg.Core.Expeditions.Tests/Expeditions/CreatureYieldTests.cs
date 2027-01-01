@@ -204,7 +204,7 @@ public class CreatureYieldTests
             Equipment: new EquipmentContainerLookups(cells, family => atomsById.Values.Where(a => a.FamilyId == family).ToList()),
             ContainerFor: null);
 
-        // Matches the shape gk-data/packs/fusion/data/seed/loot/tables-creature.json's own rare-gate entry authors
+        // Matches the shape gk-data/packs/sunpetal/data/seed/loot/tables-creature.json's own rare-gate entry authors
         // (frame humanoid, role armament-primary) — the same table T30 shipped.
         var grant = new LootGrant(
             Index: 0, Kind: DropEntryKind.Equipment, RefId: "", Count: 1, AffixChannel: AffixChannels.Drop,

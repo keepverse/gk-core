@@ -84,7 +84,7 @@ public sealed class EventCatalog
     public ICompiledPredicate EligibilityFor(string eventId) =>
         _eligibility.TryGetValue(eventId, out var compiled) ? compiled : PredicateCompiler.Always;
 
-    /// <summary>The five real, shipped `dropBand` names (`gk-data/packs/fusion/data/seed/items/_registry/bands.v1.json`'s own
+    /// <summary>The five real, shipped `dropBand` names (`gk-data/packs/sunpetal/data/seed/items/_registry/bands.v1.json`'s own
     /// `dropBand.enum`) — taken as a parameter, never hardcoded here, so a registry change cannot
     /// silently drift from what this loader accepts.</summary>
     public static EventCatalogLoad Load(

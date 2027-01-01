@@ -16,7 +16,7 @@ namespace FusionRpg.Core.Tests.Status;
 /// <para>Stand-ins for the spec's own `warding`/`wither` naming: `rally` is the shipped status that
 /// already declares <see cref="CoreStatus.StatusPayloadKind.ModifyStat"/> (a resist-granting buff), and
 /// `wither` is the shipped `dot`-category status (`StatusCategoryRegistry.cs:8`). No shipped content
-/// authors a `stat` overlay today (verified: `grep '"stat"' gk-data/packs/fusion/data/seed/` returns nothing), so this test
+/// authors a `stat` overlay today (verified: `grep '"stat"' gk-data/packs/sunpetal/data/seed/` returns nothing), so this test
 /// authors one directly via <see cref="CoreStatus.StatusApplyInput.StatMods"/> — a constraint on FUTURE
 /// authoring, not a regression on anything shipped.</para>
 /// </summary>

@@ -11,7 +11,7 @@ namespace FusionRpg.Core.Delve.Encounter;
 /// `ContainerValidator.cs`).
 ///
 /// <para><b>What this module does NOT build, and why — the library gap, named as the external
-/// dependency it is (§6's own words).</b> `gk-data/packs/fusion/data/seed/effects/affixes/all.json` holds exactly two
+/// dependency it is (§6's own words).</b> `gk-data/packs/sunpetal/data/seed/effects/affixes/all.json` holds exactly two
 /// entries today (read in full, 2026-09-06): both plain `{id, name, class, refs}` — no `tags` field,
 /// and <see cref="AffixRow"/> itself (`ContainerRow.cs:93`) carries no tag concept at all. "Pool =
 /// every affix-library row tagged for enemies" (§6) is therefore not this method's own filter to run —

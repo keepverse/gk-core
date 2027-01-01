@@ -57,7 +57,7 @@ public class ActionUnlockGrantWiringTests : IDisposable
     }
 
     /// <summary>
-    /// The row `gk-data/packs/fusion/data/seed/actions/authored-basics.json` imports on every real boot: `Kind = Basic`,
+    /// The row `gk-data/packs/sunpetal/data/seed/actions/authored-basics.json` imports on every real boot: `Kind = Basic`,
     /// scope `general` — and `Grantable = true`, because `ActionCorpusComposer.cs:186` stamps that flag
     /// unconditionally for composed corpus rows (ADG-F5). `act.attack` is exactly this shape, which is
     /// why a grantability filter must test the kind too.

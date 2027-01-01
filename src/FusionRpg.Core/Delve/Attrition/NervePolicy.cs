@@ -138,7 +138,7 @@ public sealed class NervePolicy
 }
 
 /// <summary>
-/// The container loader for `gk-data/packs/fusion/data/seed/dungeon/_containers/nerve.v1.json` (spec-delve-attrition.md
+/// The container loader for `gk-data/packs/sunpetal/data/seed/dungeon/_containers/nerve.v1.json` (spec-delve-attrition.md
 /// §4: "each stage is a container of atoms"). A fixed, non-rolled bag of <see cref="StatusStatMod"/>s
 /// per stage — deliberately never routed through the affix-roll `Instantiator`/`ContainerRow` pipeline
 /// (`Effects/Atoms/ContainerRow.cs`): that machinery exists for player-rolled items with a seed, a

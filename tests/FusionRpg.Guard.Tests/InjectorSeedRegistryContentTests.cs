@@ -5,9 +5,9 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Guard.Tests;
 
 /// <summary>live-qa 2026-09-20 (B27/BP4 probe): <c>RpgHost.Initialize</c> reads two authored
-/// registries straight off <c>_pluginDir</c> -- <c>gk-data/packs/fusion/data/seed/dungeon/_registry</c>
+/// registries straight off <c>_pluginDir</c> -- <c>gk-data/packs/sunpetal/data/seed/dungeon/_registry</c>
 /// (<c>DungeonRegistryLoader.LoadAll</c>, party-dungeon D1.4) and
-/// <c>gk-data/packs/fusion/data/seed/commanders/_registry/default-commanders.v1.json</c>
+/// <c>gk-data/packs/sunpetal/data/seed/commanders/_registry/default-commanders.v1.json</c>
 /// (<c>DataCommanderDirectory.Parse</c>, commander-identity SE4.3) -- but no injector host csproj
 /// ever Content-Included them, and the deploy tool has no copy step for either. Every fresh
 /// game install crashed on <c>OnInitializeMelon</c> with a <c>DirectoryNotFoundException</c> on the

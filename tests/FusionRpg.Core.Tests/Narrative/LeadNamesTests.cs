@@ -11,7 +11,7 @@ namespace FusionRpg.Core.Tests.Narrative;
 
 /// <summary>
 /// identity-rename T1: the lead names registry
-/// (<c>gk-data/packs/fusion/data/seed/narrative/_registry/names.en.v1.json</c>) and its Core parser. The registry makes a
+/// (<c>gk-data/packs/sunpetal/data/seed/narrative/_registry/names.en.v1.json</c>) and its Core parser. The registry makes a
 /// lead's display string a parameter, so the tests pin the <b>tokens</b> (a closed vocabulary, §6.5b)
 /// and the closed tag enums — never a display string (a rename is one row edit) and never the size of
 /// <c>names</c> (narrative-seed unions character rows into the same set later).

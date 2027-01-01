@@ -213,7 +213,7 @@ public class EligibilityAxisTests
 
     /// <summary>The real committed projection (§3.2, decided 2026-09-03; ⛔ re-measured 2026-09-11):
     /// the file is A-S0's live projection of the creature species corpus (`derive_live_family_assignments`
-    /// over `gk-data/packs/fusion/data/seed/creatures/species/`), NOT the legacy 53-species `_generated/family-assignments.json`.
+    /// over `gk-data/packs/sunpetal/data/seed/creatures/species/`), NOT the legacy 53-species `_generated/family-assignments.json`.
     /// Live shape: 904 species over 227 consolidated families, with multi-family membership (a species
     /// reaching more than one family is the reason the projection is a relation). Every key must be a
     /// real shipped species — read from disk, not asserted from memory.</summary>

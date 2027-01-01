@@ -5,7 +5,7 @@ namespace FusionRpg.Core.World.StructureSeed;
 /// <summary>
 /// base-defense `structure-catalog-import` (module 25, spec-structure-catalog-import.md). The C#
 /// reader for the committed JSON corpus `structure-corpus` (module 24) authored under
-/// `gk-data/packs/fusion/data/seed/structures/&lt;role&gt;/&lt;id&gt;.json`, in the shared
+/// `gk-data/packs/sunpetal/data/seed/structures/&lt;role&gt;/&lt;id&gt;.json`, in the shared
 /// `{"kind","_meta","entries":[{"id","anchor","_provenance","magnitudes"?}]}` shape
 /// `seedsmith.corpus.Corpus.load`'s own Python-side loader already defines (Law 1: one shape, not
 /// a second ad-hoc one per language).
@@ -134,7 +134,7 @@ public sealed class StructureCorpus
     /// <see cref="Load"/>'s directory walk. The corpus is data; a caller that needs the shipped rows
     /// plus one row of its own (a fixture's depot or wonder) has no reason to materialise a directory
     /// to say so, and until this existed it had no other way to build a corpus at all (the ctor is
-    /// private), so fixtures copied `gk-data/packs/fusion/data/seed/**` to a temp path and loaded the copy.
+    /// private), so fixtures copied `gk-data/packs/sunpetal/data/seed/**` to a temp path and loaded the copy.
     ///
     /// <para>The rows are copied and exposed as a read-only view: a caller holding a corpus cannot be
     /// surprised by a writer reaching through <see cref="Rows"/>, so the only way to add rows is

@@ -2,7 +2,7 @@ namespace FusionRpg.Core.Commanders;
 
 /// <summary>
 /// The one process-wide commander directory, configured by the host that read the authored registry
-/// (<c>gk-data/packs/fusion/data/seed/commanders/_registry/default-commanders.v1.json</c>) — Core never touches a path, the
+/// (<c>gk-data/packs/sunpetal/data/seed/commanders/_registry/default-commanders.v1.json</c>) — Core never touches a path, the
 /// same rule every other Core catalog hub follows. Readers that cannot take an injected instance — the
 /// Data layer's persisted-string encoders, the injector's session cache — resolve through here.
 ///

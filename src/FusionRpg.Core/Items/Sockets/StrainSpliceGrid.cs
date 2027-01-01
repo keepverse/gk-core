@@ -23,7 +23,7 @@ namespace FusionRpg.Core.Items.Sockets;
 /// <c>combogen/emit.py</c>; a test asserts the two ports mint identical id sets.</para>
 ///
 /// <para>⚠ <b>The archetype axis is INJECTED, never declared here.</b> It lives in
-/// <c>gk-data/packs/fusion/data/seed/items/_registry/build-themes.v1.json</c> — module 13's derived (aptitude, archetype)
+/// <c>gk-data/packs/sunpetal/data/seed/items/_registry/build-themes.v1.json</c> — module 13's derived (aptitude, archetype)
 /// registry — and <c>combo.strain-might-offense</c> is the same grid cell as <c>build.might-offense</c>.
 /// Re-declaring the three values in Core would be the place the two silently drift apart, and Core
 /// reads no file (tunables-ssot.md §7.2), so the host passes them in.</para>

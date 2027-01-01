@@ -10,7 +10,7 @@ namespace FusionRpg.Core.Tests.Delve.Events;
 
 /// <summary>
 /// D1.10's real remaining scope, event half (2026-09-07) — proves whatever real, seedsmith-authored
-/// event content exists at `gk-data/packs/fusion/data/seed/dungeon/events/*.json` against the REAL, authoritative
+/// event content exists at `gk-data/packs/sunpetal/data/seed/dungeon/events/*.json` against the REAL, authoritative
 /// `EventCatalog.Load` validator, the same "run the real validator" discipline `QuestSeedContentTests`
 /// already established for quest content. `BandCatalog`/`OverrideTagCatalog` are already configured
 /// for the whole assembly by `Dungeon.DungeonHubTestBootstrap`'s module initializer.

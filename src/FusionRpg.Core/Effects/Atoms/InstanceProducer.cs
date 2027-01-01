@@ -27,7 +27,7 @@ namespace FusionRpg.Core.Effects.Atoms;
 /// inheritance is inherently cross-species (a sacrifice's own species-passive pool feeding a
 /// DIFFERENT output species' roll), and real content confirms every species' pool uses opaque,
 /// per-species-authored affix ids with zero overlap between species
-/// (`gk-data/packs/fusion/data/seed/creatures/species-effects/plant/pilot-batch.json`: `affix.authored.affix-draw-008`) — a
+/// (`gk-data/packs/sunpetal/data/seed/creatures/species-effects/plant/pilot-batch.json`: `affix.authored.affix-draw-008`) — a
 /// same-pool check would refuse nearly every real inheritance pick, defeating the mechanic's entire
 /// point (a fused child is supposed to carry something its OWN species could never roll on its own).
 /// <see cref="AffixId"/> is kept only as provenance/logging — which pool member on the SOURCE

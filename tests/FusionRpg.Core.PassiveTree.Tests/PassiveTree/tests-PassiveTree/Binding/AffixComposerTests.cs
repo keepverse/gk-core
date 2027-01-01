@@ -8,7 +8,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.PassiveTree.Binding;
 
 /// <summary>Task B4 — `AffixComposer` (spec-tree-binder.md §1). Verified against the REAL shipped
-/// affix registry (`gk-data/packs/fusion/data/seed/effects/affixes/all.json`), not only synthetic fixtures.</summary>
+/// affix registry (`gk-data/packs/sunpetal/data/seed/effects/affixes/all.json`), not only synthetic fixtures.</summary>
 public class AffixComposerTests
 {
     static string RepoRoot()

@@ -16,7 +16,7 @@ namespace FusionRpg.Data.Tests;
 /// creature-lawn-deploy T1.2: a creature specimen's own rolled `TraitIds` reconcile into real
 /// `effect_binding` rows (through the same `OwnerKind.UniqueActor` owner equipment already uses) on
 /// EVERY deploy — proven end to end against the real shipped `trait.critical-hunter` seed pair
-/// (`gk-data/packs/fusion/data/seed/atoms/trait-critical-hunter.json`, `gk-data/packs/fusion/data/seed/containers/trait-critical-hunter.json`),
+/// (`gk-data/packs/sunpetal/data/seed/atoms/trait-critical-hunter.json`, `gk-data/packs/sunpetal/data/seed/containers/trait-critical-hunter.json`),
 /// the one real trait container this session already proved live-grant-backed via a real fusion
 /// `/api/fusion/execute`. Mirrors `UniqueEquipmentAtomBindingTests.cs`'s own real-seed-tree pattern
 /// exactly, for the creature-trait side of the same `OwnerKind.UniqueActor` mechanism.

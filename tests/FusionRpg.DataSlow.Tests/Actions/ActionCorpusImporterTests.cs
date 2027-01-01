@@ -145,7 +145,7 @@ public class ActionCorpusImporterTests : IDisposable
     /// <summary>Data test (spec-basic-attack-seed.md's own testing-strategy table): importing
     /// `authored-basics.json` yields exactly one row, id `act.attack`, `Kind = Basic`, with a `stamina`
     /// cost row attached — against the REAL seed file, the REAL atom (`atom.fx-overlay-damage`,
-    /// `gk-data/packs/fusion/data/seed/atoms/fx-core.json`) and the REAL tuning file, not hand-built fixtures.</summary>
+    /// `gk-data/packs/sunpetal/data/seed/atoms/fx-core.json`) and the REAL tuning file, not hand-built fixtures.</summary>
     [Fact]
     public void ImportingTheRealAuthoredBasicsFileYieldsActAttackAsBasicWithAStaminaCost()
     {

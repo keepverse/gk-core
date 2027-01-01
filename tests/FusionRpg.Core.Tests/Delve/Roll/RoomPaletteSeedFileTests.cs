@@ -141,7 +141,7 @@ public class RoomPaletteSeedFileTests
     /// (`DelveGraphRoll.cs:225-236`) BEFORE it ever consults the domain's own `roomPalette` — `wild`
     /// is a real, non-zero-weight member of that draw, so any sampled seed can roll a node into
     /// `wild`, and since none of the six real shipped domains carry a single `wild`-kind room
-    /// (`gk-data/packs/fusion/data/seed/dungeon/rooms/` ships zero), that seed throws `DelveGraphRollRejection` naming
+    /// (`gk-data/packs/sunpetal/data/seed/dungeon/rooms/` ships zero), that seed throws `DelveGraphRollRejection` naming
     /// exactly `(kind='wild', climate=...)` — confirmed live, not inferred, on the very first fixed
     /// seed tried. This means row 4 of the domain preflight chain (and everything rows 5-8 build on
     /// top of its sampled graphs) cannot pass for ANY of the six first-ship domains until real wild

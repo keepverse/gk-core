@@ -17,12 +17,12 @@ namespace FusionRpg.Core.Effects.Atoms;
 /// `effect-atom/spec-container-schema.md:153`'s own "Ask first" note asks for, filed into
 /// `effect-atom-map.md` §20 on 2026-09-06). Each is authored and lifecycle-owned by an item-seedgen
 /// module already built and shipping real content under exactly these id prefixes:
-/// <see cref="Gem"/> by `sockets-gen` (`gk-data/packs/fusion/data/seed/items/gems/*.json`, real: 60 entries), never
+/// <see cref="Gem"/> by `sockets-gen` (`gk-data/packs/sunpetal/data/seed/items/gems/*.json`, real: 60 entries), never
 /// authored outside a socket insert operation; <see cref="Charm"/> by `set-charm-gen`
-/// (`gk-data/packs/fusion/data/seed/items/charms/*.json`, real: 61 entries), never authored outside the charm-carry equip
-/// slot; <see cref="Combo"/> by `strain-splice-gen`/`combogen` (`gk-data/packs/fusion/data/seed/items/combinations/*.json`),
+/// (`gk-data/packs/sunpetal/data/seed/items/charms/*.json`, real: 61 entries), never authored outside the charm-carry equip
+/// slot; <see cref="Combo"/> by `strain-splice-gen`/`combogen` (`gk-data/packs/sunpetal/data/seed/items/combinations/*.json`),
 /// never authored outside a socket-combination match; <see cref="Consumable"/> by `consumables-gen`
-/// (`gk-data/packs/fusion/data/seed/items/consumables/*.json`, real: 63 entries), never authored outside a stock-spend
+/// (`gk-data/packs/sunpetal/data/seed/items/consumables/*.json`, real: 63 entries), never authored outside a stock-spend
 /// action. D27 itself named a fifth value, `set` — deliberately NOT added: a set's bonus is a
 /// threshold-grant row (module 12's own table), not a container, and `set` already names a distinct,
 /// pre-existing DB concept (`item_set`); minting a second, colliding meaning would have been wrong

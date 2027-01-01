@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Dungeon.Registry;
 
 /// <summary>
-/// All nine dungeon registries, loaded once from <c>gk-data/packs/fusion/data/seed/dungeon/_registry/*.json</c>
+/// All nine dungeon registries, loaded once from <c>gk-data/packs/sunpetal/data/seed/dungeon/_registry/*.json</c>
 /// (spec-dungeon-registries.md "Registry files") and handed to their catalogs by
 /// <see cref="DungeonRegistryHub"/>. A registry row never carries a magnitude — numbers a row
 /// needs (a room kind's weight, a rung's deltas) are joined from <c>DungeonTuningHub.Tuning</c> at
@@ -139,7 +139,7 @@ public static class DungeonRegistryJson
 }
 
 /// <summary>
-/// Loads the nine <c>gk-data/packs/fusion/data/seed/dungeon/_registry/*.json</c> files. Pure over a directory path —
+/// Loads the nine <c>gk-data/packs/sunpetal/data/seed/dungeon/_registry/*.json</c> files. Pure over a directory path —
 /// Core never touches a path elsewhere (tunables-ssot.md §7.2); the only <c>File.</c> calls under
 /// <c>Core/Dungeon/</c> are the nine reads in this one method (success criterion 6).
 /// </summary>

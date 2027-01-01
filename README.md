@@ -89,7 +89,7 @@ code.
 ### What is NOT here
 
 The generated corpus is **not** in this repository. `data/seed/**` and
-`data/generated/**` live in `gk-data/packs/fusion`, and `tools/seedsmith`,
+`data/generated/**` live in `gk-data/packs/sunpetal`, and `tools/seedsmith`,
 `tools/FamilyExpandGen` and `tools/ItemSeedValidator` live in `gk-forge`.
 
 That is why every row in `scripts/enforcement-registry.v1.json` now carries a

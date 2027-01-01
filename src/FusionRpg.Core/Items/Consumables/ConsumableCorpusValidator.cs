@@ -21,7 +21,7 @@ public sealed record ConsumableCorpusReport(
 
 /// <summary>
 /// The corpus-wide checks — §6.3's catalog-load column, run over
-/// <c>gk-data/packs/fusion/data/seed/items/consumables/*.json</c> rather than over a fixture.
+/// <c>gk-data/packs/sunpetal/data/seed/items/consumables/*.json</c> rather than over a fixture.
 ///
 /// <para>Cross-row checks are import-phase because they are properties of the catalog and not of a
 /// row: id distinctness across partitions is the one that matters here, since three agents authored

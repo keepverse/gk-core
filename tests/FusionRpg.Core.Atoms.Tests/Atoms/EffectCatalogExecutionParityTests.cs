@@ -79,7 +79,7 @@ public class EffectCatalogExecutionParityTests
     /// above never fires because all 21 shipped <c>fx-*.json</c> atoms classify Compiled today, and §4
     /// forbids widening <see cref="Compilability.Classify"/> to change that. A repaired runner-def path
     /// with nothing exercising it is D6's exact failure mode — accepted, then nothing forever — so this
-    /// is a runner-shaped FIXTURE atom, test-scoped and never under <c>gk-data/packs/fusion/data/seed/atoms/</c> (a shipped
+    /// is a runner-shaped FIXTURE atom, test-scoped and never under <c>gk-data/packs/sunpetal/data/seed/atoms/</c> (a shipped
     /// <c>fx-*.json</c> would be swept by <c>ElementEnumGen</c>'s glob and break
     /// <see cref="EffectAtomCatalogGeneratedTests"/>'s frozen-id-set assertion — that gate stays E43's,
     /// per the spec's own decision). This is the assertion that would have caught the missing-def defect

@@ -50,7 +50,7 @@ public static class UniqueEquipmentCatalog
 
     /// <summary>
     /// `mods-absorption` (T6.1, `spec-mods-absorption.md`): which of the shipped `EffectId`s already
-    /// have a real, seeded atom (`gk-data/packs/fusion/data/seed/containers/unique-equip.json`, wrapping the SAME atoms
+    /// have a real, seeded atom (`gk-data/packs/sunpetal/data/seed/containers/unique-equip.json`, wrapping the SAME atoms
     /// `EffectAtomCatalog.Generated.cs` already compiles from — found real, not invented, 2026-09-02).
     ///
     /// <para><c>fx.entity_atk</c> (2026-09-06): its own doc comment on <see cref="Items"/> already

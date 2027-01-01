@@ -20,7 +20,7 @@ public enum CharmClass
     Signet,
 }
 
-/// <summary>One <c>charm_def</c> row as `gk-data/packs/fusion/data/seed/items/charms/*.json` ships it.</summary>
+/// <summary>One <c>charm_def</c> row as `gk-data/packs/sunpetal/data/seed/items/charms/*.json` ships it.</summary>
 /// <param name="UniqueCarry">
 /// The copy cap is <b>1</b> for a signet, not §3.3's default of 2 — one gate, two limits, and the
 /// tighter one is per <c>container_id</c>.
@@ -57,7 +57,7 @@ public sealed class CharmCorpusRejection : Exception
 }
 
 /// <summary>
-/// `gk-data/packs/fusion/data/seed/items/charms/*.json`, parsed. Pure — no file I/O.
+/// `gk-data/packs/sunpetal/data/seed/items/charms/*.json`, parsed. Pure — no file I/O.
 ///
 /// <para><b><c>charm_class</c> is a column, authored, never derived from <c>ap_cost</c>.</b> The two are
 /// perfectly correlated in today's corpus (1 → minor, 2-3 → standard, 5 → signet), and deriving one from

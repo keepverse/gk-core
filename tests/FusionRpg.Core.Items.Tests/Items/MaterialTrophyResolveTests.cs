@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// (<see cref="MaterialRecipeCatalog.Resolve"/>) that turns a recipe's authored trophy SCOPE TOKEN
 /// (<c>trophy.species.{slot}</c> / <c>trophy.family.{slot}</c>) into the ONE concrete id a spend
 /// debits, against real trophy ids the bootstrap injects from the committed
-/// `gk-data/packs/fusion/data/seed/items/materials/trophy-registry.json` (species-gear-chain T34's own real run).
+/// `gk-data/packs/sunpetal/data/seed/items/materials/trophy-registry.json` (species-gear-chain T34's own real run).
 ///
 /// <para>No real recipe authors a trophy scope token yet (T34d's own publish) — every fixture here is
 /// a SYNTHETIC tuning (via <see cref="MaterialCorpusTests.Mutated"/>, mutating the REAL shipped

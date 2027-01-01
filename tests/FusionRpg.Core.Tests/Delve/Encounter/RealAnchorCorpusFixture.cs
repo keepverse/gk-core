@@ -24,14 +24,14 @@ internal static class RealAnchorCorpusFixture
         // This is the ENGINE root, not the content root, and the difference is not cosmetic:
         // every read below is ReadTuning("data", "tuning", ...), and gk-core/data/tuning lives in gk-core.
         // The gk-data pack has no gk-core/data/tuning at all, so pointing this at the content root made
-        // every one of them look for gk-data/packs/fusion/data/tuning/... and miss. 109 tests in
+        // every one of them look for gk-data/packs/sunpetal/data/tuning/... and miss. 109 tests in
         // FusionRpg.Core.Tests failed through this one helper, because it runs from a
         // [ModuleInitializer] and a static initializer that throws takes its whole fixture with it.
         //
         // It previously returned ContentRoot.Path, with a comment arguing that the content root was
-        // correct "so every gk-core/data/tuning / gk-data/packs/fusion/data/seed read here stays valid once content moves to the
-        // gk-data pack". That reasoning bundled two trees into one helper: gk-data/packs/fusion/data/seed does move to the
-        // pack, gk-core/data/tuning does not, and this helper has no gk-data/packs/fusion/data/seed read to justify the content
+        // correct "so every gk-core/data/tuning / gk-data/packs/sunpetal/data/seed read here stays valid once content moves to the
+        // gk-data pack". That reasoning bundled two trees into one helper: gk-data/packs/sunpetal/data/seed does move to the
+        // pack, gk-core/data/tuning does not, and this helper has no gk-data/packs/sunpetal/data/seed read to justify the content
         // root. Naming the root you actually mean is the whole fix; a comment rationalising the
         // wrong one is how it survived review.
         return KeepverseRoots.Core();

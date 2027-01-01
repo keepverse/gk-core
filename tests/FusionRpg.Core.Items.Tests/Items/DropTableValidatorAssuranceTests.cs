@@ -18,7 +18,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// </list>
 /// Fixtures are synthetic, matching <c>LootPipelineTests.cs</c>'s own direct-row-construction style —
 /// the real shipped corpus has no <c>assurance.*</c> entries yet (T45 authors the first ones
-/// separately, in <c>gk-data/packs/fusion/data/seed/loot/**</c>), so this behaviour cannot yet be proven against it.
+/// separately, in <c>gk-data/packs/sunpetal/data/seed/loot/**</c>), so this behaviour cannot yet be proven against it.
 /// </summary>
 [Trait("VerificationId", "core.drop-tables")]
 public class DropTableValidatorAssuranceTests

@@ -107,7 +107,7 @@ public class EquipRuntimeTests
     /// <summary>
     /// A `stat.derived` `amount` is <c>ParamKind.Value</c> — a plain number OR a ValueSpec object
     /// (a curve reference, or `patron-absorption`'s <c>externalRef</c>). The shipped corpus carries
-    /// twelve of the latter (`gk-data/packs/fusion/data/seed/atoms/patron-aura.json`), and
+    /// twelve of the latter (`gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json`), and
     /// <c>JsonElement.TryGetInt64</c> <b>throws</b> on an object rather than returning false. Without
     /// a ValueKind guard the whole compose died with an unhandled
     /// <c>InvalidOperationException</c> — and so did the geared corner run, which sweeps every

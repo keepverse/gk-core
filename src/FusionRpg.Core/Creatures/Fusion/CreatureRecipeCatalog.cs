@@ -47,7 +47,7 @@ public static class CreatureRecipeCatalog
 
     /// <summary>
     /// Process-wide. What a host calls once, after reading the committed seed
-    /// (<see cref="FusionRecipeSeedReader.Parse"/> over `gk-data/packs/fusion/data/generated/creatures/_fusion-recipes.json`)
+    /// (<see cref="FusionRecipeSeedReader.Parse"/> over `gk-data/packs/sunpetal/data/generated/creatures/_fusion-recipes.json`)
     /// — call AFTER <c>CreatureSpeciesCatalog.Configure</c> so <see cref="Validate"/> can cross-check
     /// every input/output id against the real roster, not just this list's own internal shape.
     /// </summary>
@@ -399,7 +399,7 @@ public sealed class FusionRecipeSeedRejection : Exception
 
 /// <summary>
 /// Pure parser, no file I/O (tunables-ssot.md §7.2) — reads the exact canonical shape
-/// `fusion-recipe-generator`'s own `emit.py` writes to `gk-data/packs/fusion/data/generated/creatures/_fusion-recipes.json`
+/// `fusion-recipe-generator`'s own `emit.py` writes to `gk-data/packs/sunpetal/data/generated/creatures/_fusion-recipes.json`
 /// (spec-fusion-recipe-generator.md §4): `{ recipeId: { outputSpeciesId, inputSpeciesIdA,
 /// inputSpeciesIdB, crossRungGapFill } }`. Mirrors `SpeciesBuildPlanReader`'s own shape and
 /// discipline exactly — `SpeciesBuildPlanCatalog.cs`'s established precedent for a small,

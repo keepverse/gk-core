@@ -2,7 +2,7 @@
 
 THE SPLIT MOVED THE DATA TREE. The authored registry this tool scans against is
 `data/seed/ip-censor/_registry/`, and after the Keepverse split that path belongs to a gk-data PACK
-(`gk-data/packs/fusion/data/seed/ip-censor/_registry/`), not to the repository the tool lives in.
+(`gk-data/packs/sunpetal/data/seed/ip-censor/_registry/`), not to the repository the tool lives in.
 `root / "data/seed/..."` - `root` being the git toplevel - therefore named a path in a repository that
 does not have it, and the tool refused with `marks.v1.json: cannot be read` while the file sat
 present two directories away. Both CI steps throw on that: the tool's own suite and the advisory scan.

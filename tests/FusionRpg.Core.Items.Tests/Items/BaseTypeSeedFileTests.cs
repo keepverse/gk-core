@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// `BaseTypeSeedFile` (party-dungeon-todo.md D4.12, 2026-09-07) — the minimal `(id, frame, role)`
 /// reader feeding `RpgStore.ImportBaseTypes`/`BuildLiveLootContentView.BaseTypesFor`. Deliberately
 /// tested against both a hand-built temp corpus (full control over malformed rows) and the real,
-/// shipped `gk-data/packs/fusion/data/seed/items/base-types/**` tree (proving the real content actually parses, not just a
+/// shipped `gk-data/packs/sunpetal/data/seed/items/base-types/**` tree (proving the real content actually parses, not just a
 /// synthetic fixture) — the same two-fixture split `DomainSeedFileTests`/`LootContentViewStoreTests`
 /// already established for this program's other seed-file readers.
 /// </summary>

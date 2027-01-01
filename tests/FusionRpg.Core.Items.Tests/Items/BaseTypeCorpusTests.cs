@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
 /// `base-types` (item module 6) against the REAL, shipped corpus (`classes.v2.json`,
-/// `gk-data/packs/fusion/data/seed/items/base-types/**`, `gk-core/data/tuning/sockets.v2.json`) — D11's three clauses and the
+/// `gk-data/packs/sunpetal/data/seed/items/base-types/**`, `gk-core/data/tuning/sockets.v2.json`) — D11's three clauses and the
 /// `channel-split` dominance lint, spec-base-types.md's own stated obligation at build position 6.
 /// </summary>
 public class BaseTypeCorpusTests

@@ -43,7 +43,7 @@ public sealed record CombinationEntry(
 /// document's own TEXT — the same "host reads, Core parses" split
 /// <see cref="SocketTuning.Parse(string)"/> and <see cref="StrainSpliceTuning.Parse(string)"/> use —
 /// and the host (SSH3.3, <c>Program.cs</c>) owns reading
-/// <c>gk-data/packs/fusion/data/seed/items/combinations/*.json</c>.</para>
+/// <c>gk-data/packs/sunpetal/data/seed/items/combinations/*.json</c>.</para>
 ///
 /// <para>⭐ <b>Mapping and validation are two stages, deliberately.</b> This file answers "can this
 /// row become a recipe at all" (a blank id, an unknown shape, no ingredients, a duplicate id); the

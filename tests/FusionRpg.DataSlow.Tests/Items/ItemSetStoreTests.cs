@@ -11,7 +11,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <summary>
 /// `threshold-grants` (item module 12) at the DAL — ssot-sets.md §4.2's three tables, the per-source
 /// binding read the reconcile takes, and §4.5 step 2's DISTINCT-role recount as SQL. Driven with the
-/// REAL shipped set corpus (`gk-data/packs/fusion/data/seed/items/sets/**`).
+/// REAL shipped set corpus (`gk-data/packs/sunpetal/data/seed/items/sets/**`).
 /// </summary>
 [Trait("Category", "Heavy")]
 public class ItemSetStoreTests : IDisposable

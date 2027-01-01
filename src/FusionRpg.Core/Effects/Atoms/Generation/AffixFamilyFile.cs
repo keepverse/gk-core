@@ -5,7 +5,7 @@ namespace FusionRpg.Core.Effects.Atoms.Generation;
 
 /// <summary>
 /// Pure parser for one authored <c>affix-family</c> seed file
-/// (<c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c>) — E43's generator INPUT, never imported by
+/// (<c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c>) — E43's generator INPUT, never imported by
 /// <see cref="AtomSeedFile"/> itself (spec-family-expand.md §3.1, decided 2026-09-03: "the definitions
 /// do not move, and the importer never sees them" — only this generator reads the folder).
 ///

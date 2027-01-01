@@ -16,7 +16,7 @@ namespace FusionRpg.Core.Items.Uniques;
 /// `item_unique.budget_ae` is that integer.</para>
 ///
 /// <para>⚠ <b>The baseline reads the count-band FLOOR, and that is a documented understatement.</b>
-/// `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` carries <c>prefixRolls</c>/<c>suffixRolls</c> as the floor of
+/// `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` carries <c>prefixRolls</c>/<c>suffixRolls</c> as the floor of
 /// ssot-rarity §3.3's published half-ranges because the shipped schema has no <c>_max</c> column
 /// (module 7's own recorded ask-first). A floor baseline makes the allowance <i>smaller</i>, so a
 /// budget refusal computed from it is conservative in the direction that <b>over</b>-refuses. Every

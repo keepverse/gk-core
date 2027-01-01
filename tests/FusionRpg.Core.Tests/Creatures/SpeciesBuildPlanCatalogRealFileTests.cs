@@ -14,7 +14,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// ever notice that the real committed file used a completely different key space (seedsmith-anchor
 /// PascalCase, e.g. <c>"FumeShroom"</c>, vs. <see cref="CreatureSpeciesCatalog"/>'s lowercase runtime id,
 /// e.g. <c>"fumeshroom"</c> — zero exact-string overlap between the two). This file loads the REAL
-/// committed <c>gk-data/packs/fusion/data/generated/creatures/_species-build-plan.json</c> through the real
+/// committed <c>gk-data/packs/sunpetal/data/generated/creatures/_species-build-plan.json</c> through the real
 /// <see cref="SpeciesBuildPlanReader"/> — no hand-built fixture anywhere in it.
 ///
 /// <para><b>⛔ Real bug fixed 2026-09-07 (owner caught it: "why did we still stuck at 84 creature"):</b>
@@ -36,7 +36,7 @@ public class SpeciesBuildPlanCatalogRealFileTests
     static string RepoRoot()
     {
         // Resolver contract (tasks/keepverse-split-plan.md "Resolver contract"; gk-core/tests/Shared/KeepverseRoots.cs):
-        // the content root, so the `gk-data/packs/fusion/data/generated` plan read stays valid once content moves to the
+        // the content root, so the `gk-data/packs/sunpetal/data/generated` plan read stays valid once content moves to the
         // gk-data pack. Hunting for that directory was a private, split-fragile root signal.
         return FusionRpg.TestSupport.ContentRoot.Path;
     }

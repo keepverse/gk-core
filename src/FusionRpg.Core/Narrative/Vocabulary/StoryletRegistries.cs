@@ -201,7 +201,7 @@ static class NarrativeRegistryJson
     /// `disposition.v1.json` precedent, which `gk-core/tests/fixtures/narrative/_registry/**` and
     /// `doctrines.v1.json` carry) or an ARRAY of rows each carrying its own `id` — the shape
     /// narrative-seed's `storylet_vocab` adapter actually emitted into
-    /// `gk-data/packs/fusion/data/seed/narrative/_registry/**` (8 of the 9 files). The array form is normalised here by removing
+    /// `gk-data/packs/sunpetal/data/seed/narrative/_registry/**` (8 of the 9 files). The array form is normalised here by removing
     /// `id`, so every catalog's own unknown-key check sees exactly the row keys its spec names, whichever
     /// shape the file used.
     ///
@@ -859,7 +859,7 @@ public static class HostKindCatalog
             // An EMPTY `climates` is legal and meaningful, not a defect: narrative-seed's own spec §3.1 says
             // "an empty `climates` (`world.anomaly`) means the host fires nowhere today and the planner
             // declares no cell for it". Requiring a non-empty list here rejected the corpus the runtime must
-            // read (`gk-data/packs/fusion/data/seed/narrative/_registry/host-kinds.v1.json` ships `climates: []` on the several
+            // read (`gk-data/packs/sunpetal/data/seed/narrative/_registry/host-kinds.v1.json` ships `climates: []` on the several
             // rows that have no map cell yet) — the rule was over-tightened on this side, and the seed side's
             // words are the contract for what a host may declare.
             NarrativeRegistryJson.RequireDistinct(row.Climates, "climates", row.Id, File);

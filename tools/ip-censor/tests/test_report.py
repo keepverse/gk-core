@@ -1,7 +1,7 @@
 """Tests for the composition root and the CLI (spec-report.md).
 
 Every test runs against a fixture repository in tmp_path: the shipped registry lives in
-`gk-data/packs/fusion/data/seed/ip-censor/_registry/`, which this lane may not write, and the composition root's whole
+`gk-data/packs/sunpetal/data/seed/ip-censor/_registry/`, which this lane may not write, and the composition root's whole
 contract is about resolving a root — so a synthetic repo is the honest fixture.
 """
 

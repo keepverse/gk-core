@@ -35,7 +35,7 @@ ACCEPTED_VERIFICATION_SCHEMA_VERSION = 5
 # S4 (seam-coverage): the enforced-roots list, code-owned (never a registry field, so a session cannot
 # switch enforcement on by editing JSON). A root enters this list ONLY in the commit that maps every
 # file under it, in the fixed order the module states: `gk-core/data/tuning/**` (TVB4.4), `gk-core/tests/fixtures/**`
-# (TVB4.5), `gk-data/packs/fusion/data/generated/**` (TVB4.6), `gk-data/packs/fusion/data/seed/**` (TVB4.7). Before a root is here, an unmapped
+# (TVB4.5), `gk-data/packs/sunpetal/data/generated/**` (TVB4.6), `gk-data/packs/sunpetal/data/seed/**` (TVB4.7). Before a root is here, an unmapped
 # file under it is still refused by the PLANNER (`resolve_owner` returns None) but does not fail the
 # GUARD — that is what lets the four roots be mapped incrementally, one module at a time, instead of
 # atomically in one commit. See `VerificationBoundaries.ps1` for the per-root provenance notes.

@@ -97,7 +97,7 @@ public sealed record ActionRow
     public IReadOnlyList<string> StructureAxes { get; init; } = Array.Empty<string>();
 
     /// <summary>Atom-family ids this action's pool draws reference (E30's pool references). Opaque
-    /// strings, drawn from <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> — this module does not
+    /// strings, drawn from <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> — this module does not
     /// validate membership (that is A-C1's job).</summary>
     public IReadOnlyList<string> AtomFamilies { get; init; } = Array.Empty<string>();
 

@@ -29,7 +29,7 @@ public sealed class TraitAtomSource
     /// <summary>
     /// The migrated traits, as Core holds them.
     ///
-    /// <para>Mirrors <c>gk-data/packs/fusion/data/seed/{atoms,containers}/trait-critical-hunter.json</c>, which is the
+    /// <para>Mirrors <c>gk-data/packs/sunpetal/data/seed/{atoms,containers}/trait-critical-hunter.json</c>, which is the
     /// authored source; a test proves the two agree, so they cannot drift. Core does not read the
     /// files itself — the same rule that keeps a runtime content loader out of this program — and the
     /// same shape <see cref="Combat.Element.ElementTable.Shipped"/> uses for the roster.</para>

@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// tier-propagation-contract T2, Open question 1: <c>RarityLadder.RungIds</c> stays as the
 /// boot-time declaring read the seed import validates against (converting it to a tuning read
 /// would move a load-order dependency for no behavioural gain) — and this test is what makes
-/// that allowlist honest: the array must match <c>gk-data/packs/fusion/data/seed/rarity/ladder.v1.json</c>
+/// that allowlist honest: the array must match <c>gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json</c>
 /// value-for-value, in ordinal order. A rung added to one side without the other fails here,
 /// not in production. The rung set is a CLOSED VOCABULARY the code owns (validation-ssot.md
 /// §1); nothing here asserts a corpus size.

@@ -77,7 +77,7 @@ public class StatDerivedCompileGapTests
     [Fact]
     public void Link3_a_stat_derived_atom_compiles_to_a_ModifyDerivedStat_action_row()
     {
-        // Same shape as the real shipped atom in gk-data/packs/fusion/data/seed/atoms/trait-critical-hunter.json, and the
+        // Same shape as the real shipped atom in gk-data/packs/sunpetal/data/seed/atoms/trait-critical-hunter.json, and the
         // same construction idiom AtomCompilerTests uses.
         var row = new AtomRow
         {

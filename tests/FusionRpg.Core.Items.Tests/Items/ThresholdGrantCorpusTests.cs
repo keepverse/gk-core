@@ -6,10 +6,10 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
-/// `threshold-grants` (item module 12) against the REAL shipped corpora — `gk-data/packs/fusion/data/seed/items/sets/**`
-/// (the generated set population), `gk-data/packs/fusion/data/seed/items/charms/**` (the generated charm population +
+/// `threshold-grants` (item module 12) against the REAL shipped corpora — `gk-data/packs/sunpetal/data/seed/items/sets/**`
+/// (the generated set population), `gk-data/packs/sunpetal/data/seed/items/charms/**` (the generated charm population +
 /// 10 resonance rows) and
-/// `gk-data/packs/fusion/data/seed/items/_registry/core.v1.json`. Nothing here is synthetic.
+/// `gk-data/packs/sunpetal/data/seed/items/_registry/core.v1.json`. Nothing here is synthetic.
 /// </summary>
 public class ThresholdGrantCorpusTests
 {

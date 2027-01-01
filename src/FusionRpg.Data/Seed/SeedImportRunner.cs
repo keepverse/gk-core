@@ -21,7 +21,7 @@ public enum SeedImportStatus
     /// no re-import, no revision bump on relaunch).</summary>
     AlreadyCurrent,
 
-    /// <summary><c>catalog_revision</c> was zero, but no <c>gk-data/packs/fusion/data/seed</c> tree with owned content was
+    /// <summary><c>catalog_revision</c> was zero, but no <c>gk-data/packs/sunpetal/data/seed</c> tree with owned content was
     /// reachable from the search start directory. Not fatal — the fallback stays.</summary>
     SeedTreeNotFound,
 
@@ -68,10 +68,10 @@ public static class SeedImportRunner
     /// workspace roots first and then walking up from <paramref name="startDir"/>.
     ///
     /// <para><b>Why the roots come first.</b> The walk alone was a complete answer only while all
-    /// three roots were the legacy repository root. After the Keepverse split <c>gk-data/packs/fusion/data/seed</c> and
-    /// <c>gk-data/packs/fusion/data/generated</c> live in a <c>gk-data</c> pack while <c>gk-core/data/tuning</c> lives in
+    /// three roots were the legacy repository root. After the Keepverse split <c>gk-data/packs/sunpetal/data/seed</c> and
+    /// <c>gk-data/packs/sunpetal/data/generated</c> live in a <c>gk-data</c> pack while <c>gk-core/data/tuning</c> lives in
     /// <c>gk-core</c>, so a program running from <c>gk-core/tests/.../bin</c> reaches
-    /// <c>gk-core/data/tuning</c> by luck and <c>gk-data/packs/fusion/data/seed</c> not at all. That is why the split built cleanly
+    /// <c>gk-core/data/tuning</c> by luck and <c>gk-data/packs/sunpetal/data/seed</c> not at all. That is why the split built cleanly
     /// and then failed every content-reading test at runtime with a <c>FileNotFoundException</c> on a
     /// path that demonstrably exists. <see cref="KeepverseRoots.Roots"/> is that missing half: it
     /// returns both candidate roots and lets the filesystem decide, so this method never has to know
@@ -174,7 +174,7 @@ public static class SeedImportRunner
     /// of an exception, because a broken seed tree must never take the server down with it (§3.2, §4).
     /// </summary>
     /// <param name="store">Already constructed and <c>Init()</c>-ed — this never opens its own store.</param>
-    /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/fusion/data/seed</c> — the server passes
+    /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/sunpetal/data/seed</c> — the server passes
     /// its own <c>AppContext.BaseDirectory</c>, the same root <c>gk-core/data/tuning</c> already resolves
     /// against, so the import reads the seed tree relative to wherever this process actually runs.</param>
     public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir) =>

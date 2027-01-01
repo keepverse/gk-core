@@ -46,7 +46,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 # corpus is gk-data's pack, seedsmith is gk-forge's, and this file is gk-core's. The seedsmith path and
 # the items root below both named directories that exist in neither gk-core nor anywhere this module
 # could reach - and the tool's own comment at the cross_corpus_collisions call already said so: it
-# names `gk-data/packs/fusion/data/seed/items/materials/materials.json` as what DEFAULT_CORPUS_IN_REF
+# names `gk-data/packs/sunpetal/data/seed/items/materials/materials.json` as what DEFAULT_CORPUS_IN_REF
 # IS, while the constant beside it still held the pre-split spelling. That is the fifth time in this
 # program that the documentation was right and the code beside it was stale.
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "lib"))
@@ -63,11 +63,11 @@ WORKSPACE_ROOT = workspace_root(REPO_ROOT)
 DEFAULT_REF = "rescue/corpus-bcu211-itemseedgen-run"
 # TWO JOBS, TWO BASES, AND THE SPLIT MADE THEM DIFFERENT. This constant is the path INSIDE a git ref,
 # which is workspace-relative - which is exactly what this file's own comment further down says when it
-# names `gk-data/packs/fusion/data/seed/items/materials/materials.json`. It was ALSO being joined onto
+# names `gk-data/packs/sunpetal/data/seed/items/materials/materials.json`. It was ALSO being joined onto
 # REPO_ROOT for the filesystem, which after the split produces
 # `gk-core/data/seed/items/materials/materials.json` - the failure this run surfaced. So it is now the
 # ref path and nothing else, and the live corpus is ITEMS_ROOT.
-DEFAULT_CORPUS_IN_REF = "gk-data/packs/fusion/data/seed/items/materials/materials.json"
+DEFAULT_CORPUS_IN_REF = "gk-data/packs/sunpetal/data/seed/items/materials/materials.json"
 #: Where `materialgen` actually WRITES: its CLI has no `--out-dir`, so this is the target no matter what
 #: `--ref`/`--corpus` was read from. A module constant rather than an inline join, so the precondition that
 #: compares the plan against it can be pointed at a fixture instead of the real corpus.
@@ -495,7 +495,7 @@ def main(argv=None) -> int:
         # counted 13 cross-corpus collisions and this call reported 181, with holders reading
         # `vs material.2447` - i.e. collisions with MATERIALS, not with a charm or a set.
         #
-        # `DEFAULT_CORPUS_IN_REF` is `"gk-data/packs/fusion/data/seed/items/materials/materials.json"` - a REPO-RELATIVE path
+        # `DEFAULT_CORPUS_IN_REF` is `"gk-data/packs/sunpetal/data/seed/items/materials/materials.json"` - a REPO-RELATIVE path
         # with slashes in it. Joining it onto the items root built
         # `.../data/seed/items/materials/data/seed/items/materials/materials.json`, which cannot exist, so
         # the skip never matched and `rglob` walked the materials corpus anyway. Every one of the 3,633

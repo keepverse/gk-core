@@ -5,7 +5,7 @@ using FusionRpg.Core.Stats.Aptitudes;
 namespace FusionRpg.Core.Delve.Encounter;
 
 /// <summary>
-/// D1.10's real remaining scope, encounter half (2026-09-07): reads `gk-data/packs/fusion/data/seed/dungeon/
+/// D1.10's real remaining scope, encounter half (2026-09-07): reads `gk-data/packs/sunpetal/data/seed/dungeon/
 /// encounters/*.json` into <see cref="EncounterAnchor"/> — the same direct-file-read shape
 /// `Events.EventSeedFile`/`Quests.QuestSeedFile`/`Roll.LayoutSeedFile` already use for committed
 /// seed content.

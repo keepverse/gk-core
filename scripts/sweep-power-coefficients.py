@@ -8,7 +8,7 @@ multiplying, divide by 1000 last, overflow throws)
 
 WHAT THIS DOES
 --------------
-Loads the real generated-atom corpus under gk-data/packs/fusion/data/seed/atoms/generated/ (E43 `family-expand`,
+Loads the real generated-atom corpus under gk-data/packs/sunpetal/data/seed/atoms/generated/ (E43 `family-expand`,
 currently 45 rows across 3 files: g-armour.json, g-attack.json, g-life.json) and computes the real
 observed magnitude distribution per (kind, channel), split by `op` — `flat` (a raw stat-unit
 delta), `increased` / `more` (a percentage modifier). Both share the same channel and therefore the
@@ -56,7 +56,7 @@ factor and never changes the ratio between them. Reported so a later module owns
 rather than rediscovering it.
 
 COVERAGE — ⛔ CORRECTED 2026-09-05. An earlier pass of this script claimed the other 16 rows "have
-zero real corpus under gk-data/packs/fusion/data/seed/atoms/ today". **That was wrong**, and only true of the GENERATED
+zero real corpus under gk-data/packs/sunpetal/data/seed/atoms/ today". **That was wrong**, and only true of the GENERATED
 sub-tree it happened to glob. The SHIPPED catalog (`data/seed/atoms/fx-*.json`) carries real atoms
 for status.apply (6), spawn.entity (3), shield.grant (3), and one each of board.action, grid.spawn,
 grid.clear, box.set, resource.delta, resource.economy, status.clear, stat.derived. That catalog is
@@ -112,7 +112,7 @@ CORPUS_GLOB = "data/seed/atoms/generated/family-expand.*.json"
 #: generated tree because an earlier pass of this script only ever looked at the latter and
 #: concluded, wrongly, that every other coefficient row had "zero real corpus".
 #:
-#: Deliberately EVERY committed `*.json` at the top of `gk-data/packs/fusion/data/seed/atoms/`, not an `fx-*` pattern:
+#: Deliberately EVERY committed `*.json` at the top of `gk-data/packs/sunpetal/data/seed/atoms/`, not an `fx-*` pattern:
 #: a first cut of this used `fx-*.json` and silently missed `trait-critical-hunter.json` (the only
 #: real `stat.derived` atom in the repo). Naming a shape rather than a location is how a corpus
 #: sweep quietly under-reports, which is the exact failure this whole correction exists to undo.

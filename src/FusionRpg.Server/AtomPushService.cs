@@ -131,13 +131,13 @@ public sealed class AtomPushService
     /// reflected on the very next push with nothing to refresh or go stale.
     ///
     /// <para>`patron.aura`'s own 12 atoms (one per real element × power/defense,
-    /// <c>gk-data/packs/fusion/data/seed/atoms/patron-aura.json</c>) are all authored statically — every player gets the
+    /// <c>gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json</c>) are all authored statically — every player gets the
     /// same 12 atoms pushed, and only the ONE or TWO matching the pushed player's own patron element(s)
     /// resolve non-zero here; every other element's ref resolves to a harmless `0` (a flat `+0`
     /// contributes nothing, the additive identity — not a value this method invents, the same shape
     /// `AuraMilli`'s own zero-for-absent-secondary already has).</para>
     ///
-    /// <para><b>backlog-clear AU2:</b> `aura.magnitude.{AuraId}.{channel}` (`gk-data/packs/fusion/data/seed/atoms/aura-content.json`)
+    /// <para><b>backlog-clear AU2:</b> `aura.magnitude.{AuraId}.{channel}` (`gk-data/packs/sunpetal/data/seed/atoms/aura-content.json`)
     /// resolves independently of Patron — checked by prefix BEFORE the Patron gate below, because that
     /// gate returns 0 for every unrecognised id when the player has no patron set, which would have
     /// silently zeroed every aura too. See <see cref="AuraMagnitude.ReferenceChannelValue"/> for what
@@ -517,7 +517,7 @@ public sealed class AtomPushService
         return payload;
     }
 
-    /// <summary>`patron.aura`'s own real atoms (`gk-data/packs/fusion/data/seed/atoms/patron-aura.json`), or empty when the
+    /// <summary>`patron.aura`'s own real atoms (`gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json`), or empty when the
     /// container/atoms are not seeded (a minimal test fixture, e.g.) — never throws for their absence,
     /// since Patron content is not a hard requirement for every caller of this service.</summary>
     IReadOnlyList<AtomRow> PatronAuraAtoms()

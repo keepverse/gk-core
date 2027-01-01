@@ -14,7 +14,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// </summary>
 public class RarityPowerCeilingTests
 {
-    /// <summary>The shipped ten rungs, verbatim from `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`. Written out
+    /// <summary>The shipped ten rungs, verbatim from `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`. Written out
     /// rather than loaded so a seed edit shows up as a failing test with a diff, not as a silently
     /// re-derived expectation.</summary>
     static IReadOnlyList<RarityRow> Ladder() => new[]
