@@ -14,7 +14,8 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   look | plans                                              the field; what the enemy means to do
   tries                                                     what every ready skill would do to every target
   try go Q,R | try use SKILL WHERE                          what one command would lead to
-  go Q,R | back | use SKILL WHERE | hold | end | leave      fight; WHERE is Q,R or a letter from the field;
+  go Q,R | back | use SKILL WHERE | hold | end | leave      fight; WHERE is Q,R or a letter from the field,
+                                                            or nothing for whoever acts;
                                                             back takes a move back that came to nothing
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   raise SCORE | reset | node NODE | forget                  points and nodes
@@ -128,7 +129,10 @@ def plans(view):
     name = tags(view)
     for i in view["intents"]:
         does = f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"] else "wait" if not i["path"] else "come closer"
-        print(f"plan {name[i['actor']]}: {'walk to ' + at(i['path'][-1]) + ', ' if i['path'] else ''}{does}{'' if i['sure'] else ' (may change)'}")
+        q = i["quick"]
+        also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
+        parts = [also if q and q["first"] else "", "walk to " + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
+        print(f"plan {name[i['actor']]}: {', '.join(p for p in parts if p)}{'' if i['sure'] else ' (may change)'}")
 
 
 def told(view, events):
@@ -141,7 +145,7 @@ def told(view, events):
             if line: print("  " + "; ".join(line))
             line = [f"round {e['round']}" if kind == "RoundStart" else f"{who(e['actor'])}:"]
         elif kind == "Moved": line.append(f"{who(e['actor'])} {e['how']} to {at(e['path'][-1])}")
-        elif kind == "Acted": line.append(word(view, e["skill"]))
+        elif kind == "Acted": line.append(word(view, e["skill"]) + (f" on {who(e['target'])}" if e.get("target") else ""))
         elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
         elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
         elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
@@ -160,6 +164,7 @@ def outcome(view, preview):
         part = name.get(o["actor"], o["actor"]) + (f" {hp['before']}->{hp['after']}" if hp["before"] != hp["after"] else "")
         part += " FALLS" if o["falls"] else ""
         part += f" to {at(o['to'])}" if o["to"] else ""
+        part += f" {statuses(view, o['statuses'])}" if o["statuses"] else ""
         parts.append(part + (f" [{', '.join(o['notes'])}]" if o["notes"] else ""))
     return "; ".join(parts) or "nothing"
 
@@ -181,7 +186,7 @@ def order(view, words):
     if words[0] == "go": return {"do": "move", "to": place(view, words[1])}
     if words[0] == "use":
         open_ = [s for s in view["choices"]["skills"] if s["open"]]
-        return {"do": "skill", "skill": find(open_, words[1], "id", "name")["id"], "at": place(view, words[2] if len(words) > 2 else "H")}
+        return {"do": "skill", "skill": find(open_, words[1], "id", "name")["id"], "at": place(view, words[2] if len(words) > 2 else tags(view)[view["choices"]["actor"]])}
     return {"do": words[0]}
 
 
