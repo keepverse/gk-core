@@ -16,10 +16,13 @@ public sealed record Wild(IReadOnlyList<Herd> Herds, int Drawn)
 /// from the legion that comes. Until there is a land to stand on, the words of the contract board are the places.</summary>
 internal static class WildMaker
 {
+    /// <summary>So many levels behind, a legion no longer is what its word promises, and moves on.</summary>
+    const int Outgrown = 2;
+
     /// <summary>One legion for every strength; those who are still out there stay as they are.</summary>
     public static Wild Filled(RpgContent c, RunState run, Wild wild)
     {
-        var (herds, drawn) = (wild.Herds.ToList(), wild.Drawn);
+        var (herds, drawn) = (wild.Herds.Where(h => c.Tuning.Offers.FirstOrDefault(o => o.Id == h.Strength) is { } o && h.Level + Outgrown > run.Level(c) + o.Levels).ToList(), wild.Drawn);
         foreach (var rule in c.Tuning.Offers.Where(o => herds.All(h => h.Strength != o.Id)))
         {
             var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
