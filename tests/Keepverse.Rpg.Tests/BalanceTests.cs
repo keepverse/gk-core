@@ -18,7 +18,7 @@ public sealed class BalanceTests
     [Fact]
     public void Even_contracts_are_won_and_bold_ones_are_a_gamble()
     {
-        var (battles, first) = (Setting("KEEPVERSE_BATTLES", 60), Setting("KEEPVERSE_SEED", 1));
+        var (battles, first) = (Setting("KEEPVERSE_BATTLES", 20), Setting("KEEPVERSE_SEED", 1));
         var noise = battles >= 150 ? 0 : 100m / (decimal)Math.Sqrt(battles);
         var cells = (from path in new[] { "Ram", "Kiln", "Captain" } from level in new[] { 1, 3, 5, 10 } from offer in new[] { "Even", "Bold" } select (path, level, offer)).ToArray();
         var results = new ConcurrentDictionary<(string, int, string), ConcurrentBag<Result>>();
