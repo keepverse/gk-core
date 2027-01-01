@@ -37,13 +37,11 @@ internal sealed class EntryReader
         var m = n.Child("mind");
         var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"));
         m.End();
-        Blow? blow = null;
-        if (n.Has("blow"))
-        {
-            var b = n.Child("blow");
-            blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags"));
-            b.End();
-        }
+        var b = n.Child("blow");
+        var blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags"));
+        b.End();
+        var share = n.Map("share", (c, k) => _tuning.Scores.Contains(k) ? c.Int(k) : throw c.Wrong($"'{k}' is not an attribute")).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        if (share.Values.Sum() != SpeciesEntry.WholeShare) throw n.Wrong($"share: the parts add up to {share.Values.Sum()}, not {SpeciesEntry.WholeShare}");
         FoeRule? foe = null;
         if (n.Has("foe"))
         {
@@ -51,13 +49,17 @@ internal sealed class EntryReader
             foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"));
             f.End();
         }
-        var growth = n.TextOrNull("growth");
-        if (growth is not null && !_tuning.Scaling.ContainsKey(growth)) throw n.Wrong($"unknown growth '{growth}'");
-        return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, growth,
-            n.Number("cost"), foe, n.Texts("skills"), Gifts(n), mind);
+        return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
+            n.Number("cost"), foe, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
     }
 
-    public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), Gifts(n));
+    public TraitEntry Trait(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), Gifts(n));
+
+    public BaseEntry Base(Node n)
+    {
+        var (id, gifts) = (n.Text("id"), Gifts(n));
+        return new(id, n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), gifts.Any(g => g.From(id, _tuning).Gives is Keepverse.Actor.Gift.Number { Channel: Words.GainsPrefix + "Melee" }), gifts);
+    }
 
     public AffixEntry Affix(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Texts("slots").Select(s =>
         Enum.TryParse<GearSlot>(s, ignoreCase: true, out var slot) ? slot : throw n.Wrong($"unknown slot '{s}'")).ToArray(), Gifts(n));

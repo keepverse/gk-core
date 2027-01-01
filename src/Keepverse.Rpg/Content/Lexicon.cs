@@ -49,7 +49,7 @@ public sealed class Lexicon
         "number.health", "number.armour", "number.move", "number.speed", "number.mains", "number.pincer", "number.troop", "number.bodies", "number.damage", "number.range", "number.radius",
         "number.push", "number.chains", "number.cooldown", "number.status", "number.impact", "number.tags", "number.headcount", "number.ward", "number.heal",
         "change.none", "change.locked", "change.open",
-        "fact.strike", "fact.strike.value", "fact.special", "fact.carries", "fact.nodes", "fact.about", "fact.speed", "fact.armour", "fact.move",
+        "fact.strike", "fact.strike.value", "fact.special", "fact.carries", "fact.nodes", "fact.trait", "fact.scores", "fact.about", "fact.speed", "fact.armour", "fact.move",
         "note.impact", "note.frozen",
         "camp.points", "camp.nodes", "camp.won", "camp.lost", "camp.level", "camp.fabled", "camp.board", "tree.centre", "attribute.each",
     };

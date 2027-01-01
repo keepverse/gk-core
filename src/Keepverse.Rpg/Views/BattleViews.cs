@@ -41,7 +41,7 @@ public static class BattlePages
         var c = s.Content;
         var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
         foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
-            ids = ids.Append(b.Species).Concat(c.SkillsOf(b)).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
+            ids = ids.Append(b.Species).Concat(b.Traits).Concat(c.SkillsOf(b)).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
                 .Concat(c.Species[b.Species].Gifts.Where(g => g.Rule is { Effect: Effect.DelayedHit }).Select(g => g.Rule!.What!));
         return ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToDictionary(id => id, id => c.WordOf(id)!);
     }
@@ -94,7 +94,7 @@ public static class BattlePages
         // A page draws someone with a name unlike a crowd; no rule asks.
         var rank = !f.Build.Unique ? "troop" : f.Side == Side.Warband ? "hero" : "elite";
         return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f),
-            f.Build.Elite ? null : s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 && !f.Build.Elite ? CampPages.Outfit(s.Content, f.Build.Gear) : null);
+            s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null);
     }
 
     static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
@@ -110,12 +110,21 @@ public static class BattlePages
         if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(f.Bodies))), a.Range)));
         facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Species)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
-        if (f.Build.Elite)
-        {
-            facts.AddRange(f.Build.Gear.SelectMany(g => g.Affixes).Select(x => new Fact(say.Say("fact.carries"), $"{c.Affixes[x].Name}: {c.Affixes[x].Text}")));
-            facts.AddRange(f.Build.Nodes.Select(n => new Fact(say.Say("fact.nodes"), $"{c.Nodes[n].Name}: {c.Nodes[n].Text}")));
-        }
+        if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build));
         return facts;
+    }
+
+    /// <summary>What makes someone of the other side more than a body of its species: its trait, its points, what it wears
+    /// and the nodes it has.</summary>
+    public static IEnumerable<Fact> Known(RpgContent c, Build b)
+    {
+        var say = c.Words;
+        Fact Of(string word, string id) => new(say.Say(word), $"{c.NameOf(id)}: {c.TextOf(id)}");
+        foreach (var t in b.Traits) yield return Of("fact.trait", t);
+        if (b.Scores.Count > 0) yield return new(say.Say("fact.scores"), string.Join(", ", c.Attributes.All.Where(a => b.Scores[a.Id] > 1).OrderByDescending(a => b.Scores[a.Id]).Select(a => $"{a.Name} {b.Scores[a.Id]}")));
+        foreach (var i in b.Gear)
+            foreach (var id in (i.Fabled is { } f ? new[] { f } : new[] { i.Base }).Concat(i.Affixes)) yield return Of("fact.carries", id);
+        foreach (var n in b.Nodes) yield return Of("fact.nodes", n);
     }
 
     static IReadOnlyList<TurnView> Order(BattleState s)

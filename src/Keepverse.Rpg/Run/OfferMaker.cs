@@ -29,7 +29,9 @@ internal static class OfferMaker
             late = new LateFoe(bell.Round, new Foe(species.Id, (int)(bell.Budget / species.Cost), false, null, default));
         }
         var title = draw.Pick(c.Words.TitleFirst) + " " + draw.Pick(c.Words.TitleSecond);
-        var promised = DropMaker.Make(c, run, draw.Pick(Enum.GetValues<GearSlot>()), level, rule.Least, $"i{run.Contract}-{rule.Id}", draw, Array.Empty<string>());
+        // An elite wears what it promises, so its weapon must suit how it fights.
+        var wearer = foes.Where(f => f.Elite).Select(f => c.Species[f.Species]).FirstOrDefault();
+        var promised = DropMaker.Make(c, run, draw.Pick(Enum.GetValues<GearSlot>()), level, rule.Least, $"i{run.Contract}-{rule.Id}", draw, Array.Empty<string>(), b => wearer is null || b.Slot != GearSlot.Weapon || b.Melee == wearer.Melee);
         var xp = (t.Xp + t.XpPerLevel * level) * (100 + t.XpPerTwist * twists.Count) / 100;
         return new Draft(rule, level, title, foes, late, twists, promised, xp);
     }
@@ -83,7 +85,7 @@ internal static class OfferMaker
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
-        var budget = t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget : 0);
+        var budget = t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0);
         string? name = null;
         if (elite)
         {
@@ -109,6 +111,7 @@ internal static class OfferMaker
                 }
         }
 
-        return kinds.Select((x, i) => new Foe(x.Id, bodies[i], elite && i == 0, elite && i == 0 ? name : null, default)).ToArray();
+        var trait = elite ? draw.Pick(kinds[0].Traits) : null;
+        return kinds.Select((x, i) => elite && i == 0 ? new Foe(x.Id, 1, true, name, default, trait) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
     }
 }

@@ -21,16 +21,13 @@ public sealed class GiftSpec
 
     public TriggerRule? Rule { get; }
 
-    /// <summary>It asks for more than the record that carries it.</summary>
-    public bool Gated => _need.Scores.Count > 0;
-
     /// <param name="level">Drives the gift's curve, when it has one.</param>
     /// <param name="tier">Which of several amounts, from 1.</param>
-    public Contribution From(string source, Tuning tuning, int level = 1, int tier = 1, bool waiveNeed = false)
+    public Contribution From(string source, Tuning tuning, int level = 1, int tier = 1)
     {
         var amount = _amounts[Math.Min(tier, _amounts.Count) - 1];
         if (_curve is not null) amount *= tuning.Curve(_curve, level);
-        return new Contribution(source, _make((double)amount), waiveNeed ? Need.None : _need);
+        return new Contribution(source, _make((double)amount), _need);
     }
 
     internal static GiftSpec Read(Node n, string key, Tuning tuning)

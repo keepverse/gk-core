@@ -174,14 +174,13 @@ public sealed class ContentTests
     }
 
     [Fact]
-    public void A_node_keeps_something_for_a_master_and_an_elite_shadow_does_not_get_it()
+    public void A_node_keeps_something_for_a_master()
     {
         Build Hero(int wits) => ContentTests.Hero(10, Pack.Scores(1, 1, wits, 1, 1), "flashpoint", Pack.Item("base.ember-staff", 1));
         int Wards(Build b) => Pack.Rules.Stats(b).Triggers(Moment.ActivationEnd).Count();
         Assert.Equal((0, 1), (Wards(Hero(12)), Wards(Hero(13))));
         Sheet Sheet(Build b) => new(Pack.Rules, b, Build.Stack(Pack.Content, "species.bowman", 10, 3, Side.Warband, b));
         Assert.Contains(Sheet(Hero(12)).To(Sheet(Hero(13))), c => c.Name == "Flashpoint");
-        Assert.Equal(0, Wards(Build.EliteFoe(Pack.Content, "species.spearman", 10, "E", null, new[] { "node.flashpoint" })));
     }
 
     static RunState RandomHero(Random random, ulong seed)

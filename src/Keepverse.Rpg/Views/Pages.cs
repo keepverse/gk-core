@@ -32,7 +32,8 @@ public sealed record TroopView(string Kind, string Name, int Bodies);
 public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes, News? News);
 
 /// <param name="Late">The round it enters; none when it is there from the start.</param>
-public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late);
+/// <param name="Facts">What an elite is beyond its species.</param>
+public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late, IReadOnlyList<Fact> Facts);
 public sealed record OpeningView(string Id, string Name, string Text);
 public sealed record TwistView(string Id, string Name, string Text);
 /// <param name="Words">For its grounds.</param>

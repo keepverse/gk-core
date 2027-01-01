@@ -62,7 +62,11 @@ public static class Save
         foreach (var o in offers)
         {
             _ = c.Openings[o.Opening];
-            foreach (var f in o.Foes.Concat(o.Late is { } late ? new[] { late.Foe } : Array.Empty<Foe>())) _ = c.Species[f.Species];
+            foreach (var f in o.Foes.Concat(o.Late is { } late ? new[] { late.Foe } : Array.Empty<Foe>()))
+            {
+                _ = c.Species[f.Species];
+                if (f.Trait is { } trait) _ = c.Traits[trait];
+            }
             foreach (var t in o.Twists) _ = c.Twists[t];
             foreach (var g in o.Ground) _ = c.Grounds[g.Ground];
         }

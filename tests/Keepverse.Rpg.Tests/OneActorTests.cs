@@ -54,6 +54,37 @@ public sealed class OneActorTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(Everyone))]
+    public void A_body_grows_alike_on_either_side_and_someone_of_its_kind_spends_every_point(string species)
+    {
+        for (var level = 1; level <= 30; level++)
+        {
+            Stats Of(Side side) => Pack.Rules.Stats(Build.Stack(C, species, level, 3, side));
+            var (own, foe) = (Of(Side.Warband), Of(Side.Enemy));
+            Assert.Equal((own.MaxHp, own.Power, own.Armour), (foe.MaxHp, foe.Power, foe.Armour));
+            var scores = Build.ScoresOf(C, species, level);
+            Assert.Equal(C.Tuning.PointsAt(level), scores.Values.Sum(v => v - 1));
+            Assert.Equal(C.Attributes.All.Select(a => a.Id).Order(), scores.Keys.Order());
+        }
+    }
+
+    /// <summary>An elite is as strong as its level, its points and its gear make anyone; nothing else is added.</summary>
+    [Fact]
+    public void An_elite_is_someone_the_player_could_be()
+    {
+        var hero = Build.Of(C, "H", "species.ashling", 10, Pack.Scores(3, 3, 20, 1, 1), new[] { "node.kindling-mind" }, Array.Empty<Item>());
+        foreach (var (offer, foe) in Enumerable.Range(1, 60).SelectMany(seed => GrownHero.Of("Ram", 7).Run((ulong)seed).Offers).Where(o => o.Captain is not null).Select(o => (o, o.Captain!)))
+        {
+            var elite = offer.Elite(C, foe, hero);
+            var twin = Build.Of(C, "T", foe.Species, offer.Level, elite.Scores, elite.Nodes, new[] { offer.Promised }) with { Traits = elite.Traits };
+            Stats One(Build b) => Pack.Rules.Stats(b);
+            Assert.Equal((One(twin).MaxHp, One(twin).Power, One(twin).Armour, One(twin).Speed), (One(elite).MaxHp, One(elite).Power, One(elite).Armour, One(elite).Speed));
+            Assert.Contains(elite.Traits.Single(), C.Species[foe.Species].Traits);
+            if (C.Bases[offer.Promised.Base] is { Slot: GearSlot.Weapon } weapon) Assert.Equal(C.Species[foe.Species].Melee, weapon.Melee);
+        }
+    }
+
     [Fact]
     public void A_save_from_before_species_were_one_kind_goes_on_in_the_middle_of_its_fight()
     {

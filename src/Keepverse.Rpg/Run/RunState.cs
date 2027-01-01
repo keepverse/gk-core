@@ -57,7 +57,7 @@ public sealed record RunState
 
     public int Level(RpgContent c) => Levels.Of(c, Xp);
 
-    public int PointsLeft(RpgContent c) => c.Attributes.All.Count + c.Tuning.CreationPoints + c.Tuning.PointsPerLevel * (Level(c) - 1) - Scores.Values.Sum();
+    public int PointsLeft(RpgContent c) => c.Attributes.All.Count + c.Tuning.PointsAt(Level(c)) - Scores.Values.Sum();
 
     public int NodesLeft(RpgContent c) => c.Tuning.NodesPerLevel * (Level(c) - 1) - Nodes.Count;
 

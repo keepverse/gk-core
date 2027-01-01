@@ -29,6 +29,7 @@ public sealed class RpgContent
     public Lexicon Words { get; }
     public Book<AttributeEntry> Attributes { get; }
     public Book<SpeciesEntry> Species { get; }
+    public Book<TraitEntry> Traits { get; }
     public Book<SkillEntry> Skills { get; }
     public Book<StatusEntry> Statuses { get; }
     public Book<ElementEntry> Elements { get; }
@@ -49,7 +50,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "attributes", "species", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "words",
+        "tuning", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -65,6 +66,7 @@ public sealed class RpgContent
         Tuning = Tuning.Read(new Node(Root("tuning"), "tuning.json"), Attributes.All.Select(a => a.Id).ToArray());
         var read = new EntryReader(Tuning);
         Species = Read("species", read.Species, only: true);
+        Traits = Read("traits", read.Trait, only: true);
         Skills = Read("skills", read.Skill, only: true);
         Statuses = Read("statuses", read.Status, only: true);
         Elements = Read("elements", EntryReader.Element);
@@ -97,15 +99,15 @@ public sealed class RpgContent
 
     Entry? Find(string id) => new Entry?[]
     {
-        Attributes.Find(id), Species.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id),
+        Attributes.Find(id), Species.Find(id), Traits.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id),
         Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Openings.Find(id), Presets.Find(id),
     }.FirstOrDefault(e => e is not null);
 
     internal IEnumerable<(string Where, GiftSpec Gift)> AllGifts()
     {
         IEnumerable<(string, GiftSpec)> Of(string where, IReadOnlyList<GiftSpec> gifts) => gifts.Select(g => (where, g));
-        return Of("tuning.json, elite", Tuning.EliteGifts)
-            .Concat(Species.All.SelectMany(e => Of($"species.json, {e.Id}", e.Gifts))).Concat(Statuses.All.SelectMany(e => Of($"statuses.json, {e.Id}", e.Gifts)))
+        return Species.All.SelectMany(e => Of($"species.json, {e.Id}", e.Gifts))
+            .Concat(Traits.All.SelectMany(e => Of($"traits.json, {e.Id}", e.Gifts))).Concat(Statuses.All.SelectMany(e => Of($"statuses.json, {e.Id}", e.Gifts)))
             .Concat(Bases.All.SelectMany(e => Of($"bases.json, {e.Id}", e.Gifts)))
             .Concat(Affixes.All.SelectMany(e => Of($"affixes.json, {e.Id}", e.Gifts))).Concat(Fabled.All.SelectMany(e => Of($"fabled.json, {e.Id}", e.Gifts)))
             .Concat(Nodes.All.SelectMany(e => Of($"tree.json, {e.Id}", e.Gifts))).Concat(Twists.All.SelectMany(e => Of($"twists.json, {e.Id}", e.Gifts)));

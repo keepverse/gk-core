@@ -11,7 +11,6 @@ internal static class RuleSource
     public const string Round = "round";
     public const string Rounds = "rounds";
     public const string Battle = "battle";
-    public const string Elite = "elite";
 
-    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, PartingBlow, Move, Turn, Round, Rounds, Battle, Elite };
+    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, PartingBlow, Move, Turn, Round, Rounds, Battle };
 }

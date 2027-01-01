@@ -40,15 +40,22 @@ public sealed record FoeRule(int From, bool Champion, bool Support);
 
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>
-/// <param name="Growth">The curves its body follows; none for those of its side.</param>
+/// <param name="Share">How one of them spends its points: each attribute's part of <see cref="WholeShare"/>.</param>
 /// <param name="Skills">What it can do without learning.</param>
-public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow? Blow, string? Growth, decimal Cost,
-    FoeRule? Foe, IReadOnlyList<string> Skills, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
+/// <param name="Traits">Those one of them may have for itself.</param>
+public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow Blow, IReadOnlyDictionary<string, int> Share, decimal Cost,
+    FoeRule? Foe, IReadOnlyList<string> Skills, IReadOnlyList<string> Traits, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
 {
-    public bool Melee => Blow is null or { Range: 1 };
+    public const int WholeShare = 1000;
+
+    public bool Melee => Blow.Range == 1;
 }
 
-public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+/// <summary>What one actor can have and its kind has not.</summary>
+public sealed record TraitEntry(string Id, string Name, string Text, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+
+/// <param name="Melee">A weapon that strikes the hex beside you.</param>
+public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, bool Melee, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 public sealed record AffixEntry(string Id, string Name, string Text, IReadOnlyList<GearSlot> Slots, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
@@ -66,7 +73,7 @@ public sealed record ClosingRing(int Round, string Ground);
 public sealed record LateStack(int Round, decimal Budget);
 
 /// <param name="ToAll">Its gifts reach everyone, not only the enemy.</param>
-/// <param name="Mirror">The elite gets the hero's tree nodes.</param>
+/// <param name="Mirror">The elite gets the hero's scores and tree nodes.</param>
 public sealed record TwistEntry(string Id, string Name, string Text, bool ToAll, IReadOnlyList<GiftSpec> Gifts, ClosingRing? Ring, LateStack? Late, bool Mirror) : Entry(Id, Name, Text);
 
 /// <summary>Enemies stay where they are until someone comes near, one of them is hurt, or a round starts.</summary>

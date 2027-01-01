@@ -61,6 +61,8 @@
   "fact.special": "special",
   "fact.carries": "carries",
   "fact.nodes": "nodes",
+  "fact.trait": "trait",
+  "fact.scores": "points",
   "fact.about": "about",
   "fact.speed": "speed",
   "fact.armour": "armour",
@@ -117,10 +119,6 @@
   },
   "battle": {
    "name": "battle",
-   "text": "-"
-  },
-  "elite": {
-   "name": "elite",
    "text": "-"
   }
  }

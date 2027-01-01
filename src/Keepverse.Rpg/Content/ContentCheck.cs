@@ -19,7 +19,10 @@ internal static class ContentCheck
         }
         foreach (var s in c.Skills.All) Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
         foreach (var x in c.Species.All)
+        {
             foreach (var s in x.Skills) Need(c.Skills, s, $"species.json, {x.Id}");
+            foreach (var t in x.Traits) Need(c.Traits, t, $"species.json, {x.Id}");
+        }
         foreach (var e in c.Elements.All)
         {
             var where = $"elements.json, {e.Id}";
