@@ -4,8 +4,7 @@ on:
   # Release calls this workflow as a required superset job. The same checked-in definition is the
   # only place the complete gate list lives; release does not infer coverage from a partial copy.
   workflow_call:
-  push:
-    branches: [main, master]
+  workflow_dispatch:
   pull_request:
     branches: [main, master]
 
