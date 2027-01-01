@@ -13,6 +13,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The new game and the actor platform. They stand on gk-data alone, so this job answers in minutes, whatever
+  # the older engine's job below says.
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: gk-core
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: gk-core
+
+      # A change that spans both repositories uses one branch name in both.
+      - name: Checkout gk-data, on the branch of the same name when there is one
+        working-directory: .
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          url=https://github.com/keepverse/gk-data.git
+          git ls-remote --exit-code --heads "$url" "refs/heads/$BRANCH" > /dev/null || BRANCH=main
+          echo "gk-data: $BRANCH"
+          git clone --quiet --depth 1 --branch "$BRANCH" "$url" gk-data
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Who may depend on whom
+        run: python3 scripts/guard-repo-boundary.py
+
+      - name: Build the server
+        run: dotnet build src/Keepverse.Server -c Release
+
+      # The filter brings in the tests that read the real pack, which a plain run leaves out.
+      - name: Test every Keepverse project
+        run: |
+          for project in tests/Keepverse.*.Tests; do
+            dotnet test "$project" -c Release --filter "FullyQualifiedName!~BalanceTests"
+          done
+
+  # Red since before the game: it stops at "resource-ownership table is current", which looks for
+  # data/seed/resources/roster.json where it no longer is. Nothing after that step has run since.
   test:
     runs-on: windows-latest
     timeout-minutes: 60

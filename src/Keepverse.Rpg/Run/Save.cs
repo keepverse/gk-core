@@ -8,7 +8,7 @@ namespace Keepverse.Rpg;
 /// rules would not have given. When the rules have changed since, it goes on from the last command that still stands.</summary>
 public static class Save
 {
-    static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,

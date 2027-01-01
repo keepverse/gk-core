@@ -32,14 +32,15 @@ public sealed class GiftSpec
 
     internal static GiftSpec Read(Node n, string key, Tuning tuning)
     {
-        var scope = Scope(n, "for");
+        var words = tuning.Vocabulary;
+        var scope = Scope(n, "for", words);
         var need = ReadNeed(n, tuning.Scores);
         var amounts = n.Has("amount") ? n.Numbers("amount") : new[] { 0m };
         if (amounts.Count == 0) throw n.Wrong("field 'amount' is empty");
         GiftSpec spec;
         if (n.TextOrNull("number") is { } channel)
         {
-            if (!Words.Channels.Contains(channel)) throw n.Wrong($"unknown channel '{channel}'");
+            if (!words.HasChannel(channel)) throw n.Wrong($"unknown channel '{channel}'");
             if (!n.Has("amount")) throw n.Wrong("field 'amount' is missing");
             var op = n.Word<Op>("op");
             var curve = n.TextOrNull("scale");
@@ -48,22 +49,21 @@ public sealed class GiftSpec
         }
         else if (n.TextOrNull("tag") is { } tag)
         {
-            var words = scope.Equals(TagSet.Any) ? Words.ActorTags : Words.ActionTags;
-            if (!words.Contains(tag)) throw n.Wrong($"unknown tag '{tag}'");
+            if (!(scope.Equals(TagSet.Any) ? words.ActorTags : words.Tags).Contains(tag)) throw n.Wrong($"unknown tag '{tag}'");
             spec = new GiftSpec(_ => scope.Equals(TagSet.Any) ? new Gift.Tag(tag) : new Gift.Number(Words.GainsPrefix + tag, Op.Flat, 1, scope), amounts, null, need, null);
         }
         else if (n.TextOrNull("action") is { } action)
             spec = new GiftSpec(_ => new Gift.Action(action), amounts, null, need, null);
         else
         {
-            var rule = ReadRule(n, key);
+            var rule = ReadRule(n, key, words);
             spec = new GiftSpec(a => new Gift.Trigger(rule.When.ToString(), rule.Effect.ToString(), rule.Key, a, scope), amounts, null, need, rule);
         }
         n.End();
         return spec;
     }
 
-    static TriggerRule ReadRule(Node n, string key)
+    static TriggerRule ReadRule(Node n, string key, Vocabulary words)
     {
         var when = n.Word<Moment>("trigger");
         var effect = n.Word<Effect>("effect");
@@ -80,20 +80,20 @@ public sealed class GiftSpec
         if (n.Has("if"))
         {
             var c = n.Child("if");
-            (had, distance, ground, without) = (c.TextOrNull("otherHad"), c.Int("distance", 0), c.Texts("ground"), Tags(c, "without"));
+            (had, distance, ground, without) = (c.TextOrNull("otherHad"), c.Int("distance", 0), c.Texts("ground"), Tags(c, "without", words));
             c.End();
         }
         return new TriggerRule(key, when, effect, what, at, by == "managed", of == "damage", n.Word("limit", Limit.Activation),
             had, distance, ground, without, n.Flag("anyRange"), n.Flag("noPush"), n.TextOrNull("name"));
     }
 
-    internal static TagSet Scope(Node n, string field) => TagSet.From(Tags(n, field));
+    internal static TagSet Scope(Node n, string field, Vocabulary words) => TagSet.From(Tags(n, field, words));
 
-    internal static IReadOnlyList<string> Tags(Node n, string field)
+    internal static IReadOnlyList<string> Tags(Node n, string field, Vocabulary words)
     {
         var tags = n.Texts(field);
         foreach (var t in tags)
-            if (!Words.ActionTags.Contains(t)) throw n.Wrong($"unknown tag '{t}' in '{field}'");
+            if (!words.Tags.Contains(t)) throw n.Wrong($"unknown tag '{t}' in '{field}'");
         return tags;
     }
 

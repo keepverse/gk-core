@@ -26,7 +26,7 @@ internal static class ContentCheck
         foreach (var e in c.Elements.All)
         {
             var where = $"elements.json, {e.Id}";
-            if (!Words.ActionTags.Contains(e.Id)) throw new ContentException($"{where}: the id is not a tag");
+            if (!c.Vocabulary.Tags.Contains(e.Id)) throw new ContentException($"{where}: the id is not a tag");
             Maybe(c.Statuses, e.Status, where);
             Maybe(c.Grounds, e.Conducts, where);
             foreach (var (from, to) in e.Changes) { Need(c.Grounds, from, where); Need(c.Grounds, to, where); }

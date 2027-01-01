@@ -2,8 +2,7 @@ using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
 
-/// <summary>The rules of this game on the actor platform: one hub, fed by every system, read by battle and
-/// screens alike.</summary>
+/// <summary>The rules of this game on the actor platform: one hub, fed by every part, read by battle and screens alike.</summary>
 public sealed class RpgRules
 {
     readonly ActorHub<Subject> _hub;
@@ -11,17 +10,12 @@ public sealed class RpgRules
     public RpgRules(RpgContent content)
     {
         Content = content;
-        var t = content.Tuning;
-        var channels = Words.Channels.Select(id => new Channel(id, t.Base.GetValueOrDefault(id), Least(id)))
-            .Concat(content.Attributes.All.Select(a => new Channel(a.Id)));
-        var perPoint = content.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For)));
-        var rules = new ActorRules(new[] { "body", "traits", "attributes", "gear", "tree", "skills", "manager", "battle" },
-            channels, content.Attributes.All.Select(a => a.Id), perPoint);
-        _hub = new ActorHub<Subject>(rules, new IContributor<Subject>[]
-        {
-            new BodyContributor(content), new TraitContributor(content), new AttributeContributor(), new GearContributor(content),
-            new TreeContributor(content), new SkillContributor(content), new ManagerContributor(s => _hub!.Resolve(s)), new BattleContributor(content),
-        });
+        var (t, parts) = (content.Tuning, content.Parts);
+        var channels = content.Vocabulary.All.Select(c => new Channel(c.Id, t.Base.GetValueOrDefault(c.Id), c.Least)).Concat(content.Attributes.All.Select(a => new Channel(a.Id)));
+        var contributors = parts.Select(p => p.Contributor(content, s => _hub!.Resolve(s))).OfType<IContributor<Subject>>().ToArray();
+        // What the pack cannot do without must be among them, or the hub refuses to start.
+        var rules = new ActorRules(t.Needs.Union(contributors.Select(c => c.Id)), channels, content.Attributes.All.Select(a => a.Id), parts.SelectMany(p => p.PerPoint(content)));
+        _hub = new ActorHub<Subject>(rules, contributors);
     }
 
     public RpgContent Content { get; }
@@ -30,11 +24,4 @@ public sealed class RpgRules
     public Stats Stats(Subject subject) => new(Content, _hub.Resolve(subject, Math.Max(1, subject.Build.Bodies)));
 
     public Stats Stats(Build build) => Stats(Subject.AtCamp(build));
-
-    static double Least(string channel) => channel switch
-    {
-        "hp" or "cost" or "stacks" => 1,
-        "taken" or "pushed" or "speed" => double.NegativeInfinity,
-        _ => channel.StartsWith(Words.TroopPrefix, StringComparison.Ordinal) ? double.NegativeInfinity : 0,
-    };
 }
