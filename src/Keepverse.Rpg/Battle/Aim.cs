@@ -16,7 +16,8 @@ internal static class Aim
             case Shape.Line:
                 return Hexes(s, i => f.Hex.StraightTo(s.Field.Hexes[i]) >= 0 && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
             case Shape.Charge:
-                return s.Living.Where(o => o.Side != f.Side && ChargePath(s, f.At, f.Hex.StraightTo(o.Hex), a).Contains(o.At)).Select(o => o.At);
+                // It takes a run-up: nobody lowers the head at someone who stands beside them.
+                return s.Living.Where(o => o.Side != f.Side && ChargePath(s, f.At, f.Hex.StraightTo(o.Hex), a).Skip(1).Contains(o.At)).Select(o => o.At);
             case Shape.Leap:
                 return Hexes(s, i => s.At(i) is null && !s.Grounds[i].BlocksMove && f.Hex.DistanceTo(s.Field.Hexes[i]) <= a.Range);
             case Shape.Friend:

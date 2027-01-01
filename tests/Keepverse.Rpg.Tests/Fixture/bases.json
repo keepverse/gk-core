@@ -4,5 +4,6 @@
   {"id": "item.rags", "only": "-", "name": "rags", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 0}]},
   {"id": "item.mail", "only": "-", "name": "mail", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 2, "scale": "double"}]},
   {"id": "item.coin", "only": "-", "name": "coin", "text": "-", "slot": "charm", "gifts": []},
+  { "id": "item.gore", "only": "-", "name": "gore", "text": "-", "slot": "charm", "made": true, "gifts": [{"action": "skill.charge"}, {"number": "armour", "op": "flat", "amount": 3, "scale": "double"}] },
   { "id": "item.ram", "only": "-", "name": "ram", "text": "-", "slot": "charm", "made": true, "gifts": [{"action": "skill.charge"}] }
 ]

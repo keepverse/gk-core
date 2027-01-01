@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg;
 
 /// <summary>One body that did not come back, and the last blow it took.</summary>
-/// <param name="Tags">Of that blow; a wall or a body it was thrown against counts as Impact.</param>
+/// <param name="Tags">Of that blow; a wall or a body it was thrown against counts as Impact. With them the ids of the statuses it had.</param>
 public sealed record Fallen(string Actor, string Species, Side Side, IReadOnlyList<string> Tags);
 
 /// <summary>What is left of somebody when the field is empty.</summary>
@@ -23,18 +23,20 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
         var events = step.Events.ToList();
         foreach (var c in log.Commands) events.AddRange((step = Battle.Apply(step.State, c)).Events);
         var (end, fallen, blow) = (step.State, new List<Fallen>(), new Dictionary<string, IReadOnlyList<string>>());
-        var (dodged, walled) = (0, 0);
+        var (dodged, walled, had) = (0, 0, new HashSet<(string Actor, string Status)>());
         for (var i = 0; i < events.Count; i++)
             switch (events[i])
             {
                 case Hit h: blow[h.Actor] = h.Tags; break;
                 case Impact m: blow[m.Actor] = new[] { "Impact" }; break;
                 case Tick t: blow[t.Actor] = content.Statuses[t.Status].Tag.Tags; break;
+                case StatusChanged s: if (s.Gone) had.Remove((s.Actor, s.Status.Id)); else had.Add((s.Actor, s.Status.Id)); break;
                 case BodyFell b:
                     var who = end.Fighters.First(f => f.Name == b.Actor);
+                    var marks = (blow.GetValueOrDefault(b.Actor) ?? Array.Empty<string>()).Concat(had.Where(h => h.Actor == b.Actor).Select(h => h.Status)).ToArray();
                     // One blow may take several bodies of a stack at once.
                     var before = fallen.Count(f => f.Actor == b.Actor);
-                    for (var n = who.StartBodies - before; n > b.Bodies; n--) fallen.Add(new(b.Actor, who.Build.Species, who.Side, blow.GetValueOrDefault(b.Actor) ?? Array.Empty<string>()));
+                    for (var n = who.StartBodies - before; n > b.Bodies; n--) fallen.Add(new(b.Actor, who.Build.Species, who.Side, marks));
                     break;
                 case Acted a when content.Skills[a.Skill].Prepared:
                     var own = events.Skip(i + 1).TakeWhile(e => e is not Turn).ToArray();

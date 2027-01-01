@@ -58,12 +58,21 @@ internal static class ContentCheck
         }
         foreach (var s in c.Species.All.Where(s => s.Wild is not null))
             foreach (var g in s.Wild!.Grounds) Need(c.Grounds, g, $"species.json, {s.Id}");
-        foreach (var g in c.Goods.All) Maybe(c.Species, g.From, $"goods.json, {g.Id}");
+        foreach (var g in c.Goods.All)
+        {
+            Maybe(c.Species, g.From, $"goods.json, {g.Id}");
+            foreach (var way in g.Asks.Concat(g.Spoils))
+                if (!c.Vocabulary.Tags.Contains(way) && !c.Statuses.Has(way)) throw new ContentException($"goods.json, {g.Id}: '{way}' is neither a tag nor a status");
+        }
         foreach (var r in c.Recipes.All)
         {
             Need(c.Bases, r.Makes, $"recipes.json, {r.Id}");
             if (!c.Bases[r.Makes].Made) throw new ContentException($"recipes.json, {r.Id}: '{r.Makes}' is found, not made");
             foreach (var g in r.Needs.Keys) Need(c.Goods, g, $"recipes.json, {r.Id}");
+            Maybe(c.Recipes, r.After, $"recipes.json, {r.Id}");
+            if (r.After is { } first && c.Bases[c.Recipes[first].Makes].Slot != c.Bases[r.Makes].Slot) throw new ContentException($"recipes.json, {r.Id}: it is worn in another place than what it is made of");
+            for (var (from, steps) = (r, 0); from.After is { } before; from = c.Recipes[before])
+                if (++steps > c.Recipes.All.Count) throw new ContentException($"recipes.json, {r.Id}: it comes after itself");
         }
         foreach (var s in c.Tuning.Learn) Need(c.Skills, s, "tuning.json, learn");
         Need(c.Bases, c.Tuning.StartArmour, "tuning.json, start");

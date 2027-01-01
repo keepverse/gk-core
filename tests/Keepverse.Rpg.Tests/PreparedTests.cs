@@ -32,16 +32,30 @@ public class PreparedTests
     }
 
     [Fact]
-    public void A_charge_strikes_friends_in_its_way_but_nobody_takes_aim_through_one()
+    public void A_charge_strikes_a_friend_who_was_pushed_into_its_way()
     {
-        // The second boar walks into the line of the first, which was free when it took aim.
-        var s = Boar().Foe("walker", 3, 1).End();
-        Assert.NotEmpty(Marked(s));
-        var (before, line) = (s[2].Hp, Marked(s));
-        s.Move(0, 1).End();
-        Assert.True(line.Contains(s[2].Hex) || s[2].Hp < before || s.Events.OfType<Hit>().All(h => h.Actor != "foe-2"));
-        var behind = new Scene().At(0, 0).Foe("boar", 3, 0).Foe("post", 2, 0).End();
-        Assert.Empty(Marked(behind));
+        var s = new Scene().At(0, 0).Ground("rock", (0, -1)).Foe("boar", 3, 0).Foe("post", 0, 1).End();
+        Assert.Contains(At(0, 0), Marked(s));
+        s.Move(0, 2).Use("shove", 0, 1).End();
+        Assert.Equal(new[] { ("foe-1", 20) }, s.Events.OfType<Hit>().Where(h => h.Actor == "foe-2").Select(h => (h.By, h.Amount)));
+    }
+
+    [Fact]
+    public void Nobody_takes_aim_through_a_friend_or_walks_into_its_line()
+    {
+        Assert.Empty(Marked(new Scene().At(0, 0).Foe("boar", 3, 0).Foe("post", 2, 0).End()));
+        // The only way to the hero leads into the line.
+        var s = new Scene().At(0, 0).Ground("rock", (1, -1), (0, -1), (-1, 0), (-1, 1), (0, 1)).Foe("boar", 3, 0).Foe("walker", 3, -2).End();
+        Assert.Contains(At(1, 0), Marked(s));
+        Assert.Equal((100, false), (s.Hero.Hp, Marked(s).Contains(s[2].Hex)));
+    }
+
+    [Fact]
+    public void A_charge_takes_a_run_up_and_is_not_made_by_who_holds_its_ground()
+    {
+        var beside = new Scene().At(0, 0).Foe("boar", 1, 0).End();
+        Assert.Equal((90, 0), (beside.Hero.Hp, Marked(beside).Count));
+        Assert.Empty(Marked(new Scene().At(0, 0).Opening("wait").Foe("boar", 3, 0).End()));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
 [
-  { "id": "recipe.ram", "only": "-", "name": "ram", "text": "-", "makes": "item.ram", "needs": { "good.tusk": 2 } }
+  { "id": "recipe.ram", "only": "-", "name": "ram", "text": "-", "makes": "item.ram", "needs": { "good.tusk": 2 } },
+  { "id": "recipe.gore", "only": "-", "name": "gore", "text": "-", "makes": "item.gore", "after": "recipe.ram", "needs": { "good.shard": 1 } }
 ]

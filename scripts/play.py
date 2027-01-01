@@ -8,11 +8,12 @@ Commands are separated by a lone comma; the first refusal stops the line. Names 
 Every command and what came of it is added to the log (see --log), one JSON object a line.
 
   saves | open ID                                           go on with a save
-  new NAME SPECIES WEAPON|none [STACK] SCORE=N...           begin; STACK is who marches along
+  new NAME SPECIES WEAPON|none [STACK] SCORE=N...           begin; STACK is who marches along; `new` alone tells what there is
   camp | board | hero | tree                                read a page
   take safe|even|bold                                       take a contract
   creatures | meet safe|even|bold | make NAME               wild creatures: their book, a fight with them, what their parts make
   look | plans                                              the field; what the enemy means to do
+  what WORD                                                 explains a word of the field: a ground, a status, a skill, pincer
   tries                                                     what every ready skill would do to every target
   try go Q,R | try use SKILL WHERE                          what one command would lead to
   go Q,R | back | use SKILL WHERE | hold | end              fight; WHERE is Q,R or a letter from the field,
@@ -86,8 +87,9 @@ def letter(id):
 
 def place(view, text):
     if "," in text:
-        q, r = text.split(",")
-        return {"q": int(q), "r": int(r)}
+        try: q, r = map(int, text.split(","))
+        except ValueError: raise Refused(f"'{text}' is no place: write Q,R as in 1,-2")
+        return {"q": q, "r": r}
     for actor in view["actors"]:
         if tags(view)[actor["id"]] == text.upper():
             return actor["at"]
@@ -221,6 +223,12 @@ def order(view, words):
     return {"do": words[0]}
 
 
+def notable(mark):
+    kind, _, n = mark.partition("-")
+    return {"first": "the first of its kind", "longest": "your longest fight", "narrowest": "your narrowest win", "largest": "your largest win",
+            "won": f"{n} wins in a row", "lost": f"{n} losses in a row"}.get(kind, mark)
+
+
 def page(p, name):
     v = p.read(name)
     if name == "camp":
@@ -251,9 +259,9 @@ def page(p, name):
             for h in c["herds"]:
                 print(f"  {h['strength']} {h['level']}: {h['bodies']} of {h['full']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
             for r in c["recipes"]:
-                print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'ready' if r['ready'] else 'not yet'}{'' if r['owned'] is None else ', yours is of level %d' % r['owned']}; worn: {changes(r['changes'])}")
+                print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'ready' if r['ready'] else 'not yet'}{'' if r['owned'] is None else ', yours is of level %d' % r['owned']}{', your %s goes into it' % r['from'] if r['from'] else ''}; worn: {changes(r['changes'])}")
         if last := v["last"]:
-            print(f"last time: {'won' if last['won'] else 'lost'}; {last['fell']} fell, {last['escaped']} got away, you lost {last['lost']} bodies; {last['dodged']} charges hit nobody, {last['walled']} ended at stone; {' '.join(last['notable'])}; parts " + ", ".join(f"{n} {g.split('.')[-1]}" for g, n in last["parts"].items()))
+            print(f"last time: {'won' if last['won'] else 'lost'}; {last['fell']} fell, {last['escaped']} got away, you lost {last['lost']} bodies; {last['dodged']} charges hit nobody, {last['walled']} ended at stone; {', '.join(notable(n) for n in last['notable']) or 'nothing out of the ordinary'}; parts " + ", ".join(f"{n} {g.split('.')[-1]}" for g, n in last["parts"].items()))
     elif name == "drop":
         if v["cost"]: print(v["cost"])
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
@@ -267,6 +275,12 @@ def act(p, words):
     elif do == "open": p.send("save.open", save=rest[0]); page(p, "camp")
     elif do == "new":
         c = p.read("creation")
+        if len(rest) < 3:
+            for x in c["species"]: print(f"  {x['id'].split('.')[-1]}: {x['gift']}")
+            for w in c["weapons"]: print(f"  {w['base'].split('.')[-1]}: {'; '.join(g['text'] for g in w['gifts'])}")
+            print(f"  {c['points']} points on top of 1 each, {c['maximum']} at most: " + "; ".join(f"{x['id']} ({x['gives']})" for x in c["attributes"]))
+            print("  stacks: " + ", ".join(x["kind"].split(".")[-1] for x in c["stacks"]))
+            raise Refused("new NAME SPECIES WEAPON|none [STACK] SCORE=N...")
         scores = {a["id"]: 1 for a in c["attributes"]}
         stack = None
         for s in rest[3:]:
@@ -291,6 +305,8 @@ def act(p, words):
     elif do == "make":
         r = find([r for c in p.read("compendium")["creatures"] for r in c["recipes"]], " ".join(rest), "id"); p.send("good.make", recipe=r["id"])
         page(p, "hero"); return {"made": r["makes"]["name"]}
+    elif do == "what":
+        words = p.read("battle")["words"]; known = find([{"id": k, **w} for k, w in words.items()], " ".join(rest), "id", "name"); print(f"  {known['name']}: {known['text']}")
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
     elif do == "try":
@@ -347,6 +363,7 @@ def main():
             entry = {"save": p.save, "do": " ".join(words)}
             try: entry |= act(p, words) or {}
             except (Refused, IndexError, ValueError) as e:
+                if not isinstance(e, Refused): e = f"'{' '.join(words)}' lacks something or names what is not there; see --help"
                 print(f"  refused: {e}"); log.write(json.dumps(entry | {"refused": str(e)}) + "\n"); sys.exit(1)
             log.write(json.dumps(entry) + "\n")
 
