@@ -34,7 +34,7 @@ jobs:
         with:
           path: gk-core
           fetch-depth: 0
-      # Public sibling repos that selected seam/architecture guards can invoke. The private gk-data
+      # Public sibling repos that selected seam/architecture guards can invoke. The gk-data
       # pack is intentionally absent: content/corpus paths resolve to the `full` boundary (CI-only)
       # and select no local check, so the fast gate never needs the private token.
       - uses: actions/checkout@v4

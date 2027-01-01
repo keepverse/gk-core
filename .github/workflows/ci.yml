@@ -90,7 +90,7 @@ jobs:
           repository: keepverse/gk-workflow
           path: gk-workflow
 
-      # gk-data is PRIVATE and stays private. Every content gate below reads it, so an absent key
+      # gk-data is checked out with a deploy key. Every content gate below reads it, so an absent key
       # is a named refusal that throws BEFORE any gate runs - the job fails closed rather than
       # passing a subset of its declared coverage while reporting the whole list.
       - name: Refuse without the private-content key
@@ -99,14 +99,14 @@ jobs:
           DATA_KEY: ${{ secrets.KEEPVERSE_DATA_SSH_KEY }}
         run: |
           if ([string]::IsNullOrWhiteSpace($env:DATA_KEY)) {
-            throw ("gk-core CI needs secrets.KEEPVERSE_DATA_SSH_KEY to check out the private gk-data " +
+            throw ("gk-core CI needs secrets.KEEPVERSE_DATA_SSH_KEY to check out the gk-data " +
                    "pack. The content gates read gk-data/packs/sunpetal/data/** - the generated-seed " +
                    "staleness guards, the item and creature validators, the corpus dump --verify and " +
                    "every seedsmith audit - and they walk up to find it next to gk-core. This gate " +
                    "fails closed rather than skipping them.")
           }
 
-      - name: Checkout gk-data (private content pack)
+      - name: Checkout gk-data (content packs)
         uses: actions/checkout@v4
         with:
           repository: keepverse/gk-data
