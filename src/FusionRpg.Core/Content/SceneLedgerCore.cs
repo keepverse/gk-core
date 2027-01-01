@@ -16,7 +16,7 @@ public sealed class SceneLedgerValidationException : Exception
 /// renderAdaptationInput / checkAdaptation / diffSnapshots / source-revision
 /// selection remain later W11 slices.
 /// </summary>
-public static class SceneLedgerCore
+public static partial class SceneLedgerCore
 {
     public const int SceneLedgerSchemaVersion = 1;
     public const double N3DefaultMaxChars = 4000;
