@@ -32,6 +32,7 @@ public sealed class CharacterCarriedInventoryStore
         if (o["actorId"] is not JsonValue av || !av.TryGetValue<string>(out var id) || string.IsNullOrWhiteSpace(id))
             issues.Add("actorId is required");
         if (o["stacks"] is not JsonArray) issues.Add("stacks must be an array");
+        if (o["itemRefs"] is not null && o["itemRefs"] is not JsonObject) issues.Add("itemRefs must be an object");
         return issues.Count == 0 ? null : issues;
     }
 
@@ -52,7 +53,35 @@ public sealed class CharacterCarriedInventoryStore
         return data["stacks"] is JsonArray stacks ? (JsonArray)JsonNode.Parse(stacks.ToJsonString())! : new JsonArray();
     }
 
-    public MutationResult<int> AddItem(string actorId, string itemId, int quantity)
+    public JsonObject ReadProjection(string actorId)
+    {
+        var record = string.IsNullOrWhiteSpace(actorId) ? null : _kernel.GetRecord(KindName, actorId.Trim());
+        var data = record?.Data as JsonObject;
+        var stacks = (data?["stacks"] as JsonArray ?? new JsonArray());
+        var refs = data?["itemRefs"] as JsonObject;
+        var outStacks = new JsonArray();
+        foreach (var node in stacks)
+        {
+            if (node is not JsonObject stack) continue;
+            var copy = (JsonObject)JsonNode.Parse(stack.ToJsonString())!;
+            var name = copy["name"] is JsonValue nv && nv.TryGetValue<string>(out var ns) ? ns : "";
+            if (refs is not null && refs[name] is JsonObject r)
+            {
+                var refCopy = new JsonObject { ["kind"] = r["kind"]?.GetValue<string>() ?? "", ["id"] = r["id"]?.GetValue<string>() ?? "", ["version"] = r["version"]?.GetValue<string>() ?? "" };
+                if (r["digest"] is JsonValue dv && dv.TryGetValue<string>(out var d)) refCopy["digest"] = d;
+                copy["itemRef"] = refCopy;
+            }
+            outStacks.Add(copy);
+        }
+        return new JsonObject
+        {
+            ["actorId"] = actorId?.Trim() ?? "",
+            ["revision"] = IntOf(data?["revision"]),
+            ["stacks"] = outStacks,
+        };
+    }
+
+    public MutationResult<int> AddItem(string actorId, string itemId, int quantity, ContentRef? itemRef = null)
     {
         if (string.IsNullOrWhiteSpace(actorId))
             return MutationResult<int>.Refused(new Refusal("invalid_request", "actorId is required"));
@@ -67,6 +96,15 @@ public sealed class CharacterCarriedInventoryStore
             ? InventoryCore.NormalizeGameInventoryStacks(sa)
             : new JsonArray();
         var key = InventoryCore.GameInventoryNameKey(itemId);
+        var refs = payloadData?["itemRefs"] is JsonObject existingRefs
+            ? (JsonObject)JsonNode.Parse(existingRefs.ToJsonString())!
+            : new JsonObject();
+        if (itemRef is not null)
+        {
+            var refObj = new JsonObject { ["kind"] = itemRef.Kind, ["id"] = itemRef.Id, ["version"] = itemRef.Version };
+            if (itemRef.Digest is not null) refObj["digest"] = itemRef.Digest;
+            refs[itemId] = refObj;
+        }
         JsonObject? match = null;
         foreach (var node in stacks)
             if (node is JsonObject stack && InventoryCore.GameInventoryNameKey(
@@ -96,6 +134,7 @@ public sealed class CharacterCarriedInventoryStore
             ["actorId"] = id,
             ["stacks"] = (JsonArray)JsonNode.Parse(stacks.ToJsonString())!,
             ["revision"] = (existing?.Revision ?? 0) + 1,
+            ["itemRefs"] = refs,
         };
         var expectedRevision = existing?.Revision ?? 0;
         var commit = _kernel.Commit(new CommitRequest(

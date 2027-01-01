@@ -311,7 +311,8 @@ public static class GatewayRegistration
         services.AddSingleton<FusionRpg.Contracts.CombatResultSheetMutationPort>(sp =>
             new FusionRpg.Data.Kernel.CombatResultSheetMutationAdapter(
                 sp.GetRequiredService<DataKernel>(),
-                sp.GetRequiredService<FusionRpg.Data.RpgStore>()));
+                sp.GetRequiredService<FusionRpg.Data.RpgStore>(),
+                sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton(sp => new FusionRpg.Data.Kernel.CharacterCarriedInventoryStore(
             sp.GetRequiredService<DataKernel>()));
         services.AddSingleton<FusionRpg.Contracts.RewardSheetMutationPort>(sp =>

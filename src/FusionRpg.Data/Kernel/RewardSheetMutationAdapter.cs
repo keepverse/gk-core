@@ -17,6 +17,7 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
 {
     public const string Owner = "rpg";
     public const string MarkerKind = "rewardSheetApplication";
+    public const string FlagKind = "rewardFlag";
     public const int MarkerSchemaVersion = 1;
 
     readonly DataKernel _kernel;
@@ -33,6 +34,10 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
         _inventory = inventory ?? throw new ArgumentNullException(nameof(inventory));
         if (_kernel.ListKinds().All(k => k.Kind != MarkerKind))
             _kernel.RegisterKind(new KindDefinition(MarkerKind, Owner, MarkerSchemaVersion, (data, _) => ValidateMarker(data)));
+        if (_kernel.ListKinds().All(k => k.Kind != FlagKind))
+            _kernel.RegisterKind(new KindDefinition(FlagKind, Owner, MarkerSchemaVersion, (data, _) =>
+                data is JsonObject o && o["key"] is JsonValue kv && kv.TryGetValue<string>(out var key) && !string.IsNullOrWhiteSpace(key)
+                    ? null : new[] { "reward flag payload requires key" }));
     }
 
     static IReadOnlyList<string>? ValidateMarker(JsonNode? node)
@@ -111,6 +116,11 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
                 var targetId = string.IsNullOrWhiteSpace(grant.TargetId) ? null : grant.TargetId!.Trim();
                 if (targetId is null && actors.Count == 1) targetId = actors[0];
                 if (targetId is null) return (apps, flags, new Refusal("invalid_payload", "character reward target requires targetId"));
+                if (!actors.Contains(targetId))
+                    return (apps, flags, new Refusal(_store.GetUniqueActor(targetId) is null ? "character_not_found" : "scope_mismatch",
+                        _store.GetUniqueActor(targetId) is null
+                            ? $"character \"{targetId}\" not found"
+                            : $"character \"{targetId}\" is not in the encounter session party (fail closed)"));
                 targets = new List<string> { targetId };
             }
             else return (apps, flags, new Refusal("invalid_payload", $"reward grant target \"{grant.Target}\" cannot apply to a sheet"));
@@ -124,25 +134,73 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
         return (apps, flags, null);
     }
 
+    Refusal? ValidatePlan(RewardApplyRequest request, OperationContext context, out List<(string ActorId, RewardGrant Grant)> apps, out List<JsonObject> flags)
+    {
+        apps = new List<(string, RewardGrant)>();
+        flags = new List<JsonObject>();
+        if (request.Resolution is null) return new Refusal("invalid_payload", "reward resolution is required");
+        var plan = BuildPlan(request.EncounterId, request, context);
+        if (plan.Refusal is not null) return plan.Refusal;
+        apps = plan.Applications; flags = plan.Flags;
+        foreach (var (actor, grant) in apps)
+        {
+            if (_store.GetUniqueActor(actor) is null)
+                return new Refusal("character_not_found", $"character \"{actor}\" not found");
+            if (grant.Kind == "xp")
+            {
+                var amount = grant.Amount ?? 0;
+                if (amount < 0) return new Refusal("invalid_payload", "xp reward amount must be non-negative");
+                if (amount > 0)
+                {
+                    if (!CharacterAttributeRulesHub.IsConfigured) return new Refusal("rules_unconfigured", "character attribute rules are not configured");
+                    if (!CharacterXpTuningHub.IsConfigured) return new Refusal("rules_unconfigured", "character XP tuning is not configured");
+                    var actorRecord = _store.GetUniqueActor(actor)!;
+                    var attrs = _store.GetUniqueActorAttributes(actor) ?? new CharacterAttributeState
+                    {
+                        InstanceId = actor,
+                        Scores = new Dictionary<string, int>(StringComparer.Ordinal),
+                        Revision = 1,
+                    };
+                    var trial = CharacterAttributeSheetEngine.GrantXp(
+                        attrs, (int)Math.Max(1, actorRecord.Level), (int)Math.Max(0, actorRecord.Xp),
+                        (int)amount, expectedRevision: null, CharacterAttributeRulesHub.Rules, CharacterXpTuningHub.Tuning);
+                    if (!trial.Accepted) return new Refusal(trial.Code, trial.Message);
+                }
+            }
+            else if (grant.Kind == "currency")
+            {
+                var amount = grant.Amount ?? 0;
+                if (amount < 0) return new Refusal("invalid_payload", "currency reward amount must be non-negative");
+                if (string.IsNullOrWhiteSpace(grant.CurrencyRef?.Id))
+                    return new Refusal("invalid_payload", "currency reward requires currencyRef");
+            }
+            else if (grant.Kind == "item")
+            {
+                var quantity = grant.Quantity ?? 0;
+                if (quantity <= 0) return new Refusal("invalid_payload", "item reward requires positive quantity");
+                if (string.IsNullOrWhiteSpace(grant.ItemRef?.Id))
+                    return new Refusal("invalid_payload", "item reward requires itemRef");
+            }
+            else return new Refusal("invalid_payload", $"unsupported reward grant kind \"{grant.Kind}\"");
+        }
+        foreach (var flag in flags)
+        {
+            if (string.IsNullOrWhiteSpace(flag["key"]?.GetValue<string>()))
+                return new Refusal("invalid_payload", "flag reward requires key");
+            var target = flag["target"]?.GetValue<string>() ?? "";
+            if (target is not ("campaign" or "party" or "character"))
+                return new Refusal("invalid_payload", $"flag reward target \"{target}\" is invalid");
+        }
+        return null;
+    }
+
     public Task<Refusal?> PreflightAsync(RewardApplyRequest request, OperationContext context)
     {
+        if (request.Resolution is null) return Task.FromResult<Refusal?>(new Refusal("invalid_payload", "reward resolution is required"));
         var recordKey = $"{request.EncounterId}:{request.Resolution.RewardDigest}";
-        if (request.Resolution is not null && _kernel.GetRecord(MarkerKind, recordKey) is not null)
+        if (_kernel.GetRecord(MarkerKind, recordKey) is not null)
             return Task.FromResult<Refusal?>(null);
-        if (request.Resolution is null)
-            return Task.FromResult<Refusal?>(new Refusal("invalid_payload", "reward resolution is required"));
-        var plan = BuildPlan(request.EncounterId, request, context);
-        if (plan.Refusal is not null) return Task.FromResult<Refusal?>(plan.Refusal);
-        foreach (var (_, grant) in plan.Applications)
-        {
-            if (grant.Kind == "xp" && grant.Amount is > 0 && !CharacterXpTuningHub.IsConfigured)
-                return Task.FromResult<Refusal?>(new Refusal("rules_unconfigured", "character XP tuning is not configured"));
-            if (grant.Kind is "currency" or "item" && (grant.Amount ?? grant.Quantity) is not > 0)
-                return Task.FromResult<Refusal?>(new Refusal("invalid_payload", $"reward grant \"{grant.Kind}\" requires positive amount"));
-            if (!CharacterAttributeRulesHub.IsConfigured && grant.Kind == "xp")
-                return Task.FromResult<Refusal?>(new Refusal("rules_unconfigured", "character attribute rules are not configured"));
-        }
-        return Task.FromResult<Refusal?>(null);
+        return Task.FromResult(ValidatePlan(request, context, out _, out _));
     }
 
     public Task<MutationResult<RewardSheetMutationResult>> ApplyStoredAsync(
@@ -165,13 +223,12 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
         var request = new RewardApplyRequest(encounterId,
             data["outcome"] is JsonValue ov && ov.TryGetValue<string>(out var os) ? os : resolution.Outcome,
             resolution);
-        var plan = BuildPlan(encounterId, request, context);
-        if (plan.Refusal is not null)
-            return Task.FromResult(MutationResult<RewardSheetMutationResult>.Refused(plan.Refusal));
+        if (ValidatePlan(request, context, out var planApps, out var planFlags) is { } validationRefusal)
+            return Task.FromResult(MutationResult<RewardSheetMutationResult>.Refused(validationRefusal));
         var revisions = new Dictionary<string, int>(StringComparer.Ordinal);
         var invRevisions = new Dictionary<string, int>(StringComparer.Ordinal);
         var applied = new List<string>();
-        foreach (var (actor, grant) in plan.Applications)
+        foreach (var (actor, grant) in planApps)
         {
             if (!applied.Contains(actor)) applied.Add(actor);
             if (grant.Kind == "xp")
@@ -193,10 +250,9 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
                     ? (grant.CurrencyRef?.Id ?? "")
                     : (grant.ItemRef?.Id ?? "");
                 var amount = grant.Kind == "currency" ? (grant.Amount ?? 0) : (grant.Quantity ?? 0);
-                if (string.IsNullOrWhiteSpace(itemId))
-                    return Task.FromResult(MutationResult<RewardSheetMutationResult>.Refused(
-                        new Refusal("invalid_payload", $"reward grant \"{grant.Kind}\" requires a content ref")));
-                var added = _inventory.AddItem(actor, itemId, amount);
+                if (amount <= 0) { if (_store.GetUniqueActorAttributes(actor) is { } a0 && !revisions.ContainsKey(actor)) revisions[actor] = a0.Revision; continue; }
+                var added = _inventory.AddItem(actor, itemId, amount,
+                    grant.Kind == "currency" ? grant.CurrencyRef : grant.ItemRef);
                 if (!added.Ok)
                     return Task.FromResult(MutationResult<RewardSheetMutationResult>.Refused(added.Refusal!));
                 invRevisions[actor] = added.Value;
@@ -211,13 +267,33 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
             ["appliedCharacterIds"] = new JsonArray(applied.Select(id => (JsonNode?)id).ToArray()),
             ["characterRevisions"] = new JsonObject(revisions.Select(p => new KeyValuePair<string, JsonNode?>(p.Key, p.Value))),
             ["inventoryRevisions"] = new JsonObject(invRevisions.Select(p => new KeyValuePair<string, JsonNode?>(p.Key, p.Value))),
-            ["flags"] = new JsonArray(plan.Flags.Select(f => (JsonNode?)f).ToArray()),
+            ["flags"] = new JsonArray(planFlags.Select(f => (JsonNode?)f).ToArray()),
         };
+        var operations = new List<KernelOperation>
+        {
+            new PutOperation(MarkerKind, recordKey, MarkerSchemaVersion, payload, 0),
+        };
+        foreach (var flag in planFlags)
+        {
+            var target = flag["target"]?.GetValue<string>() ?? "";
+            var targetId = flag["targetId"] is JsonValue tiv && tiv.TryGetValue<string>(out var ti) ? ti : "";
+            var key = flag["key"]!.GetValue<string>();
+            var flagId = $"{target}:{targetId}:{key}";
+            var existingFlag = _kernel.GetRecord(FlagKind, flagId);
+            var flagPayload = new JsonObject
+            {
+                ["target"] = target,
+                ["targetId"] = targetId,
+                ["key"] = key,
+                ["value"] = flag.ContainsKey("value") ? NodeClone(flag["value"]) : null,
+            };
+            operations.Add(new PutOperation(FlagKind, flagId, MarkerSchemaVersion, flagPayload, existingFlag?.Revision ?? 0));
+        }
         var commit = _kernel.Commit(new CommitRequest(
             Owner,
             $"rewardSheetApplication:{recordKey}",
             CanonicalJson.ComputeIntentHash(payload),
-            new KernelOperation[] { new PutOperation(MarkerKind, recordKey, MarkerSchemaVersion, payload, 0) }));
+            operations.ToArray()));
         var result = new RewardSheetMutationResult(applied, revisions, invRevisions);
         switch (commit)
         {
@@ -237,6 +313,15 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
                     new Refusal("invalid_request", "unknown kernel commit result")));
         }
     }
+
+    public JsonNode? ReadFlag(string target, string targetId, string key)
+    {
+        var rec = _kernel.GetRecord(FlagKind, $"{target}:{targetId}:{key}");
+        if (rec?.Data is not JsonObject data) return null;
+        return data.ContainsKey("value") ? NodeClone(data["value"]) : null;
+    }
+    static JsonNode? NodeClone(JsonNode? node) => node is null ? null : JsonNode.Parse(node.ToJsonString());
+    static string? StrOf(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
 
     static RewardResolution? ParseResolution(JsonObject data)
     {

@@ -19,11 +19,14 @@ public sealed class CombatResultSheetMutationAdapter : CombatResultSheetMutation
 
     readonly DataKernel _kernel;
     readonly RpgStore _store;
+    readonly GameFlowStore _flow;
 
-    public CombatResultSheetMutationAdapter(DataKernel kernel, RpgStore store)
+    public CombatResultSheetMutationAdapter(
+        DataKernel kernel, RpgStore store, GameFlowStore flow)
     {
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         _store = store ?? throw new ArgumentNullException(nameof(store));
+        _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         if (_kernel.ListKinds().All(k => k.Kind != MarkerKind))
             _kernel.RegisterKind(new KindDefinition(MarkerKind, Owner, MarkerSchemaVersion, (data, _) => ValidateMarker(data)));
     }
@@ -39,6 +42,31 @@ public sealed class CombatResultSheetMutationAdapter : CombatResultSheetMutation
         return issues.Count == 0 ? null : issues;
     }
 
+    (HashSet<string>? Actors, Refusal? Refusal) ResolveEncounterScope(string encounterId, OperationContext context)
+    {
+        _flow.GetState().Encounters.TryGetValue(encounterId, out var encounter);
+        if (encounter is null) return (null, null); // application store reports encounter_not_found
+        var sessionId = encounter.ChatSessionId ?? context.ChatSessionId;
+        if (string.IsNullOrWhiteSpace(sessionId))
+            return (null, new Refusal("scope_mismatch", "combat result target scope has no chat session (fail closed)"));
+        var session = _flow.GetChatSession(sessionId.Trim());
+        if (session is null)
+            return (null, new Refusal("chat_session_not_found", $"chat session \"{sessionId}\" not found"));
+        if (!string.IsNullOrWhiteSpace(context.CampaignId) && session.CampaignId != context.CampaignId)
+            return (null, new Refusal("scope_mismatch", "context campaignId does not match encounter chat session campaign (fail closed)"));
+        var actors = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var id in session.CharacterIds)
+            if (!string.IsNullOrWhiteSpace(id)) actors.Add(id.Trim());
+        var party = _flow.GetPartyForChat(session.Id);
+        if (party is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(party.LeaderCharacterId)) actors.Add(party.LeaderCharacterId.Trim());
+            foreach (var member in party.Members)
+                if (!string.IsNullOrWhiteSpace(member.CharacterId)) actors.Add(member.CharacterId.Trim());
+        }
+        return (actors, null);
+    }
+
     public Task<Refusal?> PreflightAsync(CombatResultApplyRequest request, OperationContext context)
     {
         if (_kernel.GetRecord(MarkerKind, request.EncounterId) is not null)
@@ -46,6 +74,8 @@ public sealed class CombatResultSheetMutationAdapter : CombatResultSheetMutation
         if (!CharacterAttributeRulesHub.IsConfigured)
             return Task.FromResult<Refusal?>(new Refusal("rules_unconfigured", "character attribute rules are not configured"));
         var rules = CharacterAttributeRulesHub.Rules;
+        var (scopeActors, scopeRefusal) = ResolveEncounterScope(request.EncounterId, context);
+        if (scopeRefusal is not null) return Task.FromResult<Refusal?>(scopeRefusal);
         var batches = ParseBatches(request.Combatants, out var parseRefusal);
         if (parseRefusal is not null) return Task.FromResult<Refusal?>(parseRefusal);
         foreach (var batch in batches)
@@ -53,6 +83,9 @@ public sealed class CombatResultSheetMutationAdapter : CombatResultSheetMutation
             var state = _store.GetUniqueActorAttributes(batch.CharacterId);
             if (_store.GetUniqueActor(batch.CharacterId) is null)
                 return Task.FromResult<Refusal?>(new Refusal("character_not_found", $"character \"{batch.CharacterId}\" not found"));
+            if (scopeActors is not null && !scopeActors.Contains(batch.CharacterId))
+                return Task.FromResult<Refusal?>(new Refusal("scope_mismatch",
+                    $"combatant \"{batch.CharacterId}\" is not in encounter session scope (fail closed)"));
             if (state is null) continue; // will be seeded at apply time
             var result = CharacterSheetMutationCore.ApplyChanges(state, batch.Changes, batch.ExpectedRevision, rules);
             if (!result.Accepted)

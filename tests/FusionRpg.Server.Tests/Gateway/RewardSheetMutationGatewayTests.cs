@@ -55,7 +55,7 @@ public class RewardSheetMutationGatewayTests : IDisposable
         _flow = new GameFlowStore(_kernel);
         _combatApply = new CombatResultApplicationStore(_flow, _kernel);
         _rewardApply = new RewardApplicationStore(_flow, _kernel);
-        _combatSheet = new CombatResultSheetMutationAdapter(_kernel, _store);
+        _combatSheet = new CombatResultSheetMutationAdapter(_kernel, _store, _flow);
         _inventory = new CharacterCarriedInventoryStore(_kernel);
         _rewardSheet = new RewardSheetMutationAdapter(_kernel, _store, _flow, _inventory);
         _gateway = new ActionGateway(_flow, _forge, _combatApply, _rewardApply,
@@ -164,6 +164,10 @@ public class RewardSheetMutationGatewayTests : IDisposable
             Assert.Contains(stacks.OfType<JsonObject>(), s => NameOf(s["name"]) == "sword" && NumOf(s["quantity"]) == 2);
         }
         Assert.NotNull(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-1:sha256:rew"));
+        Assert.Equal(true, _rewardSheet.ReadFlag("campaign", "", "won")!.GetValue<bool>());
+        var proj = _inventory.ReadProjection(a);
+        Assert.Contains(proj["stacks"] is JsonArray ps ? ps.OfType<JsonObject>() : Enumerable.Empty<JsonObject>(),
+            st => st["itemRef"] is JsonObject rf && rf["id"]!.GetValue<string>() == "gold");
 
         var replay = await _gateway.ExecuteAsync(proposal, Ctx("gw-rew-1", "enc-rew-1"));
         Assert.True(replay.Ok, replay.Refusal?.Message);
@@ -200,5 +204,55 @@ public class RewardSheetMutationGatewayTests : IDisposable
         Assert.Null(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-bad:sha256:rewbad"));
         Assert.Equal(0, _store.GetUniqueActor(a)!.Xp);
         Assert.Empty(_inventory.ReadStacks(a)!);
+    }
+    [Fact]
+    public async Task Missing_grant_reference_refuses_before_any_xp_or_marker_write()
+    {
+        var a = CreateActor("Reward Hero 3", "create-a3");
+        var b = CreateActor("Reward Ally 3", "create-b3");
+        AttachPartyAndEncounter(a, b, "enc-rew-missing-ref", "setup-party-3");
+        var resolution = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("xp", "party", Amount: 10),
+                new RewardGrant("currency", "party", Amount: 5, CurrencyRef: null),
+            }, Array.Empty<RollRecord>(), "sha256:rewref", Array.Empty<AutoFilledField>());
+        var bad = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-missing-ref",
+                Payload = new RewardApplyRequest("enc-rew-missing-ref", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-missing-ref", "enc-rew-missing-ref"));
+        Assert.False(bad.Ok);
+        Assert.Equal("invalid_payload", bad.Refusal!.Code);
+        Assert.Null(_kernel.GetRecord(RewardApplicationStore.KindName, "enc-rew-missing-ref:sha256:rewref"));
+        Assert.Null(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-missing-ref:sha256:rewref"));
+        Assert.Equal(0, _store.GetUniqueActor(a)!.Xp);
+        Assert.Empty(_inventory.ReadStacks(a)!);
+    }
+
+    [Fact]
+    public async Task Out_of_scope_character_target_refuses_before_application_record()
+    {
+        var a = CreateActor("Reward Hero 4", "create-a4");
+        var b = CreateActor("Reward Ally 4", "create-b4");
+        AttachPartyAndEncounter(a, b, "enc-rew-outsider", "setup-party-4");
+        var outsider = CreateActor("Outside Reward", "create-outsider");
+        var resolution = new RewardResolution("victory",
+            new[] { new RewardGrant("xp", "character", Amount: 10, TargetId: outsider) },
+            Array.Empty<RollRecord>(), "sha256:rewout", Array.Empty<AutoFilledField>());
+        var bad = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-outsider",
+                Payload = new RewardApplyRequest("enc-rew-outsider", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-outsider", "enc-rew-outsider"));
+        Assert.False(bad.Ok);
+        Assert.Equal("scope_mismatch", bad.Refusal!.Code);
+        Assert.Null(_kernel.GetRecord(RewardApplicationStore.KindName, "enc-rew-outsider:sha256:rewout"));
+        Assert.Equal(0, _store.GetUniqueActor(outsider)!.Xp);
+        Assert.Empty(_inventory.ReadStacks(outsider)!);
     }
 }

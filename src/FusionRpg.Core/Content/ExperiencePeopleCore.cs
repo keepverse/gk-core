@@ -302,7 +302,7 @@ public static class ExperiencePeopleCore
                 : placeName is not null ? $" (at {placeName})" : "";
             lines.Add($"- {name}{where}{role}");
         }
-        const string header = "Companions this Experience offers. Only they may join the party: take one in with [party_change: character=\"Name\" change=\"add\"] once they agree to come, and let one go with change=\"remove\".";
+        const string header = "Companions this Experience offers. Only they may join the party: recruit or dismiss them through the structured party gateway (manage_party add/remove) once they agree to come.";
         return header + "\n" + string.Join("\n", lines);
     }
 }

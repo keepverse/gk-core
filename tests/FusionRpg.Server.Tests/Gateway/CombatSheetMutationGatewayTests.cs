@@ -51,7 +51,7 @@ public class CombatSheetMutationGatewayTests : IDisposable
         _flow = new GameFlowStore(_kernel);
         _combatApply = new CombatResultApplicationStore(_flow, _kernel);
         _rewardApply = new RewardApplicationStore(_flow, _kernel);
-        _sheetAdapter = new CombatResultSheetMutationAdapter(_kernel, _store);
+        _sheetAdapter = new CombatResultSheetMutationAdapter(_kernel, _store, _flow);
         _gateway = new ActionGateway(_flow, _forge, _combatApply, _rewardApply, combatSheetMutation: _sheetAdapter);
         _flow.ApplyCommands(new GameFlowCommand[]
         {
@@ -85,6 +85,13 @@ public class CombatSheetMutationGatewayTests : IDisposable
         return result.Value!.CharacterId;
     }
 
+    void AttachActor(string actorId, string requestId)
+    {
+        var result = _flow.ApplyCommand(new GameFlowCommand.AttachCharacterToSession("sess-1", actorId),
+            new GameFlowCommitOptions { RequestId = requestId });
+        Assert.IsType<GameFlowCommitResult.Committed>(result);
+    }
+
     void SeedEncounter(string encounterId, string requestId)
     {
         var result = _flow.ApplyCommand(
@@ -103,6 +110,7 @@ public class CombatSheetMutationGatewayTests : IDisposable
     public async Task Apply_combat_result_mutates_canonical_sheet_with_cas_and_replays()
     {
         var actorId = CreateActor("Combat Hero", "create-hero");
+        AttachActor(actorId, "attach-hero");
         var before = _store.GetUniqueActorAttributes(actorId)!;
         SeedEncounter("enc-sheet-1", "seed-1");
         var request = new CombatResultApplyRequest(
@@ -135,6 +143,7 @@ public class CombatSheetMutationGatewayTests : IDisposable
     public async Task Stale_expected_revision_refuses_before_application_or_sheet_write()
     {
         var actorId = CreateActor("Stale Hero", "create-stale");
+        AttachActor(actorId, "attach-stale");
         var before = _store.GetUniqueActorAttributes(actorId)!;
         var mutation = _store.ApplyUniqueActorSheetChanges(actorId,
             new JsonArray(new JsonObject { ["path"] = "/hp/current", ["value"] = 5 }),
@@ -162,6 +171,7 @@ public class CombatSheetMutationGatewayTests : IDisposable
     public async Task Nonempty_conditions_refuses_before_application_record()
     {
         var actorId = CreateActor("Cond Hero", "create-cond");
+        AttachActor(actorId, "attach-cond");
         var before = _store.GetUniqueActorAttributes(actorId)!;
         SeedEncounter("enc-sheet-cond", "seed-cond");
         var condReq = new CombatResultApplyRequest(
@@ -177,6 +187,29 @@ public class CombatSheetMutationGatewayTests : IDisposable
         Assert.False(cond.Ok);
         Assert.Equal("unsupported_sheet_change", cond.Refusal!.Code);
         Assert.Null(_kernel.GetRecord(CombatResultApplicationStore.KindName, "enc-sheet-cond"));
+        Assert.Equal(before.Revision, _store.GetUniqueActorAttributes(actorId)!.Revision);
+    }
+    [Fact]
+    public async Task Out_of_scope_combatant_refuses_before_application_record()
+    {
+        var actorId = CreateActor("Outsider Hero", "create-outsider");
+        var before = _store.GetUniqueActorAttributes(actorId)!;
+        SeedEncounter("enc-sheet-outsider", "seed-outsider");
+        var req = new CombatResultApplyRequest(
+            "enc-sheet-outsider", "camp-1", "ended", "sha256:" + new string('1', 64),
+            new[] { new CombatantResultChange(actorId, before.Revision, new List<JsonObject>
+            {
+                new() { ["path"] = "/hp/current", ["value"] = 2 },
+            }) });
+        var refused = await _gateway.ExecuteAsync(
+            new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
+            { ProposalId = "p-outsider", Payload = req, Source = OperationSource.GmMachine },
+            Ctx("gw-outsider", "enc-sheet-outsider"));
+        Assert.False(refused.Ok);
+        Assert.Equal("scope_mismatch", refused.Refusal!.Code);
+        Assert.Null(_kernel.GetRecord(CombatResultApplicationStore.KindName, "enc-sheet-outsider"));
+        Assert.Null(_kernel.GetRecord(CombatResultSheetMutationAdapter.MarkerKind, "enc-sheet-outsider"));
+        Assert.Equal(before.HpCurrent, _store.GetUniqueActorAttributes(actorId)!.HpCurrent);
         Assert.Equal(before.Revision, _store.GetUniqueActorAttributes(actorId)!.Revision);
     }
 }

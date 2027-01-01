@@ -127,7 +127,7 @@ public static partial class SceneLedgerCore
         return "";
     }
 
-    public static JsonObject DraftAdaptation(JsonNode? draftNode, JsonNode? srcNode)
+    public static JsonObject DraftAdaptation(JsonNode? draftNode, JsonNode? srcNode, JsonArray? structuredIssues = null)
     {
         var draft = draftNode as JsonObject;
         var ledgerNode = draft is not null && draft.ContainsKey("ledger") ? draft["ledger"] : null;
@@ -159,10 +159,7 @@ public static partial class SceneLedgerCore
             beats.Add(beat);
             proseParts.Add(JsJoinText(block));
         }
-        var prose = string.Join("\n\n", proseParts);
-        var source = new JsonObject { ["beats"] = beats };
-        var options = new JsonObject { ["checkRequiredFacts"] = Clone(cfg["checkRequiredFacts"]) };
-        var issues = CheckAdaptation(JsonValue.Create(prose), ledger, source, options);
+        var issues = structuredIssues is null ? new JsonArray() : (JsonArray)JsonNode.Parse(structuredIssues.ToJsonString())!;
         int errorCount = 0, warningCount = 0;
         foreach (var issueNode in issues)
         {
