@@ -1,4 +1,5 @@
-using System.Text.Json;
+using System.Globalization;
+using Keepverse.Actor;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -112,8 +113,58 @@ public sealed class ContentTests
                 step = Battle.Apply(step.State, legal.Length > 0 && random.Next(3) == 0 ? legal[random.Next(legal.Length)] : Greedy.Choose(step.State));
             }
         }
-        foreach (var (id, where) in used) _out.WriteLine($"{id,-26} {where}");
+        _out.WriteLine($"{"record",-26} | {"mechanism",-52} | {"first battle",-12} | only this one...");
+        foreach (var (id, where) in used) _out.WriteLine($"{id,-26} | {Mechanism(id),-52} | {where[..where.IndexOf(':')],-12} | {Record(id).Only}");
+        _out.WriteLine("");
+        foreach (var battle in used.Values.Distinct().OrderBy(b => int.Parse(b.Split(' ', ':')[1], CultureInfo.InvariantCulture))) _out.WriteLine(battle);
         Assert.Empty(wanted.Except(used.Keys));
+    }
+
+    static Entry Record(string id)
+    {
+        var c = Pack.Content;
+        return new Entry?[]
+        {
+            c.Species.Find(id), c.Skills.Find(id), c.Statuses.Find(id), c.Grounds.Find(id), c.Units.Find(id), c.Bases.Find(id), c.Affixes.Find(id), c.Fabled.Find(id), c.Nodes.Find(id), c.Twists.Find(id),
+        }.First(e => e is not null)!;
+    }
+
+    /// <summary>The machinery of the rules a record plugs into, read from its data.</summary>
+    static string Mechanism(string id) => string.Join(", ", (Record(id) switch
+    {
+        SkillEntry s => new[] { $"{s.Slot} skill: {s.Shape}".ToLowerInvariant(), s.Push > 0 ? "push" : "", s.Pull > 0 ? "pull" : "", s.Chains > 0 ? "chains" : "", s.Ward > 0 ? "ward" : "", s.Heal > 0 ? "heal" : "", s.Order > 0 ? "troop order" : "" },
+        StatusEntry s => new[] { "status", s.StartTick > 0 ? "tick at turn start" : "", s.HexTick > 0 ? "tick per hex" : "", s.FreezeAt > 0 ? "lost turn" : "", s.HitMore > 0 ? "next hit" : "", s.Absorbs ? "absorbs" : "" }.Concat(Gifts(s.Gifts)),
+        GroundEntry g => new[] { "ground", g.BlocksSight ? "sight" : "", g.BlocksMove ? "blocks" : "", g.Cover > 0 ? "cover" : "", g.Grants is not null ? "gives a status" : "", g.Cost > 1 ? "move cost" : "", g.Slides > 0 ? "push length" : "", g.SpreadsTo is not null ? "spreads" : "" },
+        UnitEntry u => new[] { u.Melee ? "melee unit" : $"ranged unit, range {u.Range}" }.Concat(Gifts(u.Gifts)).Concat(u.Skills.Where(s => s != "skill.strike").Select(s => Pack.Content.NameOf(s))),
+        TwistEntry t => new[] { "twist", t.Ring is not null ? "closing ring" : "", t.Late is not null ? "late stack" : "", t.Mirror ? "mirrored nodes" : "" }.Concat(Gifts(t.Gifts)),
+        SpeciesEntry s => Gifts(s.Gifts),
+        BaseEntry b => Gifts(b.Gifts),
+        AffixEntry a => Gifts(a.Gifts),
+        FabledEntry f => Gifts(f.Gifts),
+        NodeEntry n => Gifts(n.Gifts),
+        _ => Array.Empty<string>(),
+    }).Where(x => x.Length > 0).Distinct());
+
+    static IEnumerable<string> Gifts(IReadOnlyList<GiftSpec> gifts) => gifts.Select(g => g.From("x", Pack.Content.Tuning).Gives switch
+    {
+        Gift.Number n => n.Channel + (n.For.Equals(TagSet.Any) ? "" : $"[{n.For}]"),
+        Gift.Trigger t => $"{t.When} -> {t.Effect}",
+        Gift.Tag t => $"tag {t.Value}",
+        var other => other.ToString(),
+    });
+
+    [Fact]
+    public void A_hero_who_only_learns_Wits_has_a_Quick_skill_by_level_two()
+    {
+        var (c, rules) = (Pack.Content, new Run(Pack.Rules));
+        // Creation allows 4 in one attribute, so two points go elsewhere; they open no Quick skill.
+        var hero = rules.Create(1, "W", "species.ashling", "base.ember-staff", Pack.Scores(3, 1, 4, 1, 1)).Run;
+        Assert.DoesNotContain(Skills(hero), s => s.Slot == Slot.Quick);
+        hero = rules.Raise(rules.Raise(hero with { Xp = 100 }, "wits").Run, "wits").Run;
+        Assert.Equal(6, hero.Scores["wits"]);
+        Assert.Contains(Skills(hero), s => s.Slot == Slot.Quick);
+
+        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.Hero(c)).Actor.Actions.Select(id => c.Skills[id]);
     }
 
     static RunState RandomHero(Random random, ulong seed)

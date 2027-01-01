@@ -7,24 +7,24 @@ static class Greedy
     public static BattleCommand Choose(BattleState s)
     {
         var (best, bestValue) = (BattleCommand.End, Value(s));
-        foreach (var c in Sensible(s))
+        foreach (var c in Sensible(s, leaps: true))
         {
             var next = Battle.Apply(s, c).State;
             var value = Value(next) + 0.01m;
             if (c.Do == "move" && next.Outcome == Outcome.None && next.Current?.Id == s.Current!.Id)
-                foreach (var then in Sensible(next)) value = Math.Max(value, Value(Battle.Apply(next, then).State));
+                foreach (var then in Sensible(next, leaps: false)) value = Math.Max(value, Value(Battle.Apply(next, then).State));
             if (value > bestValue) (best, bestValue) = (c, value);
         }
         return best;
     }
 
-    static IEnumerable<BattleCommand> Sensible(BattleState s) => Battle.Legal(s).Where(c => c.Do == "move" || c.Do == "skill" && Worth(s, c));
+    static IEnumerable<BattleCommand> Sensible(BattleState s, bool leaps) => Battle.Legal(s).Where(c => c.Do == "move" || c.Do == "skill" && Worth(s, c, leaps));
 
-    /// <summary>An area on nobody and a leap to nowhere are legal, and never worth a look.</summary>
-    static bool Worth(BattleState s, BattleCommand c) => s.Content.Skills[c.Skill!].Shape switch
+    /// <summary>An area on nobody is legal and never worth a look. A leap is weighed on its own, not after every move.</summary>
+    static bool Worth(BattleState s, BattleCommand c, bool leaps) => s.Content.Skills[c.Skill!].Shape switch
     {
         Shape.Arc or Shape.Line => s.At(Field.IndexOf(c.At!.Value)) is { } f && f.Side == Side.Enemy,
-        Shape.Leap => false,
+        Shape.Leap => leaps,
         _ => true,
     };
 
