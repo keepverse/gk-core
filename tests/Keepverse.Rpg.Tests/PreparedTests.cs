@@ -32,6 +32,39 @@ public class PreparedTests
     }
 
     [Fact]
+    public void A_charge_strikes_friends_in_its_way_but_nobody_takes_aim_through_one()
+    {
+        // The second boar walks into the line of the first, which was free when it took aim.
+        var s = Boar().Foe("walker", 3, 1).End();
+        Assert.NotEmpty(Marked(s));
+        var (before, line) = (s[2].Hp, Marked(s));
+        s.Move(0, 1).End();
+        Assert.True(line.Contains(s[2].Hex) || s[2].Hp < before || s.Events.OfType<Hit>().All(h => h.Actor != "foe-2"));
+        var behind = new Scene().At(0, 0).Foe("boar", 3, 0).Foe("post", 2, 0).End();
+        Assert.Empty(Marked(behind));
+    }
+
+    [Fact]
+    public void A_run_that_meets_nobody_leaves_it_a_strike_where_it_ends()
+    {
+        // The line runs past the place the hero steps to, five hexes on.
+        var s = Boar().End().Move(-2, 1).End();
+        Assert.Equal(At(-2, 0), s[1].Hex);
+        Assert.Equal(90, s.Hero.Hp);
+        Assert.Equal("skill.hit", s.Events.OfType<Acted>().Last().Skill);
+        // One that struck somebody has done enough.
+        Assert.Single(Boar().End().End().Events.OfType<Hit>());
+    }
+
+    [Fact]
+    public void Who_holds_a_spear_strikes_first()
+    {
+        var s = new Scene(Small.Hero("thorns")).At(0, 0).Foe("boar", 3, 0).End().End();
+        Assert.Equal(1, s.Stacks(s[1], "bleed"));
+        Assert.True(s.Events.ToList().FindIndex(e => e is StatusChanged) < s.Events.ToList().FindIndex(e => e is Hit));
+    }
+
+    [Fact]
     public void Stone_ends_a_charge_staggers_the_one_who_ran_and_breaks()
     {
         var s = Boar().Ground("rock", (-2, 0)).End();
