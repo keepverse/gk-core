@@ -51,10 +51,10 @@ internal static class OfferMaker
     static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening)
     {
         var (melee, ranged) = (new Queue<Hex>(opening.Melee), new Queue<Hex>(opening.Ranged));
-        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue() };
+        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = f.Elite ? d.Promised : null };
         var foes = d.Foes.Select(At).ToArray();
-        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, d.Level, d.Title, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists,
-            BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), d.Promised, d.Xp, opening.Id);
+        var fight = new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), opening.Id);
+        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, d.Promised, d.Xp);
     }
 
     /// <summary>The species that fill the ranks of a contract of this level.</summary>
@@ -112,6 +112,6 @@ internal static class OfferMaker
         }
 
         var trait = elite ? draw.Pick(kinds[0].Traits) : null;
-        return kinds.Select((x, i) => elite && i == 0 ? new Foe(x.Id, 1, true, name, default, trait) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
+        return kinds.Select((x, i) => elite && i == 0 ? new Foe(x.Id, 1, true, name, default, Trait: trait) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
     }
 }

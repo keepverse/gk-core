@@ -13,7 +13,7 @@ internal static class DropMaker
         var owed = run.Won + 1 == t.FabledWin && offer.Promised.Fabled is null;
         foreach (var slot in Enum.GetValues<GearSlot>().Where(s => s != c.Bases[offer.Promised.Base].Slot))
         {
-            var item = Make(c, run, slot, offer.Level, owed ? Rarity.Fabled : Rarity.Plain, $"i{run.Contract}-{slot.ToString().ToLowerInvariant()}", draw, table.Select(i => i.Fabled ?? ""));
+            var item = Make(c, run, slot, offer.Fight.Level, owed ? Rarity.Fabled : Rarity.Plain, $"i{run.Contract}-{slot.ToString().ToLowerInvariant()}", draw, table.Select(i => i.Fabled ?? ""));
             owed &= item.Fabled is null;
             table.Add(item);
         }

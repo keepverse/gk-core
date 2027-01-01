@@ -58,12 +58,13 @@ internal sealed class CampPages
 
     ContractView Contract(RunState run, Sheet now, Offer o)
     {
-        var grounds = o.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
-        FoeView Foe(Foe f, int? late) => new(f.Species, f.Title ?? _content.Species[f.Species].Name, f.Bodies, f.Elite, late,
-            f.Elite ? BattlePages.Known(_content, o.Elite(_content, f, run.Hero(_content))).ToArray() : Array.Empty<Fact>());
-        return new(o.Id, o.Kind, o.Level, o.Title, o.Foes.Select(f => Foe(f, null)).Concat(o.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
-            o.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
-            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[o.Opening]));
+        var f = o.Fight;
+        FoeView Foe(Foe x, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, x.Bodies, x.Elite, late,
+            x.Elite ? BattlePages.Known(_content, f.Elite(_content, x, run.Hero(_content))).ToArray() : Array.Empty<Fact>());
+        var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
+        return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select(x => Foe(x, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
+            f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
+            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
     }
 
     public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);

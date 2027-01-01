@@ -64,7 +64,7 @@ public sealed class BalanceTests
     {
         var run = hero.Run(seed);
         var contract = run.Offers.Single(o => o.Kind == offer);
-        var start = Battle.Start(Pack.Rules, run.Meet(Pack.Content, contract));
+        var start = Battle.Start(Pack.Rules, run.Meet(Pack.Content, contract.Fight));
         var (state, mine, all) = (start.State, 0m, 0m);
         while (state.Outcome == Outcome.None)
         {
@@ -83,7 +83,7 @@ public sealed class BalanceTests
             }
             state = step.State;
         }
-        return new(hero.Name, hero.Level, offer, state.Outcome == Outcome.Won, state.Round, all == 0 ? 1 : mine / all, 100m * state.Fighters[0].Hp / state.Fighters[0].MaxHp, contract.Opening, contract.Captain?.Species ?? "nobody");
+        return new(hero.Name, hero.Level, offer, state.Outcome == Outcome.Won, state.Round, all == 0 ? 1 : mine / all, 100m * state.Fighters[0].Hp / state.Fighters[0].MaxHp, contract.Fight.Opening, contract.Fight.Captain?.Species ?? "nobody");
     }
 
     static bool Foe(string actor) => actor.StartsWith("foe", StringComparison.Ordinal);

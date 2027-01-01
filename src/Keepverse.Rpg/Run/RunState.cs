@@ -2,8 +2,8 @@ using System.Text.Json.Serialization;
 
 namespace Keepverse.Rpg;
 
-/// <summary>A battle as a save keeps it: which contract, and what the player ordered.</summary>
-public sealed record BattleLog(Offer Offer, IReadOnlyList<BattleCommand> Commands);
+/// <summary>A battle as a save keeps it: how it started, and what the player ordered.</summary>
+public sealed record BattleLog(Fight Fight, IReadOnlyList<BattleCommand> Commands);
 
 /// <summary>Drops waiting for a choice.</summary>
 public sealed record Spoils(IReadOnlyList<Item> Items);
@@ -20,7 +20,7 @@ public sealed record Stack(string Species, int Bodies);
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -44,6 +44,8 @@ public sealed record RunState
     public IReadOnlyList<Offer> Offers { get; init; } = Array.Empty<Offer>();
     /// <summary>Of the last board drawn, so that the next one is different.</summary>
     public IReadOnlyList<Captain> Captains { get; init; } = Array.Empty<Captain>();
+    /// <summary>The contract being carried out.</summary>
+    public Offer? Taken { get; init; }
     public BattleLog? Battle { get; init; }
     public Spoils? Spoils { get; init; }
     public News? News { get; init; }
@@ -72,11 +74,11 @@ public sealed record RunState
     /// <summary>The stacks as they march under <paramref name="hero"/>.</summary>
     public IReadOnlyList<Build> March(RpgContent c, Build hero) => Stacks.Select(s => Build.Stack(c, s.Species, hero.Level, s.Bodies, Side.Warband, hero)).ToArray();
 
-    /// <summary>The battle this contract leads to.</summary>
-    public BattleSetup Meet(RpgContent c, Offer offer)
+    /// <summary>This warband in that fight.</summary>
+    public BattleSetup Meet(RpgContent c, Fight fight)
     {
         var hero = Hero(c);
-        return offer.Setup(c, hero, March(c, hero));
+        return fight.Setup(c, hero, March(c, hero));
     }
 }
 

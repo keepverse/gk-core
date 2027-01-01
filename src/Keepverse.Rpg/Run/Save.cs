@@ -23,12 +23,9 @@ public static class Save
         try { run = JsonSerializer.Deserialize<RunState>(Upgraded(rules.Content, json), Options) ?? throw new JsonException("it is empty"); }
         catch (JsonException e) { throw new ContentException($"save: {e.Message}"); }
         if (run.Version != RunState.CurrentVersion) throw new ContentException($"save: version {run.Version} cannot be read, only {RunState.CurrentVersion}");
-        // A save from before contracts had openings: the enemy simply came.
-        Offer Opened(Offer o) => o.Opening is null ? o with { Opening = rules.Content.Openings.All[0].Id } : o;
-        run = run with { Offers = run.Offers.Select(Opened).ToArray(), Battle = run.Battle is { } b ? b with { Offer = Opened(b.Offer) } : null };
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
-        var step = Battle.Start(rules, run.Meet(rules.Content, log.Offer));
+        var step = Battle.Start(rules, run.Meet(rules.Content, log.Fight));
         var stands = 0;
         foreach (var c in log.Commands)
         {
@@ -39,17 +36,53 @@ public static class Save
         return run with { Battle = log with { Commands = log.Commands.Take(stands).ToArray() }, Live = step.State };
     }
 
-    /// <summary>A save of version 1 knew units apart from species, and a hero's people chose the stack.</summary>
     static JsonNode Upgraded(RpgContent c, string json)
     {
         var save = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("it is not an object");
-        if (save["version"]?.GetValue<int>() != 1) return save;
-        save = (JsonObject)JsonNode.Parse(save.ToJsonString().Replace("\"unit.", "\"species.", StringComparison.Ordinal).Replace("\"unit\":", "\"species\":", StringComparison.Ordinal))!;
+        int Version() => save["version"]?.GetValue<int>() ?? 0;
+        if (Version() == 1) save = WithStacks(c, save);
+        if (Version() == 2) WithFights(c, save);
+        return save;
+    }
+
+    /// <summary>Version 1 knew units apart from species, and a hero's people chose the stack.</summary>
+    static JsonObject WithStacks(RpgContent c, JsonObject old)
+    {
+        var save = (JsonObject)JsonNode.Parse(old.ToJsonString().Replace("\"unit.", "\"species.", StringComparison.Ordinal).Replace("\"unit\":", "\"species\":", StringComparison.Ordinal))!;
         var species = save["species"]?.GetValue<string>();
         var stack = c.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? c.Tuning.StartStacks[0];
         save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, c.Tuning.StartBodies) }, Options);
-        save["version"] = RunState.CurrentVersion;
+        save["version"] = 2;
         return save;
+    }
+
+    static JsonNode Copy(JsonNode node) => JsonNode.Parse(node.ToJsonString())!;
+
+    /// <summary>In version 2 a contract was the fight itself. The first saves knew no openings: the enemy simply came.</summary>
+    static void WithFights(RpgContent c, JsonObject save)
+    {
+        void Split(JsonObject offer)
+        {
+            var fight = new JsonObject { ["from"] = Offer.Maker, ["radius"] = c.Tuning.Board.Radius };
+            foreach (var name in new[] { "title", "level", "foes", "late", "twists", "ground", "opening" })
+            {
+                var value = offer[name];
+                offer.Remove(name);
+                if (value is not null) fight[name] = value;
+            }
+            fight["opening"] ??= c.Openings.All[0].Id;
+            foreach (var foe in fight["foes"]!.AsArray().OfType<JsonObject>().Where(f => f["elite"]?.GetValue<bool>() == true)) foe["wears"] = Copy(offer["promised"]!);
+            offer["fight"] = fight;
+        }
+        foreach (var offer in (save["offers"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()) Split(offer);
+        if (save["battle"] is JsonObject battle && battle["offer"] is JsonObject taken)
+        {
+            battle.Remove("offer");
+            Split(taken);
+            battle["fight"] = Copy(taken["fight"]!);
+            save["taken"] = taken;
+        }
+        save["version"] = RunState.CurrentVersion;
     }
 
     static void Check(RpgContent c, RunState run)
@@ -58,19 +91,20 @@ public static class Save
         foreach (var s in run.Stacks) _ = c.Species[s.Species];
         foreach (var n in run.Nodes) _ = c.Nodes[n];
         foreach (var s in run.Scores.Keys) _ = c.Attributes[s];
-        var offers = run.Battle is null ? run.Offers : run.Offers.Append(run.Battle.Offer);
-        foreach (var o in offers)
+        var offers = run.Taken is null ? run.Offers : run.Offers.Append(run.Taken);
+        var fights = offers.Select(o => o.Fight).Concat(run.Battle is { } log ? new[] { log.Fight } : Array.Empty<Fight>()).ToArray();
+        foreach (var f in fights)
         {
-            _ = c.Openings[o.Opening];
-            foreach (var f in o.Foes.Concat(o.Late is { } late ? new[] { late.Foe } : Array.Empty<Foe>()))
+            _ = c.Openings[f.Opening];
+            foreach (var foe in f.All)
             {
-                _ = c.Species[f.Species];
-                if (f.Trait is { } trait) _ = c.Traits[trait];
+                _ = c.Species[foe.Species];
+                if (foe.Trait is { } trait) _ = c.Traits[trait];
             }
-            foreach (var t in o.Twists) _ = c.Twists[t];
-            foreach (var g in o.Ground) _ = c.Grounds[g.Ground];
+            foreach (var t in f.Twists) _ = c.Twists[t];
+            foreach (var g in f.Ground) _ = c.Grounds[g.Ground];
         }
-        foreach (var i in run.Worn.Concat(run.Bag).Concat(offers.Select(o => o.Promised)).Concat(run.Spoils?.Items ?? Array.Empty<Item>()))
+        foreach (var i in run.Worn.Concat(run.Bag).Concat(offers.Select(o => o.Promised)).Concat(fights.SelectMany(f => f.All).Select(f => f.Wears).OfType<Item>()).Concat(run.Spoils?.Items ?? Array.Empty<Item>()))
         {
             _ = c.Bases[i.Base];
             if (i.Fabled is { } f) _ = c.Fabled[f];

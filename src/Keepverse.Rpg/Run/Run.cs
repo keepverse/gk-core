@@ -50,15 +50,21 @@ public sealed class Run
     RunState Board(RunState run)
     {
         var offers = OfferMaker.Draw(_content, run);
-        return run with { Offers = offers, Captains = offers.Where(o => o.Captain is not null).Select(o => new Captain(o.Captain!.Species, o.Opening)).ToArray() };
+        return run with { Offers = offers, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 
     public RunStep Take(RunState run, string offer)
     {
         if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
         if (run.Offers.FirstOrDefault(o => o.Id == offer) is not { } chosen) return RunStep.No(run, "That contract is not on the board.");
-        var start = Battle.Start(_rules, run.Meet(_content, chosen));
-        return new RunStep(run with { Battle = new BattleLog(chosen, Array.Empty<BattleCommand>()), Live = start.State, Offers = Array.Empty<Offer>(), News = null }, start.Events);
+        return Begin(run with { Taken = chosen, Offers = Array.Empty<Offer>(), News = null }, chosen.Fight);
+    }
+
+    /// <summary>Where every fight starts, whoever made it.</summary>
+    internal RunStep Begin(RunState run, Fight fight)
+    {
+        var start = Battle.Start(_rules, run.Meet(_content, fight));
+        return new RunStep(run with { Battle = new BattleLog(fight, Array.Empty<BattleCommand>()), Live = start.State }, start.Events);
     }
 
     public RunStep Act(RunState run, BattleCommand command)
@@ -73,17 +79,17 @@ public sealed class Run
     /// worth. Leaving a battle that still runs loses it.</summary>
     public RunStep Leave(RunState run)
     {
-        if (run.Battle is not { } log) return RunStep.No(run, "There is no battle.");
-        var (t, live) = (_content.Tuning.Contract, run.Live!);
+        if (run.Battle is null) return RunStep.No(run, "There is no battle.");
+        var (t, live, contract) = (_content.Tuning.Contract, run.Live!, run.Taken!);
         var won = live.Outcome == Outcome.Won;
         var foes = live.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
         var broken = foes.Sum(f => (decimal)(f.MaxHp - f.Hp)) / foes.Sum(f => (decimal)f.MaxHp);
-        var xp = won ? log.Offer.Xp : Rounding.HalfUp(log.Offer.Xp * t.LossShare / 100m * broken);
-        var after = run with { Battle = null, Live = null, Xp = run.Xp + xp };
+        var xp = won ? contract.Xp : Rounding.HalfUp(contract.Xp * t.LossShare / 100m * broken);
+        var after = run with { Battle = null, Live = null, Taken = null, Xp = run.Xp + xp };
         after = after with { News = new News(won, xp, after.Level(_content) > run.Level(_content)) };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
-        var spoils = new Spoils(DropMaker.Draw(_content, run, log.Offer, heroFell: !live.Fighters[0].Alive));
-        return RunStep.To(after with { Won = run.Won + 1, Best = Math.Max(run.Best, log.Offer.Level), Spoils = spoils });
+        var spoils = new Spoils(DropMaker.Draw(_content, run, contract, heroFell: !live.Fighters[0].Alive));
+        return RunStep.To(after with { Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
     }
 
     public RunStep TakeDrop(RunState run, string item)
@@ -139,7 +145,7 @@ public sealed class Run
     public RunStep ResetNodes(RunState run) => NotAtCamp(run) is { } why ? RunStep.No(run, why) : RunStep.To(run with { Nodes = Array.Empty<string>() });
 
     /// <summary>One line about where a run stands, for a list of saves.</summary>
-    internal string NoteOf(RunState run) => run.Battle is { } log ? log.Offer.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
+    internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
 
     internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.Worn.Where(i => SlotOf(i) != SlotOf(item)).Append(item).OrderBy(SlotOf).ToArray();
 

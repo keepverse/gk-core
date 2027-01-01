@@ -8,7 +8,7 @@ namespace Keepverse.Rpg.Tests;
 public sealed class WholeTests
 {
     static string Text(object? o) => JsonSerializer.Serialize(o, Game.Json);
-    static string Board(BattleState s) => Text(BattlePages.View(s, null)) + Text(s.Marks) + Text(s.Arrivals) + Text(s.Fighters.Select(f => new { f.Name, f.Statuses, f.Cooldowns }));
+    static string Board(BattleState s) => Text(BattlePages.View(s, Scene.Any)) + Text(s.Marks) + Text(s.Arrivals) + Text(s.Fighters.Select(f => new { f.Name, f.Statuses, f.Cooldowns }));
 
     static Scene Random(int seed)
     {
@@ -79,7 +79,7 @@ public sealed class WholeTests
     public void The_view_tells_what_happened_before_the_first_choice_and_then_is_gone()
     {
         var s = new Scene().At(-3, 0).Foe("hare", 2, 0).Start();
-        var view = BattlePages.View(s.State, null);
+        var view = BattlePages.View(s.State, Scene.Any);
         Assert.NotNull(view.Before);
         Assert.Null(view.Before!.From.Before);
         Assert.Null(view.Before.From.Choices);
@@ -89,7 +89,7 @@ public sealed class WholeTests
         Assert.Equal(Text(s.Events), Text(view.Before.Events));
         Assert.Contains(view.Before.Events, e => e is Hit { Actor: "hero" });
         Assert.Equal(90, view.Actors[0].Hp.Now);
-        Assert.Null(BattlePages.View(s.Move(-4, 0).State, null).Before);
+        Assert.Null(BattlePages.View(s.Move(-4, 0).State, Scene.Any).Before);
     }
 
     [Fact]

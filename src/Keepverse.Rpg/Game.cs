@@ -50,7 +50,7 @@ public sealed class Game
         _ when run is null => new(null, "There is no hero yet."),
         "camp" => new(_pages.Camp(run)),
         "contracts" => new(_pages.Contracts(run)),
-        "battle" => run.Battle is { } log ? new(BattlePages.View(run.Live!, log.Offer)) : new(null, "There is no battle."),
+        "battle" => run.Battle is { } log ? new(BattlePages.View(run.Live!, log.Fight, run.Taken)) : new(null, "There is no battle."),
         "drop" => run.Spoils is null ? new(null, "There is nothing to take.") : new(_pages.Drop(run)),
         "hero" => new(_pages.Hero(run)),
         "tree" => new(_pages.Tree(run)),
@@ -96,7 +96,7 @@ public sealed class Game
             if (step.Refusal is not null) return new(run, null, step.Refusal);
             return new(step.Run, command switch
             {
-                "battle.act" => new BattleReport(step.Events, BattlePages.View(step.Run.Live!, step.Run.Battle!.Offer)),
+                "battle.act" => new BattleReport(step.Events, BattlePages.View(step.Run.Live!, step.Run.Battle!.Fight, step.Run.Taken)),
                 "gear.wear" or "gear.remove" or "attribute.raise" or "attribute.reset" => _pages.Hero(step.Run),
                 "tree.open" or "tree.reset" => _pages.Tree(step.Run),
                 _ => new NowAt(step.Run.Place),
