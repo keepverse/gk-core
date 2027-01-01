@@ -24,6 +24,8 @@ public sealed class Stats
     readonly RpgContent _content;
     readonly ConcurrentDictionary<string, Ability> _abilities = new(StringComparer.Ordinal);
     readonly ConcurrentDictionary<TagSet, decimal> _taken = new();
+    readonly ConcurrentDictionary<string, int> _costs = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<string, decimal> _shares = new(StringComparer.Ordinal);
 
     internal Stats(RpgContent content, ResolvedActor actor)
     {
@@ -88,9 +90,10 @@ public sealed class Stats
 
     public int MostStacks(StatusEntry status) => Whole("stacks", status.Tag, status.Max);
 
-    public int CostOf(GroundEntry ground) => Whole("cost", ground.Tag, ground.Cost);
+    /// <summary>Remembered, because a path asks it of every hex.</summary>
+    public int CostOf(GroundEntry ground) => _costs.GetOrAdd(ground.Id, _ => Whole("cost", ground.Tag, ground.Cost));
 
-    public decimal Share(string channel) => Exact(channel);
+    public decimal Share(string channel) => _shares.GetOrAdd(channel, c => Exact(c));
 
     /// <summary>The skill's own tags, its slot, and every tag a gift adds to skills like it.</summary>
     TagSet TagsOf(SkillEntry s)
