@@ -90,29 +90,12 @@ jobs:
           repository: keepverse/gk-workflow
           path: gk-workflow
 
-      # gk-data is checked out with a deploy key. Every content gate below reads it, so an absent key
-      # is a named refusal that throws BEFORE any gate runs - the job fails closed rather than
-      # passing a subset of its declared coverage while reporting the whole list.
-      - name: Refuse without the private-content key
-        shell: pwsh
-        env:
-          DATA_KEY: ${{ secrets.KEEPVERSE_DATA_SSH_KEY }}
-        run: |
-          if ([string]::IsNullOrWhiteSpace($env:DATA_KEY)) {
-            throw ("gk-core CI needs secrets.KEEPVERSE_DATA_SSH_KEY to check out the gk-data " +
-                   "pack. The content gates read gk-data/packs/sunpetal/data/** - the generated-seed " +
-                   "staleness guards, the item and creature validators, the corpus dump --verify and " +
-                   "every seedsmith audit - and they walk up to find it next to gk-core. This gate " +
-                   "fails closed rather than skipping them.")
-          }
-
+      # Every content gate below reads gk-data. The repository is public, so a pull request from a fork
+      # can check it out too.
       - name: Checkout gk-data (content packs)
         uses: actions/checkout@v4
         with:
           repository: keepverse/gk-data
-          # A read-only deploy key of gk-data: it opens that one repository and cannot push.
-          ssh-key: ${{ secrets.KEEPVERSE_DATA_SSH_KEY }}
-          persist-credentials: false
           path: gk-data
           # FULL HISTORY, for the same reason gk-core's own checkout asks for it above: the generated-seed
           # gate is a range gate, and `actions/checkout` defaults to fetch-depth 1, which leaves exactly one

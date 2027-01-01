@@ -107,3 +107,7 @@ row reached that way is worse than a red one.
 
 Run the gates from a workspace where the siblings are checked out beside this
 repository, or point the matching `KEEPVERSE_*_ROOT` overrides at them.
+
+## Contributing
+
+Issues and pull requests are welcome: [contributing guide](https://github.com/keepverse/gestatome-workspace/blob/main/CONTRIBUTING.md).
