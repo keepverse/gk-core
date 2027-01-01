@@ -24,7 +24,7 @@ internal static class WildMaker
             var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
             var species = draw.Pick(c.Species.All.Where(s => s.Wild is not null).ToArray());
             var level = Math.Max(1, run.Level(c) + rule.Levels);
-            herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)), 0));
+            herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, run, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)), 0));
         }
         return new(c.Tuning.Offers.Select(o => herds.First(h => h.Strength == o.Id)).ToArray(), drawn);
     }

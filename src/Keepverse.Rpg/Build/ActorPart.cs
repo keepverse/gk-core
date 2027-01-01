@@ -11,6 +11,12 @@ public interface IActorPart
 
     Vocabulary Words => Vocabulary.None;
 
+    /// <summary>Files of the pack that are its own, without ".json".</summary>
+    IReadOnlyList<string> Files => Array.Empty<string>();
+
+    /// <summary>One of them, once everything else is read.</summary>
+    void Read(string file, Node root, RpgContent content) { }
+
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>

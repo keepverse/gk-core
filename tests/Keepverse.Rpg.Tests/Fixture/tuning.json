@@ -12,10 +12,10 @@
   "level": { "cap": 3, "xp": 100, "xpStep": 0, "points": 1, "nodes": 1 },
   "creation": { "points": 2, "max": 3 },
   "contract": {
-    "xp": 100, "xpPerLevel": 0, "xpPerTwist": 0, "lossShare": 50, "budget": 2, "budgetPerLevel": 0, "maxBodies": 5,
+    "xp": 100, "xpPerLevel": 0, "xpPerTwist": 0, "lossShare": 50, "budget": 2, "budgetPerLevel": 0, "stackWorth": 5,
     "actors": [{ "from": 1, "count": 1 }], "eliteFrom": 9, "eliteChance": 0, "championFrom": 9, "championChance": 0, "mirrorFrom": 9, "mirrorCost": 0, "drops": 3, "dropsHeroFell": 2, "fabledWin": 3
   },
-  "offers": [{ "id": "only", "name": "Even", "wild": { "stacks": 2, "worth": 100 }, "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
+  "offers": [{ "id": "only", "name": "Even", "wild": { "stacks": 2, "worth": 100 }, "share": 0, "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
   "drop": { "fabled": 0, "fabledPerLevel": 0, "wrought": 0, "wroughtPerLevel": 0, "sameWeapon": 50, "affixes": { "plain": 1, "wrought": 1, "fabled": 0 }, "tiers": 2, "levelsPerTier": 1 },
   "control": { "least": 25, "late": 75, "wild": 50, "leaderless": "status.lost" },
   "starts": { "hero": [-3, 2], "stacks": [[-3, 1]] },

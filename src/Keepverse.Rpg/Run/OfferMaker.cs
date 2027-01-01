@@ -25,7 +25,7 @@ internal static class OfferMaker
         var draw = run.Draw("contract", rule.Id);
         var elite = level >= t.EliteFrom && (rule.EliteSure || draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
-        var foes = Roster(c, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, run.Captains.Select(x => x.Species).ToHashSet(), draw);
+        var foes = Roster(c, run, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, draw);
         LateFoe? late = null;
         if (twists.Select(id => c.Twists[id].Late).FirstOrDefault(l => l is not null) is { } bell)
         {
@@ -84,6 +84,9 @@ internal static class OfferMaker
         return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, d.Promised, d.Xp);
     }
 
+    /// <summary>Every opening must have a place for each of them, whether it strikes near or far.</summary>
+    static int MostStacks(RpgContent c) => c.Openings.All.Min(o => Math.Min(o.Melee.Count, o.Ranged.Count + 1));
+
     /// <summary>The species that fill the ranks of a contract of this level.</summary>
     static SpeciesEntry[] Ranks(RpgContent c, int level) => c.Species.All.Where(x => x.Foe is { Champion: false } f && f.From <= level).ToArray();
 
@@ -103,19 +106,22 @@ internal static class OfferMaker
         return twists.Select(t => t.Id).ToArray();
     }
 
-    /// <summary>Body points of a fight of this strength.</summary>
-    public static decimal Budget(RpgContent c, OfferRule rule, int level) => c.Tuning.Contract is var t ? t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
+    /// <summary>Body points of a fight of this strength against whoever marches now.</summary>
+    public static decimal Budget(RpgContent c, RunState run, OfferRule rule, int level) => c.Tuning.Contract is var t
+        ? t.Budget + t.BudgetPerLevel * (level - 1) + run.Worth(c) * rule.Share / 100 + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
 
-    static IReadOnlyList<Foe> Roster(RpgContent c, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, IReadOnlyCollection<string> last, RandomStream draw)
+    static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, RandomStream draw)
     {
         var t = c.Tuning.Contract;
         var open = Ranks(c, level);
-        var count = t.Actors.Last(a => level >= a.From).Count;
+        var last = run.Captains.Select(x => x.Species).ToHashSet();
+        var budget = Budget(c, run, rule, level);
+        // A large enemy comes as many stacks, not as a few huge ones, as far as the field has places.
+        var count = Math.Min(MostStacks(c), Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)));
         IReadOnlyList<SpeciesEntry> kinds;
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
-        var budget = Budget(c, rule, level);
         string? name = null;
         if (elite)
         {
@@ -133,7 +139,7 @@ internal static class OfferMaker
         {
             added = false;
             for (var i = first; i < kinds.Count; i++)
-                if (bodies[i] < t.MaxBodies && kinds[i].Cost <= budget)
+                if (kinds[i].Cost <= budget)
                 {
                     bodies[i]++;
                     budget -= kinds[i].Cost;

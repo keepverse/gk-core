@@ -15,7 +15,8 @@ internal sealed class CampPages
     public Sheet Sheet(RunState run)
     {
         var hero = run.Hero(_rules);
-        return new(_rules, hero, run.March(_rules, hero)[0]);
+        // The hero's gifts reach every stack alike, so the first shows them; without any there are no troops to show.
+        return new(_rules, hero, run.March(_rules, hero).FirstOrDefault() ?? Build.Stack(_content, _content.Tuning.StartStacks[0], hero.Level, 0, Side.Warband));
     }
 
     public IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => Sheet(before).To(Sheet(after));
@@ -33,8 +34,8 @@ internal sealed class CampPages
 
     public CampView Camp(RunState run)
     {
-        var troop = run.March(_rules, run.Hero(_rules))[0];
-        return new(Brief(run), new(troop.Species, troop.Name, _rules.Stats(troop).StartBodies), Notes(run), run.News);
+        var troops = run.March(_rules, run.Hero(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
+        return new(Brief(run), troops, Notes(run), run.News);
     }
 
     IReadOnlyList<string> Notes(RunState run)

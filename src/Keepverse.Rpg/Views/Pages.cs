@@ -33,7 +33,7 @@ public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyL
 
 public sealed record TroopView(string Kind, string Name, int Bodies);
 /// <param name="News">How the last contract ended, until the next one is taken.</param>
-public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes, News? News);
+public sealed record CampView(HeroBrief Hero, IReadOnlyList<TroopView> Troops, IReadOnlyList<string> Notes, News? News);
 
 /// <param name="Late">The round it enters; none when it is there from the start.</param>
 /// <param name="Facts">What an elite is beyond its species.</param>

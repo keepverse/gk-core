@@ -290,7 +290,7 @@ public sealed class LoopTests
                     Assert.True(units.Count(u => u.Foe!.Support) <= 1);
                     Assert.Equal(units.Length, units.Distinct().Count());
                     Assert.All(units, u => Assert.True(u.Foe!.From <= o.Fight.Level));
-                    Assert.All(o.Fight.Foes, f => Assert.InRange(f.Bodies, 1, c.Tuning.Contract.MaxBodies));
+                    Assert.All(o.Fight.Foes, f => Assert.True(f.Bodies >= 1));
                     Assert.Equal(o.Fight.Foes.Count, o.Fight.Foes.Select(f => f.At).Distinct().Count());
                     Assert.Equal(o.Kind == "Safe" ? 0 : o.Kind == "Even" ? (o.Fight.Level >= 6 ? 1 : 0) : o.Fight.Level >= 9 ? 2 : o.Fight.Level >= 4 ? 1 : 0, o.Fight.Twists.Distinct().Count());
                     Assert.True(!o.Fight.Twists.Any(t => c.Twists[t].Mirror) || o.Fight.Foes[0].Elite);

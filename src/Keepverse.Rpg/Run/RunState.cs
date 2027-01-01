@@ -29,7 +29,7 @@ public sealed record RunState
     public ulong Seed { get; init; }
 
     /// <summary>The stream for one thing drawn in the time of one contract.</summary>
-    internal RandomStream Draw(string what, string forWhom = "") => RandomStream.Of(Seed, FormattableString.Invariant($"{what}/{Contract}/{forWhom}"));
+    public RandomStream Draw(string what, string forWhom = "") => RandomStream.Of(Seed, FormattableString.Invariant($"{what}/{Contract}/{forWhom}"));
     public string Name { get; init; } = "";
     public string Species { get; init; } = "";
     public IReadOnlyDictionary<string, int> Scores { get; init; } = new Dictionary<string, int>();
@@ -87,6 +87,9 @@ public sealed record RunState
     public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
 
     public Build Hero(RpgRules rules) => Build.Of(rules.Content, Name, Species, Level(rules.Content), Scores, Nodes, Worn) with { Id = HeroId, Known = Known(rules, HeroId) };
+
+    /// <summary>What the stacks that march are worth, in the prices of their species.</summary>
+    public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost);
 
     /// <summary>The stacks that march with <paramref name="hero"/>.</summary>
     public IReadOnlyList<Build> March(RpgRules rules, Build hero) => Stacks.Where(s => s.Legion is null)

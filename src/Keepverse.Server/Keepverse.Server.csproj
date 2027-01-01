@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Keepverse.Rpg\Keepverse.Rpg.csproj" />
+    <ProjectReference Include="..\Keepverse.Legion\Keepverse.Legion.csproj" />
     <Using Include="Keepverse.Kernel" />
     <Content Include="$(GkDataRoot)packs\fantasy\data\rpg\*.json" Link="content\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The client, when it has been built (`npm run build` in gk-web/web/keepverse-game). -->

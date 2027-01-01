@@ -117,7 +117,7 @@ public static class BattlePages
     static IReadOnlyList<StatusView> Statuses(RpgContent c, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
         : f.Statuses.Where(s => !c.Statuses[s.Id].Absorbs && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
 
-    internal static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
+    public static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
     {
         var say = c.Words;
         var facts = new List<Fact>
