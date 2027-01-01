@@ -7,7 +7,8 @@
 Commands are separated by a lone comma; the first refusal stops the line. Names may be cut short.
 Every command and what came of it is added to the log (see --log), one JSON object a line.
 
-  saves | open ID | new NAME SPECIES WEAPON SCORE=N...      begin, or go on with a save
+  saves | open ID                                           go on with a save
+  new NAME SPECIES WEAPON|none [STACK] SCORE=N...           begin; STACK is who marches along
   camp | board | hero | tree                                read a page
   take safe|even|bold                                       take a contract
   look | plans                                              the field; what the enemy means to do
@@ -189,7 +190,7 @@ def page(p, name):
         print(brief(v["hero"]) + f"; {v['troop']['bodies']} {v['troop']['name']}. " + " ".join(v["notes"]))
     elif name == "contracts":
         for c in v:
-            foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain)' if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}" for f in c["foes"])
+            foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain)' if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}{''.join(' [%s: %s]' % (x['name'], x['value']) for x in f['facts'])}" for f in c["foes"])
             print(f"{c['offer']} {c['level']}: {c['title']}. {foes}. {c['opening']['name']}. {'; '.join(t['name'] + ': ' + t['text'] for t in c['twists'])}"
                   f"\n   ground {', '.join(c['words'][g]['name'] for g in c['grounds'])}; {c['xp']} experience; {item(c['promised'])}\n   worn: {changes(c['changes'])}")
     elif name == "hero":
@@ -218,9 +219,12 @@ def act(p, words):
     elif do == "new":
         c = p.read("creation")
         scores = {a["id"]: 1 for a in c["attributes"]}
+        stack = None
         for s in rest[3:]:
-            name, n = s.split("="); scores[find(c["attributes"], name, "id")["id"]] = int(n)
-        p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=find(c["weapons"], rest[2], "base", "name")["base"], attributes=scores)
+            if "=" in s: name, n = s.split("="); scores[find(c["attributes"], name, "id")["id"]] = int(n)
+            else: stack = find(c["stacks"], s, "kind", "name")["kind"]
+        weapon = None if rest[2] == "none" else find(c["weapons"], rest[2], "base", "name")["base"]
+        p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)
         page(p, "camp")
     elif do in ("camp", "hero", "tree"): page(p, do)
     elif do == "board": page(p, "contracts")

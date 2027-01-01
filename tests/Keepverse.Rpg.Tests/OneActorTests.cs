@@ -14,14 +14,15 @@ public sealed class OneActorTests
 
     [Theory]
     [MemberData(nameof(Everyone))]
-    public void Any_species_leads_a_warband_from_creation_to_the_end_of_a_fight(string species)
+    public void Any_species_leads_a_warband_from_creation_to_the_end_of_a_fight_with_what_it_was_born_with(string species)
     {
         var run = new Run(Pack.Rules);
-        var step = run.Create(5, "Wren", species, "base.hook-axe", C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+        var step = run.Create(5, "Wren", species, null, C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
         Assert.Null(step.Refusal);
         step = run.Take(step.Run, step.Run.Offers[0].Id);
-        var hero = step.Run.Live!.Fighters[0];
+        var (hero, blow) = (step.Run.Live!.Fighters[0], C.Species[species].Blow);
         Assert.Equal((species, 1, true), (hero.Build.Species, hero.StartBodies, hero.Alive || step.Events.Count > 0));
+        Assert.Equal((blow.Power, blow.Range), (hero.Stats.Power, hero.Stats.Ability(hero.Stats.Strike!).Range));
         while (step.Run.Live!.Outcome == Outcome.None) step = run.Act(step.Run, Greedy.Choose(step.Run.Live));
         Assert.Null(run.Leave(step.Run).Refusal);
     }

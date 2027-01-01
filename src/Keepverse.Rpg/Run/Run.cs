@@ -15,8 +15,9 @@ public sealed class Run
 
     public Run(RpgRules rules) => (_rules, _content) = (rules, rules.Content);
 
+    /// <param name="weapon">None for whoever fights with what it was born with.</param>
     /// <param name="stack">The species whose bodies march along.</param>
-    public RunStep Create(ulong seed, string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores)
+    public RunStep Create(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
         if (RefuseDraft(name, species, weapon, stack, scores) is { } why) return RunStep.No(null, why);
         if (Spent(scores) < _content.Tuning.CreationPoints) return RunStep.No(null, $"You still have {_content.Tuning.CreationPoints - Spent(scores)} points to spend.");
@@ -24,12 +25,12 @@ public sealed class Run
     }
 
     /// <summary>The hero a draft would be, for the preview; it may have points left.</summary>
-    internal string? RefuseDraft(string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores)
+    internal string? RefuseDraft(string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
         var t = _content.Tuning;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
         if (!_content.Species.Has(species)) return "There is no such species.";
-        if (_content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
+        if (weapon is not null && _content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
         if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
         if (scores.Values.Any(v => v < 1 || v > t.CreationMax)) return $"An attribute starts between 1 and {t.CreationMax}.";
@@ -38,10 +39,10 @@ public sealed class Run
 
     int Spent(IReadOnlyDictionary<string, int> scores) => scores.Values.Sum() - _content.Attributes.All.Count;
 
-    internal RunState Draft(ulong seed, string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores) => new()
+    internal RunState Draft(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores) => new()
     {
         Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
-        Worn = new[] { Plain("start-weapon", weapon), Plain("start-armour", _content.Tuning.StartArmour) },
+        Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
         Stacks = new[] { new Stack(stack, _content.Tuning.StartBodies) },
     };
 
@@ -109,7 +110,6 @@ public sealed class Run
     public RunStep Remove(RunState run, GearSlot slot)
     {
         if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
-        if (slot == GearSlot.Weapon) return RunStep.No(run, "You never go without a weapon. Wear another one instead.");
         if (run.Worn.FirstOrDefault(i => SlotOf(i) == slot) is not { } worn) return RunStep.No(run, "Nothing is worn there.");
         return RunStep.To(run with { Worn = run.Worn.Where(i => i != worn).ToArray(), Bag = run.Bag.Append(worn).ToArray() });
     }

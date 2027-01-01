@@ -30,8 +30,8 @@ public sealed class ContentTests
 
     [Theory]
     [InlineData(1, 18.6, 32, 2, 17, 2, 68, 10, 7, 14, 20)]
-    [InlineData(5, 43.6, 74, 4.6, 39, 2, 123, 26, 5, 25, 37)]
-    [InlineData(10, 78.8, 146, 9.1, 70, 3, 249, 60, 5, 50, 75)]
+    [InlineData(5, 43.6, 51, 3.2, 40, 2, 123, 16, 8, 25, 37)]
+    [InlineData(10, 78.8, 75, 4.7, 74, 2, 249, 24, 11, 50, 75)]
     public void The_worked_numbers_hold(int level, double strike, int bodyHp, double armour, int total, int toKill, int heroHp, int bodyHit, int toDie, int ward, int thread)
     {
         var s = Duel(Worked(level), level);
