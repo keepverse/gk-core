@@ -1,0 +1,3 @@
+[
+  { "id": "recipe.ram", "only": "-", "name": "ram", "text": "-", "makes": "item.ram", "needs": { "good.tusk": 2 } }
+]

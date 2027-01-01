@@ -21,6 +21,9 @@ public sealed class GiftSpec
 
     public TriggerRule? Rule { get; }
 
+    /// <summary>The skill it gives.</summary>
+    public string? Teaches { get; private init; }
+
     /// <summary>It asks for more than the record that carries it.</summary>
     public bool Gated => _need.Scores.Count > 0;
 
@@ -56,7 +59,7 @@ public sealed class GiftSpec
             spec = new GiftSpec(_ => scope.Equals(TagSet.Any) ? new Gift.Tag(tag) : new Gift.Number(Words.GainsPrefix + tag, Op.Flat, 1, scope), amounts, null, need, null);
         }
         else if (n.TextOrNull("action") is { } action)
-            spec = new GiftSpec(_ => new Gift.Action(action), amounts, null, need, null);
+            spec = new GiftSpec(_ => new Gift.Action(action), amounts, null, need, null) { Teaches = action };
         else
         {
             var rule = ReadRule(n, key, words);

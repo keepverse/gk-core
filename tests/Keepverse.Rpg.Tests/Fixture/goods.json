@@ -1,0 +1,4 @@
+[
+  { "id": "good.tusk", "only": "-", "name": "tusk", "text": "-", "from": "foe.boar", "spoils": ["Impact"] },
+  { "id": "good.hide", "only": "-", "name": "hide", "text": "-", "from": "foe.boar", "spoils": ["Fire"] }
+]

@@ -31,7 +31,7 @@ internal static class DropMaker
         if (rarity == Rarity.Fabled && fabled.Length == 0) rarity = Rarity.Wrought;
         var named = rarity == Rarity.Fabled ? draw.Pick(fabled) : null;
 
-        var bases = c.Bases.All.Where(b => b.Slot == slot).ToArray();
+        var bases = c.Bases.All.Where(b => b.Slot == slot && !b.Made).ToArray();
         var held = run.Worn.FirstOrDefault(i => c.Bases[i.Base].Slot == slot)?.Base;
         var chosen = named?.Base ?? (slot == GearSlot.Weapon && held is not null && draw.Chance(t.SameWeapon) ? held : draw.Pick(bases).Id);
         var affixes = draw.Pick(c.Affixes.All.Where(a => a.Slots.Contains(slot)).ToArray(), t.Affixes[rarity]);

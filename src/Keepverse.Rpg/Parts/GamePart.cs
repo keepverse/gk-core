@@ -19,7 +19,7 @@ public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do,
     public Func<RunState, JsonElement, GameAnswer?>? Foresees { get; init; }
 
     /// <summary>What the sender gets back: where the player is now, unless it says more.</summary>
-    public Func<RunStep, object?> Gives { get; init; } = step => new NowAt(step.Run.Place);
+    public Func<RunStep, object?> Gives { get; init; } = step => new NowAt(step.Goes ?? step.Run.Place);
 }
 
 /// <summary>One system of the game. It registers what it adds; no list and no switch names it.</summary>
@@ -31,6 +31,10 @@ public interface IGamePart
 
     /// <summary>What comes of a fight this part has made, once the player walks off its field.</summary>
     RunStep Settle(RunState run) => throw new InvalidOperationException($"'{Id}' makes no fights");
+
+    /// <summary>Any fight is over and settled. Every part hears of it and may add its own to the run.</summary>
+    /// <param name="before">The run as it stood on the field.</param>
+    RunState Ended(RunState before, FightStory story, RunState after) => after;
 
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;

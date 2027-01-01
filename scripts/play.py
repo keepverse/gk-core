@@ -10,10 +10,12 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   saves | open ID | new NAME SPECIES WEAPON SCORE=N...      begin, or go on with a save
   camp | board | hero | tree                                read a page
   take safe|even|bold                                       take a contract
+  creatures | meet safe|even|bold | make NAME               wild creatures: their book, a fight with them, what their parts make
   look | plans                                              the field; what the enemy means to do
   tries                                                     what every ready skill would do to every target
   try go Q,R | try use SKILL WHERE                          what one command would lead to
-  go Q,R | use SKILL WHERE | hold | end | leave             fight; WHERE is Q,R or a letter from the field
+  go Q,R | use SKILL WHERE | hold | end                     fight; WHERE is Q,R or a letter from the field
+  flee | leave                                              one of yours goes over the rim, alive; walk off when it is over
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   raise SCORE | reset | node NODE | forget                  points and nodes
 """
@@ -105,6 +107,8 @@ def field(view):
         row = [(q, r) for q in range(-size, size + 1) if (q, r) in tile]
         print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '} " for q, r in row))
     print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else ""))
+    for m in view["marks"]:
+        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again")
     for a in view["actors"]:
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"])
@@ -125,7 +129,8 @@ def field(view):
 def plans(view):
     name = tags(view)
     for i in view["intents"]:
-        does = f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"] else "wait" if not i["path"] else "come closer"
+        does = (f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"]
+                else f"prepare {word(view, i['skill'])} on {' '.join(at(h) for h in i['marks'])}" if i["marks"] else "LEAVE over the rim" if i["leaves"] else "wait" if not i["path"] else "come closer")
         print(f"plan {name[i['actor']]}: {'walk to ' + at(i['path'][-1]) + ', ' if i['path'] else ''}{does}{'' if i['sure'] else ' (may change)'}")
 
 
@@ -140,6 +145,8 @@ def told(view, events):
             line = [f"round {e['round']}" if kind == "RoundStart" else f"{who(e['actor'])}:"]
         elif kind == "Moved": line.append(f"{who(e['actor'])} {e['how']} to {at(e['path'][-1])}")
         elif kind == "Acted": line.append(word(view, e["skill"]))
+        elif kind == "Prepared": line.append(f"{who(e['actor'])} prepares {word(view, e['skill'])} on {' '.join(at(h) for h in e['area'])}")
+        elif kind == "Left": line.append(f"{who(e['actor'])} LEAVES with {e['bodies']} alive")
         elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
         elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
         elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
@@ -176,6 +183,7 @@ def brief(h):
 
 def order(view, words):
     """A battle command from words."""
+    if words[0] == "flee": return {"do": "leave"}
     if words[0] == "go": return {"do": "move", "to": place(view, words[1])}
     if words[0] == "use":
         open_ = [s for s in view["choices"]["skills"] if s["open"]]
@@ -205,6 +213,17 @@ def page(p, name):
         for n in v["nodes"]:
             near = [names[b if a == n["id"] else a] for a, b in v["links"] if n["id"] in (a, b)]
             print(f"  {n['state']:6} {n['name']}{' (needs ' + n['needs'] + ')' if n['needs'] else ''}: {n['text']} ~ {', '.join(near)}")
+    elif name == "compendium":
+        for c in v["creatures"]:
+            print(f"{c['name']}: {c['text']} {c['habit']} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
+            for s in c["skills"]: print(f"  {s['name']}: {s['text']}")
+            for g in c["parts"]: print(f"  {g['have']} {g['name']}. {g['text']}")
+            for h in c["herds"]:
+                print(f"  {h['strength']} {h['level']}: {h['bodies']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
+            for r in c["recipes"]:
+                print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'you have one' if r['worn'] else 'ready' if r['ready'] else 'not yet'}; worn: {changes(r['changes'])}")
+        if last := v["last"]:
+            print(f"last time: {'won' if last['won'] else 'lost'}; {last['fell']} fell, {last['escaped']} got away, you lost {last['lost']} bodies; {last['dodged']} charges hit nobody, {last['walled']} ended at stone; {' '.join(last['notable'])}; parts " + ", ".join(f"{n} {g.split('.')[-1]}" for g, n in last["parts"].items()))
     elif name == "drop":
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
 
@@ -229,6 +248,15 @@ def act(p, words):
         v = p.read("battle")
         if v["before"]: told(v, v["before"]["events"])
         field(v)
+    elif do == "creatures": page(p, "compendium")
+    elif do == "meet":
+        p.send("wild.meet", herd=find([h for c in p.read("compendium")["creatures"] for h in c["herds"]], rest[0], "strength")["id"])
+        v = p.read("battle")
+        if v["before"]: told(v, v["before"]["events"])
+        field(v)
+    elif do == "make":
+        r = find([r for c in p.read("compendium")["creatures"] for r in c["recipes"]], " ".join(rest), "id"); p.send("good.make", recipe=r["id"])
+        page(p, "hero"); return {"made": r["makes"]["name"]}
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
     elif do == "try":
@@ -238,13 +266,13 @@ def act(p, words):
         for s in v["choices"]["skills"]:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
-    elif do in ("go", "use", "hold", "end"):
+    elif do in ("go", "use", "hold", "end", "flee"):
         r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
         told(v, r["events"])
-        if do in ("hold", "end") or v["result"]: field(v)
+        if do in ("hold", "end", "flee") or v["result"]: field(v)
         return {"round": v["round"], "result": v["result"], "hp": {a["id"]: a["hp"]["now"] for a in v["actors"]}, "events": r["events"]}
     elif do == "leave":
-        where = p.send("battle.leave")["place"]; page(p, "drop" if where == "drop" else "camp")
+        where = p.send("battle.leave")["place"]; page(p, where if where in ("drop", "compendium") else "camp")
     elif do == "pick":
         i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])
         if rest[1:]: p.send("gear.wear", item=i["id"])
