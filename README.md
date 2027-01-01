@@ -31,6 +31,9 @@ balance numbers. This is the repo most gameplay work lands in.
 dotnet run --project src/Keepverse.Server                      # http://127.0.0.1:5090
 ```
 
+To test rules rather than looks, play the same saves in text: `scripts/play.py --help`. It draws the field in
+letters, previews every choice at once (`tries`) and logs each command with what came of it.
+
 ## What does NOT belong here
 
 - **Web frontend** → `gk-web`

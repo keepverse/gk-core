@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""Play Keepverse in text, on the saves the client uses. Start Keepverse.Server first.
+
+    scripts/play.py new Ada korrin hook-axe might=4 vigour=3 , board , take even , look
+    scripts/play.py go 0,1 , use shoulder-charge A , end
+
+Commands are separated by a lone comma; the first refusal stops the line. Names may be cut short.
+Every command and what came of it is added to the log (see --log), one JSON object a line.
+
+  saves | open ID | new NAME SPECIES WEAPON SCORE=N...      begin, or go on with a save
+  camp | board | hero | tree                                read a page
+  take safe|even|bold                                       take a contract
+  look | plans                                              the field; what the enemy means to do
+  tries                                                     what every ready skill would do to every target
+  try go Q,R | try use SKILL WHERE                          what one command would lead to
+  go Q,R | use SKILL WHERE | hold | end | leave             fight; WHERE is Q,R or a letter from the field
+  pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
+  raise SCORE | reset | node NODE | forget                  points and nodes
+"""
+import argparse, json, os, sys, tempfile, urllib.request
+
+HOME = os.path.join(tempfile.gettempdir(), "keepverse-play")
+GROUND = {"open": " ", "water": "~", "ember": "^", "ice": "=", "stone": "#", "brush": '"'}
+
+
+class Refused(Exception):
+    pass
+
+
+class Player:
+    def __init__(self, url, name):
+        self.url, self.file = url, f"{HOME}-{name}.json"
+        self.save = json.load(open(self.file))["save"] if os.path.exists(self.file) else None
+
+    def call(self, verb, **ask):
+        body = json.dumps({"save": self.save, "give": None} | ask).encode()
+        request = urllib.request.Request(f"{self.url}/api/play/{verb}", body, {"content-type": "application/json"})
+        answer = json.load(urllib.request.urlopen(request))
+        if answer["refusal"]:
+            raise Refused(answer["refusal"])
+        if answer["save"] != self.save:
+            self.save = answer["save"]
+            json.dump({"save": self.save}, open(self.file, "w"))
+        return answer["value"]
+
+    def read(self, page):
+        return self.call("read", page=page)
+
+    def send(self, command, **give):
+        return self.call("send", command=command, give=give or None)
+
+    def preview(self, command, **give):
+        return self.call("preview", command=command, give=give or None)
+
+
+def find(items, text, *keys):
+    """The one item whose id or name begins with the text."""
+    def words(i):
+        return [str(i[k]).lower().split(".")[-1].replace(" ", "-") for k in keys]
+    text = text.lower().replace(" ", "-")
+    hits = [i for i in items if text in words(i)] or [i for i in items if any(w.startswith(text) for w in words(i))]
+    if len(hits) != 1:
+        raise Refused(f"'{text}' fits {len(hits)} of: {', '.join(words(i)[0] for i in items)}")
+    return hits[0]
+
+
+def at(h):
+    return f"{h['q']},{h['r']}"
+
+
+def tags(view):
+    """H is the hero, T the troops, letters are enemies."""
+    foes = iter("ABCDEFGHIJKLMNOPQRS".replace("H", ""))
+    return {a["id"]: {"hero": "H", "troops": "T"}.get(a["id"]) or next(foes) for a in view["actors"]}
+
+
+def place(view, text):
+    if "," in text:
+        q, r = text.split(",")
+        return {"q": int(q), "r": int(r)}
+    for actor in view["actors"]:
+        if tags(view)[actor["id"]] == text.upper():
+            return actor["at"]
+    raise Refused(f"nobody here is '{text}'")
+
+
+def word(view, id):
+    known = view["words"].get(id)
+    return known["name"] if known else id.split(".")[-1]
+
+
+def statuses(view, list):
+    return " ".join(f"{word(view, s['id'])}{'x%d' % s['stacks'] if s['stacks'] > 1 else ''}" for s in list)
+
+
+def field(view):
+    name, tile = tags(view), {(t["at"]["q"], t["at"]["r"]): t["ground"].split(".")[-1] for t in view["tiles"]}
+    here = {(a["at"]["q"], a["at"]["r"]): name[a["id"]] for a in view["actors"] if a["hp"]["now"] > 0}
+    marked = {(h["q"], h["r"]) for m in view["marks"] for h in m["hexes"]}
+    size = view["radius"]
+    print(f"{view['title']}, round {view['round']} of {view['lastRound']}. {view['opening']['name']}: {view['opening']['text']}")
+    for twist in view["twists"]:
+        print(f"{twist['name']}: {twist['text']}")
+    for r in range(-size, size + 1):
+        row = [(q, r) for q in range(-size, size + 1) if (q, r) in tile]
+        print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '} " for q, r in row))
+    print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else ""))
+    for a in view["actors"]:
+        if a["hp"]["now"] > 0:
+            facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"])
+            print(f"{name[a['id']]} {a['name']}{' (captain)' if a['rank'] == 'elite' else ''} at {at(a['at'])}: {a['hp']['now']}/{a['hp']['max']}"
+                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}| {facts}")
+    print("order: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "now" and t["state"] != "done")
+          + " | next: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "next"))
+    plans(view)
+    if view["result"]:
+        print(f"*** {view['result']} ***  (leave)")
+    elif choices := view["choices"]:
+        print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}")
+        for s in choices["skills"]:
+            if s["open"]:
+                print(f"  {s['id'].split('.')[-1]} ({s['slot']}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
+
+
+def plans(view):
+    name = tags(view)
+    for i in view["intents"]:
+        does = f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"] else "wait" if not i["path"] else "come closer"
+        print(f"plan {name[i['actor']]}: {'walk to ' + at(i['path'][-1]) + ', ' if i['path'] else ''}{does}{'' if i['sure'] else ' (may change)'}")
+
+
+def told(view, events):
+    """One line for each turn."""
+    name, line = tags(view), []
+    def who(id): return name.get(id, "nobody")
+    for e in events:
+        kind = e["type"]
+        if kind in ("RoundStart", "Turn"):
+            if line: print("  " + "; ".join(line))
+            line = [f"round {e['round']}" if kind == "RoundStart" else f"{who(e['actor'])}:"]
+        elif kind == "Moved": line.append(f"{who(e['actor'])} {e['how']} to {at(e['path'][-1])}")
+        elif kind == "Acted": line.append(word(view, e["skill"]))
+        elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
+        elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
+        elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
+        elif kind == "Healed": line.append(f"{who(e['actor'])} healed {e['amount']}")
+        elif kind == "Status": line.append(f"{who(e['actor'])} {'no longer ' if e['gone'] else ''}{word(view, e['status']['id'])}")
+        elif kind == "Triggered": line.append(f"[{e['name']}]")
+        elif kind == "ActorFell": line.append(f"{who(e['actor'])} FALLS")
+        elif kind == "Ended": line.append(e["result"].upper())
+    if line: print("  " + "; ".join(line))
+
+
+def outcome(view, preview):
+    name, parts = tags(view), []
+    for o in preview["outcomes"]:
+        hp = o["hp"]
+        part = name.get(o["actor"], o["actor"]) + (f" {hp['before']}->{hp['after']}" if hp["before"] != hp["after"] else "")
+        part += " FALLS" if o["falls"] else ""
+        part += f" to {at(o['to'])}" if o["to"] else ""
+        parts.append(part + (f" [{', '.join(o['notes'])}]" if o["notes"] else ""))
+    return "; ".join(parts) or "nothing"
+
+
+def changes(list):
+    return "; ".join(f"{c['name']} {c['before']}->{c['after']}" for c in list) or "changes nothing"
+
+
+def item(i):
+    return f"{i['name']} ({i['slot']}, {i['rarity']}): " + "; ".join(g["text"] + (" NOT YET" if any(not n["met"] for n in g["needs"]) else "") for g in i["gifts"])
+
+
+def brief(h):
+    return f"{h['name']}, {h['species'].split('.')[-1]}, level {h['level']}, {h['xp']}/{h['xpToNext']} experience, {h['points']} points, {h['nodes']} nodes to open"
+
+
+def order(view, words):
+    """A battle command from words."""
+    if words[0] == "go": return {"do": "move", "to": place(view, words[1])}
+    if words[0] == "use":
+        open_ = [s for s in view["choices"]["skills"] if s["open"]]
+        return {"do": "skill", "skill": find(open_, words[1], "id", "name")["id"], "at": place(view, words[2] if len(words) > 2 else "H")}
+    return {"do": words[0]}
+
+
+def page(p, name):
+    v = p.read(name)
+    if name == "camp":
+        print(brief(v["hero"]) + f"; {v['troop']['bodies']} {v['troop']['name']}. " + " ".join(v["notes"]))
+    elif name == "contracts":
+        for c in v:
+            foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain)' if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}" for f in c["foes"])
+            print(f"{c['offer']} {c['level']}: {c['title']}. {foes}. {c['opening']['name']}. {'; '.join(t['name'] + ': ' + t['text'] for t in c['twists'])}"
+                  f"\n   ground {', '.join(c['words'][g]['name'] for g in c['grounds'])}; {c['xp']} experience; {item(c['promised'])}\n   worn: {changes(c['changes'])}")
+    elif name == "hero":
+        print(brief(v["hero"]))
+        print("scores: " + ", ".join(f"{a['name']} {a['score']} ({a['gives']})" for a in v["attributes"]))
+        for n in v["numbers"]: print(f"  {n['name']} {n['value']}  <- {'; '.join(g['from'].split('.')[-1] + ' ' + g['text'] for g in n['gifts'])}")
+        for s in v["skills"]: print(f"  skill {s['name']} ({s['slot']}){'' if s['open'] else ' NEEDS ' + s['needs']}: {s['text']}")
+        for slot, i in v["worn"].items(): print(f"  {slot}: {item(i) if i else 'none'}")
+        for n, i in enumerate(v["bag"], 1): print(f"  bag {n}: {item(i)}")
+    elif name == "tree":
+        names = {n["id"]: n["name"] for n in v["nodes"]}
+        print(f"{v['points']} to open, {v['most']} at most")
+        for n in v["nodes"]:
+            near = [names[b if a == n["id"] else a] for a, b in v["links"] if n["id"] in (a, b)]
+            print(f"  {n['state']:6} {n['name']}{' (needs ' + n['needs'] + ')' if n['needs'] else ''}: {n['text']} ~ {', '.join(near)}")
+    elif name == "drop":
+        for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
+
+
+def act(p, words):
+    """Carries out one command, says what came of it, and gives back what the log keeps."""
+    do, rest = words[0], words[1:]
+    if do == "saves":
+        for s in p.read("title")["saves"]: print(f"{s['id']}  {brief(s['hero'])}. {s['note']}")
+    elif do == "open": p.send("save.open", save=rest[0]); page(p, "camp")
+    elif do == "new":
+        c = p.read("creation")
+        scores = {a["id"]: 1 for a in c["attributes"]}
+        for s in rest[3:]:
+            name, n = s.split("="); scores[find(c["attributes"], name, "id")["id"]] = int(n)
+        p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=find(c["weapons"], rest[2], "base", "name")["base"], attributes=scores)
+        page(p, "camp")
+    elif do in ("camp", "hero", "tree"): page(p, do)
+    elif do == "board": page(p, "contracts")
+    elif do == "take":
+        p.send("contract.take", contract=find(p.read("contracts"), rest[0], "offer", "title")["id"])
+        v = p.read("battle")
+        if v["before"]: told(v, v["before"]["events"])
+        field(v)
+    elif do == "look": field(p.read("battle"))
+    elif do == "plans": plans(p.read("battle"))
+    elif do == "try":
+        v = p.read("battle"); print(f"  {' '.join(rest)}: {outcome(v, p.preview('battle.act', **order(v, rest)))}")
+    elif do == "tries":
+        v = p.read("battle")
+        for s in v["choices"]["skills"]:
+            for t in s["targets"] if s["ready"] else []:
+                print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
+    elif do in ("go", "use", "hold", "end"):
+        r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
+        told(v, r["events"])
+        if do in ("hold", "end") or v["result"]: field(v)
+        return {"round": v["round"], "result": v["result"], "hp": {a["id"]: a["hp"]["now"] for a in v["actors"]}, "events": r["events"]}
+    elif do == "leave":
+        where = p.send("battle.leave")["place"]; page(p, "drop" if where == "drop" else "camp")
+    elif do == "pick":
+        i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])
+        if rest[1:]: p.send("gear.wear", item=i["id"])
+        page(p, "camp"); return {"item": i["name"], "worn": bool(rest[1:])}
+    elif do == "wear": p.send("gear.wear", item=p.read("hero")["bag"][int(rest[0]) - 1]["id"]); page(p, "hero")
+    elif do == "remove": p.send("gear.remove", slot=rest[0].capitalize()); page(p, "hero")
+    elif do == "raise":
+        a = find(p.read("hero")["attributes"], rest[0], "id")["id"]
+        print(changes(p.preview("attribute.raise", attribute=a))); p.send("attribute.raise", attribute=a)
+    elif do == "reset": p.send("attribute.reset"); page(p, "hero")
+    elif do == "node":
+        n = find(p.read("tree")["nodes"], " ".join(rest), "id", "name")["id"]
+        print(changes(p.preview("tree.open", node=n))); p.send("tree.open", node=n)
+    elif do == "forget": p.send("tree.reset"); page(p, "tree")
+    else: raise Refused(f"no command '{do}'; see --help")
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    args.add_argument("--url", default=os.environ.get("KEEPVERSE_URL", "http://127.0.0.1:5090"))
+    args.add_argument("--as", dest="name", default="me", help="keeps several players apart")
+    args.add_argument("--log", help=f"default {HOME}-NAME.log")
+    args.add_argument("words", nargs=argparse.REMAINDER)
+    a = args.parse_args()
+    p, line = Player(a.url, a.name), []
+    lines = []
+    for w in a.words + [","]:
+        if w != ",": line.append(w)
+        elif line: lines.append(line); line = []
+    if not lines: args.print_help()
+    with open(a.log or f"{HOME}-{a.name}.log", "a") as log:
+        for words in lines:
+            print(f"> {' '.join(words)}")
+            entry = {"save": p.save, "do": " ".join(words)}
+            try: entry |= act(p, words) or {}
+            except (Refused, IndexError, ValueError) as e:
+                print(f"  refused: {e}"); log.write(json.dumps(entry | {"refused": str(e)}) + "\n"); sys.exit(1)
+            log.write(json.dumps(entry) + "\n")
+
+
+main()
