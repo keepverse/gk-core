@@ -33,9 +33,7 @@
     WHAT THIS DOES NOT DO. It does not make the dependency disappear — it makes it HONEST. A reference
     that is Conditioned on the sibling's presence is still a dependency, and the one gk-core project
     that genuinely compiles against gk-forge's code is called out by name in
-    tests/FusionRpg.Core.Tests/FusionRpg.Core.Tests.csproj and enforced by guard-repo-boundary.py's
-    B4 rule, so the residual cannot quietly become permanent. See AGENTS.md §"Standalone" for the
-    standing decision and what closing it properly would require.
+    tests/FusionRpg.Core.Tests/FusionRpg.Core.Tests.csproj.
   -->
   <PropertyGroup>
     <GkForgeAvailable Condition="'$(GkForgeAvailable)' == '' and Exists('$(GkForgeRoot)')">true</GkForgeAvailable>
@@ -59,20 +57,17 @@
     same category exclusion the Python selector (scripts/test_fast.py FILTER) owns, so the slow
     DiskSemantics / Heavy / live-corpus ContentVerdict cases do not run unless asked for.
 
-    This is a MIRROR of the test_fast.py FILTER literal — keep the two identical (contract test
-    test_default_dotnet_filter_matches_test_fast in tests/tools/test_verify_change.py).
+    This repeats the test_fast.py FILTER literal — keep the two identical.
 
     It is deliberately OFF in CI (GitHub Actions sets GITHUB_ACTIONS=true / CI=true), where the gate is
     the unfiltered full profile by policy; an explicit dotnet-test filter argument wins because it sets
     VSTestTestCaseFilter; and a developer can force the full plane locally with the
-    FastTestFilterDisabled=true property (or run scripts/test_fast.py / verify-change.py).
+    FastTestFilterDisabled=true property (or run scripts/test_fast.py).
 
     Every *Slow.Tests project is EXCLUDED from this default (generalized 2026-12-31 from the
     DataSlow-only name check): those projects exist precisely to hold the slow membership split
     out of the fast loop, so a bare `dotnet test <Slow>` must run them rather than filter its own
-    membership away. The whole Guard plane (Guard.Tests + GuardSlow.Tests) follows the same
-    exclusion-by-structure rule in the opposite direction: it is absent from the test_fast.py
-    default profile entirely and runs only at big-feature/finally gates (ci.yml, nightly).
+    membership away.
   -->
   <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND !$(MSBuildProjectName.EndsWith('Slow.Tests')) AND '$(GITHUB_ACTIONS)' != 'true' AND '$(CI)' != 'true' AND '$(FastTestFilterDisabled)' != 'true' AND '$(VSTestTestCaseFilter)' == ''">
     <VSTestTestCaseFilter>Category!=DiskSemantics&amp;Category!=Heavy&amp;Category!=ContentVerdict</VSTestTestCaseFilter>

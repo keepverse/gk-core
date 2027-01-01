@@ -16,12 +16,6 @@ saw every other shard's ids. The consequence was a FALSE PASS, not a red: the ov
 one id claimed by two shards, so its assertion was satisfied for the wrong reason, while the two cases
 that assert a shard's OWN test count went red. `shards_read_only_their_own_results` is here so the
 overlap case cannot pass that way again.
-
-DIFFERENTIAL EVIDENCE
-14/14 `TestShardManifestTests` against the `.py`, including the three H-T6 cases that plant TRX files and
-exercise the overlap and empty-shard logic directly. On the real repository in replay mode both
-implementations exit 1, report the same four shards with the same zero-test counts, and emit the same
-findings with the verdict strings byte-preserved including their em-dash.
 """
 
 from __future__ import annotations
@@ -50,7 +44,7 @@ _spec.loader.exec_module(sharded)
 EXIT_VOCABULARY = {0, 1}
 # The manifest the tool refuses, and the ones it accepts, are a CLOSED vocabulary of refusal reasons.
 EXPECTED_REFUSALS = {
-    "REGISTRY-MISSING", "MANIFEST-MISSING", "PROJECT-NOT-IN-REGISTRY", "NO-SHARD-ENTRY", "NO-SHARDS",
+    "MANIFEST-MISSING", "NO-SHARD-ENTRY", "NO-SHARDS",
     "DUPLICATE-SHARD-ID", "EMPTY-SHARD-FILTER", "NO-DEFAULT-PROFILE-FILTER", "TRX-UNREADABLE",
     "BUILD-FAILED", "SHARD-SPAWN-FAILED", "SHARD-TIMEOUT",
 }
@@ -93,8 +87,7 @@ def code_without_retired_dialect(text: str) -> str:
     The first version stripped comments AND all string literals, and this suite's own self-test caught
     the hole immediately: `subprocess.run(["powershell", "-NoProfile", "f.ps1"])` is a genuine shell-out
     the guard could not see, because the three tokens that make it a shell-out ARE the string contents.
-    Stripping literals to avoid a false positive threw away the only place a violation can appear --
-    the same claimed-vs-implemented mismatch `guard-sim-fabrication` had.
+    Stripping literals to avoid a false positive threw away the only place a violation can appear.
 
     The second version kept any string naming the retired dialect, and then tripped on the tool's own
     docstring, which does exactly that while explaining what the port replaced. The fix is not a
@@ -136,7 +129,7 @@ class CliSurface(unittest.TestCase):
         out = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True,
                              timeout=RUN_TIMEOUT).stdout
         for flag in ("--project", "--configuration", "--extra-filter", "--root",
-                     "--replay-results-root", "--registry-path", "--manifest-path",
+                     "--replay-results-root", "--manifest-path",
                      "--shard-timeout", "--json"):
             self.assertIn(flag, out, f"{flag} is not in --help, so no caller can find it")
 
@@ -335,24 +328,24 @@ class RefusalVocabulary(unittest.TestCase):
         self.assertEqual(found - EXPECTED_REFUSALS, set(),
                          f"undocumented refusal reason(s): {sorted(found - EXPECTED_REFUSALS)}")
 
-    def test_a_project_outside_the_registry_is_REFUSED_by_name(self) -> None:
+    def test_a_project_outside_the_manifest_is_REFUSED_by_name(self) -> None:
         with self.assertRaises(sharded.Refusal) as caught:
-            sharded.resolve_project_id({"projects": {"other": "tests/Other/O.csproj"}},
+            sharded.resolve_project_id({"projects": {"other": {"project": "tests/Other/O.csproj"}}},
                                        Path("/repo"), "tests/Missing/M.csproj")
-        self.assertEqual(caught.exception.reason, "PROJECT-NOT-IN-REGISTRY")
+        self.assertEqual(caught.exception.reason, "NO-SHARD-ENTRY")
         self.assertIn("tests/Missing/M.csproj", caught.exception.detail)
 
     def test_project_resolution_is_STRING_normalised_and_never_touches_disk(self) -> None:
-        """The planted registries name files that do not exist, so a resolver that touched disk would
+        """The planted manifests name files that do not exist, so a resolver that touched disk would
         refuse the very fixtures that exercise the analysis."""
-        registry = {"projects": {"data": "tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj"}}
+        manifest = {"projects": {"data": {"project": "tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj"}}}
         root = Path("/repo")
         self.assertEqual(
-            sharded.resolve_project_id(registry, root,
+            sharded.resolve_project_id(manifest, root,
                                        "tests\\FusionRpg.Data.Tests\\FusionRpg.Data.Tests.csproj"),
             "data")
         # Repo-JOINED, not relative: the function exists to produce the repo-absolute form both
-        # sides of the registry comparison are written in.
+        # sides of the comparison are written in.
         self.assertEqual(sharded.normalized_repo_path(root, "a\\b\\"), "/repo/a/b")
         self.assertEqual(sharded.normalized_repo_path(root, "/abs/c"), "/abs/c")
 
@@ -397,15 +390,13 @@ class AnEmptyNamedShardIsRefusedEndToEnd(unittest.TestCase):
     def _run_with(self, shards) -> tuple[int, str]:
         with tempfile.TemporaryDirectory() as tmp:
             work = Path(tmp)
-            registry = work / "registry.json"
-            registry.write_text(json.dumps({"projects": {"d": "tests/D/D.csproj"}}), encoding="utf-8")
             manifest = work / "manifest.json"
             manifest.write_text(json.dumps({"projects": {"d": {
-                "maxParallelThreads": 2, "shards": shards}}}), encoding="utf-8")
+                "project": "tests/D/D.csproj", "maxParallelThreads": 2, "shards": shards}}}), encoding="utf-8")
             proc = subprocess.run(
                 [sys.executable, str(SCRIPT), "--project", "tests/D/D.csproj", "--root", str(REPO),
                  "--extra-filter", "Category!=Heavy",
-                 "--registry-path", str(registry), "--manifest-path", str(manifest),
+                 "--manifest-path", str(manifest),
                  "--replay-results-root", str(work / "replay")],
                 capture_output=True, text=True, timeout=RUN_TIMEOUT)
             return proc.returncode, proc.stdout + proc.stderr
@@ -605,24 +596,22 @@ class StreamDisciplineAndVerdicts(unittest.TestCase):
             proc = subprocess.run(
                 [sys.executable, str(SCRIPT), "--project", "tests/D/D.csproj",
                  "--root", str(REPO), "--replay-results-root", str(root),
-                 "--registry-path", str(REGISTRY_FIXTURE), "--manifest-path", str(MANIFEST_FIXTURE)],
+                 "--manifest-path", str(MANIFEST_FIXTURE)],
                 capture_output=True, text=True, timeout=RUN_TIMEOUT)
             self.assertEqual(proc.stderr, "", "a clean run wrote to stderr")
             self.assertIn("TEST-SHARDED OK", proc.stdout)
 
 
-def _write_fixtures(directory: Path) -> tuple[Path, Path]:
-    registry = directory / "registry.json"
-    registry.write_text(json.dumps({"projects": {"d": "tests/D/D.csproj"}}), encoding="utf-8")
+def _write_fixtures(directory: Path) -> Path:
     manifest = directory / "manifest.json"
     manifest.write_text(json.dumps({"projects": {"d": {
-        "maxParallelThreads": 4,
+        "project": "tests/D/D.csproj", "maxParallelThreads": 4,
         "shards": [{"id": "a", "prefixes": ["A."]}, {"id": "rest", "remainder": True}]}}}), encoding="utf-8")
-    return registry, manifest
+    return manifest
 
 
 _TMP = tempfile.TemporaryDirectory(prefix="sharded-fixtures-")
-REGISTRY_FIXTURE, MANIFEST_FIXTURE = _write_fixtures(Path(_TMP.name))
+MANIFEST_FIXTURE = _write_fixtures(Path(_TMP.name))
 
 
 class CollectFilterWiringTests(unittest.TestCase):

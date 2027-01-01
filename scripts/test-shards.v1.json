@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "projects": {
     "data": {
+      "project": "tests/FusionRpg.Data.Tests/FusionRpg.Data.Tests.csproj",
       "maxParallelThreads": 2,
       "shards": [
         { "id": "a", "prefixes": ["FusionRpg.Data.Tests.Items.", "FusionRpg.Data.Tests.Delve."] },
@@ -11,6 +12,7 @@
       ]
     },
     "data-slow": {
+      "project": "tests/FusionRpg.DataSlow.Tests/FusionRpg.DataSlow.Tests.csproj",
       "maxParallelThreads": 2,
       "shards": [
         { "id": "a", "prefixes": ["FusionRpg.Data.Tests.Items.", "FusionRpg.Data.Tests.Delve."] },
@@ -20,17 +22,11 @@
       ]
     },
     "server-slow": {
+      "project": "tests/FusionRpg.ServerSlow.Tests/FusionRpg.ServerSlow.Tests.csproj",
       "maxParallelThreads": 2,
       "shards": [
         { "id": "a", "prefixes": ["FusionRpg.Server.Tests.DelveRoomEncounterTests."] },
         { "id": "b", "prefixes": ["FusionRpg.Server.Tests.LawnQuickStartEndpointTests."] },
-        { "id": "rest", "remainder": true }
-      ]
-    },
-    "guard-slow": {
-      "maxParallelThreads": 2,
-      "shards": [
-        { "id": "a", "prefixes": ["FusionRpg.Guard.Tests.VerificationBoundaryWorkflowTests."] },
         { "id": "rest", "remainder": true }
       ]
     }

@@ -2,7 +2,7 @@
 r"""Run one test project as N concurrent `dotnet test` processes over a complete, disjoint partition.
 
 Replaces `test-sharded.ps1`. The shard manifest is `gk-core/scripts/test-shards.v1.json`; the project is
-resolved through `gk-core/scripts/verification-boundaries.v1.json` first, so a project with no manifest entry is
+looked up there first, so a project with no manifest entry is
 refused rather than silently run unsharded.
 
 WHY THIS EXISTS
@@ -222,15 +222,13 @@ def load_json(path: Path, what: str) -> dict:
         raise Refusal(f"{what}-UNREADABLE", f"{path}: {exc}") from exc
 
 
-def resolve_project_id(registry: dict, root: Path, project: str) -> str:
-    """The verification-registry project id for `project`, or a refusal naming what it resolved to."""
+def resolve_project_id(manifest: dict, root: Path, project: str) -> str:
+    """The manifest entry for `project`, or a refusal naming what it resolved to."""
     target = normalized_repo_path(root, project)
-    projects = registry.get("projects") or {}
-    for name, value in projects.items():
-        if normalized_repo_path(root, str(value)) == target:
+    for name, entry in (manifest.get("projects") or {}).items():
+        if normalized_repo_path(root, str(entry.get("project", ""))) == target:
             return name
-    raise Refusal("PROJECT-NOT-IN-REGISTRY",
-                  f"'{project}' resolves to {target}, which is no verification-boundaries project id")
+    raise Refusal("NO-SHARD-ENTRY", f"'{project}' resolves to {target}, which the shard manifest does not name")
 
 
 def load_shards(manifest: dict, project_id: str, manifest_name: str) -> tuple[list[Shard], int]:
@@ -413,7 +411,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--replay-results-root", default=None,
                         help="test-only: read each shard's TRX from here instead of running, and treat "
                              "every shard as exited 0")
-    parser.add_argument("--registry-path", default=None, help="test-only registry override")
     parser.add_argument("--manifest-path", default=None, help="test-only shard-manifest override")
     parser.add_argument("--scratch-base", default=None,
                         help="test-only: the directory to create this run's scratch root in "
@@ -426,13 +423,10 @@ def main(argv: list[str] | None = None) -> int:
 
     root = (args.root or Path(__file__).resolve().parent.parent).resolve()
     try:
-        registry = load_json(Path(args.registry_path) if args.registry_path
-                             else root / "scripts" / "verification-boundaries.v1.json",
-                             "REGISTRY")
         manifest_path = Path(args.manifest_path) if args.manifest_path \
             else root / "scripts" / "test-shards.v1.json"
         manifest = load_json(manifest_path, "MANIFEST")
-        project_id = resolve_project_id(registry, root, args.project)
+        project_id = resolve_project_id(manifest, root, args.project)
         shards, threads = load_shards(manifest, project_id, manifest_path.name)
 
         if args.unfiltered:
