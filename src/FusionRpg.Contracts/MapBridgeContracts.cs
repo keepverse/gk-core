@@ -2,60 +2,104 @@ using System.Text.Json.Nodes;
 
 namespace FusionRpg.Contracts;
 
-/// <summary>W9 map outcome apply request/result (ADR-0072). Scope fields must match context.</summary>
-public sealed record MapOutcomeRequest(
-    string CampaignId,
-    string MapInstanceId,
-    string Outcome,
-    string? ChatSessionId = null,
-    string? SaveRef = null);
-
-public sealed record MapOutcomeResult(
-    string MapInstanceId,
-    string FromState,
-    string State,
-    bool Regenerate,
-    bool Tickable,
-    string? SaveRef = null);
-
-/// <summary>Host/GameFlow port applying a validated map outcome (W4 gateway single boundary).</summary>
-public interface MapOutcomeApplyPort
+/// <summary>Blueprint MapObservationQuery union: by chat or by mapInstance.</summary>
+public sealed record MapObservationQuery(
+    string By,
+    string? MapInstanceId = null,
+    string? ChatId = null,
+    string? SourceObjectRef = null)
 {
-    Task<MutationResult<MapOutcomeResult>> ApplyMapOutcomeAsync(MapOutcomeRequest request, OperationContext context);
+    public static MapObservationQuery ForChat(string chatId, string? sourceObjectRef = null) =>
+        new("chat", ChatId: chatId, SourceObjectRef: sourceObjectRef);
+    public static MapObservationQuery ForMapInstance(string mapInstanceId, string? sourceObjectRef = null) =>
+        new("mapInstance", MapInstanceId: mapInstanceId, SourceObjectRef: sourceObjectRef);
 }
 
-/// <summary>Structured direct map-data edit proposal (validated by MapBridge.WorldPatchCore).</summary>
-public sealed record WorldPatchActionRequest(
-    string CampaignId,
-    string MapInstanceId,
-    string PatchId,
-    JsonNode? Operations,
-    string? BaseDigest = null);
+/// <summary>Blueprint MapObservationPort (read-only live observation over optional bridge).</summary>
+public interface MapObservationPort
+{
+    Task<ReadResult<MapObservation>> ObserveAsync(MapObservationQuery query);
+}
 
-/// <summary>Optional gk-vcmi bridge port applying a validated patch; absent bridge refuses domain_port_unavailable.</summary>
+public sealed record EncounterZoneView(
+    string ZoneId,
+    ContentRef? ZoneRef = null,
+    ContentRef? BiomeRef = null,
+    LevelRange? LevelRange = null,
+    DangerTier? DangerTier = null,
+    IReadOnlyList<string>? Tags = null);
+
+/// <summary>Blueprint MapKnowledgeView: static map profile/zone bindings from World-Forge content.</summary>
+public sealed record MapKnowledgeView(
+    string MapRef,
+    IReadOnlyList<EncounterZoneView> Zones,
+    IReadOnlyList<AutoFilledField> AutoFilled,
+    string? MapInstanceId = null,
+    ContentRef? ProfileRef = null,
+    string? ContentDigest = null);
+
+public sealed record MapKnowledgeQuery(string By, string? ChatId = null, string? MapInstanceId = null)
+{
+    public static MapKnowledgeQuery ForChat(string chatId) => new("chat", ChatId: chatId);
+    public static MapKnowledgeQuery ForMapInstance(string mapInstanceId) => new("mapInstance", MapInstanceId: mapInstanceId);
+}
+
+public interface MapKnowledgePort
+{
+    Task<ReadResult<MapKnowledgeView>> ReadMapKnowledgeAsync(MapKnowledgeQuery query);
+}
+
+/// <summary>
+/// Blueprint MapOutcome: map-writeback vocabulary after an RPG encounter ends
+/// (cleared/defeated remove source object; fled/abandoned keep it; unchanged no mutation).
+/// </summary>
+public sealed record MapOutcome(
+    string MapInstanceId,
+    string Outcome,
+    string? SourceObjectRef = null,
+    string? ZoneId = null,
+    string? EncounterId = null);
+
+public sealed record MapOutcomeResult(bool Applied);
+
+/// <summary>Blueprint thin adapter seam for VCMI map writeback (optional bridge implements).</summary>
+public interface MapOutcomePort
+{
+    Task<MutationResult<MapOutcomeResult>> ApplyOutcomeAsync(MapOutcome outcome, OperationContext context);
+}
+
+/// <summary>W9 tool/world-patch action payload: closed blueprint ProposeWorldPatchArgs { ops } (scope host-derived).</summary>
+public sealed record WorldPatchActionRequest(JsonNode? Ops);
+
+/// <summary>Canonical validated world-patch bridge request (blueprint action apply_world_patch fields).</summary>
+public sealed record WorldPatchValidatedRequest(
+    string RequestId,
+    string Action,
+    string Source,
+    string ChatId,
+    string MapInstanceId,
+    IReadOnlyList<JsonObject> Ops,
+    string IntentHash,
+    long? ExpectedRevision = null);
+
+public sealed record WorldPatchApplyResult(
+    string ReceiptId,
+    long? Revision,
+    JsonNode? Value = null,
+    IReadOnlyList<string>? Events = null);
+
+/// <summary>Optional gk-vcmi bridge port applying a validated world-patch proposal.</summary>
 public interface WorldPatchApplyPort
 {
     Task<MutationResult<WorldPatchApplyResult>> ApplyWorldPatchAsync(
-        JsonObject normalizedPatch, string digest, OperationContext context);
+        WorldPatchValidatedRequest request, OperationContext context);
 }
 
-public sealed record WorldPatchApplyResult(string PatchId, string MapInstanceId, string Digest, string ApplyRef);
-
-public sealed record WorldPatchActionView(
-    string CampaignId,
-    string MapInstanceId,
-    string PatchId,
-    string Digest,
-    JsonObject Patch,
-    string? ApplyRef = null);
-
+/// <summary>W9 defeat outcome action payload (blueprint ProposeDefeatOutcomeArgs; scope host-derived).</summary>
 public sealed record ProposeDefeatOutcomeRequest(
-    string CampaignId,
-    string? MapInstanceId,
     string DefeatEventId,
     DefeatOutcome Outcome,
-    string? Reason = null,
-    string? ChatSessionId = null);
+    string? Reason = null);
 
 public sealed record ProposeDefeatOutcomeResult(
     string Action,
@@ -65,7 +109,7 @@ public sealed record ProposeDefeatOutcomeResult(
     string? DefeatEventId = null,
     string? ApplyRef = null);
 
-/// <summary>Host/GameFlow port for defeat outcome actions (suspend/end-session/respawn via optional bridge).</summary>
+/// <summary>Host/GameFlow port for defeat outcomes (suspend map/end session/respawn via optional bridge).</summary>
 public interface MapDefeatOutcomePort
 {
     Task<MutationResult<ProposeDefeatOutcomeResult>> ApplyDefeatOutcomeAsync(
@@ -79,16 +123,17 @@ public interface HeroRespawnPort
         string campaignId, string? chatSessionId, string? mapInstanceId, string defeatEventId, OperationContext context);
 }
 
-/// <summary>Read-only map observation query/view over the optional gk-vcmi HostingStartup bridge.</summary>
-public sealed record MapObservationQuery(string CampaignId, string? MapInstanceId = null);
+/// <summary>Template-pick intervention contract (bridge provisioner/map template choice; W12 bridge owns application).</summary>
+public sealed record MapTemplatePickRequest(
+    string ChatId,
+    string CampaignId,
+    string MapRef,
+    string? TemplateRef = null);
 
-public sealed record MapObservationView(
-    string MapInstanceId,
-    string Provider,
-    JsonNode? Snapshot = null,
-    string? Digest = null);
+public sealed record MapTemplatePickResult(string TemplateRef, string MapRef);
 
-public interface MapObservationPort
+public interface MapTemplatePickPort
 {
-    Task<ReadResult<MapObservationView>> ObserveAsync(MapObservationQuery query, OperationContext context);
+    Task<MutationResult<MapTemplatePickResult>> PickTemplateAsync(
+        MapTemplatePickRequest request, OperationContext context);
 }

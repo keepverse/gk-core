@@ -22,6 +22,9 @@ public static class MapLifecycleCore
         _ => "abandoned",
     };
 
+    public static readonly string[] OutcomeKinds = { "cleared", "defeated", "fled", "abandoned", "unchanged" };
+    public static bool IsValidOutcomeKind(string? raw) => raw is not null && OutcomeKinds.Contains(raw.Trim().ToLowerInvariant());
+
     public static FsmMapInstanceState? ParseState(string? raw) => raw?.Trim().ToLowerInvariant() switch
     {
         "defined" => FsmMapInstanceState.Defined,
@@ -70,7 +73,7 @@ public static class MapLifecycleCore
             return new JsonObject
             {
                 ["ok"] = true, ["action"] = "regenerate", ["from"] = Wire(state), ["to"] = "running_vcmi",
-                ["regenerate"] = true, ["dropSaveRef"] = true, ["tickable"] = true,
+                ["regenerate"] = true, ["dropSaveRef"] = true, ["tickable"] = false,
                 ["steps"] = new JsonArray("suspend", "regenerate", "start"),
             };
         }
@@ -79,7 +82,7 @@ public static class MapLifecycleCore
             return new JsonObject
             {
                 ["ok"] = true, ["action"] = "regenerate", ["from"] = "suspended", ["to"] = "running_vcmi",
-                ["regenerate"] = true, ["dropSaveRef"] = true, ["tickable"] = true,
+                ["regenerate"] = true, ["dropSaveRef"] = true, ["tickable"] = false,
                 ["steps"] = new JsonArray("regenerate", "start"),
             };
         }
@@ -118,14 +121,6 @@ public static class MapLifecycleCore
         var to = target.Value;
         var regenerate = outcome!.Trim().ToLowerInvariant() == "regenerate"
             || (from == FsmMapInstanceState.Suspended && to == FsmMapInstanceState.RunningVcmi);
-        if (from == FsmMapInstanceState.Suspended && to == FsmMapInstanceState.RunningVcmi)
-        {
-            return new JsonObject
-            {
-                ["ok"] = true, ["from"] = "suspended", ["to"] = "running_vcmi",
-                ["regenerate"] = true, ["tickable"] = sessionActive && hasLiveLease,
-            };
-        }
         if (!GameFlowTransitions.CanMapInstanceTransition(from, to))
             return Refuse("invalid_transition", $"Invalid mapInstance transition: {Wire(from)} → {Wire(to)}");
         return new JsonObject

@@ -373,7 +373,10 @@ public static class GameFlowSerialization
                 node["mapInstanceId"] = c.MapInstanceId;
                 break;
             case GameFlowCommand.CancelMapHandoff c: node["chatSessionId"] = c.ChatSessionId; break;
-            case GameFlowCommand.StartMapRuntime c: node["mapInstanceId"] = c.MapInstanceId; break;
+            case GameFlowCommand.StartMapRuntime c:
+                node["mapInstanceId"] = c.MapInstanceId;
+                if (c.Regenerate) node["regenerate"] = true;
+                break;
             case GameFlowCommand.SuspendMap c:
                 node["mapInstanceId"] = c.MapInstanceId;
                 if (c.SaveRef is not null) node["saveRef"] = c.SaveRef;
@@ -381,12 +384,6 @@ public static class GameFlowSerialization
             case GameFlowCommand.RecordMapResult c:
                 node["mapInstanceId"] = c.MapInstanceId;
                 node["result"] = GameFlowHelpers.MapStateName(c.Result);
-                if (c.SaveRef is not null) node["saveRef"] = c.SaveRef;
-                break;
-            case GameFlowCommand.ApplyMapBridgeOutcome c:
-                node["mapInstanceId"] = c.MapInstanceId;
-                node["result"] = GameFlowHelpers.MapStateName(c.Result);
-                node["regenerate"] = c.Regenerate;
                 if (c.SaveRef is not null) node["saveRef"] = c.SaveRef;
                 break;
             case GameFlowCommand.RegisterWorldMap c:

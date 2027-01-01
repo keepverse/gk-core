@@ -21,7 +21,7 @@ public sealed class ActionGateway : ActionGatewayPort
     readonly RewardApplyPort? _rewardApply;
     readonly CharacterCreationCommandPort? _characterCreation;
     readonly CharacterSheetCommandPort? _characterSheet;
-    readonly MapOutcomeApplyPort? _mapOutcome;
+    readonly MapOutcomePort? _mapOutcome;
     readonly WorldPatchApplyPort? _worldPatch;
     readonly MapDefeatOutcomePort? _mapDefeat;
 
@@ -32,7 +32,7 @@ public sealed class ActionGateway : ActionGatewayPort
         RewardApplyPort? rewardApply = null,
         CharacterCreationCommandPort? characterCreation = null,
         CharacterSheetCommandPort? characterSheet = null,
-        MapOutcomeApplyPort? mapOutcome = null,
+        MapOutcomePort? mapOutcome = null,
         WorldPatchApplyPort? worldPatch = null,
         MapDefeatOutcomePort? mapDefeat = null)
     {
@@ -83,7 +83,7 @@ public sealed class ActionGateway : ActionGatewayPort
             ActionName.AllocateCharacterAttribute => AllocateCharacterAttribute<TResult>(proposal, (AllocateCharacterAttributeArgs)(object)proposal.Payload!, context),
             ActionName.ApplyCombatResult => ApplyCombatResult<TResult>(proposal, (CombatResultApplyRequest)(object)proposal.Payload!, context),
             ActionName.ApplyRewards => ApplyRewards<TResult>(proposal, (RewardApplyRequest)(object)proposal.Payload!, context),
-            ActionName.ApplyMapOutcome => ApplyMapOutcome<TResult>(proposal, (MapOutcomeRequest)(object)proposal.Payload!, context),
+            ActionName.ApplyMapOutcome => ApplyMapOutcome<TResult>(proposal, (MapOutcome)(object)proposal.Payload!, context),
             ActionName.ProposeWorldPatch => ProposeWorldPatch<TResult>(proposal, (WorldPatchActionRequest)(object)proposal.Payload!, context),
             ActionName.ProposeDefeatOutcome => ProposeDefeatOutcome<TResult>(proposal, (ProposeDefeatOutcomeRequest)(object)proposal.Payload!, context),
             _ => Refused<TResult>("invalid_request", $"Unknown action \"{ActionNames.Of(proposal.Action)}\""),
@@ -139,63 +139,98 @@ public sealed class ActionGateway : ActionGatewayPort
     static JsonNode? CloneNode(JsonNode? node) => node is null ? null : JsonNode.Parse(node.ToJsonString());
 
     MutationResult<TResult> ApplyMapOutcome<TResult>(
-        ActionProposalBase proposal, MapOutcomeRequest request, ActionGatewayContext context)
+        ActionProposalBase proposal, MapOutcome outcome, ActionGatewayContext context)
     {
         if (_mapOutcome is null)
             return Refused<TResult>("domain_port_unavailable",
                 "domain port \"mapOutcome\" is unavailable for apply_map_outcome",
                 ("action", ActionNames.Of(ActionName.ApplyMapOutcome)), ("port", "mapOutcome"));
-        if (string.IsNullOrWhiteSpace(request.CampaignId) || string.IsNullOrWhiteSpace(request.MapInstanceId)
-            || string.IsNullOrWhiteSpace(request.Outcome))
-            return Refused<TResult>("invalid_payload", "apply_map_outcome requires campaignId, mapInstanceId and outcome");
-        if (context.CampaignId is not null && context.CampaignId != request.CampaignId)
-            return ScopeMismatch<TResult>("campaignId", context.CampaignId, request.CampaignId);
-        if (context.MapInstanceId is not null && context.MapInstanceId != request.MapInstanceId)
-            return ScopeMismatch<TResult>("mapInstanceId", context.MapInstanceId, request.MapInstanceId);
-        if (context.ChatSessionId is not null && request.ChatSessionId is not null
-            && context.ChatSessionId != request.ChatSessionId)
-            return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, request.ChatSessionId);
-        var result = _mapOutcome.ApplyMapOutcomeAsync(request, context.ToOperationContext(proposal.Source))
+        if (outcome is null || string.IsNullOrWhiteSpace(outcome.MapInstanceId) || !MapLifecycleCore.IsValidOutcomeKind(outcome.Outcome))
+            return Refused<TResult>("invalid_payload", "apply_map_outcome requires mapInstanceId and outcome cleared|defeated|fled|abandoned|unchanged");
+        if (string.IsNullOrWhiteSpace(context.CampaignId))
+            return Refused<TResult>("scope_mismatch", "context campaignId is required for apply_map_outcome (fail closed)");
+        if (string.IsNullOrWhiteSpace(context.MapInstanceId))
+            return Refused<TResult>("scope_mismatch", "context mapInstanceId is required for apply_map_outcome (fail closed)");
+        if (context.MapInstanceId != outcome.MapInstanceId)
+            return ScopeMismatch<TResult>("mapInstanceId", context.MapInstanceId, outcome.MapInstanceId);
+        if (!string.IsNullOrWhiteSpace(outcome.EncounterId)
+            && (string.IsNullOrWhiteSpace(context.EncounterId) || context.EncounterId != outcome.EncounterId))
+            return Refused<TResult>("scope_mismatch",
+                $"payload encounterId \"{outcome.EncounterId}\" does not match context encounterId \"{context.EncounterId ?? "(missing)"}\" (fail closed)");
+        var result = _mapOutcome.ApplyOutcomeAsync(outcome, context.ToOperationContext(proposal.Source))
             .GetAwaiter().GetResult();
         return FromDomainResult<MapOutcomeResult, TResult>(result);
+    }
+
+    static IReadOnlyDictionary<string, JsonNode?>? RefusalDetailsOf(JsonObject refused)
+    {
+        if (refused["refusal"] is not JsonObject refusal || refusal["details"] is not JsonObject details) return null;
+        return details.ToDictionary(pair => pair.Key, pair => pair.Value is null ? null : JsonNode.Parse(pair.Value.ToJsonString()));
     }
 
     MutationResult<TResult> ProposeWorldPatch<TResult>(
         ActionProposalBase proposal, WorldPatchActionRequest request, ActionGatewayContext context)
     {
-        if (request is null || string.IsNullOrWhiteSpace(request.PatchId))
-            return Refused<TResult>("invalid_payload", "propose_world_patch requires patchId");
-        if (context.CampaignId is not null && context.CampaignId != request.CampaignId)
-            return ScopeMismatch<TResult>("campaignId", context.CampaignId, request.CampaignId);
-        if (context.MapInstanceId is not null && context.MapInstanceId != request.MapInstanceId)
-            return ScopeMismatch<TResult>("mapInstanceId", context.MapInstanceId, request.MapInstanceId);
-        var raw = new JsonObject
+        if (string.IsNullOrWhiteSpace(context.CampaignId) || string.IsNullOrWhiteSpace(context.ChatId)
+            || string.IsNullOrWhiteSpace(context.MapInstanceId))
+            return Refused<TResult>("scope_mismatch",
+                "propose_world_patch requires context campaignId, chatId and mapInstanceId (fail closed)");
+        var operationContext = context.ToOperationContext(proposal.Source);
+        var validated = WorldPatchCore.ValidateAuthoringProposal(operationContext, request?.Ops);
+        if (!(validated["ok"] is JsonValue okv && okv.TryGetValue<bool>(out var valid) && valid))
         {
-            ["campaignId"] = request.CampaignId,
-            ["mapInstanceId"] = request.MapInstanceId,
-            ["patchId"] = request.PatchId,
-            ["operations"] = CloneNode(request.Operations),
-        };
-        if (request.BaseDigest is not null) raw["baseDigest"] = request.BaseDigest;
-        var validated = WorldPatchCore.Validate(raw);
-        if (!(validated["ok"] is JsonValue okv && okv.TryGetValue<bool>(out var ok) && ok))
-            return Refused<TResult>(StrOf(validated["code"]), StrOf(validated["message"]));
+            var refusal = validated["refusal"] as JsonObject ?? new JsonObject();
+            var details = RefusalDetailsOf(validated);
+            return MutationResult<TResult>.Refused(
+                new Refusal(StrOf(refusal["code"]), StrOf(refusal["message"]), details), null);
+        }
+        // Bridge preflight contract: map exists/running, campaign matches, no active encounter
+        // on the map/chat, and map authority (when bound) is the map instance holder.
+        var flowState = _flow.GetState();
+        if (!flowState.MapInstances.TryGetValue(context.MapInstanceId!, out var map))
+            return Refused<TResult>("map_not_found", $"Map instance \"{context.MapInstanceId}\" not found");
+        if (map.CampaignId != context.CampaignId)
+            return Refused<TResult>("campaign_mismatch",
+                $"Map instance \"{context.MapInstanceId}\" belongs to campaign \"{map.CampaignId}\", not \"{context.CampaignId}\"");
+        if (map.State != FsmMapInstanceState.RunningVcmi)
+            return Refused<TResult>("map_not_ready",
+                $"VCMI map runtime is not active (state {MapLifecycleCore.Wire(map.State)})",
+                ("mapInstanceId", context.MapInstanceId));
+        var activeEncounter = flowState.Encounters.Values.FirstOrDefault(entry =>
+            entry.State == EncounterState.Active
+            && (entry.MapInstanceId == context.MapInstanceId
+                || (context.ChatSessionId is not null && entry.ChatSessionId == context.ChatSessionId)));
+        if (activeEncounter is not null)
+            return Refused<TResult>("encounter_active",
+                $"Cannot apply a VCMI world patch while encounter \"{activeEncounter.Id}\" is active",
+                ("encounterId", activeEncounter.Id));
+        if (context.ChatSessionId is not null && flowState.Authorities.TryGetValue(context.ChatSessionId, out var binding)
+            && binding.Holder is not AuthorityHolder.MapInstance)
+            return Refused<TResult>("authority_not_map", "Map authority is not held by the map instance",
+                ("holder", binding.Holder.Kind.ToString().ToLowerInvariant()));
         if (_worldPatch is null)
             return Refused<TResult>("domain_port_unavailable",
                 "domain port \"worldPatch\" is unavailable for propose_world_patch (optional gk-vcmi bridge not loaded)",
                 ("action", ActionNames.Of(ActionName.ProposeWorldPatch)), ("port", "worldPatch"));
-        var normalized = (JsonObject)validated["patch"]!;
-        var digest = StrOf(validated["digest"]);
-        var applied = _worldPatch.ApplyWorldPatchAsync(normalized, digest, context.ToOperationContext(proposal.Source))
-            .GetAwaiter().GetResult();
-        if (!applied.Ok)
-            return MutationResult<TResult>.Refused(applied.Refusal!, applied.Receipt);
-        var view = new WorldPatchActionView(
-            request.CampaignId, request.MapInstanceId, request.PatchId, digest,
-            (JsonObject)CloneNode(normalized)!, applied.Value!.ApplyRef);
-        return applied.Status == MutationStatus.Replayed
-            ? MutationResult<TResult>.Replayed((TResult)(object)view, applied.Receipt!)
-            : MutationResult<TResult>.Committed((TResult)(object)view, applied.Receipt!);
+        var ops = request?.Ops as JsonArray ?? new JsonArray();
+        var opList = ops.OfType<JsonObject>().Select(o => (JsonObject)JsonNode.Parse(o.ToJsonString())!).ToList();
+        var hashInput = new JsonObject
+        {
+            ["action"] = "apply_world_patch",
+            ["source"] = "world_sim",
+            ["expectedRevision"] = proposal.ExpectedRevision is long er ? JsonValue.Create(er) : null,
+            ["payload"] = new JsonObject
+            {
+                ["chatId"] = context.ChatId,
+                ["ops"] = JsonNode.Parse(ops.ToJsonString()),
+            },
+        };
+        var intentHash = WorldPatchCore.HashIntent(hashInput);
+        var bridgeRequest = new WorldPatchValidatedRequest(
+            context.RequestId, "apply_world_patch", "world_sim", context.ChatId!, context.MapInstanceId!,
+            opList, intentHash, proposal.ExpectedRevision);
+        var applied = _worldPatch.ApplyWorldPatchAsync(bridgeRequest, operationContext).GetAwaiter().GetResult();
+        return FromDomainResult<WorldPatchApplyResult, TResult>(applied);
     }
 
     MutationResult<TResult> ProposeDefeatOutcome<TResult>(
@@ -205,16 +240,14 @@ public sealed class ActionGateway : ActionGatewayPort
             return Refused<TResult>("domain_port_unavailable",
                 "domain port \"mapDefeat\" is unavailable for propose_defeat_outcome",
                 ("action", ActionNames.Of(ActionName.ProposeDefeatOutcome)), ("port", "mapDefeat"));
-        if (request is null || string.IsNullOrWhiteSpace(request.CampaignId) || string.IsNullOrWhiteSpace(request.DefeatEventId))
-            return Refused<TResult>("invalid_payload", "propose_defeat_outcome requires campaignId and defeatEventId");
-        if (context.CampaignId is not null && context.CampaignId != request.CampaignId)
-            return ScopeMismatch<TResult>("campaignId", context.CampaignId, request.CampaignId);
-        if (context.MapInstanceId is not null && request.MapInstanceId is not null
-            && context.MapInstanceId != request.MapInstanceId)
-            return ScopeMismatch<TResult>("mapInstanceId", context.MapInstanceId, request.MapInstanceId);
-        if (context.ChatSessionId is not null && request.ChatSessionId is not null
-            && context.ChatSessionId != request.ChatSessionId)
-            return ScopeMismatch<TResult>("chatSessionId", context.ChatSessionId, request.ChatSessionId);
+        if (request is null || string.IsNullOrWhiteSpace(request.DefeatEventId))
+            return Refused<TResult>("invalid_payload", "propose_defeat_outcome requires defeatEventId");
+        if (string.IsNullOrWhiteSpace(context.CampaignId) || string.IsNullOrWhiteSpace(context.ChatSessionId))
+            return Refused<TResult>("scope_mismatch",
+                "propose_defeat_outcome requires context campaignId and chatSessionId (fail closed)");
+        if (request.Outcome == DefeatOutcome.SuspendMap && string.IsNullOrWhiteSpace(context.MapInstanceId))
+            return Refused<TResult>("scope_mismatch",
+                "suspend_map defeat outcome requires context mapInstanceId (fail closed)");
         var result = _mapDefeat.ApplyDefeatOutcomeAsync(request, context.ToOperationContext(proposal.Source))
             .GetAwaiter().GetResult();
         return FromDomainResult<ProposeDefeatOutcomeResult, TResult>(result);

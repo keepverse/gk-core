@@ -43,13 +43,8 @@ public enum DefeatOutcome { RespawnHero, SuspendMap, EndSession }
 
 public sealed record ProposeDefeatOutcomeArgs(string DefeatEventId, DefeatOutcome Outcome, string? Reason = null) : StoryToolArgs;
 
-public sealed record ApplyMapOutcomeToolArgs(string Outcome, string? SaveRef = null) : StoryToolArgs;
-
-public sealed record ProposeWorldPatchToolArgs(
-    string PatchId,
-    string? MapInstanceId = null,
-    System.Text.Json.Nodes.JsonNode? Operations = null,
-    string? BaseDigest = null) : StoryToolArgs;
+/// <summary>Blueprint ProposeWorldPatchArgs: closed authoring ops; scope is host-derived.</summary>
+public sealed record ProposeWorldPatchToolArgs(System.Text.Json.Nodes.JsonNode? Ops = null) : StoryToolArgs;
 
 /// <summary>World-preset creation tool args (blueprint `create_world_preset: WorldPreset`).</summary>
 public sealed record CreateWorldPresetToolArgs(WorldPreset Preset) : StoryToolArgs;

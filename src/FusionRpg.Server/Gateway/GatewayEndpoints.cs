@@ -146,12 +146,12 @@ public static class GatewayEndpoints
         });
 
         g.MapPost("/apply-map-outcome", async (
-            [FromBody] MapOutcomeRequest args,
+            [FromBody] MapOutcome args,
             ActionGateway gateway, HttpContext http) =>
         {
             var ctx = ContextOf(http);
             var result = await gateway.ExecuteAsync(
-                new ActionProposal<MapOutcomeRequest, MapOutcomeResult>(ActionName.ApplyMapOutcome)
+                new ActionProposal<MapOutcome, MapOutcomeResult>(ActionName.ApplyMapOutcome)
                 {
                     ProposalId = $"{ctx.RequestId}:apply-map-outcome",
                     Payload = args,
@@ -166,7 +166,7 @@ public static class GatewayEndpoints
         {
             var ctx = ContextOf(http);
             var result = await gateway.ExecuteAsync(
-                new ActionProposal<WorldPatchActionRequest, WorldPatchActionView>(ActionName.ProposeWorldPatch)
+                new ActionProposal<WorldPatchActionRequest, WorldPatchApplyResult>(ActionName.ProposeWorldPatch)
                 {
                     ProposalId = $"{ctx.RequestId}:propose-world-patch",
                     Payload = args,
@@ -259,7 +259,6 @@ public static class GatewayEndpoints
         "propose_encounter" => Parse<ProposeEncounterToolArgs>(args),
         "get_character_projection" => Parse<GetCharacterProjectionToolArgs>(args),
         "allocate_attribute" => Parse<AllocateAttributeToolArgs>(args),
-        "apply_map_outcome" => Parse<ApplyMapOutcomeToolArgs>(args),
         "propose_world_patch" => Parse<ProposeWorldPatchToolArgs>(args),
         "get_story_event" => Parse<GetStoryEventArgs>(args),
         "list_event_definitions" => Parse<ListEventDefinitionsArgs>(args),
@@ -314,9 +313,9 @@ public static class GatewayRegistration
         services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton(sp => new MapLifecycleService(sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton(sp => new MapGatewayService(
-            sp.GetRequiredService<GameFlowStore>(), sp.GetService<FusionRpg.Contracts.HeroRespawnPort>()));
-        services.AddSingleton<FusionRpg.Contracts.MapOutcomeApplyPort>(sp => sp.GetRequiredService<MapGatewayService>());
+            sp.GetRequiredService<MapLifecycleService>(), sp.GetService<FusionRpg.Contracts.HeroRespawnPort>()));
         services.AddSingleton<FusionRpg.Contracts.MapDefeatOutcomePort>(sp => sp.GetRequiredService<MapGatewayService>());
         services.AddSingleton(sp => new ActionGateway(
             sp.GetRequiredService<GameFlowStore>(),
@@ -325,7 +324,7 @@ public static class GatewayRegistration
             sp.GetRequiredService<RewardApplyPort>(),
             sp.GetRequiredService<FusionRpg.Contracts.CharacterCreationCommandPort>(),
             sp.GetRequiredService<FusionRpg.Contracts.CharacterSheetCommandPort>(),
-            sp.GetService<FusionRpg.Contracts.MapOutcomeApplyPort>(),
+            sp.GetService<FusionRpg.Contracts.MapOutcomePort>(),
             sp.GetService<FusionRpg.Contracts.WorldPatchApplyPort>(),
             sp.GetService<FusionRpg.Contracts.MapDefeatOutcomePort>()));
         services.AddSingleton<ActionGatewayPort>(sp => sp.GetRequiredService<ActionGateway>());
@@ -334,7 +333,7 @@ public static class GatewayRegistration
             sp.GetRequiredService<GameFlowStore>(),
             forge: sp.GetRequiredService<FusionRpg.Core.Content.WorldForgeContentEngine>(),
             characterProjection: sp.GetRequiredService<FusionRpg.Contracts.CharacterProjectionReadPort>(),
-            mapObservation: sp.GetService<FusionRpg.Contracts.MapObservationPort>()));
+            mapKnowledge: sp.GetService<FusionRpg.Contracts.MapKnowledgePort>()));
         services.AddSingleton<StoryToolGatewayPort>(sp => sp.GetRequiredService<StoryToolGateway>());
         services.AddSingleton(sp => new Director(sp.GetRequiredService<ActionGateway>()));
         services.AddSingleton<EventPolicyPort, DefaultEventPolicy>();

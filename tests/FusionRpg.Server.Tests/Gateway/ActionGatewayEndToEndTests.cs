@@ -129,10 +129,10 @@ public class ActionGatewayEndToEndTests : IDisposable
         // (wired through the application ports); the remaining W9+ entries refuse
         // by name with their owner wave.
         var map = await _gateway.ExecuteAsync(
-            new ActionProposal<MapOutcomeRequest, MapOutcomeResult>(ActionName.ApplyMapOutcome)
+            new ActionProposal<MapOutcome, MapOutcomeResult>(ActionName.ApplyMapOutcome)
             {
                 ProposalId = "p-map",
-                Payload = new MapOutcomeRequest("camp-1", "map-1", "started"),
+                Payload = new MapOutcome("map-1", "cleared"),
             }, Ctx("gw-deferred-1"));
         Assert.False(map.Ok);
         // W9 wired apply_map_outcome; a gateway without a composed map port refuses by port name.

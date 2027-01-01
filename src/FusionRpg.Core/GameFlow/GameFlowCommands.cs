@@ -69,7 +69,7 @@ public abstract record GameFlowCommand
     public sealed record CancelMapHandoff(string ChatSessionId) : GameFlowCommand
     { public override string Type => "cancelMapHandoff"; }
 
-    public sealed record StartMapRuntime(string MapInstanceId) : GameFlowCommand
+    public sealed record StartMapRuntime(string MapInstanceId, bool Regenerate = false) : GameFlowCommand
     { public override string Type => "startMapRuntime"; }
 
     public sealed record SuspendMap(string MapInstanceId, string? SaveRef = null) : GameFlowCommand
@@ -77,11 +77,6 @@ public abstract record GameFlowCommand
 
     public sealed record RecordMapResult(string MapInstanceId, FsmMapInstanceState Result, string? SaveRef = null) : GameFlowCommand
     { public override string Type => "recordMapResult"; }
-
-    /// <summary>W9 adventure-map bridge outcome transition (ADR-0072); D4 resume=regeneration clears the stale SaveRef.</summary>
-    public sealed record ApplyMapBridgeOutcome(
-        string MapInstanceId, FsmMapInstanceState Result, bool Regenerate = false, string? SaveRef = null) : GameFlowCommand
-    { public override string Type => "applyMapBridgeOutcome"; }
 
     public sealed record ReturnToStory(string ChatSessionId) : GameFlowCommand
     { public override string Type => "returnToStory"; }

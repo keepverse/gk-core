@@ -105,21 +105,28 @@ public class GatewayCompositionTests : IDisposable
 
         var tools = _provider.GetRequiredService<StoryToolGateway>();
         var ctx = new ToolExecutionContext("map-composition-1", OperationSource.Tool, "chat-1", "sess-1", "camp-1", "map-1");
-        var outcome = await tools.ExecuteAsync(
-            new StoryToolCall("apply_map_outcome", new ApplyMapOutcomeToolArgs("preparing")), ctx);
-        Assert.IsType<StoryToolCallResult.Proposed>(outcome);
-        Assert.Equal(FsmMapInstanceState.Preparing, flow.GetState().MapInstances["map-1"].State);
 
-        // No gk-vcmi bridge registered in this standalone composition: observation refuses by name.
+        // W9 lifecycle host is composed and walks the canonical GameFlow command sequence.
+        var lifecycle = _provider.GetRequiredService<MapLifecycleService>();
+        var entered = await lifecycle.EnterAsync("sess-1", "map-1",
+            new OperationContext("map-composition-enter", OperationSource.Tool, ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1", MapInstanceId: "map-1"));
+        Assert.True(entered.Ok, entered.Refusal?.Message);
+        Assert.Equal(FsmMapInstanceState.RunningVcmi, flow.GetState().MapInstances["map-1"].State);
+        Assert.Equal(FsmChatSessionState.SuspendedWhileMapActive, flow.GetState().ChatSessions["sess-1"].State);
+
+        // No gk-vcmi bridge registered in this standalone composition: optional ports refuse by name.
         var knowledge = await tools.ExecuteAsync(
             new StoryToolCall("get_map_knowledge", new GetMapKnowledgeToolArgs()), ctx);
-        var refused = Assert.IsType<StoryToolCallResult.Refused>(knowledge);
-        Assert.Equal("domain_port_unavailable", refused.Refusal.Code);
+        Assert.Equal("domain_port_unavailable", Assert.IsType<StoryToolCallResult.Refused>(knowledge).Refusal.Code);
 
-        // World patch validates in gate then refuses absent bridge port (not action_not_wired).
         var patch = await tools.ExecuteAsync(
             new StoryToolCall("propose_world_patch", new ProposeWorldPatchToolArgs(
-                "patch-c1", null, JsonNode.Parse("""[{"op":"setTile","x":0,"y":0,"terrain":"grass"}]"""))), ctx);
+                JsonNode.Parse("""[{"op":"set_tile_terrain","tiles":[{"x":0,"y":0,"z":0}],"terrain":"grass"}]"""))), ctx);
         Assert.Equal("domain_port_unavailable", Assert.IsType<StoryToolCallResult.Refused>(patch).Refusal.Code);
+
+        var outcome = await tools.ExecuteAsync(
+            new StoryToolCall("propose_defeat_outcome",
+                new ProposeDefeatOutcomeArgs("defeat-c1", DefeatOutcome.RespawnHero)), ctx);
+        Assert.Equal("domain_port_unavailable", Assert.IsType<StoryToolCallResult.Refused>(outcome).Refusal.Code);
     }
 }

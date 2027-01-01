@@ -47,7 +47,6 @@ public static class GameFlowReducer
             GameFlowCommand.StartMapRuntime c => MapHandlers.StartMapRuntime(state, c),
             GameFlowCommand.SuspendMap c => MapHandlers.SuspendMap(state, c),
             GameFlowCommand.RecordMapResult c => MapHandlers.RecordMapResult(state, c),
-            GameFlowCommand.ApplyMapBridgeOutcome c => MapHandlers.ApplyMapBridgeOutcome(state, c),
             GameFlowCommand.RegisterWorldMap c => WorldHandlers.RegisterWorldMap(state, c),
             GameFlowCommand.SelectWorldNode c => WorldHandlers.SelectWorldNode(state, c),
             GameFlowCommand.AdvanceCampaignTime c => WorldHandlers.AdvanceCampaignTime(state, c),

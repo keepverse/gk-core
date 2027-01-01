@@ -20,9 +20,9 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
     readonly WorldForgeContentEngine? _forge;
     readonly EncounterProposalFlow? _encounterProposal;
     readonly CharacterProjectionReadPort? _characterProjection;
-    readonly MapObservationPort? _mapObservation;
+    readonly MapKnowledgePort? _mapKnowledge;
 
-    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null, CharacterProjectionReadPort? characterProjection = null, MapObservationPort? mapObservation = null)
+    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null, CharacterProjectionReadPort? characterProjection = null, MapKnowledgePort? mapKnowledge = null)
     {
         _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
@@ -30,7 +30,7 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
         _forge = forge;
         _encounterProposal = forge is null ? null : new EncounterProposalFlow(gateway, flow, forge);
         _characterProjection = characterProjection;
-        _mapObservation = mapObservation;
+        _mapKnowledge = mapKnowledge;
     }
 
     public async Task<StoryToolCallResult> ExecuteAsync(StoryToolCall call, ToolExecutionContext context)
@@ -56,45 +56,17 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
             }
             case "get_map_knowledge":
             {
-                if (_mapObservation is null)
-                    return RefusedTool("domain_port_unavailable", "get_map_knowledge needs MapObservationPort (optional gk-vcmi bridge not loaded)");
-                if (string.IsNullOrWhiteSpace(context.CampaignId))
-                    return RefusedTool("invalid_args", "get_map_knowledge requires campaign scope");
-                var observed = await _mapObservation.ObserveAsync(
-                    new MapObservationQuery(context.CampaignId!, context.MapInstanceId),
-                    gatewayContext.ToOperationContext(context.Source));
-                if (!observed.Ok)
-                    return RefusedTool(observed.Refusal!.Code, observed.Refusal.Message);
-                var view = observed.Value!;
-                var node = new JsonObject
-                {
-                    ["campaignId"] = context.CampaignId,
-                    ["mapInstanceId"] = view.MapInstanceId,
-                    ["known"] = true,
-                    ["provider"] = view.Provider,
-                };
-                if (view.Digest is not null) node["digest"] = view.Digest;
-                if (view.Snapshot is not null) node["snapshot"] = JsonNode.Parse(view.Snapshot.ToJsonString());
-                return new StoryToolCallResult.Value(node);
-            }
-            case "apply_map_outcome" when call.Args is ApplyMapOutcomeToolArgs outcomeArgs:
-            {
-                if (string.IsNullOrWhiteSpace(outcomeArgs.Outcome))
-                    return RefusedTool("invalid_args", "apply_map_outcome requires an outcome");
-                if (string.IsNullOrWhiteSpace(context.CampaignId) || string.IsNullOrWhiteSpace(context.MapInstanceId))
-                    return RefusedTool("invalid_args", "apply_map_outcome requires campaign and map scope");
-                var proposal = new ActionProposal<MapOutcomeRequest, MapOutcomeResult>(ActionName.ApplyMapOutcome)
-                {
-                    ProposalId = $"{context.RequestId}:apply-map-outcome",
-                    Payload = new MapOutcomeRequest(
-                        context.CampaignId!, context.MapInstanceId!, outcomeArgs.Outcome.Trim(),
-                        context.ChatSessionId, outcomeArgs.SaveRef),
-                    Source = context.Source,
-                };
-                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
-                return result.Ok
-                    ? new StoryToolCallResult.Proposed(result.Receipt!)
-                    : new StoryToolCallResult.Refused(result.Refusal!);
+                if (_mapKnowledge is null)
+                    return RefusedTool("domain_port_unavailable", "get_map_knowledge needs MapKnowledgePort (World-Forge/bridge not loaded)");
+                MapKnowledgeQuery? query = null;
+                if (!string.IsNullOrWhiteSpace(context.ChatId)) query = MapKnowledgeQuery.ForChat(context.ChatId!);
+                else if (!string.IsNullOrWhiteSpace(context.MapInstanceId)) query = MapKnowledgeQuery.ForMapInstance(context.MapInstanceId!);
+                if (query is null)
+                    return RefusedTool("invalid_args", "get_map_knowledge requires chat or mapInstance scope");
+                var read = await _mapKnowledge.ReadMapKnowledgeAsync(query);
+                if (!read.Ok)
+                    return RefusedTool(read.Refusal!.Code, read.Refusal.Message);
+                return new StoryToolCallResult.Value(MapKnowledgeNode(read.Value!));
             }
             case "manage_party" when call.Args is ManagePartyToolArgs args:
             {
@@ -298,18 +270,10 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
             }
             case "propose_world_patch" when call.Args is ProposeWorldPatchToolArgs patchArgs:
             {
-                if (string.IsNullOrWhiteSpace(patchArgs.PatchId))
-                    return RefusedTool("invalid_args", "propose_world_patch requires patchId");
-                if (string.IsNullOrWhiteSpace(context.CampaignId))
-                    return RefusedTool("invalid_args", "propose_world_patch requires campaign scope");
-                var mapId = !string.IsNullOrWhiteSpace(patchArgs.MapInstanceId) ? patchArgs.MapInstanceId : context.MapInstanceId;
-                if (string.IsNullOrWhiteSpace(mapId))
-                    return RefusedTool("invalid_args", "propose_world_patch requires mapInstanceId scope");
-                var proposal = new ActionProposal<WorldPatchActionRequest, WorldPatchActionView>(ActionName.ProposeWorldPatch)
+                var proposal = new ActionProposal<WorldPatchActionRequest, WorldPatchApplyResult>(ActionName.ProposeWorldPatch)
                 {
                     ProposalId = $"{context.RequestId}:propose-world-patch",
-                    Payload = new WorldPatchActionRequest(
-                        context.CampaignId!, mapId!, patchArgs.PatchId.Trim(), patchArgs.Operations, patchArgs.BaseDigest),
+                    Payload = new WorldPatchActionRequest(patchArgs.Ops),
                     Source = context.Source,
                 };
                 var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
@@ -392,14 +356,13 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
             }
             case "propose_defeat_outcome" when call.Args is ProposeDefeatOutcomeArgs defeatArgs:
             {
-                if (string.IsNullOrWhiteSpace(context.CampaignId) || string.IsNullOrWhiteSpace(defeatArgs.DefeatEventId))
-                    return RefusedTool("invalid_args", "propose_defeat_outcome requires campaign scope and defeatEventId");
+                if (string.IsNullOrWhiteSpace(defeatArgs.DefeatEventId))
+                    return RefusedTool("invalid_args", "propose_defeat_outcome requires defeatEventId");
                 var proposal = new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
                 {
                     ProposalId = $"{context.RequestId}:propose-defeat-outcome",
                     Payload = new ProposeDefeatOutcomeRequest(
-                        context.CampaignId!, context.MapInstanceId, defeatArgs.DefeatEventId.Trim(),
-                        defeatArgs.Outcome, defeatArgs.Reason, context.ChatSessionId),
+                        defeatArgs.DefeatEventId.Trim(), defeatArgs.Outcome, defeatArgs.Reason),
                     Source = context.Source,
                 };
                 var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
@@ -420,6 +383,51 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
 
     static StoryToolCallResult RefusedTool(string code, string message) =>
         new StoryToolCallResult.Refused(new Refusal(code, message));
+
+    static JsonObject? RefNode(ContentRef? contentRef) => contentRef is null ? null : new JsonObject
+    {
+        ["kind"] = contentRef.Kind, ["id"] = contentRef.Id, ["version"] = contentRef.Version,
+        ["digest"] = contentRef.Digest,
+    };
+
+    static JsonObject MapKnowledgeNode(MapKnowledgeView view)
+    {
+        var node = new JsonObject();
+        if (view.MapInstanceId is not null) node["mapInstanceId"] = view.MapInstanceId;
+        node["mapRef"] = view.MapRef;
+        if (view.ProfileRef is not null) node["profileRef"] = RefNode(view.ProfileRef);
+        if (view.ContentDigest is not null) node["contentDigest"] = view.ContentDigest;
+        var zones = new JsonArray();
+        foreach (var zone in view.Zones)
+        {
+            var z = new JsonObject { ["zoneId"] = zone.ZoneId };
+            if (zone.ZoneRef is not null) z["zoneRef"] = RefNode(zone.ZoneRef);
+            if (zone.BiomeRef is not null) z["biomeRef"] = RefNode(zone.BiomeRef);
+            if (zone.LevelRange is not null) z["levelRange"] = new JsonObject { ["min"] = zone.LevelRange.Min, ["max"] = zone.LevelRange.Max };
+            if (zone.DangerTier is not null) z["dangerTier"] = zone.DangerTier.Value.ToString().ToLowerInvariant();
+            if (zone.Tags is not null) z["tags"] = new JsonArray(zone.Tags.Select(t => (JsonNode?)t).ToArray());
+            zones.Add(z);
+        }
+        node["zones"] = zones;
+        var auto = new JsonArray();
+        foreach (var entry in view.AutoFilled)
+        {
+            var a = new JsonObject { ["path"] = entry.Path, ["strategy"] = entry.Strategy switch
+            {
+                AutoFillStrategy.ContentDefault => "content-default",
+                AutoFillStrategy.RulesDefault => "rules-default",
+                AutoFillStrategy.PartyScaling => "party-scaling",
+                AutoFillStrategy.SeededChoice => "seeded-choice",
+                _ => "policy-fallback",
+            } };
+            if (entry.SourceRef is not null)
+                a["sourceRef"] = new JsonObject { ["kind"] = entry.SourceRef.Kind, ["id"] = entry.SourceRef.Id, ["version"] = entry.SourceRef.Version, ["digest"] = entry.SourceRef.Digest };
+            if (entry.Digest is not null) a["digest"] = entry.Digest;
+            auto.Add(a);
+        }
+        node["autoFilled"] = auto;
+        return node;
+    }
 
     static JsonObject FsmSnapshotNode(FsmSnapshot snapshot) => new()
     {

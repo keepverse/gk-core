@@ -211,6 +211,8 @@ public static class MapHandlers
             return Refuse(GameFlowRefusalCodes.CampaignNotActive,
                 $"Campaign \"{campaign.Id}\" is {CampaignStateName(campaign.State)}; must be active",
                 Details(("campaignId", campaign.Id), ("state", CampaignStateName(campaign.State))));
+        if (command.Regenerate && map.State != FsmMapInstanceState.Suspended)
+            return InvalidCommand("startMapRuntime regenerate requires a suspended map");
         if (!GameFlowTransitions.CanMapInstanceTransition(map.State, FsmMapInstanceState.RunningVcmi))
             return InvalidTransition("mapInstance", command.MapInstanceId, MapStateName(map.State), "running_vcmi");
         var session = FindSessionForMap(state, command.MapInstanceId, FsmChatSessionState.HandoffPending);
@@ -228,7 +230,12 @@ public static class MapHandlers
         var next = CloneState(state);
         var maps = Mutable(next.MapInstances);
         var sessions = Mutable(next.ChatSessions);
-        maps[command.MapInstanceId] = map with { State = GameFlowTransitions.TransitionMapInstance(map.State, FsmMapInstanceState.RunningVcmi) };
+        maps[command.MapInstanceId] = map with
+        {
+            State = GameFlowTransitions.TransitionMapInstance(map.State, FsmMapInstanceState.RunningVcmi),
+            SaveRef = command.Regenerate ? null : map.SaveRef,
+            Runtime = command.Regenerate ? null : map.Runtime,
+        };
         sessions[session.Id] = session with { State = GameFlowTransitions.TransitionChatSession(session.State, FsmChatSessionState.SuspendedWhileMapActive) };
         return new CommandResult.Accepted(next with { MapInstances = maps, ChatSessions = sessions },
             new GameFlowEvent[]
@@ -355,51 +362,4 @@ public static class MapHandlers
         return new CommandResult.Accepted(next with { MapInstances = maps, Authorities = authorities }, events);
     }
 
-    /// <summary>W9 bridge outcome: legal FSM transition over map state; D4 regeneration clears old SaveRef/runtime.</summary>
-    public static CommandResult ApplyMapBridgeOutcome(GameFlowState state, GameFlowCommand.ApplyMapBridgeOutcome command)
-    {
-        if (!IsNonEmptyString(command.MapInstanceId))
-            return InvalidCommand("applyMapBridgeOutcome requires a non-empty mapInstanceId");
-        if (!IsOptionalString(command.SaveRef))
-            return InvalidCommand("applyMapBridgeOutcome saveRef must be a string when provided");
-        if (command.Result is not (FsmMapInstanceState.Preparing or FsmMapInstanceState.RunningVcmi
-            or FsmMapInstanceState.Suspended or FsmMapInstanceState.Completed or FsmMapInstanceState.Abandoned))
-            return InvalidCommand("applyMapBridgeOutcome result is not a legal bridge target state");
-        if (!state.MapInstances.TryGetValue(command.MapInstanceId, out var map))
-            return Refuse(GameFlowRefusalCodes.MapNotFound, $"Map instance \"{command.MapInstanceId}\" not found",
-                Details(("mapInstanceId", command.MapInstanceId)));
-        if (!state.Campaigns.TryGetValue(map.CampaignId, out var campaign))
-            return Refuse(GameFlowRefusalCodes.CampaignNotFound, $"Campaign \"{map.CampaignId}\" not found",
-                Details(("campaignId", map.CampaignId)));
-        if (campaign.State != FsmCampaignState.Active)
-            return Refuse(GameFlowRefusalCodes.CampaignNotActive,
-                $"Campaign \"{campaign.Id}\" is {CampaignStateName(campaign.State)}; must be active",
-                Details(("campaignId", campaign.Id), ("state", CampaignStateName(campaign.State))));
-        if (!GameFlowTransitions.CanMapInstanceTransition(map.State, command.Result))
-            return InvalidTransition("mapInstance", command.MapInstanceId, MapStateName(map.State), MapStateName(command.Result));
-        var regenerate = command.Regenerate || (map.State == FsmMapInstanceState.Suspended && command.Result == FsmMapInstanceState.RunningVcmi);
-        var next = CloneState(state);
-        var maps = Mutable(next.MapInstances);
-        var updated = map with
-        {
-            State = GameFlowTransitions.TransitionMapInstance(map.State, command.Result),
-            SaveRef = command.Result == FsmMapInstanceState.RunningVcmi && regenerate
-                ? null
-                : (command.SaveRef ?? map.SaveRef),
-            Runtime = command.Result == FsmMapInstanceState.RunningVcmi ? map.Runtime : null,
-        };
-        maps[command.MapInstanceId] = updated;
-        next = next with { MapInstances = maps };
-        var events = new List<GameFlowEvent>();
-        if (command.Result == FsmMapInstanceState.RunningVcmi)
-        {
-            var session = state.ChatSessions.Values.FirstOrDefault(s => s.ActiveMapInstanceId == command.MapInstanceId);
-            events.Add(new GameFlowEvent.MapRuntimeStarted(command.MapInstanceId, session?.Id ?? ""));
-        }
-        else if (command.Result == FsmMapInstanceState.Suspended)
-            events.Add(new GameFlowEvent.MapSuspended(command.MapInstanceId, command.SaveRef));
-        else if (command.Result is FsmMapInstanceState.Completed or FsmMapInstanceState.Abandoned)
-            events.Add(new GameFlowEvent.MapResultRecorded(command.MapInstanceId, command.Result, command.SaveRef));
-        return new CommandResult.Accepted(next, events);
-    }
 }
