@@ -1,0 +1,4 @@
+[
+  { "id": "red", "name": "Red", "text": "-", "perPoint": [{ "number": "damage", "op": "more", "amount": 0, "for": ["Melee"] }] },
+  { "id": "blue", "name": "Blue", "text": "-", "perPoint": [{ "number": "status", "op": "more", "amount": 0 }] }
+]

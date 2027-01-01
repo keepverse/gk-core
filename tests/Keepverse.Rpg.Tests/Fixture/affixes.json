@@ -1,0 +1,1 @@
+[{"id": "affix.sharp", "name": "Sharp", "text": "-", "slots": ["weapon", "armour", "charm"], "gifts": [{"number": "damage", "op": "increased", "amount": [50, 100]}]}]

@@ -1,0 +1,7 @@
+[
+  {"id": "twist.ring", "name": "Ring", "text": "-", "ring": {"round": 2, "ground": "ground.coal"}},
+  {"id": "twist.late", "name": "Late", "text": "-", "late": {"round": 2, "budget": 1}},
+  {"id": "twist.share", "name": "Share", "text": "-", "to": "enemy", "gifts": [{"number": "shared", "op": "flat", "amount": 40}]},
+  {"id": "twist.still", "name": "Still", "text": "-", "to": "all", "gifts": [{"tag": "Stilled"}]},
+  {"id": "twist.mirror", "name": "Mirror", "text": "-", "mirror": true}
+]

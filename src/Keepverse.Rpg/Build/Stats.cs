@@ -1,0 +1,119 @@
+using Keepverse.Actor;
+
+namespace Keepverse.Rpg;
+
+/// <summary>A skill as one actor uses it, with everything that actor carries already counted in.</summary>
+/// <param name="Damage">One body's hit, before armour and the situation.</param>
+/// <param name="ImpactStep">The same for each unspent step of a push.</param>
+/// <param name="StatusFactor">Multiplies the strength of every status it applies.</param>
+public sealed record Ability(SkillEntry Skill, TagSet Tags, int Range, int Radius, int Push, int Pull, int Chains, int Cooldown,
+    decimal Damage, decimal ImpactStep, TagSet ImpactTags, decimal StatusFactor, decimal Pincer)
+{
+    public string Id => Skill.Id;
+    public Slot Slot => Skill.Slot;
+    public bool Ranged { get; } = Tags.Has("Ranged");
+}
+
+/// <summary>A trigger in force, with the record that gave it.</summary>
+public sealed record Ready(TriggerRule Rule, decimal Amount, TagSet For, string Source);
+
+/// <summary>A resolved actor in the words of this game. It adds no gift; it only reads, rounds and remembers.</summary>
+public sealed class Stats
+{
+    readonly RpgContent _content;
+    readonly Dictionary<string, Ability> _abilities = new(StringComparer.Ordinal);
+    readonly Dictionary<TagSet, decimal> _taken = new();
+
+    internal Stats(RpgContent content, ResolvedActor actor)
+    {
+        (_content, Actor) = (content, actor);
+        BodyHp = Whole("hp");
+        StartBodies = Whole("bodies");
+        Power = Exact("power");
+        Armour = Exact("armour");
+        Move = Whole("move");
+        Speed = Whole("speed");
+        Mains = Whole("mains");
+        Strike = actor.Actions.FirstOrDefault(a => content.Skills[a].Tags.Contains("Strike"));
+        Shelter = Exact("shelter");
+        Shared = Exact("shared");
+        _triggers = actor.Applied.Where(c => c.Gives is Gift.Trigger)
+            .Select(c => (Gift: (Gift.Trigger)c.Gives, c.Source))
+            .Select(c => new Ready(content.Rules[c.Gift.Argument], (decimal)c.Gift.Amount, c.Gift.For, c.Source))
+            .ToLookup(r => r.Rule.When);
+    }
+
+    readonly ILookup<Moment, Ready> _triggers;
+
+    public ResolvedActor Actor { get; }
+
+    public IEnumerable<Ready> Triggers(Moment when) => _triggers[when];
+    public int BodyHp { get; }
+    public int StartBodies { get; }
+    public int MaxHp => BodyHp * StartBodies;
+    public decimal Power { get; }
+    public decimal Armour { get; }
+    public int Move { get; }
+    public int Speed { get; }
+    public int Mains { get; }
+
+    /// <summary>The skill it hits with when something gives it a free blow.</summary>
+    public string? Strike { get; }
+    public decimal Shelter { get; }
+    public decimal Shared { get; }
+
+    public bool Is(string tag) => Actor.Tags.Has(tag);
+
+    public Ability Ability(string id)
+    {
+        if (_abilities.TryGetValue(id, out var known)) return known;
+        var s = _content.Skills[id];
+        var tags = TagsOf(s);
+        var impact = TagSet.From(tags.Tags.Append("Impact"));
+        var t = _content.Tuning;
+        var least = s.Slot == Slot.Main ? t.MainCooldown : t.QuickCooldown;
+        return _abilities[id] = new Ability(s, tags, Whole("range", tags, s.Range), Whole("radius", tags, s.Radius), Whole("push", tags, s.Push), s.Pull, Whole("chains", tags, s.Chains),
+            Math.Max(least, Whole("cooldown", tags, s.Cooldown)), s.Coef == 0 ? 0 : Exact("damage", tags, Power * s.Coef + MaxHp * Exact("brawn", tags) / 100),
+            Exact("damage", impact, Power * t.ImpactCoef), impact, Exact("status", tags, 1),
+            tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0);
+    }
+
+    /// <summary>What a hit or tick with these tags is multiplied by when it lands here.</summary>
+    public decimal Taken(TagSet tags)
+    {
+        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags);
+        return v;
+    }
+
+    public int MostStacks(StatusEntry status) => Whole("stacks", status.Tag, status.Max);
+
+    public int CostOf(GroundEntry ground) => Whole("cost", ground.Tag, ground.Cost);
+
+    public decimal Share(string channel) => Exact(channel);
+
+    /// <summary>The skill's own tags, its slot, and every tag a gift adds to skills like it.</summary>
+    TagSet TagsOf(SkillEntry s)
+    {
+        var tags = TagSet.From(s.Tags.Append(s.Slot.ToString()));
+        while (true)
+        {
+            var wider = TagSet.From(tags.Tags
+                .Concat(Words.ActionTags.Where(t => !tags.Has(t) && Actor.Number(Words.GainsPrefix + t, tags) > 0))
+                .Concat(tags.Tags.Any(Words.Elements.Contains) ? new[] { "Element" } : Array.Empty<string>()));
+            if (wider.Equals(tags)) return tags;
+            tags = wider;
+        }
+    }
+
+    // The platform folds in double; fifteen digits as decimal drop its noise before anything is rounded.
+    decimal Exact(string channel) => (decimal)Actor.Number(channel);
+    decimal Exact(string channel, TagSet tags) => (decimal)Actor.Number(channel, tags);
+    decimal Exact(string channel, TagSet tags, decimal start) => (decimal)Actor.Number(channel, tags, (double)start);
+    int Whole(string channel) => Rounding.HalfUp(Exact(channel));
+    int Whole(string channel, TagSet tags, int start) => Rounding.HalfUp(Exact(channel, tags, start));
+}
+
+public static class Rounding
+{
+    public static int HalfUp(decimal value) => (int)Math.Floor(value + 0.5m);
+}

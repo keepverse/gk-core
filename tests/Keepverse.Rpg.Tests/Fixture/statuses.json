@@ -1,0 +1,8 @@
+[
+  { "id": "status.burn", "name": "Burn", "text": "-", "tag": "Fire", "bad": true, "turns": 2, "max": 3, "stacking": "separate", "startTick": 0.5 },
+  { "id": "status.bleed", "name": "Bleed", "text": "-", "tag": "Iron", "bad": true, "turns": 3, "max": 1, "stacking": "stronger", "hexTick": 0.2 },
+  { "id": "status.chill", "name": "Chill", "text": "-", "tag": "Frost", "bad": true, "turns": 1, "max": 3, "stacking": "count", "freezeAt": 3, "gifts": [{ "number": "move", "op": "flat", "amount": -1 }] },
+  { "id": "status.spark", "name": "Spark", "text": "-", "tag": "Storm", "bad": true, "turns": 2, "max": 1, "stacking": "stronger", "hitMore": 50, "hitMoreMax": 100 },
+  { "id": "status.stun", "name": "Stun", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "stronger", "gifts": [{ "number": "armour", "op": "more", "amount": -100 }, { "tag": "Reeling" }] },
+  { "id": "status.shell", "name": "Shell", "text": "-", "bad": false, "rounds": 1, "max": 1, "stacking": "stronger", "absorbs": true }
+]

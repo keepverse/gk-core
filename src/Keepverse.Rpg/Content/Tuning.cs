@@ -1,0 +1,154 @@
+namespace Keepverse.Rpg;
+
+public sealed record SideScaling(string Hp, string Armour, string Power);
+
+public sealed record OfferRule(string Id, string Name, int Levels, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
+
+public sealed record CountFrom(int From, int Count);
+
+public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int LossShare, decimal Budget, decimal BudgetPerLevel, int MaxBodies,
+    IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int ChampionFrom, int ChampionChance, int MirrorFrom, int Drops, int DropsHeroFell, int FabledWin);
+
+public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
+    IReadOnlyDictionary<Rarity, int> Affixes, int Tiers, int LevelsPerTier);
+
+public sealed record StartTuning(Hex Hero, Hex Troop, IReadOnlyList<Hex> Melee, IReadOnlyList<Hex> Ranged);
+
+public sealed record BoardTuning(string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
+    (int Least, int Most) First, (int Least, int Most) Second, int SecondWithin, int Tries);
+
+/// <summary>Every number a balance pass may change, outside the records.</summary>
+public sealed class Tuning
+{
+    public IReadOnlyCollection<string> Scores { get; private init; } = Array.Empty<string>();
+    public IReadOnlyDictionary<string, IReadOnlyList<decimal>> Curves { get; private init; } = new Dictionary<string, IReadOnlyList<decimal>>();
+    public IReadOnlyDictionary<Side, SideScaling> Scaling { get; private set; } = null!;
+    public IReadOnlyDictionary<string, double> Base { get; private set; } = null!;
+    public IReadOnlyList<GiftSpec> HeroGifts { get; private set; } = null!;
+    public IReadOnlyList<string> HeroSkills { get; private set; } = null!;
+    public string HeroArmour { get; private set; } = "";
+    public IReadOnlyList<GiftSpec> TroopGifts { get; private set; } = null!;
+    public int TroopBodies { get; private set; }
+    public IReadOnlyList<GiftSpec> EliteGifts { get; private set; } = null!;
+    public decimal EliteCost { get; private set; }
+    public IReadOnlyList<string> EliteNames { get; private set; } = null!;
+    public decimal LeastShare { get; private set; }
+    public decimal PartingBlow { get; private set; }
+    public int MomentumHexes { get; private set; }
+    public decimal ImpactCoef { get; private set; }
+    public int ImpactSteps { get; private set; }
+    public int PushHexes { get; private set; }
+    public string ImpactStatus { get; private set; } = "";
+    public int MainCooldown { get; private set; }
+    public int QuickCooldown { get; private set; }
+    public int Rounds { get; private set; }
+    public int ChainReach { get; private set; }
+    public decimal MindOwnLoss { get; private set; }
+    public decimal MindDistance { get; private set; }
+    public int LevelCap { get; private set; }
+    public int LevelXp { get; private set; }
+    public int LevelXpStep { get; private set; }
+    public int PointsPerLevel { get; private set; }
+    public int NodesPerLevel { get; private set; }
+    public int CreationPoints { get; private set; }
+    public int CreationMax { get; private set; }
+    public ContractTuning Contract { get; private set; } = null!;
+    public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
+    public DropTuning Drop { get; private set; } = null!;
+    public StartTuning Starts { get; private set; } = null!;
+    public BoardTuning Board { get; private set; } = null!;
+
+    /// <summary>1 + a·k + b·k², where k counts levels above the first.</summary>
+    public decimal Curve(string id, int level)
+    {
+        var c = Curves[id];
+        decimal k = level - 1;
+        return c[0] + c[1] * k + c[2] * k * k;
+    }
+
+    internal static Tuning Read(Node n, IReadOnlyCollection<string> scores)
+    {
+        var t = new Tuning
+        {
+            Scores = scores,
+            Curves = n.Map("curves", (c, k) => c.Numbers(k) is { Count: 3 } v ? v : throw c.Wrong($"curve '{k}' needs three numbers")).ToDictionary(x => x.Key, x => x.Value),
+        };
+        t.ReadActors(n);
+        t.ReadBattle(n);
+        t.ReadRun(n);
+        n.End();
+        return t;
+    }
+
+    void ReadActors(Node n)
+    {
+        Scaling = n.Map("scaling", (c, k) =>
+        {
+            var s = c.Child(k);
+            string Curve(string f) => s.Text(f) is var id && Curves.ContainsKey(id) ? id : throw s.Wrong($"unknown curve '{id}'");
+            return End(s, new SideScaling(Curve("hp"), Curve("armour"), Curve("power")));
+        }).ToDictionary(x => Enum.Parse<Side>(x.Key, ignoreCase: true), x => x.Value);
+        Base = n.Map("base", (c, k) => Words.Channels.Contains(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
+        var hero = n.Child("hero");
+        (HeroGifts, HeroSkills, HeroArmour) = (Gifts(hero, "hero"), hero.Texts("skills"), hero.Text("armour"));
+        hero.End();
+        var troop = n.Child("troop");
+        (TroopGifts, TroopBodies) = (Gifts(troop, "troop"), troop.Int("bodies"));
+        troop.End();
+        var elite = n.Child("elite");
+        (EliteGifts, EliteCost, EliteNames) = (Gifts(elite, "elite"), elite.Number("cost"), elite.Texts("names"));
+        elite.End();
+    }
+
+    void ReadBattle(Node n)
+    {
+        var hit = n.Child("hit");
+        (LeastShare, PartingBlow, MomentumHexes) = (hit.Number("leastShare"), hit.Number("partingBlow"), hit.Int("momentumHexes"));
+        hit.End();
+        var push = n.Child("push");
+        (ImpactCoef, ImpactSteps, PushHexes, ImpactStatus) = (push.Number("impactCoef"), push.Int("impactSteps"), push.Int("maxHexes"), push.Text("status"));
+        push.End();
+        var cooldown = n.Child("cooldown");
+        (MainCooldown, QuickCooldown) = (cooldown.Int("main"), cooldown.Int("quick"));
+        cooldown.End();
+        (Rounds, ChainReach) = (n.Int("rounds"), n.Int("chainReach"));
+        var mind = n.Child("mind");
+        (MindOwnLoss, MindDistance) = (mind.Number("ownLoss"), mind.Number("distance"));
+        mind.End();
+        var s = n.Child("starts");
+        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hex("troop"), s.Hexes("melee"), s.Hexes("ranged")));
+    }
+
+    void ReadRun(Node n)
+    {
+        var level = n.Child("level");
+        (LevelCap, LevelXp, LevelXpStep, PointsPerLevel, NodesPerLevel) = (level.Int("cap"), level.Int("xp"), level.Int("xpStep"), level.Int("points"), level.Int("nodes"));
+        level.End();
+        var creation = n.Child("creation");
+        (CreationPoints, CreationMax) = (creation.Int("points"), creation.Int("max"));
+        creation.End();
+        var c = n.Child("contract");
+        Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Int("maxBodies"),
+            c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"),
+            c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
+        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), o.Int("levels"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
+            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();
+        var d = n.Child("drop");
+        Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
+            d.Map("affixes", (x, k) => x.Int(k)).ToDictionary(x => Enum.Parse<Rarity>(x.Key, ignoreCase: true), x => x.Value), d.Int("tiers"), d.Int("levelsPerTier")));
+        var b = n.Child("board");
+        Board = End(b, new BoardTuning(b.Text("stone"), Pair(b, "stones"), b.Int("stoneWithin"), b.Texts("grounds"), Pair(b, "first"), Pair(b, "second"), b.Int("secondWithin"), b.Int("tries")));
+    }
+
+    IReadOnlyList<GiftSpec> Gifts(Node n, string id) => n.Children("gifts").Select((g, i) => GiftSpec.Read(g, $"{id}/{i}", this)).ToArray();
+
+    static IReadOnlyList<int> Ints(Node n, string name) => n.Numbers(name).Select(x => (int)x).ToArray();
+
+    static (int, int) Pair(Node n, string name) => Ints(n, name) is { Count: 2 } v ? (v[0], v[1]) : throw n.Wrong($"field '{name}' must be [least, most]");
+
+    static T End<T>(Node n, T value)
+    {
+        n.End();
+        return value;
+    }
+}

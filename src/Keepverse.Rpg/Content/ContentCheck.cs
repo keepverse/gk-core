@@ -1,0 +1,64 @@
+namespace Keepverse.Rpg;
+
+/// <summary>Every id one record uses to name another must exist.</summary>
+internal static class ContentCheck
+{
+    public static void Links(RpgContent c)
+    {
+        foreach (var (where, gift) in c.AllGifts())
+        {
+            if (gift.Rule is not { } rule) continue;
+            switch (rule.Effect)
+            {
+                case Effect.ApplyStatus or Effect.CopyStatus or Effect.SpendStatus: Need(c.Statuses, rule.What!, where); break;
+                case Effect.MakeGround: Need(c.Grounds, rule.What!, where); break;
+                case Effect.DelayedHit: Need(c.Skills, rule.What!, where); break;
+            }
+            if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
+            foreach (var g in rule.Ground) Need(c.Grounds, g, where);
+        }
+        foreach (var s in c.Species.All) Need(c.Units, s.Troop, $"species.json, {s.Id}");
+        foreach (var s in c.Skills.All) Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
+        foreach (var u in c.Units.All)
+            foreach (var s in u.Skills) Need(c.Skills, s, $"units.json, {u.Id}");
+        foreach (var e in c.Elements.All)
+        {
+            var where = $"elements.json, {e.Id}";
+            if (!Words.ActionTags.Contains(e.Id)) throw new ContentException($"{where}: the id is not a tag");
+            Maybe(c.Statuses, e.Status, where);
+            Maybe(c.Grounds, e.Conducts, where);
+            foreach (var (from, to) in e.Changes) { Need(c.Grounds, from, where); Need(c.Grounds, to, where); }
+        }
+        foreach (var g in c.Grounds.All)
+        {
+            var where = $"grounds.json, {g.Id}";
+            Maybe(c.Statuses, g.Grants, where);
+            Maybe(c.Statuses, g.Clears, where);
+            Maybe(c.Grounds, g.SpreadsTo, where);
+        }
+        foreach (var f in c.Fabled.All) Need(c.Bases, f.Base, $"fabled.json, {f.Id}");
+        foreach (var n in c.Nodes.All)
+            foreach (var l in n.Links.Where(l => l != NodeEntry.Centre)) Need(c.Nodes, l, $"tree.json, {n.Id}");
+        foreach (var t in c.Twists.All) Maybe(c.Grounds, t.Ring?.Ground, $"twists.json, {t.Id}");
+        foreach (var p in c.Presets.All)
+        {
+            Need(c.Species, p.Species, $"presets.json, {p.Id}");
+            Need(c.Bases, p.Weapon, $"presets.json, {p.Id}");
+        }
+        foreach (var s in c.Tuning.HeroSkills) Need(c.Skills, s, "tuning.json, hero");
+        Need(c.Bases, c.Tuning.HeroArmour, "tuning.json, hero");
+        Need(c.Statuses, c.Tuning.ImpactStatus, "tuning.json, push");
+        Need(c.Grounds, c.Tuning.Board.Stone, "tuning.json, board");
+        foreach (var g in c.Tuning.Board.Grounds) Need(c.Grounds, g, "tuning.json, board");
+    }
+
+    static void Need<T>(Book<T> book, string id, string where) where T : Entry
+    {
+        if (!book.Has(id)) throw new ContentException($"{where}: '{id}' is not in {book.Kind}");
+    }
+
+    static void Maybe<T>(Book<T> book, string? id, string where) where T : Entry
+    {
+        if (id is not null) Need(book, id, where);
+    }
+}
