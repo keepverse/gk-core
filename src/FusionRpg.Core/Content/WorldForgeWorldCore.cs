@@ -275,19 +275,17 @@ public static class WorldForgeWorldCore
             else throw new WorldForgeValidationException("Phiếu tùy chỉnh của Studio cần từ 1 đến 20 thuộc tính.");
         }
         var ratingValue = seedObj.ContainsKey("rating") && seedObj["rating"] is not null ? Str(seedObj["rating"]) : null;
-        var output = new JsonObject
-        {
-            ["project"] = Clone(project),
-            ["chapter"] = Truthy(chapterNode) ? Clone(chapterNode) : null,
-            ["name"] = name,
-            ["genre"] = genre,
-            ["persona"] = persona,
-            ["npcs"] = npcs,
-            ["books"] = books,
-            ["places"] = new JsonArray(places.Select(p => (JsonNode?)p).ToArray()),
-            ["opening"] = opening,
-            ["tension"] = tension,
-        };
+        var output = new JsonObject();
+        if (request.ContainsKey("project")) output["project"] = Clone(project);
+        output["chapter"] = Truthy(chapterNode) ? Clone(chapterNode) : null;
+        output["name"] = name;
+        output["genre"] = genre;
+        output["persona"] = persona;
+        output["npcs"] = npcs;
+        output["books"] = books;
+        output["places"] = new JsonArray(places.Select(p => (JsonNode?)p).ToArray());
+        output["opening"] = opening;
+        output["tension"] = tension;
         if (carried.Count > 0) output["carried"] = new JsonArray(carried.Select(c => (JsonNode?)c).ToArray());
         if (ratingValue == "nsfw")
         {
