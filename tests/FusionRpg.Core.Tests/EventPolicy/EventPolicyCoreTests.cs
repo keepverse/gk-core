@@ -163,4 +163,22 @@ public class EventPolicyCoreTests
             Assert.Equal(clampExpected[i]!.GetValue<double>(), EventQualityCore.Clamp(c.Value, c.Min, c.Max));
         }
     }
+    [Fact]
+    public void Policy_decisions_explanations_budget_and_qualities_match_node_golden()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "EventPolicy", "w12-policy-golden.json");
+        var fixture = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        var pack = (JsonObject)fixture["pack"]!;
+        var preset = (JsonObject)pack["presets"]![fixture["presetId"]!.GetValue<string>()]!;
+        var sessionId = fixture["results"]![0]!["event"]!["sessionId"]!.GetValue<string>();
+        var session = new EventPolicySession(pack, sessionId, fixture["seedRef"]!.GetValue<string>());
+        foreach (var item in (JsonArray)fixture["results"]!)
+        {
+            var ev = (JsonObject)item!["event"]!;
+            var result = EventPolicyCore.DecideEvent(pack, preset, session, ev);
+            Same(item["decision"], result["decision"]);
+            Same(item["explain"], result["explain"]);
+        }
+    }
+
 }
