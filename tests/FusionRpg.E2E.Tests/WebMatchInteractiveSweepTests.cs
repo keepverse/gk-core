@@ -132,12 +132,11 @@ public class WebMatchInteractiveSweepTests
     [Fact]
     public void A_row_whose_setup_can_never_resolve_is_refused_terminally()
     {
-        // Deliberately the old empty-setup shape: this is the row B40.1 is ABOUT, so it is the one
-        // place `{}` is still the correct input.
+        // Deliberately a fight with nobody in it: this is the row B40.1 is ABOUT.
         var corr = "interactive-unresolvable-" + Guid.NewGuid().ToString("N")[..8];
         var (created, entry) = _store.AppendWebMatchLog(
             playerId: 1, correlationId: corr, matchKey: "match-" + corr,
-            setupJson: "{}", seed: 7,
+            setupJson: System.Text.Json.JsonSerializer.Serialize(new BattleSetup { Squad = Array.Empty<BattleActorSetup>(), Wave = Array.Empty<BattleActorSetup>() }), seed: 7,
             engineVersion: BattleRuleset.EngineVersion,
             rulesetVersion: BattleRuleset.RulesetVersion,
             rngAlgoVersion: SeededRng.RngAlgoVersion,

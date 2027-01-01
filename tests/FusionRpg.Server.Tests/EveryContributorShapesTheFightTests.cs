@@ -69,7 +69,7 @@ public sealed class EveryContributorShapesTheFightTests : IDisposable
         ["items"] = (() => Bind("item.proof", ContainerKind.Item, "weapon", AtomBindingSources.UniqueEquip), null),
         ["tree"] = (OpenNode, null),
         ["species"] = (() => Bind("trait.species-proof", ContainerKind.Trait, "trait.species-magnitude-proof", AtomBindingSources.CreatureMagnitude), null),
-        ["traits"] = (() => Sql("UPDATE rpg_creature_profiles SET traits_json = '[\"critical-hunter\",\"berserker\"]' WHERE instance_id = $id"), null),
+        ["traits"] = (() => Sql("UPDATE rpg_creature_profiles SET traits_json = '[\"immortal\",\"critical-hunter\"]' WHERE instance_id = $id"), null),
         ["bond"] = (() => Sql("UPDATE rpg_creature_profiles SET star = 5 WHERE instance_id = $id"), null),
         ["auras"] = (() => Assert.True(_store.SaveUniqueActorAuraState(_hero, new[] { "Might" }).Ok), null),
         ["actions"] = (Learn, null),
