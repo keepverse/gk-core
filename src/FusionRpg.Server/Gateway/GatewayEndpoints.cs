@@ -255,24 +255,33 @@ public static class GatewayRegistration
         var forge = FusionRpg.Core.Content.WorldForgeContentEngine.Create();
         var combatResultApply = new FusionRpg.Data.Kernel.CombatResultApplicationStore(flow, kernel);
         var rewardApply = new FusionRpg.Data.Kernel.RewardApplicationStore(flow, kernel);
-        var characterStore = new FusionRpg.Data.RpgStore(
-            System.IO.Path.Combine(dataDir, "gateway-characters.db"), inMemory);
-        var characterGateway = new CharacterGatewayService(characterStore, flow);
-        var gateway = new ActionGateway(flow, forge, combatResultApply, rewardApply, characterGateway, characterGateway);
+        // W10 P0 composition fix: the character gateway consumes the canonical RpgStore
+        // registered by Program.cs. Never construct or register a second RpgStore here.
         services.AddSingleton(kernel);
         services.AddSingleton(flow);
         services.AddSingleton(forge);
         services.AddSingleton<CombatResultApplyPort>(combatResultApply);
         services.AddSingleton<RewardApplyPort>(rewardApply);
-        services.AddSingleton(characterStore);
-        services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(characterGateway);
-        services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(characterGateway);
-        services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(characterGateway);
-        services.AddSingleton(gateway);
-        services.AddSingleton<ActionGatewayPort>(gateway);
-        services.AddSingleton(sp => new StoryToolGateway(gateway, flow, forge: forge, characterProjection: characterGateway));
+        services.AddSingleton(sp => new CharacterGatewayService(
+            sp.GetRequiredService<FusionRpg.Data.RpgStore>(), sp.GetRequiredService<GameFlowStore>()));
+        services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton(sp => new ActionGateway(
+            sp.GetRequiredService<GameFlowStore>(),
+            sp.GetRequiredService<FusionRpg.Core.Content.WorldForgeContentEngine>(),
+            sp.GetRequiredService<CombatResultApplyPort>(),
+            sp.GetRequiredService<RewardApplyPort>(),
+            sp.GetRequiredService<FusionRpg.Contracts.CharacterCreationCommandPort>(),
+            sp.GetRequiredService<FusionRpg.Contracts.CharacterSheetCommandPort>()));
+        services.AddSingleton<ActionGatewayPort>(sp => sp.GetRequiredService<ActionGateway>());
+        services.AddSingleton(sp => new StoryToolGateway(
+            sp.GetRequiredService<ActionGateway>(),
+            sp.GetRequiredService<GameFlowStore>(),
+            forge: sp.GetRequiredService<FusionRpg.Core.Content.WorldForgeContentEngine>(),
+            characterProjection: sp.GetRequiredService<FusionRpg.Contracts.CharacterProjectionReadPort>()));
         services.AddSingleton<StoryToolGatewayPort>(sp => sp.GetRequiredService<StoryToolGateway>());
-        services.AddSingleton(sp => new Director(gateway));
+        services.AddSingleton(sp => new Director(sp.GetRequiredService<ActionGateway>()));
         services.AddSingleton<EventPolicyPort, DefaultEventPolicy>();
     }
 }

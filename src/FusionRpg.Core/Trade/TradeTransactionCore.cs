@@ -9,6 +9,15 @@ namespace FusionRpg.Core.Trade;
 /// (W10 T10.5f): revision/campaign guards, quantity/request normalization,
 /// quote refusals, purse settlement, transfers, demand/capacity checks and
 /// outcome views. Persistence/receipt commit stays the host adapter layer.
+/// <para>
+/// The refusal message strings are preserved snapshot parity fixtures (golden
+/// Node-25 vectors); deterministic logic keys off the stable English refusal
+/// codes. Hosts/GUI must localize from the code (locale keys) and must not
+/// render these parity strings directly. The transient <see cref="TradeInventoryCore"/>
+/// arithmetic is a pure adapter for the snapshot trade contract, not a second
+/// persistent inventory/coin store; canonical persistence remains the bag/coin/
+/// attribute owners (W11 host integration wires the real host adapter).
+/// </para>
 /// </summary>
 public static class TradeTransactionCore
 {

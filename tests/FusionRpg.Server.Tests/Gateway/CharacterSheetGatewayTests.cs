@@ -186,4 +186,50 @@ public class CharacterSheetGatewayTests : IDisposable
         Assert.Equal(1, parsed.Points);
         Assert.Equal(2, parsed.ExpectedRevision);
     }
+
+    [Fact]
+    public async Task Explicit_actor_and_chat_scope_fail_closed_and_chat_query_resolves_session()
+    {
+        var actorId = await CreateActorAsync();
+        _flow.ApplyCommands(
+            new GameFlowCommand[] { new GameFlowCommand.CreateChatSession("sess-2", "camp-1", new ChatRef("chat-2")) },
+            new GameFlowCommitOptions { RequestId = "setup-2" });
+
+        var wrongSession = await _tools.ExecuteAsync(
+            new StoryToolCall("allocate_attribute", new AllocateAttributeToolArgs(actorId, "Might", 1, null)),
+            new ToolExecutionContext("scope-1", OperationSource.Tool, "chat-2", "sess-2", "camp-1"));
+        Assert.Equal("scope_mismatch", Assert.IsType<StoryToolCallResult.Refused>(wrongSession).Refusal.Code);
+
+        var wrongCampaign = await _tools.ExecuteAsync(
+            new StoryToolCall("get_character_projection", new GetCharacterProjectionToolArgs(actorId)),
+            new ToolExecutionContext("scope-2", OperationSource.Tool, "chat-1", "sess-1", "camp-2"));
+        Assert.Equal("scope_mismatch", Assert.IsType<StoryToolCallResult.Refused>(wrongCampaign).Refusal.Code);
+
+        var byChatId = await _tools.ExecuteAsync(
+            new StoryToolCall("get_character_projection", new GetCharacterProjectionToolArgs()),
+            new ToolExecutionContext("scope-3", OperationSource.Tool, "chat-1", null, "camp-1"));
+        Assert.Equal(actorId, Assert.IsType<JsonObject>(Assert.IsType<StoryToolCallResult.Value>(byChatId).Payload)["characterId"]!.GetValue<string>());
+
+        var queryMismatch = await _characterService.ReadCharacterProjectionAsync(
+            new CharacterProjectionQuery(null, "chat-other"),
+            new OperationContext("scope-4", OperationSource.Tool, ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1"));
+        Assert.False(queryMismatch.Ok);
+        Assert.Equal("scope_mismatch", queryMismatch.Refusal!.Code);
+
+        var actsBefore = _store.ListUniqueActors(_playerId).Items.Count;
+        var noSession = await _tools.ExecuteAsync(
+            new StoryToolCall("create_character", new CreateCharacterToolArgs(Name: "NoSess")),
+            new ToolExecutionContext("scope-5", OperationSource.Tool, ChatId: null, ChatSessionId: null, CampaignId: "camp-1"));
+        Assert.Equal("chat_session_required", Assert.IsType<StoryToolCallResult.Refused>(noSession).Refusal.Code);
+        Assert.Equal(actsBefore, _store.ListUniqueActors(_playerId).Items.Count);
+
+        var byChatCreate = await _tools.ExecuteAsync(
+            new StoryToolCall("create_character", new CreateCharacterToolArgs(Name: "ByChat", Concept: "ranger")),
+            new ToolExecutionContext("scope-6", OperationSource.Tool, "chat-1", null, "camp-1"));
+        Assert.IsType<StoryToolCallResult.Proposed>(byChatCreate);
+        Assert.Equal(actsBefore + 1, _store.ListUniqueActors(_playerId).Items.Count);
+        var createdActor = _store.ListUniqueActors(_playerId).Items.First(a => a.DisplayName == "ByChat");
+        Assert.Contains(createdActor.InstanceId, _flow.GetChatSession("sess-1")!.CharacterIds);
+        Assert.Contains(_flow.GetPartyForChat("sess-1")!.Members, m => m.CharacterId == createdActor.InstanceId);
+    }
 }

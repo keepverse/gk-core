@@ -1,0 +1,91 @@
+using System.Text.Json.Nodes;
+using FusionRpg.Contracts;
+using FusionRpg.Core.Characters;
+using FusionRpg.Core.Content;
+using FusionRpg.Core.GameFlow;
+using FusionRpg.Core.Workspace;
+using FusionRpg.Data;
+using FusionRpg.Data.Kernel;
+using FusionRpg.Data.Tests;
+using FusionRpg.Server.Gateway;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace FusionRpg.Server.Tests.Gateway;
+
+/// <summary>
+/// W10 composition proof: GatewayRegistration consumes the single canonical
+/// RpgStore registered by the host instead of creating a second gateway store,
+/// and create_character/allocate_attribute reach that canonical store.
+/// </summary>
+public class GatewayCompositionTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "gk-gateway-composition-" + Guid.NewGuid().ToString("N"));
+    readonly DataTestStore _testStore;
+    readonly ServiceProvider _provider;
+
+    static string TuningDir() => Path.Combine(KeepverseRoots.Core(), "data", "tuning");
+
+    public GatewayCompositionTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _testStore = DataTestStore.Create();
+        var rules = CharacterAttributeRulesLoader.Parse(
+            File.ReadAllText(Path.Combine(TuningDir(), "character-attributes.v1.json")));
+        CharacterAttributeRulesHub.Configure(rules);
+        var services = new ServiceCollection();
+        services.AddSingleton(_testStore.Store);
+        services.AddGatewayServices(_dir, inMemory: false);
+        _provider = services.BuildServiceProvider();
+    }
+
+    public void Dispose()
+    {
+        _provider.Dispose();
+        _testStore.Dispose();
+        CharacterAttributeRulesHub.ResetForTests();
+        CharacterPresetHub.ResetForTests();
+        try { Directory.Delete(_dir, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    [Fact]
+    public async Task Gateway_registration_uses_single_canonical_store_and_wires_character_writes()
+    {
+        // Exactly one RpgStore descriptor and it resolves to the canonical instance registered by the host.
+        var descriptors = _provider.GetServices<RpgStore>().ToList();
+        Assert.Single(descriptors);
+        Assert.Same(_testStore.Store, _provider.GetRequiredService<RpgStore>());
+
+        var flow = _provider.GetRequiredService<GameFlowStore>();
+        flow.ApplyCommands(
+            new GameFlowCommand[]
+            {
+                new GameFlowCommand.CreateCampaign("camp-1"),
+                new GameFlowCommand.ActivateCampaign("camp-1"),
+                new GameFlowCommand.CreateChatSession("sess-1", "camp-1", new ChatRef("chat-1")),
+            },
+            new GameFlowCommitOptions { RequestId = "composition-setup" });
+
+        var tools = _provider.GetRequiredService<StoryToolGateway>();
+        var ctx = new ToolExecutionContext("composition-create", OperationSource.Tool, "chat-1", "sess-1", "camp-1");
+        var created = await tools.ExecuteAsync(
+            new StoryToolCall("create_character", new CreateCharacterToolArgs(Name: "Canon", Concept: "ranger")), ctx);
+        Assert.IsType<StoryToolCallResult.Proposed>(created);
+        var playerId = _testStore.Store.GetCurrentPlayerId();
+        var actor = Assert.Single(_testStore.Store.ListUniqueActors(playerId).Items);
+        Assert.Equal("Canon", actor.DisplayName);
+        Assert.Contains(actor.InstanceId, flow.GetChatSession("sess-1")!.CharacterIds);
+
+        var allocated = await tools.ExecuteAsync(
+            new StoryToolCall("allocate_attribute", new AllocateAttributeToolArgs(null, "Might", 1, null)),
+            new ToolExecutionContext("composition-alloc", OperationSource.Tool, "chat-1", "sess-1", "camp-1"));
+        Assert.IsType<StoryToolCallResult.Proposed>(allocated);
+        var attrs = _testStore.Store.GetUniqueActorAttributes(actor.InstanceId)!;
+        Assert.Equal(CharacterAttributeRulesHub.Rules.BaseScore + 1, attrs.Score("Might"));
+
+        // The gateway resolved the same canonical RpgStore used by endpoints.
+        Assert.Same(_testStore.Store, _provider.GetRequiredService<RpgStore>());
+    }
+}

@@ -14,7 +14,8 @@ public sealed record CreatedCharacterView(
     string? PartyId = null,
     ContentRef? ContentRef = null,
     string? ContentDigest = null,
-    IReadOnlyList<AutoFilledField>? AutoFilled = null);
+    IReadOnlyList<AutoFilledField>? AutoFilled = null,
+    IReadOnlyList<ContentRef>? SelectedContentRefs = null);
 
 public sealed record CharacterSheetSummary(
     int Revision,

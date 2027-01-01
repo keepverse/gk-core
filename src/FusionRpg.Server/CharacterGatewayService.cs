@@ -7,9 +7,11 @@ using FusionRpg.Data.Kernel;
 namespace FusionRpg.Server;
 
 /// <summary>
-/// W10 host adapter over the canonical creation/sheet owners: materializes a
-/// resolved content preset through RpgStore.CreateUnifiedCharacter (idempotent
-/// by requestId) and reads a bounded character projection from the same store.
+/// W10 host adapter over the canonical creation/sheet owners: resolves the
+/// canonical character creation plan through CharacterCreationEngine/CharacterPresetHub,
+/// materializes it through the single canonical RpgStore.CreateUnifiedCharacter
+/// (idempotent by requestId), reads a bounded character projection, and applies
+/// canonical absolute-attribute sheet allocation through the store CAS.
 /// </summary>
 public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort, CharacterSheetCommandPort
 {
@@ -39,7 +41,40 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         if (displayName.Length > 80)
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                 Refuse("invalid_name", "displayName must be at most 80 characters")));
-        var level = preset.Level >= 1 ? preset.Level : 1;
+        if (!CharacterAttributeRulesHub.IsConfigured)
+            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                Refuse("rules_unconfigured", "character attribute rules are not configured")));
+        var rules = CharacterAttributeRulesHub.Rules;
+        var targetLevel = Math.Max(1, preset.Level);
+        if (targetLevel > rules.NewbieLevelCap)
+            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                Refuse("invalid_level", $"level must be 1..{rules.NewbieLevelCap}")));
+        var catalog = CharacterPresetHub.IsConfigured ? CharacterPresetHub.Catalog : null;
+        string? presetId = null;
+        if (catalog is not null)
+        {
+            var match = catalog.Presets.FirstOrDefault(p => p.Kind == "pc" && p.StartingLevel == targetLevel && p.Default)
+                ?? catalog.Presets.FirstOrDefault(p => p.Kind == "pc" && p.StartingLevel == targetLevel);
+            if (match is null && targetLevel == 1)
+                match = catalog.Presets.FirstOrDefault(p => p.Kind == "pc" && p.Default)
+                    ?? catalog.Presets.FirstOrDefault(p => p.Kind == "pc");
+            if (match is null)
+                return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                    Refuse("unknown_preset", $"no canonical pc preset for level {targetLevel}")));
+            presetId = match.PresetId;
+        }
+        else if (targetLevel != 1)
+        {
+            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                Refuse("presets_unavailable", "character preset catalog is required for level > 1")));
+        }
+        var resolvedPlan = CharacterCreationEngine.Resolve(
+            new CharacterCreationSpec(presetId, displayName, "pc", null, "plant", 0, context.RequestId),
+            rules, catalog);
+        if (!resolvedPlan.Accepted || resolvedPlan.Plan is null)
+            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                Refuse(resolvedPlan.Code ?? "create_failed", resolvedPlan.Message ?? "character creation failed")));
+        var plan = resolvedPlan.Plan;
         long playerId;
         try
         {
@@ -49,21 +84,6 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         {
             playerId = 0;
         }
-        var plan = new CharacterCreationPlan(
-            PresetId: preset.PresetRef?.Id,
-            Kind: "pc",
-            DisplayName: displayName,
-            SpeciesId: null,
-            Side: "plant",
-            TypeId: 0,
-            StartingLevel: level,
-            StartingXp: 0,
-            Allocation: new Dictionary<string, int>(StringComparer.Ordinal),
-            UnspentPoints: 0,
-            HpCurrent: 0,
-            HpMax: 0,
-            Equipment: Array.Empty<CharacterPresetEquipment>(),
-            Actions: Array.Empty<string>());
         var outcome = _store.CreateUnifiedCharacter(playerId, plan, context.RequestId);
         if (!outcome.Ok || outcome.Actor is null)
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
@@ -76,7 +96,8 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             PartyId: null,
             ContentRef: preset.PresetRef,
             ContentDigest: preset.ContentDigest,
-            AutoFilled: preset.AutoFilled);
+            AutoFilled: preset.AutoFilled,
+            SelectedContentRefs: preset.SelectedContentRefs);
         var receipt = new ReceiptRef(
             $"rc:create_character:{actor.InstanceId}:{context.RequestId}",
             context.RequestId,
@@ -88,17 +109,73 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         return Task.FromResult(result);
     }
 
-    string? ResolveActorId(string? explicitId, OperationContext context)
+    (string? ChatSessionId, Refusal? Refusal) ResolveChatSession(OperationContext context, string? queryChatId)
     {
-        var actorId = explicitId?.Trim();
-        if (string.IsNullOrEmpty(actorId) && _flow is not null && !string.IsNullOrWhiteSpace(context.ChatSessionId))
+        var sessionId = string.IsNullOrWhiteSpace(context.ChatSessionId) ? null : context.ChatSessionId!.Trim();
+        var queryChat = string.IsNullOrWhiteSpace(queryChatId) ? null : queryChatId!.Trim();
+        var contextChat = string.IsNullOrWhiteSpace(context.ChatId) ? null : context.ChatId!.Trim();
+        if (queryChat is not null && contextChat is not null && queryChat != contextChat)
+            return (null, Refuse("scope_mismatch", $"chatId \"{queryChat}\" does not match context chatId \"{contextChat}\" (fail closed)"));
+        var wantedChat = queryChat ?? contextChat;
+        ChatSessionNode? session = null;
+        if (_flow is not null)
         {
-            var party = _flow.GetPartyForChat(context.ChatSessionId!);
+            if (sessionId is not null)
+            {
+                session = _flow.GetChatSession(sessionId);
+                if (session is null)
+                    return (null, Refuse("chat_session_not_found", $"Chat session \"{sessionId}\" not found"));
+                if (wantedChat is not null && session.ChatRef.ChatId != wantedChat)
+                    return (null, Refuse("scope_mismatch", $"chatId \"{wantedChat}\" does not match chat session chatId \"{session.ChatRef.ChatId}\" (fail closed)"));
+            }
+            else if (wantedChat is not null)
+            {
+                var matches = _flow.GetState().ChatSessions.Values.Where(s => s.ChatRef.ChatId == wantedChat).ToList();
+                if (matches.Count == 0)
+                    return (null, Refuse("chat_session_not_found", $"No chat session for chat \"{wantedChat}\""));
+                if (matches.Count > 1)
+                    return (null, Refuse("scope_mismatch", $"Chat \"{wantedChat}\" belongs to multiple chat sessions (fail closed)"));
+                session = matches[0];
+                sessionId = session.Id;
+            }
+            if (session is not null && !string.IsNullOrWhiteSpace(context.CampaignId) && session.CampaignId != context.CampaignId)
+                return (null, Refuse("scope_mismatch", $"context campaignId \"{context.CampaignId}\" does not match chat session campaignId \"{session.CampaignId}\" (fail closed)"));
+        }
+        return (sessionId, null);
+    }
+
+    bool ActorBelongsToSession(string actorId, string sessionId)
+    {
+        if (_flow is null) return true;
+        var session = _flow.GetChatSession(sessionId);
+        if (session is null) return false;
+        if (session.CharacterIds.Contains(actorId)) return true;
+        var party = _flow.GetPartyForChat(sessionId);
+        if (party is null) return false;
+        return party.LeaderCharacterId == actorId || party.Members.Any(m => m.CharacterId == actorId);
+    }
+
+    (string? ActorId, Refusal? Refusal) ResolveActorId(string? explicitId, OperationContext context, string? queryChatId)
+    {
+        var (sessionId, sessionRefusal) = ResolveChatSession(context, queryChatId);
+        if (sessionRefusal is not null) return (null, sessionRefusal);
+        var actorId = explicitId?.Trim();
+        if (!string.IsNullOrEmpty(actorId))
+        {
+            if (_store.GetUniqueActor(actorId) is null)
+                return (null, Refuse("character_not_found", $"Character \"{actorId}\" not found"));
+            if (sessionId is not null && _flow is not null && !ActorBelongsToSession(actorId, sessionId))
+                return (null, Refuse("scope_mismatch", $"character \"{actorId}\" is not in chat session \"{sessionId}\" (fail closed)"));
+            return (actorId, null);
+        }
+        if (_flow is not null && !string.IsNullOrWhiteSpace(sessionId))
+        {
+            var party = _flow.GetPartyForChat(sessionId);
             actorId = party?.LeaderCharacterId
                 ?? party?.Members.FirstOrDefault(m => m.Active)?.CharacterId
                 ?? party?.Members.FirstOrDefault()?.CharacterId;
         }
-        return string.IsNullOrEmpty(actorId) ? null : actorId;
+        return (string.IsNullOrEmpty(actorId) ? null : actorId, null);
     }
 
     static CharacterSheetSummary SummaryOf(CharacterAttributeState state) =>
@@ -108,7 +185,9 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
     public Task<ReadResult<CharacterProjectionView>> ReadCharacterProjectionAsync(
         CharacterProjectionQuery query, OperationContext context)
     {
-        var actorId = ResolveActorId(query.CharacterId, context);
+        var (actorId, scopeRefusal) = ResolveActorId(query.CharacterId, context, query.ChatId);
+        if (scopeRefusal is not null)
+            return Task.FromResult(ReadResult<CharacterProjectionView>.Refused(scopeRefusal));
         if (string.IsNullOrEmpty(actorId))
             return Task.FromResult(ReadResult<CharacterProjectionView>.Refused(
                 Refuse("character_not_found", "No character id or chat party member available for projection")));
@@ -133,7 +212,14 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
     {
         if (args is null || string.IsNullOrWhiteSpace(args.AttributeId))
             return Task.FromResult(MutationResult<CharacterSheetView>.Refused(Refuse("invalid_request", "attributeId is required")));
-        var actorId = ResolveActorId(args.CharacterId, context);
+        var (actorId, scopeRefusal) = ResolveActorId(args.CharacterId, context, null);
+        if (scopeRefusal is not null)
+        {
+            // Preserve the canonical store's allocation refusal code for a missing actor.
+            var normalized = scopeRefusal.Code == "character_not_found"
+                ? Refuse("not_found", scopeRefusal.Message) : scopeRefusal;
+            return Task.FromResult(MutationResult<CharacterSheetView>.Refused(normalized));
+        }
         if (string.IsNullOrEmpty(actorId))
             return Task.FromResult(MutationResult<CharacterSheetView>.Refused(Refuse("character_not_found", "No character id or chat party member available for allocation")));
         if (!CharacterAttributeRulesHub.IsConfigured)

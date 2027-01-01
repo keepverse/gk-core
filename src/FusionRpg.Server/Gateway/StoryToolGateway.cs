@@ -122,6 +122,24 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                 }
                 if (charArgs.Name is not null && charArgs.Name.Trim().Length == 0)
                     return RefusedTool("invalid_args", "args.name: must be non-empty");
+                ChatSessionNode? session = null;
+                if (!string.IsNullOrWhiteSpace(context.ChatSessionId))
+                {
+                    session = _flow.GetChatSession(context.ChatSessionId!);
+                    if (session is null)
+                        return RefusedTool("chat_session_not_found", $"Chat session \"{context.ChatSessionId}\" not found");
+                }
+                else if (!string.IsNullOrWhiteSpace(context.ChatId))
+                {
+                    var matches = _flow.GetState().ChatSessions.Values.Where(s => s.ChatRef.ChatId == context.ChatId).ToList();
+                    if (matches.Count == 0)
+                        return RefusedTool("chat_session_not_found", $"No chat session for chat \"{context.ChatId}\"");
+                    if (matches.Count > 1)
+                        return RefusedTool("scope_mismatch", $"Chat \"{context.ChatId}\" belongs to multiple chat sessions (fail closed)");
+                    session = matches[0];
+                }
+                else
+                    return RefusedTool("chat_session_required", "create_character requires a chat session context");
                 if (_forge is null)
                     return RefusedTool("domain_port_unavailable", "create_character needs the content engine (forge not composed)");
                 var displayName = charArgs.Name?.Trim() is { Length: > 0 } n ? n
@@ -143,29 +161,63 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                 if (!created.Ok || created.Receipt is null)
                     return RefusedTool(created.Refusal?.Code ?? "create_failed", created.Refusal?.Message ?? "character creation failed");
                 var characterId = created.Value!.CharacterId;
-                if (!string.IsNullOrEmpty(context.ChatSessionId) && _flow.GetChatSession(context.ChatSessionId!) is { } session)
+                // W4 boundary: attachment/party writes go through existing gateway actions,
+                // never a direct GameFlowStore write from a story tool.
+                if (!session.CharacterIds.Contains(characterId))
                 {
-                    if (!session.CharacterIds.Contains(characterId))
+                    var attach = await _gateway.ExecuteAsync(
+                        new ActionProposal<AttachCharacterArgs, AttachCharacterResult>(ActionName.AttachCharacter)
+                        {
+                            ProposalId = $"{context.RequestId}:attach",
+                            Payload = new AttachCharacterArgs(session.Id, characterId),
+                            Source = context.Source,
+                        }, gatewayContext with { RequestId = $"{gatewayContext.RequestId}:attach" });
+                    if (!attach.Ok)
+                        return RefusedTool(attach.Refusal?.Code ?? "attach_failed",
+                            attach.Refusal?.Message ?? "character attachment failed");
+                }
+                var party = _flow.GetPartyForChat(session.Id);
+                if (party is not null)
+                {
+                    if (!party.Members.Any(m => m.CharacterId == characterId))
                     {
-                        var commands = new List<GameFlowCommand>
-                        {
-                            new GameFlowCommand.AttachCharacterToSession(context.ChatSessionId!, characterId),
-                        };
-                        var party = _flow.GetPartyForChat(context.ChatSessionId!);
-                        if (party is not null)
-                        {
-                            if (!party.Members.Any(m => m.CharacterId == characterId))
-                                commands.Add(new GameFlowCommand.InviteMember(party.Id, characterId));
-                        }
-                        else if (!string.IsNullOrWhiteSpace(session.CampaignId))
-                        {
-                            commands.Add(new GameFlowCommand.CreateParty(
-                                $"party:{context.ChatSessionId}", session.CampaignId, context.ChatSessionId, characterId));
-                        }
-                        var applied = _flow.ApplyCommands(commands, new GameFlowCommitOptions { RequestId = $"{context.RequestId}:attach" });
-                        if (applied is GameFlowCommitResult.Refused refused)
-                            return RefusedTool(refused.Refusal.Code, refused.Refusal.Message);
+                        var invite = await _gateway.ExecuteAsync(
+                            new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+                            {
+                                ProposalId = $"{context.RequestId}:invite-member",
+                                Payload = new PartyCommandEnvelope(
+                                    ExpectedRevision: null,
+                                    Kind: PartyCommandKind.InviteMember,
+                                    PartyId: party.Id,
+                                    CharacterId: characterId,
+                                    Active: true),
+                                Source = context.Source,
+                            }, gatewayContext with { RequestId = $"{gatewayContext.RequestId}:invite-member" });
+                        if (!invite.Ok)
+                            return RefusedTool(invite.Refusal?.Code ?? "party_invite_failed",
+                                invite.Refusal?.Message ?? "party invite failed");
                     }
+                }
+                else
+                {
+                    if (string.IsNullOrWhiteSpace(session.CampaignId))
+                        return RefusedTool("campaign_missing", "chat session has no campaign for party creation");
+                    var createParty = await _gateway.ExecuteAsync(
+                        new ActionProposal<PartyCommandEnvelope, PartyView>(ActionName.ManageParty)
+                        {
+                            ProposalId = $"{context.RequestId}:create-party",
+                            Payload = new PartyCommandEnvelope(
+                                ExpectedRevision: null,
+                                Kind: PartyCommandKind.CreateParty,
+                                PartyId: $"party:{session.Id}",
+                                CampaignId: session.CampaignId,
+                                ChatSessionId: session.Id,
+                                LeaderCharacterId: characterId),
+                            Source = context.Source,
+                        }, gatewayContext with { RequestId = $"{gatewayContext.RequestId}:create-party" });
+                    if (!createParty.Ok)
+                        return RefusedTool(createParty.Refusal?.Code ?? "party_create_failed",
+                            createParty.Refusal?.Message ?? "party creation failed");
                 }
                 return new StoryToolCallResult.Proposed(created.Receipt);
             }

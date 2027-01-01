@@ -52,6 +52,20 @@ build output):
 
 Re-measure rather than trusting the table; it is a reading, not a constant.
 
+### Gateway character/sheet surface (W10)
+
+The W4 Action Gateway owns character and canonical sheet writes; `GatewayRegistration`
+consumes the single canonical `RpgStore` registered by the host (no second store).
+
+- Tools: `create_character` (canonical `CharacterCreationEngine` + `CharacterPresetHub`,
+  then gateway `attach_character` / `manage_party`), `get_character_projection`
+  (bounded projection with canonical sheet summary), `allocate_attribute`, `get_party`.
+- HTTP: `POST /api/gateway/create-character`, `POST /api/gateway/allocate-attribute`,
+  plus `POST /api/gateway/tool` for the same proposals.
+- Actions: `create_character`, `allocate_character_attribute` over
+  `RpgStore.AllocateUniqueActorAttribute` revision CAS. Scopes fail closed against
+  the chat session/party/campaign context; absent ports refuse by name.
+
 ### Building standalone
 
 This repository builds and tests with every sibling repository absent:

@@ -1,0 +1,98 @@
+using FusionRpg.Contracts;
+using FusionRpg.Core.Characters;
+using FusionRpg.Core.GameFlow;
+using FusionRpg.Core.Workspace;
+using FusionRpg.Data;
+using FusionRpg.Data.Kernel;
+using FusionRpg.Data.Tests;
+using FusionRpg.Server.Gateway;
+using Xunit;
+
+namespace FusionRpg.Server.Tests.Gateway;
+
+/// <summary>
+/// W10 P1 fix: gateway create_character goes through the canonical
+/// CharacterCreationEngine + CharacterPresetHub catalogue (level/allocation/equipment)
+/// and enforces the newbie level cap while preserving provenance fields.
+/// </summary>
+public class CharacterCreationGatewayTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "gk-character-creation-" + Guid.NewGuid().ToString("N"));
+    readonly DataTestStore _testStore;
+    readonly RpgStore _store;
+    readonly DataKernel _kernel;
+    readonly GameFlowStore _flow;
+    readonly CharacterGatewayService _service;
+    readonly CharacterAttributeRules _rules;
+    readonly long _playerId;
+
+    static string TuningDir() => Path.Combine(KeepverseRoots.Core(), "data", "tuning");
+
+    public CharacterCreationGatewayTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _testStore = DataTestStore.Create();
+        _store = _testStore.Store;
+        _playerId = _store.GetCurrentPlayerId();
+        _rules = CharacterAttributeRulesLoader.Parse(
+            File.ReadAllText(Path.Combine(TuningDir(), "character-attributes.v1.json")));
+        CharacterAttributeRulesHub.Configure(_rules);
+        var catalog = CharacterPresetLoader.Parse(
+            """{"schemaVersion":1,"profileId":"keepverse","version":1,"presets":[{"presetId":"pc-test","default":false,"displayName":"Test Veteran","kind":"pc","speciesId":null,"startingLevel":2,"startingXp":0,"attributeAllocation":{"Might":2,"Vigor":1},"startingEquipment":[],"startingActions":[]}]}""",
+            _rules);
+        CharacterPresetHub.Configure(catalog);
+        _kernel = new DataKernel(new DataKernelOptions { Path = Path.Combine(_dir, "gateway.db") });
+        _flow = new GameFlowStore(_kernel);
+        _service = new CharacterGatewayService(_store, _flow, _playerId);
+    }
+
+    public void Dispose()
+    {
+        _kernel.Dispose();
+        _testStore.Dispose();
+        CharacterAttributeRulesHub.ResetForTests();
+        CharacterPresetHub.ResetForTests();
+        try { Directory.Delete(_dir, recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    [Fact]
+    public async Task Create_character_uses_canonical_creation_engine_catalogue_and_cap()
+    {
+        var refs = new[] { new ContentRef("ancestry", "anc:human", "1", "sha256:a") };
+        var auto = new[] { new AutoFilledField("class", AutoFillStrategy.ContentDefault, null, "sha256:b") };
+        var preset = new ResolvedCharacterPreset(
+            "Lvl Two", 2, refs, "sha256:content", auto,
+            new ContentRef("characterPreset", "characterPreset:test", "1", "sha256:p"),
+            "anc:human", "class:fighter", "bg:soldier");
+        var result = await _service.CreateCharacterAsync(
+            preset, new OperationContext("create-canonical-1", OperationSource.Tool, ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.True(result.Ok, result.Refusal?.Message);
+        var view = result.Value!;
+        Assert.Equal(2, view.Level);
+        Assert.Equal("sha256:content", view.ContentDigest);
+        Assert.NotNull(view.AutoFilled);
+        Assert.Single(view.AutoFilled!);
+        Assert.NotNull(view.SelectedContentRefs);
+        Assert.Single(view.SelectedContentRefs!);
+        Assert.Equal("anc:human", preset.AncestryId);
+
+        var actor = _store.GetUniqueActor(view.CharacterId)!;
+        Assert.Equal(2, actor.Level);
+        var attrs = _store.GetUniqueActorAttributes(view.CharacterId)!;
+        Assert.Equal(_rules.BaseScore + 2, attrs.Score("Might"));
+        Assert.Equal(_rules.BaseScore + 1, attrs.Score("Vigor"));
+        var expectedUnspent = _rules.CreationPoints + _rules.PointsPerLevel - 3;
+        Assert.Equal(expectedUnspent, attrs.UnspentPoints);
+        Assert.Equal(_rules.MaxHp(_rules.BaseScore + 1), attrs.HpMax);
+
+        var before = _store.ListUniqueActors(_playerId).Items.Count;
+        var capped = await _service.CreateCharacterAsync(
+            preset with { Level = _rules.NewbieLevelCap + 1 },
+            new OperationContext("create-canonical-2", OperationSource.Tool, ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.False(capped.Ok);
+        Assert.Equal("invalid_level", capped.Refusal!.Code);
+        Assert.Equal(before, _store.ListUniqueActors(_playerId).Items.Count);
+    }
+}
