@@ -1,0 +1,112 @@
+using Xunit;
+
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>One gift moves one number on the sheet, and battle then plays by that number.</summary>
+public sealed class SheetTests
+{
+    /// <summary>Each probe reads from a played battle what the sheet promised.</summary>
+    static readonly Dictionary<string, Func<Build, decimal>> Battles = new()
+    {
+        ["hero/skill.hit/damage"] = b => 1000 - new Scene(b).Foe("post", 1, 0, 10).Use("hit", 1, 0)[1].Hp,
+        ["hero/skill.hit/range"] = b => Enumerable.Range(1, 4).Count(d => Battle.Targets(new Scene(b).Foe("post", d, 0).Start().State, "skill.hit").Any()),
+        ["hero/skill.shove/push"] = b => new Scene(b).At(-4, 0).Foe("post", -3, 0).Use("shove", -3, 0)[1].Hex.Q + 3,
+        ["hero/skill.arc/radius"] = b => (Battle.Area(new Scene(b).Foe("post", 4, 0).Start().State, "skill.arc", new(1, 0)).Count - 1) / 2m,
+        ["hero/skill.storm/chains"] = b => new Scene(b).Foe("post", 2, 0).Foe("post", 3, 0).Foe("post", 4, 0).Use("storm", 2, 0).Events.OfType<Hit>().Count() - 1,
+        ["hero/skill.arc/cooldown"] = b => new Scene(b).Foe("post", 1, 0).Use("arc", 1, 0).Hero.CooldownOf("skill.arc"),
+        ["hero/skill.fire/status"] = b => new Scene(b).Foe("post", 2, 0).Use("fire", 2, 0).End().Events.OfType<Tick>().Single().Amount * 20,
+        ["hero/health"] = b => new Scene(b).Foe("post", 4, 0).Start().Hero.Hp,
+        ["hero/armour"] = b => 10 - new Scene(b).Foe("post", 1, 0).End().Events.OfType<Hit>().Single().Amount,
+        ["hero/move"] = b => Battle.Moves(new Scene(b).At(-4, 0).Foe("post", 4, -4).Start().State).Max(h => h.DistanceTo(new(-4, 0))),
+        ["hero/mains"] = b => Uses(b),
+        ["hero/pincer"] = b => (new Scene(b).Troops(2, 0).Foe("post", 1, 0, 10).Use("hit", 1, 0).Events.OfType<Hit>().First().Amount - 10) * 10,
+        ["troop/bodies"] = b => new Scene(b).Troops(-4, 0).Foe("post", 4, 0).Start().Troop.Bodies,
+        ["troop/health"] = b => new Scene(b).Troops(-4, 0).Foe("post", 4, 0).Start().Troop.Hp,
+        ["troop/skill.hit/damage"] = b => TroopHit(b),
+        ["troop/move"] = b => new Scene(b).Troops(-4, 0).Foe("post", 4, -4).End() is var s ? Battle.Moves(s.State).Select(h => h.DistanceTo(new(-4, 0))).DefaultIfEmpty(0).Max() : 0,
+    };
+
+    static decimal Uses(Build b)
+    {
+        var s = new Scene(b).Foe("post", 1, 0, 10).Start();
+        var n = 0;
+        for (; Battle.Blocked(s.State, s.Hero, "skill.hit") is null; n++) s.Use("hit", 1, 0);
+        return n;
+    }
+
+    static decimal TroopHit(Build b)
+    {
+        var s = new Scene(b).At(-4, 0).Troops(2, 0).Foe("post", 3, 0, 10).End().Use("hit", 3, 0);
+        return s.Events.OfType<Hit>().Single().Amount / ((s.Troop.Bodies + 1) / 2m);
+    }
+
+    [Theory]
+    [InlineData("more", "hero/skill.hit/damage")]
+    [InlineData("brawn", "hero/skill.hit/damage")]
+    [InlineData("range", "hero/skill.hit/range")]
+    [InlineData("push", "hero/skill.shove/push")]
+    [InlineData("width", "hero/skill.arc/radius")]
+    [InlineData("chain", "hero/skill.storm/chains")]
+    [InlineData("quick", "hero/skill.arc/cooldown")]
+    [InlineData("status", "hero/skill.fire/status")]
+    [InlineData("health", "hero/health")]
+    [InlineData("armour", "hero/armour")]
+    [InlineData("move", "hero/move")]
+    [InlineData("mains", "hero/mains")]
+    [InlineData("pincer", "hero/pincer")]
+    [InlineData("troop", "troop/bodies")]
+    [InlineData("troop", "troop/health")]
+    [InlineData("troop", "troop/skill.hit/damage")]
+    [InlineData("march", "troop/move")]
+    public void A_node_changes_the_sheet_and_the_battle_by_the_same_number(string node, string line)
+    {
+        var (before, after) = (Small.Hero(), Small.Hero(node));
+        Assert.Equal(OnSheet(before, line), Battles[line](before));
+        Assert.Equal(OnSheet(after, line), Battles[line](after));
+        Assert.NotEqual(OnSheet(before, line), OnSheet(after, line));
+        Assert.NotEmpty(new Sheet(Small.Rules, before).To(new Sheet(Small.Rules, after)));
+    }
+
+    [Fact]
+    public void An_item_does_the_same_as_a_node()
+    {
+        var before = Small.Hero();
+        var after = before with { Gear = new[] { Small.Item("club", 2, "affix.sharp"), Small.Item("mail", 2) } };
+        foreach (var line in new[] { "hero/skill.hit/damage", "hero/armour" })
+        {
+            Assert.Equal(OnSheet(after, line), Battles[line](after));
+            Assert.NotEqual(OnSheet(before, line), OnSheet(after, line));
+        }
+        var club = new Sheet(Small.Rules, after).To(new Sheet(Small.Rules, after with { Gear = new[] { Small.Item("bow") } }));
+        Assert.Contains(club, c => c.Name == "Hit range" && c.Before == "1" && c.After == "4" && c.Better == true);
+        Assert.Contains(club, c => c.Name == "Hit damage" && c.Before == "20" && c.After == "10" && c.Better == false);
+    }
+
+    [Theory]
+    [InlineData("speed")]
+    [InlineData("ram")]
+    [InlineData("soft")]
+    [InlineData("fire")]
+    [InlineData("taken")]
+    [InlineData("wade")]
+    [InlineData("pushed")]
+    [InlineData("spill")]
+    public void Every_kind_of_gift_shows_in_a_comparison(string node) =>
+        Assert.NotEmpty(new Sheet(Small.Rules, Small.Hero()).To(new Sheet(Small.Rules, Small.Hero(node))));
+
+    [Fact]
+    public void A_gift_waits_for_its_need_and_the_sheet_says_so()
+    {
+        var closed = new Sheet(Small.Rules, Small.Hero("gated", red: 2));
+        var waiting = Assert.Single(closed.Locked);
+        Assert.Equal(new NeedView("Red", 3, false), Assert.Single(waiting.Needs));
+        Assert.Equal(10, Battles["hero/skill.hit/damage"](Small.Hero("gated", red: 2)));
+        Assert.Equal(20, Battles["hero/skill.hit/damage"](Small.Hero("gated", red: 3)));
+        var change = closed.To(new Sheet(Small.Rules, Small.Hero("gated", red: 3)));
+        Assert.Contains(change, c => c.Name == "Hard" && c.Before == "locked" && c.After == "open");
+        Assert.Equal("Needs Red 3.", Battle.Blocked(new Scene().Foe("post", 1, 0).Start().State, new Scene().Foe("post", 1, 0).Start().Hero, "skill.hard"));
+    }
+
+    /// <summary>A line that is nothing is left off the sheet.</summary>
+    static decimal OnSheet(Build hero, string id) => new Sheet(Small.Rules, hero).ValueOf(id) ?? 0;
+}

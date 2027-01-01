@@ -1,0 +1,116 @@
+namespace Keepverse.Rpg;
+
+public sealed record Meter(int Now, int Max);
+public sealed record Fact(string Name, string Value);
+public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
+    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts);
+public sealed record TileView(Hex At, string Ground);
+public sealed record TurnView(string Actor, string Round, string State);
+public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount);
+public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets);
+public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold);
+public sealed record BattleView(string Title, int Round, int LastRound, int Radius, IReadOnlyList<TileView> Tiles, IReadOnlyList<ActorView> Actors,
+    IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result);
+
+public sealed record Change(int Before, int After);
+public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes);
+public sealed record BattlePreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Area, IReadOnlyList<ActorOutcome> Outcomes, IReadOnlyList<TileView> Grounds, IReadOnlyList<IntentView> Intents);
+public sealed record BattleReport(IReadOnlyList<BattleEvent> Events, BattleView View);
+
+/// <summary>A battle as screens see it.</summary>
+public static class BattlePages
+{
+    public static BattleView View(BattleState s, string title) => new(title, s.Round, s.Content.Tuning.Rounds, Field.Radius, Tiles(s, _ => true),
+        s.Fighters.Where(f => f.StartBodies > 0).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s),
+        ResultOf(s));
+
+    /// <summary>What a command leads to: the rules run on a copy, then both boards are compared.</summary>
+    public static BattlePreview Preview(BattleState before, BattleStep step, BattleCommand command)
+    {
+        var after = step.State;
+        var acting = before.Current!.Name;
+        var path = command.Do == "move" ? step.Events.OfType<Moved>().Where(m => m.Actor == acting).SelectMany(m => m.Path).ToArray() : Array.Empty<Hex>();
+        var area = step.Events.OfType<Acted>().FirstOrDefault(a => a.Actor == acting && command.Do == "skill")?.Area ?? Array.Empty<Hex>();
+        var outcomes = after.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, step.Events, before.Content)).Where(o => o is not null).ToArray();
+        return new(path, area, outcomes!, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after));
+    }
+
+    static string? ResultOf(BattleState s) => s.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => null };
+
+    static ActorOutcome? Compare(Fighter was, Fighter now, IReadOnlyList<BattleEvent> events, RpgContent c)
+    {
+        var (before, after) = (Statuses(was), Statuses(now));
+        var notes = Notes(now, events, c);
+        var moved = now.At != was.At;
+        if (was.Hp == now.Hp && was.Ward == now.Ward && !moved && before.SequenceEqual(after) && notes.Count == 0) return null;
+        return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && !now.Alive, after, notes);
+    }
+
+    static IReadOnlyList<string> Notes(Fighter f, IReadOnlyList<BattleEvent> events, RpgContent c)
+    {
+        var notes = new List<string>();
+        foreach (var e in events)
+            switch (e)
+            {
+                case Hit h when h.Actor == f.Name:
+                    if (c.Words.Has("note." + h.Source)) notes.Add(c.Words.Say("note." + h.Source));
+                    notes.AddRange(h.Boosts.Select(b => c.Words.Has("note." + b) ? c.Words.Say("note." + b) : c.NameOf(b)));
+                    break;
+                case Impact i when i.Actor == f.Name: notes.Add(c.Words.Say("note.impact")); break;
+                case Triggered t when t.Actor == f.Name: notes.Add(t.Name); break;
+            }
+        if (f.Alive && f.Statuses.Any(s => c.Statuses[s.Id].FreezeAt is var at and > 0 && s.Stacks >= at)) notes.Add(c.Words.Say("note.frozen"));
+        return notes.Distinct().ToArray();
+    }
+
+    static IReadOnlyList<TileView> Tiles(BattleState s, Func<int, bool> which) =>
+        Enumerable.Range(0, Field.Count).Where(which).Select(i => new TileView(Field.Hexes[i], s.GroundAt(i).Id)).ToArray();
+
+    static ActorView Actor(BattleState s, Fighter f)
+    {
+        var rank = f.Stats.Is("Hero") ? "hero" : f.Build.Elite ? "elite" : "troop";
+        return new(f.Name, f.Build.Body, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f));
+    }
+
+    static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
+        : f.Statuses.Where(s => s.Until == 0 && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
+
+    static IReadOnlyList<Fact> Facts(BattleState s, Fighter f)
+    {
+        var (c, say, stats) = (s.Content, s.Content.Words, f.Stats);
+        var facts = new List<Fact>
+        {
+            new(say.Say("fact.armour"), GiftText.Plain((double)stats.Armour)), new(say.Say("fact.move"), GiftText.Plain(stats.Move)), new(say.Say("fact.speed"), GiftText.Plain(stats.Speed)),
+        };
+        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * (f.Bodies + 1) / 2)), a.Range)));
+        facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Body)));
+        if (c.Units.Find(f.Build.Body) is { } unit && f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), unit.Mind.About));
+        if (f.Build.Elite)
+        {
+            facts.AddRange(f.Build.Gear.SelectMany(g => g.Affixes).Select(x => new Fact(say.Say("fact.carries"), $"{c.Affixes[x].Name}: {c.Affixes[x].Text}")));
+            facts.AddRange(f.Build.Nodes.Select(n => new Fact(say.Say("fact.nodes"), $"{c.Nodes[n].Name}: {c.Nodes[n].Text}")));
+        }
+        return facts;
+    }
+
+    static IReadOnlyList<TurnView> Order(BattleState s)
+    {
+        if (ResultOf(s) is not null) return Array.Empty<TurnView>();
+        return s.Order.Select((id, i) => (Fighter: s.Fighters[id], i)).Where(x => x.Fighter.Alive)
+            .Select(x => new TurnView(x.Fighter.Name, "now", x.i < s.Turn ? "done" : x.i == s.Turn ? "active" : "waiting"))
+            .Concat(s.NextOrder().Select(id => new TurnView(s.Fighters[id].Name, "next", "waiting"))).ToArray();
+    }
+
+    static Choices? ChoicesOf(BattleState s)
+    {
+        if (s.Current is not { } f) return null;
+        return new(f.Name, Battle.Moves(s), f.Build.Skills.Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s));
+    }
+
+    static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)
+    {
+        var blocked = Battle.Blocked(s, f, skill.Id);
+        return new(skill.Id, skill.Name, skill.Slot.ToString(), CampPages.SkillTags(f.Stats, skill), skill.Text, blocked is null, blocked, f.CooldownOf(skill.Id),
+            blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>());
+    }
+}

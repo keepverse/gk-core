@@ -1,0 +1,41 @@
+namespace Keepverse.Rpg;
+
+// The pages of the client, field for field. The client's port is the contract; names here follow it.
+
+public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes);
+public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts);
+public sealed record AttributeView(string Id, string Name, int Score, string Gives);
+public sealed record NamedKind(string Kind, string Name);
+
+public sealed record SaveView(string Id, HeroBrief Hero, string Note);
+public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew);
+
+public sealed record SpeciesView(string Id, string Name, string Gift, NamedKind Troop);
+public sealed record HeroDraft(string Name, string Species, string Weapon, IReadOnlyDictionary<string, int> Attributes);
+public sealed record PresetView(string Id, string Name, string Text, HeroDraft Draft);
+public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
+    IReadOnlyList<ItemView> Weapons, IReadOnlyList<PresetView> Presets);
+
+public sealed record TroopView(string Kind, string Name, int Bodies);
+public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes);
+
+public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite);
+public sealed record TwistView(string Id, string Name, string Text);
+public sealed record ContractView(string Id, string Offer, int Level, string Title, IReadOnlyList<FoeView> Foes, IReadOnlyList<string> Grounds,
+    IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp);
+
+public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
+public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled);
+
+public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs);
+public sealed record WornView(
+    [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] ItemView? Weapon,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] ItemView? Armour,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] ItemView? Charm);
+public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attributes, IReadOnlyList<NumberView> Numbers, IReadOnlyList<HeroSkill> Skills,
+    WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked);
+
+public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm);
+public sealed record TreeView(int Points, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
+
+public sealed record Arrived(string Place);

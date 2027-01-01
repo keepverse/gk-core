@@ -1,0 +1,138 @@
+namespace Keepverse.Rpg;
+
+/// <summary>The run after a command, what the battle did meanwhile, or why the command is refused.</summary>
+public sealed record RunStep(RunState Run, IReadOnlyList<BattleEvent> Events, string? Refusal = null)
+{
+    internal static RunStep To(RunState run) => new(run, Array.Empty<BattleEvent>());
+    internal static RunStep No(RunState? run, string why) => new(run ?? new RunState(), Array.Empty<BattleEvent>(), why);
+}
+
+/// <summary>Everything a player does between and around battles, as functions from one run to the next.</summary>
+public sealed class Run
+{
+    readonly RpgRules _rules;
+    readonly RpgContent _content;
+
+    public Run(RpgRules rules) => (_rules, _content) = (rules, rules.Content);
+
+    public RunStep Create(ulong seed, string name, string species, string weapon, IReadOnlyDictionary<string, int> scores)
+    {
+        if (RefuseDraft(name, species, weapon, scores) is { } why) return RunStep.No(null, why);
+        if (Spent(scores) < _content.Tuning.CreationPoints) return RunStep.No(null, $"You still have {_content.Tuning.CreationPoints - Spent(scores)} points to spend.");
+        return RunStep.To(Board(Draft(seed, name.Trim(), species, weapon, scores)));
+    }
+
+    /// <summary>The hero a draft would be, for the preview; it may have points left.</summary>
+    internal string? RefuseDraft(string name, string species, string weapon, IReadOnlyDictionary<string, int> scores)
+    {
+        var t = _content.Tuning;
+        if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
+        if (!_content.Species.Has(species)) return "There is no such species.";
+        if (_content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
+        if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
+        if (scores.Values.Any(v => v < 1 || v > t.CreationMax)) return $"An attribute starts between 1 and {t.CreationMax}.";
+        return Spent(scores) > t.CreationPoints ? $"You have only {t.CreationPoints} points." : null;
+    }
+
+    int Spent(IReadOnlyDictionary<string, int> scores) => scores.Values.Sum() - _content.Attributes.All.Count;
+
+    internal RunState Draft(ulong seed, string name, string species, string weapon, IReadOnlyDictionary<string, int> scores) => new()
+    {
+        Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
+        Worn = new[] { Plain("start-weapon", weapon), Plain("start-armour", _content.Tuning.HeroArmour) },
+    };
+
+    internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
+
+    RunState Board(RunState run) => run with { Offers = OfferMaker.Draw(_content, run) };
+
+    public RunStep Take(RunState run, string offer)
+    {
+        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (run.Offers.FirstOrDefault(o => o.Id == offer) is not { } chosen) return RunStep.No(run, "That contract is not on the board.");
+        var start = Battle.Start(_rules, chosen.Setup(_content, run.Hero(_content)));
+        return new RunStep(run with { Battle = new BattleLog(chosen, Array.Empty<BattleCommand>()), Live = start.State, Offers = Array.Empty<Offer>(), News = null }, start.Events);
+    }
+
+    public RunStep Act(RunState run, BattleCommand command)
+    {
+        if (run.Battle is not { } log) return RunStep.No(run, "There is no battle.");
+        var step = Battle.Apply(run.Live!, command);
+        return step.Refusal is { } why ? RunStep.No(run, why)
+            : new RunStep(run with { Battle = log with { Commands = log.Commands.Append(command).ToArray() }, Live = step.State }, step.Events);
+    }
+
+    /// <summary>Walks off the field: to the spoils after a win, otherwise back to camp with what the fight was
+    /// worth. Leaving a battle that still runs loses it.</summary>
+    public RunStep Leave(RunState run)
+    {
+        if (run.Battle is not { } log) return RunStep.No(run, "There is no battle.");
+        var (t, live) = (_content.Tuning.Contract, run.Live!);
+        var won = live.Outcome == Outcome.Won;
+        var foes = live.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
+        var broken = foes.Sum(f => (decimal)(f.MaxHp - f.Hp)) / foes.Sum(f => (decimal)f.MaxHp);
+        var xp = won ? log.Offer.Xp : Rounding.HalfUp(log.Offer.Xp * t.LossShare / 100m * broken);
+        var after = run with { Battle = null, Live = null, Xp = run.Xp + xp };
+        after = after with { News = new News(won, xp, after.Level(_content) > run.Level(_content)) };
+        if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
+        var spoils = new Spoils(DropMaker.Draw(_content, run, log.Offer, heroFell: !live.Fighters[0].Alive));
+        return RunStep.To(after with { Won = run.Won + 1, Best = Math.Max(run.Best, log.Offer.Level), Spoils = spoils });
+    }
+
+    public RunStep TakeDrop(RunState run, string item)
+    {
+        if (run.Spoils is not { } spoils) return RunStep.No(run, "There is nothing to take.");
+        if (spoils.Items.FirstOrDefault(i => i.Id == item) is not { } taken) return RunStep.No(run, "That item is not on offer.");
+        return RunStep.To(Board(run with { Spoils = null, Bag = run.Bag.Append(taken).ToArray(), Contract = run.Contract + 1 }));
+    }
+
+    public RunStep Wear(RunState run, string item)
+    {
+        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (run.Bag.FirstOrDefault(i => i.Id == item) is not { } chosen) return RunStep.No(run, "That item is not in your bag.");
+        return RunStep.To(run with { Worn = WornWith(run, chosen), Bag = run.Bag.Where(i => i.Id != item).Concat(run.Worn.Where(i => SlotOf(i) == SlotOf(chosen))).ToArray() });
+    }
+
+    public RunStep Remove(RunState run, GearSlot slot)
+    {
+        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (slot == GearSlot.Weapon) return RunStep.No(run, "You never go without a weapon. Wear another one instead.");
+        if (run.Worn.FirstOrDefault(i => SlotOf(i) == slot) is not { } worn) return RunStep.No(run, "Nothing is worn there.");
+        return RunStep.To(run with { Worn = run.Worn.Where(i => i != worn).ToArray(), Bag = run.Bag.Append(worn).ToArray() });
+    }
+
+    public RunStep Raise(RunState run, string attribute)
+    {
+        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (!_content.Attributes.Has(attribute)) return RunStep.No(run, "There is no such attribute.");
+        if (run.PointsLeft(_content) <= 0) return RunStep.No(run, $"You have no point to spend. Each level gives {_content.Tuning.PointsPerLevel}.");
+        return RunStep.To(run with { Scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? 1 : 0)), StringComparer.Ordinal) });
+    }
+
+    public RunStep OpenNode(RunState run, string node)
+    {
+        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (_content.Nodes.Find(node) is not { } entry) return RunStep.No(run, "There is no such node.");
+        if (run.Nodes.Contains(node)) return RunStep.No(run, "That node is already open.");
+        if (!Tree.Linked(_content, run.Nodes, entry)) return RunStep.No(run, "Open a node next to it first.");
+        if (!Tree.Earned(run.Scores, entry)) return RunStep.No(run, $"Needs {NeedText.Of(_content, entry.Need)}.");
+        if (run.NodesLeft(_content) <= 0) return RunStep.No(run, "You have no node to open. Each level gives one.");
+        return RunStep.To(run with { Nodes = run.Nodes.Append(node).ToArray() });
+    }
+
+    public RunStep ResetNodes(RunState run) => NotAtCamp(run) is { } why ? RunStep.No(run, why) : RunStep.To(run with { Nodes = Array.Empty<string>() });
+
+    /// <summary>One line about where a run stands, for a list of saves.</summary>
+    internal string NoteOf(RunState run) => run.Battle is { } log ? log.Offer.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
+
+    internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.Worn.Where(i => SlotOf(i) != SlotOf(item)).Append(item).OrderBy(SlotOf).ToArray();
+
+    internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
+
+    static string? NotAtCamp(RunState run) => run.Place switch
+    {
+        "battle" => "Finish the battle first.",
+        "drop" => "Choose your reward first.",
+        _ => null,
+    };
+}
