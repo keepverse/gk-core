@@ -31,8 +31,7 @@ public class LegionTests
 
     static RunState Start(params (string Species, int Bodies)[] stacks) => stacks.Aggregate(new RunState
     {
-        Seed = 5, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>()) },
-    }, (run, s) => run.WithStack(s.Species, s.Bodies));
+        Seed = 5, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>()) } } }, }, (run, s) => run.WithStack(s.Species, s.Bodies));
 
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Do(RunState run, string command, object give)
@@ -119,13 +118,13 @@ public class LegionTests
         Assert.Equal((200m, 200m), (View(run).Leadership[0].Has, View(run).Leadership[0].Used));
         Assert.Equal(75m, Fight(run).Live!.Fighters.Single(f => f.Build.Id == "stack-1").Stats.Control);
         // A point of the attribute its kind answers to leads five more; the preview of a command shows the same page.
-        Assert.Equal(25, View(run with { Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 } }).Stacks.Single().Short);
+        Assert.Equal(25, View(run.With(RunState.HeroId, x => x with { Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 } })).Stacks.Single().Short);
         Assert.Equal(20, ((LegionView)G.Preview(run, "legion.send", Give(new { stack = "stack-1", bodies = 10, legion = "new" })).Value!).Stacks.Single().Short);
         // No level and no gear make a body ask for more.
-        Assert.Equal(told.Asks, View(run with { Xp = 100_000, Worn = new[] { new Item("m", "item.mail", Rarity.Plain, 30, Array.Empty<string>()) } }).Stacks.Single().Asks);
+        Assert.Equal(told.Asks, View(run.With(RunState.HeroId, x => x with { Xp = 100_000, Worn = new[] { new Item("m", "item.mail", Rarity.Plain, 30, Array.Empty<string>()) } })).Stacks.Single().Asks);
     }
 
-    static RunState Fight(RunState run) => Do(Do(run with { Spoils = new Spoils(new[] { run.Worn[0] with { Id = "spare" } }) }, "drop.take", new { item = "spare" }) is var camp ? camp : run, "contract.take", new { contract = camp.Offers[0].Id });
+    static RunState Fight(RunState run) => Do(Do(run with { Spoils = new Spoils(new[] { run.Hero.Worn[0] with { Id = "spare" } }) }, "drop.take", new { item = "spare" }) is var camp ? camp : run, "contract.take", new { contract = camp.Offers[0].Id });
 
     [Fact]
     public void The_dead_stay_dead_and_beaten_enemies_ask_to_come_along()

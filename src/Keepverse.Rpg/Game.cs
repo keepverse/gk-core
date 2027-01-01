@@ -71,8 +71,13 @@ public sealed class Game
     const string Nobody = "There is no hero yet.";
 
     /// <summary>Any page of one run.</summary>
-    public GameAnswer Read(RunState? run, string page) => !_readable.TryGetValue(page, out var p) ? new(null, $"There is no page '{page}'.")
-        : run is null && !p.Begins ? new(null, Nobody) : p.Read(run ?? new RunState());
+    public GameAnswer Read(RunState? run, string page)
+    {
+        var (id, which) = page.IndexOf('/') is var cut and > 0 ? (page[..cut], page[(cut + 1)..]) : (page, null);
+        if (!_readable.TryGetValue(id, out var p) || which is not null && p.Of is null) return new(null, $"There is no page '{page}'.");
+        if (run is null && !p.Begins) return new(null, Nobody);
+        return which is null ? p.Read(run ?? new RunState()) : p.Of!(run ?? new RunState(), which);
+    }
 
     /// <summary>What the command would change. It runs the command itself and throws the new run away.</summary>
     public GameAnswer Preview(RunState? run, string command, JsonElement give) => Given(run, command, (c, now) =>
@@ -85,7 +90,7 @@ public sealed class Game
     public GameReply Send(RunState? run, string command, JsonElement give) => Given<GameReply>(run, command, (c, now) =>
     {
         var step = c.Do(now, give);
-        return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Gives(step));
+        return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Returns(step, give));
     }, why => new(run, null, why));
 
     T Given<T>(RunState? run, string command, Func<Command, RunState, T> go, Func<string, T> refuse)

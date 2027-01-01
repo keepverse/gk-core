@@ -40,7 +40,7 @@ internal sealed class LegionPages
         var (state, t) = (LegionState.Of(run), _part.Tuning);
         var mine = _part.Shares(_rules, run, null);
         var has = _part.LeadershipOf(_rules, run);
-        var builds = run.March(_rules, run.Hero(_rules)).ToDictionary(b => b.Id!);
+        var builds = run.March(_rules, run.HeroBuild(_rules)).ToDictionary(b => b.Id!);
         var used = run.Stacks.Where(s => s.Legion is null).Select(s => (Each: t.Asks(C.Species[s.Species]), mine[s.Id].Paid)).ToArray();
         CountView Counted(Count c) => new(c.Species, c.Bodies == 1 ? C.Species[c.Species].One : C.Species[c.Species].Name, c.Bodies);
         return new(run.Stacks.Where(s => s.Legion is null).Select(s => Stack(s, mine[s.Id], _rules.Stats(builds[s.Id]))).ToArray(), t.Stacks, new(mine.Values.Sum(s => s.Covered), t.Free), t.FreeBelow,

@@ -23,7 +23,7 @@ public sealed record Stack(string Id, string Species, int Bodies, string? Legion
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -31,11 +31,12 @@ public sealed record RunState
 
     /// <summary>The stream for one thing drawn in the time of one contract.</summary>
     public RandomStream Draw(string what, string forWhom = "") => RandomStream.Of(Seed, FormattableString.Invariant($"{what}/{Contract}/{forWhom}"));
-    public string Name { get; init; } = "";
-    public string Species { get; init; } = "";
-    public IReadOnlyDictionary<string, int> Scores { get; init; } = new Dictionary<string, int>();
-    public IReadOnlyList<string> Nodes { get; init; } = Array.Empty<string>();
-    public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
+    /// <summary>Everyone with a name, the hero first.</summary>
+    public IReadOnlyList<Person> People { get; init; } = Array.Empty<Person>();
+    [JsonIgnore]
+    public Person Hero => People[0];
+    public Person? Find(string who) => People.FirstOrDefault(p => p.Id == who);
+    public RunState With(string who, Func<Person, Person> change) => this with { People = People.Select(p => p.Id == who ? change(p) : p).ToArray() };
     public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
     /// <summary>Everyone without a name, wherever they stand, in the order of their places.</summary>
     public IReadOnlyList<Stack> Stacks { get; init; } = Array.Empty<Stack>();
@@ -50,7 +51,6 @@ public sealed record RunState
         this with { Born = Born + 1, Stacks = Stacks.Append(new Stack(StackId(Born + 1), species, bodies, legion)).ToArray() };
     /// <summary>Parts of creatures and whatever else can be carried, by id.</summary>
     public IReadOnlyDictionary<string, int> Goods { get; init; } = new Dictionary<string, int>();
-    public int Xp { get; init; }
     public int Won { get; init; }
     /// <summary>The highest contract won.</summary>
     public int Best { get; init; }
@@ -80,19 +80,12 @@ public sealed record RunState
 
     public string Place => Battle is not null ? "battle" : Spoils is not null ? "drop" : "camp";
 
-    public int Level(RpgContent c) => Levels.Of(c, Xp);
-
-    public int PointsLeft(RpgContent c) => c.Attributes.All.Count + c.Tuning.PointsAt(Level(c)) - Scores.Values.Sum();
-
-    public int NodesLeft(RpgContent c) => c.Tuning.NodesPerLevel * (Level(c) - 1) - Nodes.Count;
-
     /// <summary>Nodes a hero owns at the last level, and never more.</summary>
     public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
 
-    /// <summary>What would be worn with this item in the place of its slot.</summary>
-    internal IReadOnlyList<Item> WornWith(RpgContent c, Item item) => Worn.Where(i => c.Bases[i.Base].Slot != c.Bases[item.Base].Slot).Append(item).OrderBy(i => c.Bases[i.Base].Slot).ToArray();
+    public Build HeroBuild(RpgRules rules) => BuildOf(rules, Hero);
 
-    public Build Hero(RpgRules rules) => Build.Of(rules.Content, Name, Species, Level(rules.Content), Scores, Nodes, Worn) with { Id = HeroId, Known = Known(rules, HeroId) };
+    public Build BuildOf(RpgRules rules, Person p) => p.Build(rules.Content) with { Known = Known(rules, p.Id) };
 
     /// <summary>What the stacks that march are worth, in the prices of their species.</summary>
     public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost);
@@ -106,7 +99,7 @@ public sealed record RunState
     /// <summary>This warband in that fight.</summary>
     public BattleSetup Meet(RpgRules rules, Fight fight)
     {
-        var hero = Hero(rules);
+        var hero = BuildOf(rules, Hero);
         return fight.Setup(rules.Content, hero, March(rules, hero));
     }
 }

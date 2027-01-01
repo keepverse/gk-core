@@ -49,7 +49,7 @@ internal static class OfferMaker
         Rarity? most = null;
         foreach (var ((d, draw), rolled) in hardest.Zip(rarest))
         {
-            var wearer = d.Foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, d.Level, d.Twists.Any(id => c.Twists[id].Mirror), run.Hero(rules)) : null;
+            var wearer = d.Foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, d.Level, d.Twists.Any(id => c.Twists[id].Mirror), run.HeroBuild(rules)) : null;
             var item = prizes.Make(draw.Pick(slots, slots.Length), d.Level, rolled < (most ?? rolled) ? rolled : most ?? rolled, _ => $"i{run.Contract}-{d.Rule.Id}", draw,
                 most ?? Rarity.Wrought, wearer is null ? null : Suits(rules, wearer, d.Level));
             promised[d] = item;
@@ -114,8 +114,8 @@ internal static class OfferMaker
 
     static int LevelOf(RpgContent c, RunState run, OfferRule rule)
     {
-        var level = Math.Max(1, run.Level(c) + rule.Levels);
-        return rule.Climbs && run.Level(c) >= c.Tuning.LevelCap ? Math.Max(level, run.Best + 1) : level;
+        var level = Math.Max(1, run.Hero.Level(c) + rule.Levels);
+        return rule.Climbs && run.Hero.Level(c) >= c.Tuning.LevelCap ? Math.Max(level, run.Best + 1) : level;
     }
 
     static IReadOnlyList<string> Twists(RpgContent c, OfferRule rule, int level, bool elite, RandomStream draw)

@@ -58,7 +58,7 @@ public sealed class LootTests
                 if (run.Won == c.Tuning.Contract.FabledWin) Assert.Contains(run.Spoils.Items, x => x.Fabled is not null);
                 var pick = run.Spoils.Items[i % 3];
                 run = Rules.Wear(Rules.TakeDrop(run, pick.Id).Run, pick.Id).Run;
-                while (run.PointsLeft(c) > 0) run = Rules.Raise(run, run.Scores.OrderByDescending(s => s.Value).First().Key).Run;
+                while (run.Hero.PointsLeft(c) > 0) run = Rules.Raise(run, run.Hero.Scores.OrderByDescending(s => s.Value).First().Key).Run;
             }
         }
     }
@@ -69,7 +69,7 @@ public sealed class LootTests
         var again = 0;
         for (var seed = 1UL; seed <= 6; seed++)
         {
-            var run = New("Ram", seed, "base.hook-axe") with { Xp = 2000 };
+            var run = New("Ram", seed, "base.hook-axe").With(RunState.HeroId, x => x with { Xp = 2000 });
             var since = new List<string>();
             void See(IEnumerable<Item> items)
             {
@@ -91,7 +91,7 @@ public sealed class LootTests
                 var taken = run.Offers[0].Promised.Id;
                 run = Win(run, run.Offers[0], heroFell: false);
                 See(run.Spoils!.Items.Where(x => x.Id != taken));
-                run = Rules.TakeDrop(run, run.Spoils.Items[0].Id).Run with { Bag = Array.Empty<Item>(), Xp = 2000 };
+                run = Rules.TakeDrop(run, run.Spoils.Items[0].Id).Run.With(RunState.HeroId, x => x with { Xp = 2000 }) with { Bag = Array.Empty<Item>() };
             }
         }
         Assert.True(again >= 5, $"only {again} came back");

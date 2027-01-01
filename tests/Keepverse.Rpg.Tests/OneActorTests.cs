@@ -74,7 +74,7 @@ public sealed class OneActorTests
     [Fact]
     public void An_elite_is_someone_the_player_could_be()
     {
-        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).Hero(Pack.Rules));
+        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).HeroBuild(Pack.Rules));
         foreach (var (offer, foe) in Enumerable.Range(1, 60).SelectMany(seed => player.Run((ulong)seed).Offers).Where(o => o.Fight.Captain is not null).Select(o => (o, o.Fight.Captain!)))
         {
             var elite = offer.Fight.Elite(C, foe, hero);
@@ -95,7 +95,7 @@ public sealed class OneActorTests
     public void A_save_from_before_species_were_one_kind_goes_on_in_the_middle_of_its_fight()
     {
         var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v1-battle.json")));
-        Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Species, run.Stacks.Single().Species));
+        Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Hero.Species, run.Stacks.Single().Species));
         // The field has grown since, so its commands may not stand; everyone is on it, and the fight can be fought.
         Assert.All(run.Live!.Fighters, f => Assert.True(f.At >= 0));
         Assert.NotEmpty(Battle.Legal(run.Live));

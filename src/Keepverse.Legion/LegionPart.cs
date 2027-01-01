@@ -35,7 +35,7 @@ public sealed class LegionPart : IActorPart
 
     public IReadOnlyDictionary<string, decimal> LeadershipOf(RpgRules rules, RunState run)
     {
-        var hero = rules.Stats(run.Hero(rules)).Actor;
+        var hero = rules.Stats(run.HeroBuild(rules)).Actor;
         return rules.Content.Attributes.All.ToDictionary(a => a.Id, a => (decimal)hero.Number(Leadership + a.Id), StringComparer.Ordinal);
     }
 

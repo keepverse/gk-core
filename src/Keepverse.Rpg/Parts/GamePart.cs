@@ -4,7 +4,11 @@ namespace Keepverse.Rpg;
 
 /// <summary>Something a player can look at.</summary>
 /// <param name="Begins">It can be read before there is a hero.</param>
-public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begins = false);
+public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begins = false)
+{
+    /// <summary>The same page about someone or something else: it is asked for as "id/which".</summary>
+    public Func<RunState, string, GameAnswer>? Of { get; init; }
+}
 
 /// <summary>Something a player can do. It is a function from one run to the next, so that a preview is the real call on
 /// a run that is then thrown away.</summary>
@@ -19,7 +23,10 @@ public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do,
     public Func<RunState, JsonElement, GameAnswer?>? Foresees { get; init; }
 
     /// <summary>What the sender gets back: where the player is now, unless it says more.</summary>
-    public Func<RunStep, object?> Gives { get; init; } = step => new NowAt(step.Goes ?? step.Run.Place);
+    public Func<RunStep, object?> Gives { init => Returns = (step, _) => value(step); }
+
+    /// <summary>The same, when it depends on what was given.</summary>
+    public Func<RunStep, JsonElement, object?> Returns { get; init; } = (step, _) => new NowAt(step.Goes ?? step.Run.Place);
 }
 
 /// <summary>One system of the game. It registers what it adds; no list and no switch names it.</summary>

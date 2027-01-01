@@ -41,11 +41,12 @@ public sealed class Sheet
         Rules(Hero);
     }
 
-    public static Sheet Of(RpgRules rules, RunState run)
+    /// <summary>Someone of the player's people beside the stack their gifts would reach.</summary>
+    public static Sheet Of(RpgRules rules, RunState run, string who = RunState.HeroId)
     {
-        var hero = run.Hero(rules);
-        // The hero's gifts reach every stack alike, so the first shows them; without any there are no troops to show.
-        return new(rules, hero, run.March(rules, hero).FirstOrDefault() ?? Build.Stack(rules.Content, rules.Content.Tuning.StartStacks[0], hero.Level, 0, Side.Warband));
+        var someone = run.BuildOf(rules, run.Find(who) ?? run.Hero);
+        // Their gifts reach every stack they lead alike, so the first shows them; without any there are no troops to show.
+        return new(rules, someone, run.March(rules, someone).FirstOrDefault() ?? Build.Stack(rules.Content, rules.Content.Tuning.StartStacks[0], someone.Level, 0, Side.Warband));
     }
 
     public Stats Hero { get; }
