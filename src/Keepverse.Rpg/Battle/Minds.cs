@@ -16,7 +16,9 @@ internal static class Minds
             return;
         }
         var alone = Alone(s, f);
-        var best = Best(Options(s, f, Paths.Of(s, f), alone));
+        var options = Options(s, f, Paths.Of(s, f), alone).ToArray();
+        var best = Best(options);
+        if (best.Skill is null && best.Hex == f.At && Stir(s, f, options) is { } stir) best = stir;
         var plan = new List<Step>();
         if (best.Hex != f.At) plan.Add(new(null, best.Hex));
         if (best.Skill is { } skill) plan.Add(new(skill, best.At));
@@ -24,6 +26,28 @@ internal static class Minds
     }
 
     static Option Best(IEnumerable<Option> options) => options.OrderByDescending(o => o.Score).ThenBy(o => o.Action).ThenBy(o => o.Target).ThenBy(o => o.Hex).First();
+
+    /// <summary>What it does where its place seems better to it than anything it could do: a poor blow, or the way to one it can
+    /// land in its next turn. Only who waits for its opening, has struck already or can reach nobody stands still.</summary>
+    static Option? Stir(BattleState s, Fighter f, IReadOnlyList<Option> options)
+    {
+        if (s.Waiting || s.Mains <= 0) return null;
+        var blows = options.Where(o => o.Skill is not null && s.All[o.Target].Side != f.Side).ToArray();
+        if (blows.Length > 0) return Best(blows);
+        var ways = options.Where(o => o.Hex != f.At).Select(o => (Option: o, Near: NearOnceThere(s, f, o.Hex))).Where(x => x.Near is not null).ToArray();
+        var nearer = ways.Where(x => x.Near < Nearest(s, f)).ToArray();
+        return ways.Length == 0 ? null : Best((nearer.Length > 0 ? nearer : ways).Select(x => x.Option));
+    }
+
+    /// <summary>How near the others are once it has gone there, if it could then Strike one of them in its next turn.</summary>
+    static int? NearOnceThere(BattleState s, Fighter f, int hex)
+    {
+        var there = After(s, f.Id, new[] { new Step(null, hex) }).S;
+        var me = there.All[f.Id];
+        if (!me.Alive || me.Stats.Strike is not { } id) return null;
+        var strike = me.Stats.Ability(id);
+        return Paths.Of(there, me).Reachable.Prepend(me.At).Any(h => there.Living.Any(o => o.Side != me.Side && Aim.Reaches(there, h, o.At, strike))) ? Nearest(there, me) : null;
+    }
 
     /// <summary>A move, or a skill aimed at a hex.</summary>
     readonly record struct Step(string? Skill, int At);
@@ -40,7 +64,7 @@ internal static class Minds
 
     /// <summary>The plan with the Quick that helps it most, before, within or after it. A Quick does its good later, so it is
     /// weighed by what the other side could then do; the rest of the turn was chosen without it and only changes where the
-    /// Quick makes it impossible or opens something better.</summary>
+    /// Quick makes it impossible or opens something better. It never takes the place of walking or striking.</summary>
     static IReadOnlyList<Step> WithQuick(BattleState s, Fighter f, IReadOnlyList<Step> plan, bool alone)
     {
         var quicks = f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a) is { Slot: Slot.Quick } q && f.CooldownOf(a) == 0
@@ -63,6 +87,7 @@ internal static class Minds
                     var now = After(s, f.Id, head);
                     if (!now.S.All[f.Id].Alive) continue;
                     var whole = head.Concat(Rest(now.S, f.Id, plan.Skip(n).ToArray(), alone)).ToArray();
+                    if (plan.Count > 0 && After(s, f.Id, whole).S is var then && then.All[f.Id].At == f.At && then.Mains == s.Mains) continue;
                     if (Prospect(s, f.Id, whole, alone) is var worth && worth > most) (best, most) = (whole, worth);
                 }
             }
@@ -73,11 +98,12 @@ internal static class Minds
     /// <summary>What is left of a plan if it can still be done, and otherwise the best Main from here.</summary>
     static IEnumerable<Step> Rest(BattleState s, int id, IReadOnlyList<Step> plan, bool alone)
     {
-        if (plan.Count > 0 && plan[^1].Skill is not null && plan.Select((step, n) => (step, n)).All(x => After(s, id, plan.Take(x.n)).S is var now && Can(now, now.All[id], x.step))) return plan;
-        if (s.Mains <= 0) return Array.Empty<Step>();
+        var can = plan.Select((step, n) => (step, n)).All(x => After(s, id, plan.Take(x.n)).S is var now && Can(now, now.All[id], x.step));
+        if (can && plan.Any(x => x.Skill is not null) || s.Mains <= 0) return can ? plan : Array.Empty<Step>();
         var still = s.Copy();
         still.Moved = true;
-        return Best(Options(still, still.All[id], Paths.Of(still, still.All[id]), alone)) is { Skill: { } skill } o ? new[] { new Step(skill, o.At) } : Array.Empty<Step>();
+        if (Best(Options(still, still.All[id], Paths.Of(still, still.All[id]), alone)) is { Skill: { } skill } o) return new[] { new Step(skill, o.At) };
+        return can ? plan : Array.Empty<Step>();
     }
 
     static Resolver After(BattleState s, int id, IEnumerable<Step> steps)
