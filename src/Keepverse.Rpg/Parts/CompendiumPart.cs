@@ -4,8 +4,8 @@ namespace Keepverse.Rpg;
 
 /// <summary>What the player knows of a wild creature, where its legions are, and what its parts make.</summary>
 public sealed record GoodView(string Id, string Name, string Text, int Have);
-public sealed record HerdView(string Id, string Strength, int Level, int Bodies, int Met, IReadOnlyList<string> Grounds, OpeningView Opening, IReadOnlyDictionary<string, Word> Words);
-public sealed record RecipeView(string Id, ItemView Makes, IReadOnlyList<RecipeNeed> Needs, bool Ready, bool Worn, IReadOnlyList<ChangeView> Changes);
+public sealed record HerdView(string Id, string Strength, int Level, int Bodies, int Met, int Full, IReadOnlyList<string> Grounds, OpeningView Opening, IReadOnlyDictionary<string, Word> Words);
+public sealed record RecipeView(string Id, ItemView Makes, IReadOnlyList<RecipeNeed> Needs, bool Ready, int? Owned, IReadOnlyList<ChangeView> Changes);
 public sealed record RecipeNeed(string Good, string Name, int Needs, int Have);
 public sealed record CreatureView(string Kind, string Name, string Text, string Habit, IReadOnlyList<HeroSkill> Skills, IReadOnlyList<Fact> Facts, IReadOnlyList<GoodView> Parts, IReadOnlyList<HerdView> Herds, IReadOnlyList<RecipeView> Recipes);
 
@@ -74,7 +74,9 @@ internal sealed class CompendiumPart : IGamePart
         var herds = book.Wild.Herds.Where(h => h != herd || left > 0).Select(h => h == herd ? h with { Bodies = left, Met = h.Met + 1 } : h).ToArray();
         var parts = WildMaker.PartsOf(_content, story.Fallen);
         var t = _content.Tuning.Contract;
-        var xp = (t.Xp + t.XpPerLevel * herd.Level) * (start - left) / start;
+        // By the worth of those who fell, against a plain contract of their level: few pay little, whatever the page calls them.
+        var worth = (start - left) * _content.Species[herd.Species].Cost / (t.Budget + t.BudgetPerLevel * (herd.Level - 1));
+        var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * herd.Level) * worth);
         var after = run with
         {
             Battle = null, Live = null, Xp = run.Xp + xp, Kept = run.Kept.With(Name, new Book(book.Wild with { Herds = herds }, parts)),
@@ -83,21 +85,27 @@ internal sealed class CompendiumPart : IGamePart
         return RunStep.To(after with { News = new News(story.Won, xp, after.Level(_content) > run.Level(_content)) }) with { Goes = Name };
     }
 
+    public RunState Ended(RunState before, FightStory story, RunState after) => after.Kept.Of<Book>(Name) is { } book
+        ? after with { Kept = after.Kept.With(Name, book with { Wild = WildMaker.Bred(book.Wild, story.Fight.From == Name ? story.Fight.About : null) }) } : after;
+
     RunStep Make(RunState run, JsonElement give)
     {
         if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
         if (_content.Recipes.Find(Given.Text(give, "recipe")) is not { } recipe) return RunStep.No(run, "Nobody knows how to make that.");
-        if (Owned(run, recipe)) return RunStep.No(run, "You have one already.");
+        if (Owned(run, recipe) is { } own && own.Level >= run.Level(_content)) return RunStep.No(run, "Yours is as good as you can make it. Grow, then make it anew.");
         foreach (var (good, needs) in recipe.Needs)
             if (run.Goods.GetValueOrDefault(good) is var have && have < needs) return RunStep.No(run, $"Needs {needs - have} more {_content.Goods[good].Name}.");
         var goods = run.Goods.Select(g => (g.Key, Value: g.Value - recipe.Needs.GetValueOrDefault(g.Key))).Where(g => g.Value > 0).ToDictionary(g => g.Key, g => g.Value);
-        return RunStep.To(run with { Goods = new SortedDictionary<string, int>(goods, StringComparer.Ordinal), Bag = run.Bag.Append(Made(run, recipe)).ToArray() });
+        // Made anew it stays what and where it was, and is better.
+        var (made, kept) = (Made(run, recipe), run with { Goods = new SortedDictionary<string, int>(goods, StringComparer.Ordinal) });
+        IReadOnlyList<Item> Anew(IReadOnlyList<Item> items) => items.Select(i => i.Base == recipe.Makes ? made : i).ToArray();
+        return RunStep.To(Owned(run, recipe) is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept with { Worn = Anew(run.Worn), Bag = Anew(run.Bag) });
     }
 
     /// <summary>It is made for the hands that make it, at their level.</summary>
     Item Made(RunState run, RecipeEntry recipe) => new($"made-{recipe.Id}", recipe.Makes, Rarity.Wrought, run.Level(_content), Array.Empty<string>());
 
-    static bool Owned(RunState run, RecipeEntry recipe) => run.Worn.Concat(run.Bag).Any(i => i.Base == recipe.Makes);
+    static Item? Owned(RunState run, RecipeEntry recipe) => run.Worn.Concat(run.Bag).FirstOrDefault(i => i.Base == recipe.Makes);
 
     CompendiumView View(RunState run)
     {
@@ -123,13 +131,14 @@ internal sealed class CompendiumPart : IGamePart
     {
         var fight = WildMaker.Meet(_content, run, h);
         var grounds = fight.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
-        return new(h.Id, _content.Tuning.Offers.First(o => o.Id == h.Strength).Name, h.Level, h.Bodies, h.Met, grounds, CampPages.OpeningOf(_content.Openings[fight.Opening]), grounds.ToDictionary(g => g, g => _content.WordOf(g)!));
+        return new(h.Id, _content.Tuning.Offers.First(o => o.Id == h.Strength).Name, h.Level, h.Bodies, h.Met, h.Full, grounds, CampPages.OpeningOf(_content.Openings[fight.Opening]), grounds.ToDictionary(g => g, g => _content.WordOf(g)!));
     }
 
     RecipeView Recipe(RunState run, RecipeEntry r)
     {
         var item = Made(run, r);
         var needs = r.Needs.Select(n => new RecipeNeed(n.Key, _content.Goods[n.Key].Name, n.Value, run.Goods.GetValueOrDefault(n.Key))).ToArray();
-        return new(r.Id, _pages.Item(item, run.Scores), needs, !Owned(run, r) && needs.All(n => n.Have >= n.Needs), Owned(run, r), _pages.Changes(run, run with { Worn = _run.WornWith(run, item) }));
+        var own = Owned(run, r);
+        return new(r.Id, _pages.Item(item, run.Scores), needs, (own is null || own.Level < item.Level) && needs.All(n => n.Have >= n.Needs), own?.Level, _pages.Changes(run, run with { Worn = _run.WornWith(run, item) }));
     }
 }
