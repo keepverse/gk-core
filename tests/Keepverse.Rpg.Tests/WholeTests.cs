@@ -17,7 +17,7 @@ public sealed class WholeTests
         var twists = Small.Rules.Content.Twists.All.Where(t => t.Late is null).Select(t => t.Id[6..]).OrderBy(_ => random.Next()).Take(1);
         var s = new Scene(Small.Hero(string.Join(" ", nodes), random.Next(2) == 0 ? "club" : "bow", red: 3)).At(-3, 2).Troops(-3, 1);
         var free = new List<Hex>(Field.Hexes.Where(h => h.Q > -2).OrderBy(_ => random.Next()));
-        foreach (var u in Small.Rules.Content.Units.All.Where(u => u.Id != "foe.post").OrderBy(_ => random.Next()).Take(4).Select((u, i) => (u, i))) s.Foe(u.u.Id[4..], free[u.i].Q, free[u.i].R, 1 + random.Next(3));
+        foreach (var u in Small.Rules.Content.Species.All.Where(u => u.Foe is not null && u.Id != "foe.post").OrderBy(_ => random.Next()).Take(4).Select((u, i) => (u, i))) s.Foe(u.u.Id[4..], free[u.i].Q, free[u.i].R, 1 + random.Next(3));
         foreach (var (h, i) in free.Skip(4).Take(20).Select((h, i) => (h, i))) s.Ground(Small.Rules.Content.Grounds.All[1 + i % 5].Id[7..], (h.Q, h.R));
         foreach (var t in twists) s.Twist(t);
         if (seed % 3 == 0) s.Opening("wait");

@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg;
 
-/// <summary>What an enemy does: it tries everything it could, on copies, with the rules the player has, and takes
-/// what its unit values most.</summary>
+/// <summary>What an actor does when nobody orders it: it tries everything it could, on copies, with the rules the player
+/// has, and takes what its species values most.</summary>
 internal static class Minds
 {
     readonly record struct Option(decimal Score, int Action, int Target, int Hex, string? Skill, int At);
@@ -47,7 +47,7 @@ internal static class Minds
     static decimal Score(BattleState before, BattleState after, int id, bool alone)
     {
         var (me, t) = (after.All[id], after.Content.Tuning);
-        var mind = after.Content.Units[me.Build.Body].Mind;
+        var mind = after.Content.Species[me.Build.Species].Mind;
         decimal score = 0;
         var felled = false;
         for (var i = 0; i < before.All.Count; i++)
@@ -60,7 +60,7 @@ internal static class Minds
             {
                 score += mind.Damage * percent + mind.Kill * (was.Bodies - now.Bodies);
                 felled |= !now.Alive;
-                if (lost > 0 && was.Stats.Is("Hero")) score += mind.Hero;
+                if (lost > 0 && was.Lone) score += mind.Lone;
                 if (mind.Status != 0) score += mind.Status * Math.Max(0, Bad(now) - Bad(was));
             }
             else if (now.Hp > was.Hp) score += mind.Heal * 100 * (now.Hp - was.Hp) / was.MaxHp;

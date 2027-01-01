@@ -32,7 +32,7 @@ internal sealed partial class Resolver
             case "self": return new[] { h.Owner };
             case "other": return h.Other is { Alive: true } o ? new[] { o } : Array.Empty<Fighter>();
             case "aroundOther": return h.Other is null ? Array.Empty<Fighter>() : S.Living.Where(f => Hostile(h.Owner, f) && f != h.Other && S.Adjacent(f, h.Other)).ToArray();
-            case "hero": return S.Living.Where(f => Hostile(h.Owner, f)).OrderByDescending(f => f.Stats.Is("Hero")).ThenBy(f => f.Hex.DistanceTo(h.Owner.Hex)).ThenBy(f => f.Id).Take(1).ToArray();
+            case "lone": return S.Living.Where(f => Hostile(h.Owner, f)).OrderByDescending(f => f.Lone).ThenBy(f => f.Hex.DistanceTo(h.Owner.Hex)).ThenBy(f => f.Id).Take(1).ToArray();
             default: return Array.Empty<Fighter>();
         }
     }
@@ -46,7 +46,7 @@ internal sealed partial class Resolver
         switch (r.Effect)
         {
             case Effect.Strike:
-                var doers = r.ByTroops ? S.Living.Where(f => f.Side == owner.Side && f != owner && f.Stats.Is("Troop")).ToArray() : new[] { owner };
+                var doers = r.ByManaged ? S.Living.Where(f => f.Side == owner.Side && f.IsManagedBy(owner)).ToArray() : new[] { owner };
                 var answers = r.When is Moment.HitTaken or Moment.EnemyAdjacent;
                 foreach (var (doer, target) in doers.SelectMany(d => on.Select(t => (d, t))).Where(x => Hostile(x.d, x.t) && CanStrike(x.d, x.t, r.AnyRange, answers)).ToArray())
                 {

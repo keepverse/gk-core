@@ -1,6 +1,7 @@
 namespace Keepverse.Rpg;
 
-public sealed record SideScaling(string Hp, string Armour, string Power);
+/// <summary>The curves a body grows by.</summary>
+public sealed record Growth(string Hp, string Armour, string Power);
 
 /// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
 public sealed record OfferRule(string Id, string Name, int Levels, decimal Budget, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
@@ -14,7 +15,8 @@ public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int 
 public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
     IReadOnlyDictionary<Rarity, int> Affixes, int Tiers, int LevelsPerTier);
 
-public sealed record StartTuning(Hex Hero, Hex Troop);
+/// <summary>Where the warband stands at first.</summary>
+public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Stacks);
 
 public sealed record BoardTuning(string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
     (int Least, int Most) First, (int Least, int Most) Second, int SecondWithin, int Tries);
@@ -24,13 +26,15 @@ public sealed class Tuning
 {
     public IReadOnlyCollection<string> Scores { get; private init; } = Array.Empty<string>();
     public IReadOnlyDictionary<string, IReadOnlyList<decimal>> Curves { get; private init; } = new Dictionary<string, IReadOnlyList<decimal>>();
-    public IReadOnlyDictionary<Side, SideScaling> Scaling { get; private set; } = null!;
+    /// <summary>By the name of a side, or one a species asks for.</summary>
+    public IReadOnlyDictionary<string, Growth> Scaling { get; private set; } = null!;
     public IReadOnlyDictionary<string, double> Base { get; private set; } = null!;
-    public IReadOnlyList<GiftSpec> HeroGifts { get; private set; } = null!;
-    public IReadOnlyList<string> HeroSkills { get; private set; } = null!;
-    public string HeroArmour { get; private set; } = "";
-    public IReadOnlyList<GiftSpec> TroopGifts { get; private set; } = null!;
-    public int TroopBodies { get; private set; }
+    /// <summary>What anyone with a growth of their own can learn.</summary>
+    public IReadOnlyList<string> Learn { get; private set; } = null!;
+    public string StartArmour { get; private set; } = "";
+    /// <summary>The species a new warband may bring a stack of.</summary>
+    public IReadOnlyList<string> StartStacks { get; private set; } = null!;
+    public int StartBodies { get; private set; }
     public IReadOnlyList<GiftSpec> EliteGifts { get; private set; } = null!;
     /// <summary>What an elite costs on top of a body of its unit.</summary>
     public decimal EliteCost { get; private set; }
@@ -90,15 +94,15 @@ public sealed class Tuning
         {
             var s = c.Child(k);
             string Curve(string f) => s.Text(f) is var id && Curves.ContainsKey(id) ? id : throw s.Wrong($"unknown curve '{id}'");
-            return End(s, new SideScaling(Curve("hp"), Curve("armour"), Curve("power")));
-        }).ToDictionary(x => Enum.Parse<Side>(x.Key, ignoreCase: true), x => x.Value);
+            return End(s, new Growth(Curve("hp"), Curve("armour"), Curve("power")));
+        }).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        foreach (var side in Enum.GetNames<Side>())
+            if (!Scaling.ContainsKey(side.ToLowerInvariant())) throw n.Wrong($"scaling: '{side.ToLowerInvariant()}' is missing");
         Base = n.Map("base", (c, k) => Words.Channels.Contains(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
-        var hero = n.Child("hero");
-        (HeroGifts, HeroSkills, HeroArmour) = (Gifts(hero, "hero"), hero.Texts("skills"), hero.Text("armour"));
-        hero.End();
-        var troop = n.Child("troop");
-        (TroopGifts, TroopBodies) = (Gifts(troop, "troop"), troop.Int("bodies"));
-        troop.End();
+        Learn = n.Texts("learn");
+        var start = n.Child("start");
+        (StartArmour, StartStacks, StartBodies) = (start.Text("armour"), start.Texts("stacks"), start.Int("bodies"));
+        start.End();
         var elite = n.Child("elite");
         (EliteGifts, EliteCost, EliteNames) = (Gifts(elite, "elite"), elite.Number("cost"), elite.Texts("names"));
         elite.End();
@@ -120,7 +124,7 @@ public sealed class Tuning
         (MindOwnLoss, MindDistance, MindAlone) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"));
         mind.End();
         var s = n.Child("starts");
-        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hex("troop")));
+        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hexes("stacks")));
     }
 
     void ReadRun(Node n)

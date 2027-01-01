@@ -2,16 +2,9 @@
   "curves": { "flat": [1, 0, 0], "double": [1, 1, 0] },
   "scaling": { "warband": { "hp": "flat", "armour": "flat", "power": "flat" }, "enemy": { "hp": "flat", "armour": "flat", "power": "flat" } },
   "base": { "taken": 1, "mains": 1, "pincer": 50 },
-  "hero": {
-    "gifts": [
-      { "tag": "Hero" }, { "number": "hp", "op": "flat", "amount": 100 }, { "number": "move", "op": "flat", "amount": 4 },
-      { "number": "speed", "op": "flat", "amount": 10 }, { "number": "bodies", "op": "flat", "amount": 1 }
-    ],
-    "skills": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard"],
-    "armour": "item.rags"
-  },
-  "troop": { "gifts": [{ "tag": "Troop" }], "bodies": 3 },
-  "elite": { "gifts": [{ "tag": "Elite" }, { "number": "stacks", "op": "flat", "amount": -1, "for": ["Frost"] }], "cost": 3, "names": ["Nobody"] },
+  "learn": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard"],
+  "start": { "armour": "item.rags", "stacks": ["foe.post"], "bodies": 3 },
+  "elite": { "gifts": [{ "number": "stacks", "op": "flat", "amount": -1, "for": ["Frost"] }], "cost": 3, "names": ["Nobody"] },
   "hit": { "leastShare": 0.25, "partingBlow": 50, "momentumHexes": 3 },
   "push": { "impactCoef": 0.5, "impactSteps": 4, "maxHexes": 8, "status": "status.stun" },
   "cooldown": { "main": 0, "quick": 1 },
@@ -25,6 +18,6 @@
   },
   "offers": [{ "id": "only", "name": "Even", "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
   "drop": { "fabled": 0, "fabledPerLevel": 0, "wrought": 0, "wroughtPerLevel": 0, "sameWeapon": 50, "affixes": { "plain": 1, "wrought": 1, "fabled": 0 }, "tiers": 2, "levelsPerTier": 1 },
-  "starts": { "hero": [-3, 2], "troop": [-3, 1] },
+  "starts": { "hero": [-3, 2], "stacks": [[-3, 1]] },
   "board": { "stone": "ground.rock", "stones": [1, 1], "stoneWithin": 2, "grounds": ["ground.grass", "ground.lake"], "first": [1, 1], "second": [1, 1], "secondWithin": 1, "tries": 5 }
 }

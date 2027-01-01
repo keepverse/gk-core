@@ -1,0 +1,66 @@
+using System.Text.Json;
+using Xunit;
+
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>A species is a kind of actor, and hero, commander and stack are places. Whoever stands in one is made the
+/// same way and plays by the same rules.</summary>
+[Trait("Category", "ContentVerdict")]
+public sealed class OneActorTests
+{
+    static readonly RpgContent C = Pack.Content;
+
+    public static IEnumerable<object[]> Everyone => C.Species.All.Select(s => new object[] { s.Id });
+
+    [Theory]
+    [MemberData(nameof(Everyone))]
+    public void Any_species_leads_a_warband_from_creation_to_the_end_of_a_fight(string species)
+    {
+        var run = new Run(Pack.Rules);
+        var step = run.Create(5, "Wren", species, "base.hook-axe", C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+        Assert.Null(step.Refusal);
+        step = run.Take(step.Run, step.Run.Offers[0].Id);
+        var hero = step.Run.Live!.Fighters[0];
+        Assert.Equal((species, 1, true), (hero.Build.Species, hero.StartBodies, hero.Alive || step.Events.Count > 0));
+        while (step.Run.Live!.Outcome == Outcome.None) step = run.Act(step.Run, Greedy.Choose(step.Run.Live));
+        Assert.Null(run.Leave(step.Run).Refusal);
+    }
+
+    [Theory]
+    [MemberData(nameof(Everyone))]
+    public void Any_species_stands_in_a_stack_on_either_side(string species)
+    {
+        var hero = Build.Of(C, "H", "species.korrin", 3, Pack.Scores(4, 1, 1, 3, 3), Array.Empty<string>(), new[] { Pack.Item("base.hook-axe", 3) });
+        var (own, foe) = (Build.Stack(C, species, 3, 3, Side.Warband, hero), Build.Stack(C, species, 3, 3, Side.Enemy));
+        var state = Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new("hero", hero, new(-3, 2)), new("troops", own, new(-3, 1)) }, new Placed[] { new("foe-1", foe, new(2, -1)) },
+            new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
+        Assert.Equal((3, 3), (state.Fighters[1].Bodies, state.Fighters[2].Bodies));
+        while (state.Outcome == Outcome.None) state = Battle.Apply(state, Greedy.Choose(state)).State;
+        // Nobody orders the enemy, so every species has a mind; and a follower is whoever the hero manages, not a kind.
+        Assert.True(state.Fighters[1].IsManagedBy(state.Fighters[0]));
+    }
+
+    [Fact]
+    public void What_a_species_brings_does_not_ask_who_it_is()
+    {
+        foreach (var species in C.Species.All)
+        {
+            var unarmed = Array.Empty<Item>();
+            var someone = Pack.Rules.Stats(Build.Of(C, "S", species.Id, 1, C.Attributes.All.ToDictionary(a => a.Id, _ => 0), Array.Empty<string>(), unarmed));
+            var body = Pack.Rules.Stats(Build.Stack(C, species.Id, 1, 1, Side.Warband));
+            Assert.Equal((body.MaxHp, body.Power, body.Armour, body.Move, body.Speed), (someone.MaxHp, someone.Power, someone.Armour, someone.Move, someone.Speed));
+            Assert.Equal(body.Actor.Tags, someone.Actor.Tags);
+            Assert.Superset(body.Actor.Actions.ToHashSet(), someone.Actor.Actions.ToHashSet());
+        }
+    }
+
+    [Fact]
+    public void A_save_from_before_species_were_one_kind_goes_on_in_the_middle_of_its_fight()
+    {
+        var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v1-battle.json")));
+        Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Species, run.Stacks.Single().Species));
+        Assert.Equal(4, run.Battle!.Commands.Count);
+        Assert.All(run.Battle.Offer.Foes, f => Assert.StartsWith("species.", f.Species));
+        Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
+    }
+}

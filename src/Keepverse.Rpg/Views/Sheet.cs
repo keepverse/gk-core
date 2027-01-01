@@ -3,11 +3,11 @@ using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
 
-/// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
+/// <param name="Of">What it is about: a skill, the species of the stack, or none for the hero.</param>
 public sealed record NumberView(string Id, string Name, string Value, IReadOnlyList<GiftView> Gifts, string? Of);
 
 /// <summary>What a choice changes. Better is null when more is neither good nor bad.</summary>
-/// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
+/// <param name="Of">What it is about: a skill, the species of the stack, or none for the hero.</param>
 public sealed record ChangeView(string Name, string Before, string After, bool? Better, string? Of);
 
 /// <summary>Every number, tag and rule a hero brings to battle, read from the same <see cref="Stats"/> the battle
@@ -22,9 +22,9 @@ public sealed class Sheet
     readonly Build _hero, _troop;
     readonly List<Line> _lines = new();
 
-    public Sheet(RpgRules rules, Build hero)
+    public Sheet(RpgRules rules, Build hero, Build troop)
     {
-        (_content, _hero, _troop) = (rules.Content, hero, Build.Troop(rules.Content, hero));
+        (_content, _hero, _troop) = (rules.Content, hero, troop);
         Hero = rules.Stats(hero);
         Troop = rules.Stats(_troop);
         var say = _content.Words;
@@ -83,16 +83,16 @@ public sealed class Sheet
         var say = _content.Words;
         // A stack strikes as one: its number is the whole stack's, as in the fight.
         var crowd = Stats.Headcount(s.StartBodies);
-        var together = s.StartBodies == 1 ? null : new GiftView(_troop.Body, _troop.Name, say.Say("number.headcount", s.StartBodies, Plain(crowd)), "more", Array.Empty<string>(), Array.Empty<NeedView>());
+        var together = s.StartBodies == 1 ? null : new GiftView(_troop.Species, _troop.Name, say.Say("number.headcount", s.StartBodies, Plain(crowd)), "more", Array.Empty<string>(), Array.Empty<NeedView>());
         foreach (var id in s.Actor.Actions)
         {
             var a = s.Ability(id);
             void Of(string what, decimal amount, int moreIs, bool shown, params string[] channels)
             {
-                if (amount != 0) _lines.Add(new($"{who}/{id}/{what}", name(say.Say("number." + what, a.Skill.Name)), Plain(amount), amount, moreIs, shown, Explain(s, a.Tags, channels), who == "troop" ? _troop.Body : id));
+                if (amount != 0) _lines.Add(new($"{who}/{id}/{what}", name(say.Say("number." + what, a.Skill.Name)), Plain(amount), amount, moreIs, shown, Explain(s, a.Tags, channels), who == "troop" ? _troop.Species : id));
             }
             if (a.Damage > 0) _lines.Add(new($"{who}/{id}/damage", name(say.Say("number.damage", a.Skill.Name)), Plain(a.Damage * crowd), a.Damage * crowd, 1, true,
-                Explain(s, a.Tags, new[] { "power", "damage", "brawn", "bodies" }.Take(together is null ? 3 : 4)), who == "troop" ? _troop.Body : id, together));
+                Explain(s, a.Tags, new[] { "power", "damage", "brawn", "bodies" }.Take(together is null ? 3 : 4)), who == "troop" ? _troop.Species : id, together));
             Of("range", a.Range, 1, false, "range");
             Of("radius", a.Tags.Has("Area") ? a.Radius : 0, 1, false, "radius");
             Of("push", a.Pull > 0 ? 0 : a.Push, 1, false, "push");
@@ -104,7 +104,7 @@ public sealed class Sheet
             if (a.Skill.Status is { } own && !_content.Statuses[own].Absorbs || _content.Elements.All.Any(e => e.Status is not null && a.Tags.Has(e.Id)))
                 Of("status", a.StatusFactor * 100, 1, false, "status");
             if (a.Damage > 0) _lines.Add(new($"{who}/{id}/tags", name(say.Say("number.tags", a.Skill.Name)), string.Join(" ", a.Tags.Tags.Where(t => t is not ("Main" or "Quick" or "Strike"))), null, 0, false,
-                Explain(s, a.Tags, Words.ActionTags.Select(t => Words.GainsPrefix + t).ToArray()), who == "troop" ? _troop.Body : id));
+                Explain(s, a.Tags, Words.ActionTags.Select(t => Words.GainsPrefix + t).ToArray()), who == "troop" ? _troop.Species : id));
         }
     }
 
@@ -112,20 +112,20 @@ public sealed class Sheet
     void Rules(Stats s)
     {
         foreach (var c in s.Actor.Applied)
-            if (c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Body)
+            if (c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Species)
                 if ($"rule/{c.Source}/{c.Needs}" is var id && _lines.All(l => l.Id != id)) _lines.Add(new(id, _content.NameOf(c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
-        foreach (var skill in _hero.Skills)
+        foreach (var skill in _content.SkillsOf(_hero))
         {
             var open = s.Actor.Actions.Contains(skill);
             _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
         }
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" })
-            foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Body))
+            foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Species))
                 _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));
     }
 
     void Number(string id, string name, decimal amount, int moreIs, Stats s, bool shown, params string[] channels) =>
-        _lines.Add(new(id, name, Plain(amount), amount, moreIs, shown, Explain(s, TagSet.Any, channels), s == Troop ? _troop.Body : null));
+        _lines.Add(new(id, name, Plain(amount), amount, moreIs, shown, Explain(s, TagSet.Any, channels), s == Troop ? _troop.Species : null));
 
     static decimal Pincer(Stats s) => s.Strike is { } id ? s.Ability(id).Pincer : 0;
 

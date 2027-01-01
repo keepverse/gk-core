@@ -64,7 +64,7 @@ public sealed class SheetTests
         Assert.Equal(OnSheet(before, line), Battles[line](before));
         Assert.Equal(OnSheet(after, line), Battles[line](after));
         Assert.NotEqual(OnSheet(before, line), OnSheet(after, line));
-        Assert.NotEmpty(new Sheet(Small.Rules, before).To(new Sheet(Small.Rules, after)));
+        Assert.NotEmpty(SheetOf(before).To(SheetOf(after)));
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class SheetTests
             Assert.Equal(OnSheet(after, line), Battles[line](after));
             Assert.NotEqual(OnSheet(before, line), OnSheet(after, line));
         }
-        var club = new Sheet(Small.Rules, after).To(new Sheet(Small.Rules, after with { Gear = new[] { Small.Item("bow") } }));
+        var club = SheetOf(after).To(SheetOf(after with { Gear = new[] { Small.Item("bow") } }));
         Assert.Contains(club, c => c.Name == "Hit range" && c.Before == "1" && c.After == "4" && c.Better == true && c.Of == "skill.hit");
         Assert.Contains(club, c => c.Name == "Hit damage" && c.Before == "20" && c.After == "10" && c.Better == false);
     }
@@ -85,9 +85,9 @@ public sealed class SheetTests
     [Fact]
     public void A_change_says_whom_it_is_about()
     {
-        var before = new Sheet(Small.Rules, Small.Hero());
-        Assert.All(before.To(new Sheet(Small.Rules, Small.Hero("troop"))), c => Assert.Equal("foe.post", c.Of));
-        Assert.Null(before.To(new Sheet(Small.Rules, Small.Hero("move"))).Single().Of);
+        var before = SheetOf(Small.Hero());
+        Assert.All(before.To(SheetOf(Small.Hero("troop"))), c => Assert.Equal("foe.post", c.Of));
+        Assert.Null(before.To(SheetOf(Small.Hero("move"))).Single().Of);
         Assert.Equal(("skill.hit", "foe.post", null), (Of("hero/skill.hit/damage"), Of("troop/bodies"), Of("hero/health")));
 
         string? Of(string id) => before.Numbers.Single(n => n.Id == id).Of;
@@ -96,7 +96,7 @@ public sealed class SheetTests
     [Fact]
     public void A_stack_shows_the_damage_it_does_together_and_says_how_many_there_are()
     {
-        var line = new Sheet(Small.Rules, Small.Hero("troop")).Numbers.Single(n => n.Id == "troop/skill.hit/damage");
+        var line = SheetOf(Small.Hero("troop")).Numbers.Single(n => n.Id == "troop/skill.hit/damage");
         Assert.Equal("50", line.Value); // 10, doubled by the node, from 4 bodies
         Assert.Contains(line.Gifts, g => g.Text == "4 bodies 2.5");
     }
@@ -111,21 +111,23 @@ public sealed class SheetTests
     [InlineData("pushed")]
     [InlineData("spill")]
     public void Every_kind_of_gift_shows_in_a_comparison(string node) =>
-        Assert.NotEmpty(new Sheet(Small.Rules, Small.Hero()).To(new Sheet(Small.Rules, Small.Hero(node))));
+        Assert.NotEmpty(SheetOf(Small.Hero()).To(SheetOf(Small.Hero(node))));
 
     [Fact]
     public void A_gift_waits_for_its_need_and_the_sheet_says_so()
     {
-        var closed = new Sheet(Small.Rules, Small.Hero("gated", red: 2));
+        var closed = SheetOf(Small.Hero("gated", red: 2));
         var waiting = Assert.Single(closed.Locked);
         Assert.Equal(new NeedView("red", 3, false), Assert.Single(waiting.Needs));
         Assert.Equal(10, Battles["hero/skill.hit/damage"](Small.Hero("gated", red: 2)));
         Assert.Equal(20, Battles["hero/skill.hit/damage"](Small.Hero("gated", red: 3)));
-        var change = closed.To(new Sheet(Small.Rules, Small.Hero("gated", red: 3)));
+        var change = closed.To(SheetOf(Small.Hero("gated", red: 3)));
         Assert.Contains(change, c => c.Name == "Hard" && c.Before == "locked" && c.After == "open");
         Assert.Equal("Needs Red 3.", Battle.Blocked(new Scene().Foe("post", 1, 0).Start().State, new Scene().Foe("post", 1, 0).Start().Hero, "skill.hard"));
     }
 
     /// <summary>A line that is nothing is left off the sheet.</summary>
-    static decimal OnSheet(Build hero, string id) => new Sheet(Small.Rules, hero).ValueOf(id) ?? 0;
+    static decimal OnSheet(Build hero, string id) => SheetOf(hero).ValueOf(id) ?? 0;
+
+    static Sheet SheetOf(Build hero) => new(Small.Rules, hero, Small.Troop(hero));
 }

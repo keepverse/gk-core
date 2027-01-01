@@ -13,16 +13,18 @@ public sealed record OutfitView(
 public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save);
 public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
-public sealed record NamedKind(string Kind, string Name);
+public sealed record NamedKind(string Kind, string Name, string Text);
 
 public sealed record SaveView(string Id, HeroBrief Hero, string Note);
 /// <param name="Lost">Saves that are there but cannot be read any more.</param>
 public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, int Lost);
 
-public sealed record SpeciesView(string Id, string Name, string Gift, NamedKind Troop);
-public sealed record HeroDraft(string Name, string Species, string Weapon, IReadOnlyDictionary<string, int> Attributes);
+public sealed record SpeciesView(string Id, string Name, string Gift);
+/// <param name="Stack">The species whose bodies march along; the first on offer when the page does not say.</param>
+public sealed record HeroDraft(string Name, string Species, string Weapon, IReadOnlyDictionary<string, int> Attributes, string? Stack = null);
 public sealed record PresetView(string Id, string Name, string Text, HeroDraft Draft);
-public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
+/// <param name="Stacks">Who may march along, <paramref name="Bodies"/> strong.</param>
+public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<NamedKind> Stacks, int Bodies, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
     IReadOnlyList<ItemView> Weapons, IReadOnlyList<PresetView> Presets);
 
 public sealed record TroopView(string Kind, string Name, int Bodies);

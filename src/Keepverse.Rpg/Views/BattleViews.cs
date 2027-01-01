@@ -41,8 +41,8 @@ public static class BattlePages
         var c = s.Content;
         var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
         foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
-            ids = ids.Append(b.Body).Concat(b.Skills).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
-                .Concat(c.Units.Find(b.Body)?.Gifts.Where(g => g.Rule is { Effect: Effect.DelayedHit }).Select(g => g.Rule!.What!) ?? Array.Empty<string>());
+            ids = ids.Append(b.Species).Concat(c.SkillsOf(b)).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
+                .Concat(c.Species[b.Species].Gifts.Where(g => g.Rule is { Effect: Effect.DelayedHit }).Select(g => g.Rule!.What!));
         return ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToDictionary(id => id, id => c.WordOf(id)!);
     }
 
@@ -91,9 +91,10 @@ public static class BattlePages
 
     static ActorView Actor(BattleState s, Fighter f)
     {
-        var rank = f.Stats.Is("Hero") ? "hero" : f.Build.Elite ? "elite" : "troop";
-        return new(f.Name, f.Build.Body, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f),
-            f.Build.Elite ? null : s.Content.WeaponOf(f.Build.Gear), rank == "hero" ? CampPages.Outfit(s.Content, f.Build.Gear) : null);
+        // A page draws someone with a name unlike a crowd; no rule asks.
+        var rank = !f.Build.Unique ? "troop" : f.Side == Side.Warband ? "hero" : "elite";
+        return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f),
+            f.Build.Elite ? null : s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 && !f.Build.Elite ? CampPages.Outfit(s.Content, f.Build.Gear) : null);
     }
 
     static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
@@ -107,8 +108,8 @@ public static class BattlePages
             new(say.Say("fact.armour"), GiftText.Plain((double)stats.Armour)), new(say.Say("fact.move"), GiftText.Plain(stats.Move)), new(say.Say("fact.speed"), GiftText.Plain(stats.Speed)),
         };
         if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(f.Bodies))), a.Range)));
-        facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Body)));
-        if (c.Units.Find(f.Build.Body) is { } unit && f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), unit.Mind.About));
+        facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Species)));
+        if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Build.Elite)
         {
             facts.AddRange(f.Build.Gear.SelectMany(g => g.Affixes).Select(x => new Fact(say.Say("fact.carries"), $"{c.Affixes[x].Name}: {c.Affixes[x].Text}")));
@@ -128,7 +129,7 @@ public static class BattlePages
     static Choices? ChoicesOf(BattleState s)
     {
         if (s.Current is not { Begun: true } f) return null;
-        return new(f.Name, Battle.Moves(s), f.Build.Skills.Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s));
+        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s));
     }
 
     static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)
@@ -137,7 +138,7 @@ public static class BattlePages
         return new(skill.Id, skill.Name, skill.Slot.ToString(), CampPages.SkillTags(f.Stats, skill), skill.Text,
             f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, f.CooldownOf(skill.Id),
             blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>(),
-            // Troops are trained for what they do; only someone with attributes has needs to meet.
-            f.Build.Scores.Count == 0 ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores));
+            // What one is born with needs nothing.
+            !f.Build.Learns.Contains(skill.Id) ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores));
     }
 }

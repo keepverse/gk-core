@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Keepverse.Rpg;
@@ -19,7 +20,7 @@ public static class Save
     public static RunState Read(RpgRules rules, string json)
     {
         RunState run;
-        try { run = JsonSerializer.Deserialize<RunState>(json, Options) ?? throw new JsonException("it is empty"); }
+        try { run = JsonSerializer.Deserialize<RunState>(Upgraded(rules.Content, json), Options) ?? throw new JsonException("it is empty"); }
         catch (JsonException e) { throw new ContentException($"save: {e.Message}"); }
         if (run.Version != RunState.CurrentVersion) throw new ContentException($"save: version {run.Version} cannot be read, only {RunState.CurrentVersion}");
         // A save from before contracts had openings: the enemy simply came.
@@ -27,7 +28,7 @@ public static class Save
         run = run with { Offers = run.Offers.Select(Opened).ToArray(), Battle = run.Battle is { } b ? b with { Offer = Opened(b.Offer) } : null };
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
-        var step = Battle.Start(rules, log.Offer.Setup(rules.Content, run.Hero(rules.Content)));
+        var step = Battle.Start(rules, run.Meet(rules.Content, log.Offer));
         var stands = 0;
         foreach (var c in log.Commands)
         {
@@ -38,16 +39,30 @@ public static class Save
         return run with { Battle = log with { Commands = log.Commands.Take(stands).ToArray() }, Live = step.State };
     }
 
+    /// <summary>A save of version 1 knew units apart from species, and a hero's people chose the stack.</summary>
+    static JsonNode Upgraded(RpgContent c, string json)
+    {
+        var save = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("it is not an object");
+        if (save["version"]?.GetValue<int>() != 1) return save;
+        save = (JsonObject)JsonNode.Parse(save.ToJsonString().Replace("\"unit.", "\"species.", StringComparison.Ordinal).Replace("\"unit\":", "\"species\":", StringComparison.Ordinal))!;
+        var species = save["species"]?.GetValue<string>();
+        var stack = c.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? c.Tuning.StartStacks[0];
+        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, c.Tuning.StartBodies) }, Options);
+        save["version"] = RunState.CurrentVersion;
+        return save;
+    }
+
     static void Check(RpgContent c, RunState run)
     {
         _ = c.Species[run.Species];
+        foreach (var s in run.Stacks) _ = c.Species[s.Species];
         foreach (var n in run.Nodes) _ = c.Nodes[n];
         foreach (var s in run.Scores.Keys) _ = c.Attributes[s];
         var offers = run.Battle is null ? run.Offers : run.Offers.Append(run.Battle.Offer);
         foreach (var o in offers)
         {
             _ = c.Openings[o.Opening];
-            foreach (var f in o.Foes) _ = c.Units[f.Unit];
+            foreach (var f in o.Foes.Concat(o.Late is { } late ? new[] { late.Foe } : Array.Empty<Foe>())) _ = c.Species[f.Species];
             foreach (var t in o.Twists) _ = c.Twists[t];
             foreach (var g in o.Ground) _ = c.Grounds[g.Ground];
         }

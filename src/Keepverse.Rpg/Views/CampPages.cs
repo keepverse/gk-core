@@ -12,23 +12,27 @@ internal sealed class CampPages
 
     public CampPages(RpgRules rules, Run run) => (_rules, _content, _run, _gear) = (rules, rules.Content, run, new GearContributor(rules.Content));
 
-    public Sheet Sheet(RunState run) => new(_rules, run.Hero(_content));
+    public Sheet Sheet(RunState run)
+    {
+        var hero = run.Hero(_content);
+        return new(_rules, hero, run.March(_content, hero)[0]);
+    }
 
     public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
 
     public CreationView Creation()
     {
         var c = _content;
-        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.Name, s.Text, new(s.Troop, c.Units[s.Troop].Name))).ToArray(),
+        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.One, s.Text)).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text)).ToArray(), c.Tuning.StartBodies,
             c.Attributes.All.Select(a => Attribute(a, 1)).ToArray(), c.Tuning.CreationPoints, c.Tuning.CreationMax,
             c.Bases.All.Where(b => b.Slot == GearSlot.Weapon).Select(b => Item(Run.Plain(b.Id, b.Id), null)).ToArray(),
-            c.Presets.All.Select(p => new PresetView(p.Id, p.Name, p.Text, new HeroDraft("", p.Species, p.Weapon, p.Scores))).ToArray());
+            c.Presets.All.Select(p => new PresetView(p.Id, p.Name, p.Text, new HeroDraft("", p.Species, p.Weapon, p.Scores, p.Stack))).ToArray());
     }
 
     public CampView Camp(RunState run)
     {
-        var troop = Build.Troop(_content, run.Hero(_content));
-        return new(Brief(run), new(troop.Body, troop.Name, _rules.Stats(troop).StartBodies), Notes(run), run.News);
+        var troop = run.March(_content, run.Hero(_content))[0];
+        return new(Brief(run), new(troop.Species, troop.Name, _rules.Stats(troop).StartBodies), Notes(run), run.News);
     }
 
     IReadOnlyList<string> Notes(RunState run)
@@ -62,7 +66,7 @@ internal sealed class CampPages
 
     public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
 
-    FoeView Foe(Foe f, int? late) => new(f.Unit, f.Title ?? _content.Units[f.Unit].Name, f.Bodies, f.Elite, late);
+    FoeView Foe(Foe f, int? late) => new(f.Species, f.Title ?? _content.Species[f.Species].Name, f.Bodies, f.Elite, late);
 
     IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
 
@@ -78,7 +82,7 @@ internal sealed class CampPages
         var sheet = Sheet(run);
         ItemView? Worn(GearSlot slot) => run.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, run.Scores) : null;
         return new(Brief(run), _content.Attributes.All.Select(a => Attribute(a, run.Scores[a.Id])).ToArray(), sheet.Numbers,
-            run.Hero(_content).Skills.Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
+            _content.SkillsOf(run.Hero(_content)).Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
                 sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, run.Scores))).ToArray(),
             new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, run.Scores)).ToArray(), sheet.Locked);
     }

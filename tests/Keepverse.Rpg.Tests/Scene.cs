@@ -23,17 +23,17 @@ sealed class Scene
     public Scene At(int q, int r) { _heroAt = new(q, r); return this; }
     public Scene Troops(int q, int r) { _troopAt = new(q, r); return this; }
     public Scene Foe(string unit, int q, int r, int bodies = 1) => Foe(Small.Foe(unit, bodies), q, r);
-    public Scene Foe(Build build, int q, int r) { _foes.Add(new(build, new(q, r))); return this; }
+    public Scene Foe(Build build, int q, int r) { _foes.Add(new($"foe-{_foes.Count + 1}", build, new(q, r))); return this; }
     public Scene Ground(string id, params (int Q, int R)[] at) { foreach (var (q, r) in at) _ground[new(q, r)] = "ground." + id; return this; }
     public Scene Twist(string id) { _twists.Add("twist." + id); return this; }
-    public Scene Late(int round, string unit, int q, int r) { _late.Add(new(round, Small.Foe(unit), new(q, r))); return this; }
+    public Scene Late(int round, string unit, int q, int r) { _late.Add(new(round, "foe-late", Small.Foe(unit), new(q, r))); return this; }
 
     public Scene Opening(string id) { _opening = "opening." + id; return this; }
 
     public Scene Start()
     {
-        var troop = Build.Troop(Small.Rules.Content, _hero);
-        var warband = new List<Placed> { new(_hero, _heroAt), new(_troopAt is null ? troop with { Bodies = 0 } : troop, _troopAt ?? _heroAt) };
+        var troop = Small.Troop(_hero);
+        var warband = new List<Placed> { new("hero", _hero, _heroAt), new("troops", _troopAt is null ? troop with { Bodies = 0 } : troop, _troopAt ?? _heroAt) };
         var step = Battle.Start(Small.Rules, new BattleSetup(warband, _foes, _ground, _twists, _late, _opening));
         (State, Events) = (step.State, step.Events);
         return this;

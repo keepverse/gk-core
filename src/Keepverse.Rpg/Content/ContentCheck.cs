@@ -17,10 +17,9 @@ internal static class ContentCheck
             if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
             foreach (var g in rule.Ground) Need(c.Grounds, g, where);
         }
-        foreach (var s in c.Species.All) Need(c.Units, s.Troop, $"species.json, {s.Id}");
         foreach (var s in c.Skills.All) Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
-        foreach (var u in c.Units.All)
-            foreach (var s in u.Skills) Need(c.Skills, s, $"units.json, {u.Id}");
+        foreach (var x in c.Species.All)
+            foreach (var s in x.Skills) Need(c.Skills, s, $"species.json, {x.Id}");
         foreach (var e in c.Elements.All)
         {
             var where = $"elements.json, {e.Id}";
@@ -46,9 +45,11 @@ internal static class ContentCheck
         {
             Need(c.Species, p.Species, $"presets.json, {p.Id}");
             Need(c.Bases, p.Weapon, $"presets.json, {p.Id}");
+            if (!c.Tuning.StartStacks.Contains(p.Stack)) throw new ContentException($"presets.json, {p.Id}: nobody starts with '{p.Stack}'");
         }
-        foreach (var s in c.Tuning.HeroSkills) Need(c.Skills, s, "tuning.json, hero");
-        Need(c.Bases, c.Tuning.HeroArmour, "tuning.json, hero");
+        foreach (var s in c.Tuning.Learn) Need(c.Skills, s, "tuning.json, learn");
+        Need(c.Bases, c.Tuning.StartArmour, "tuning.json, start");
+        foreach (var s in c.Tuning.StartStacks) Need(c.Species, s, "tuning.json, start");
         Need(c.Statuses, c.Tuning.ImpactStatus, "tuning.json, push");
         Need(c.Grounds, c.Tuning.Board.Stone, "tuning.json, board");
         foreach (var g in c.Tuning.Board.Grounds) Need(c.Grounds, g, "tuning.json, board");

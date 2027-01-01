@@ -9,11 +9,12 @@ public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = nu
     public static readonly BattleCommand End = new("end");
 }
 
-/// <summary>A stack standing somewhere when the battle starts.</summary>
-public sealed record Placed(Build Build, Hex At);
+/// <summary>An actor standing somewhere when the battle starts.</summary>
+/// <param name="Name">What events and pages call it.</param>
+public sealed record Placed(string Name, Build Build, Hex At);
 
 /// <summary>A stack that enters later.</summary>
-public sealed record Arrival(int Round, Build Build, Hex At);
+public sealed record Arrival(int Round, string Name, Build Build, Hex At);
 
 /// <summary>Everything a battle starts from. The same setup and commands always give the same battle.</summary>
 /// <param name="Opening">How the enemy meets the warband; without one it simply comes.</param>

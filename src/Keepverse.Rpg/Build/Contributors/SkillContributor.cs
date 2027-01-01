@@ -2,6 +2,7 @@ using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
 
+/// <summary>What an actor can do: freely what its species is born with, and what it learns once its scores allow.</summary>
 internal sealed class SkillContributor : IContributor<Subject>
 {
     readonly RpgContent _content;
@@ -10,8 +11,8 @@ internal sealed class SkillContributor : IContributor<Subject>
 
     public Contributed From(Subject s)
     {
-        // A unit is trained for its skills; only someone with attributes has to earn them.
-        var earned = s.Build.Scores.Count > 0;
-        return Contributed.Of(s.Build.Skills.Select(id => new Contribution(id, new Gift.Action(id), earned ? _content.Skills[id].Need : Need.None)), "it knows no skill");
+        var born = _content.Species[s.Build.Species].Skills;
+        return Contributed.Of(born.Select(id => (id, Need.None)).Concat(s.Build.Learns.Except(born).Select(id => (id, _content.Skills[id].Need)))
+            .Select(x => new Contribution(x.Item1, new Gift.Action(x.Item1), x.Item2)), "it knows no skill");
     }
 }

@@ -15,12 +15,12 @@ public sealed class RpgRules
         var channels = Words.Channels.Select(id => new Channel(id, t.Base.GetValueOrDefault(id), Least(id)))
             .Concat(content.Attributes.All.Select(a => new Channel(a.Id)));
         var perPoint = content.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For)));
-        var rules = new ActorRules(new[] { "body", "attributes", "species", "gear", "tree", "skills", "captain", "battle" },
+        var rules = new ActorRules(new[] { "body", "attributes", "gear", "tree", "skills", "manager", "battle" },
             channels, content.Attributes.All.Select(a => a.Id), perPoint);
         _hub = new ActorHub<Subject>(rules, new IContributor<Subject>[]
         {
-            new BodyContributor(content), new AttributeContributor(), new SpeciesContributor(content), new GearContributor(content),
-            new TreeContributor(content), new SkillContributor(content), new CaptainContributor(s => _hub!.Resolve(s)), new BattleContributor(content),
+            new BodyContributor(content), new AttributeContributor(), new GearContributor(content),
+            new TreeContributor(content), new SkillContributor(content), new ManagerContributor(s => _hub!.Resolve(s)), new BattleContributor(content),
         });
     }
 

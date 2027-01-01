@@ -8,10 +8,13 @@ static class Small
     public static readonly RpgRules Rules = new(RpgContent.Load(Folder));
 
     public static Build Hero(string nodes = "", string weapon = "club", int red = 1, string species = "kin.plain") =>
-        Build.Hero(Rules.Content, "Hero", species, 1, new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 },
+        Build.Of(Rules.Content, "Hero", species, 1, new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 },
             nodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => "node." + n).ToArray(), new[] { Item(weapon) });
 
     public static Item Item(string id, int level = 1, params string[] affixes) => new(id, "item." + id, Rarity.Plain, level, affixes);
 
-    public static Build Foe(string unit, int bodies = 1) => Build.Foe(Rules.Content, "foe." + unit, 1, bodies);
+    public static Build Foe(string species, int bodies = 1) => Build.Stack(Rules.Content, "foe." + species, 1, bodies, Side.Enemy);
+
+    /// <summary>The stack that marches with this hero.</summary>
+    public static Build Troop(Build hero) => Build.Stack(Rules.Content, "foe.post", 1, 3, Side.Warband, hero);
 }

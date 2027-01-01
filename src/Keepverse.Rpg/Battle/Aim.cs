@@ -72,7 +72,7 @@ internal static class Aim
 
     /// <summary>Who carries out this fighter's orders.</summary>
     public static IEnumerable<Fighter> Followers(BattleState s, Fighter f) => f.Stats.Is("SelfOrder") ? new[] { f }
-        : s.Living.Where(o => o.Side == f.Side && o.Id != f.Id && o.Stats.Is("Troop"));
+        : s.Living.Where(o => o.Side == f.Side && o.IsManagedBy(f));
 
     /// <summary>The way a follower takes before it can Strike the target: empty when it need not move, null when it cannot.</summary>
     public static IReadOnlyList<int>? Answer(BattleState s, Fighter leader, Fighter follower, Fighter target)

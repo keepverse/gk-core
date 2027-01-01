@@ -66,7 +66,7 @@ public sealed class Game
             {
                 var d = Give<HeroDraft>(give);
                 var name = string.IsNullOrWhiteSpace(d.Name) ? "?" : d.Name;
-                return _run.RefuseDraft(name, d.Species, d.Weapon, d.Attributes) is { } why ? new(null, why) : new(_pages.Sheet(_run.Draft(0, name, d.Species, d.Weapon, d.Attributes)).Numbers);
+                return _run.RefuseDraft(name, d.Species, d.Weapon, StackOf(d), d.Attributes) is { } why ? new(null, why) : new(_pages.Sheet(_run.Draft(0, name, d.Species, d.Weapon, StackOf(d), d.Attributes)).Numbers);
             }
             if (run is null) return new(null, "There is no hero yet.");
             if (command == "drop.take")
@@ -107,7 +107,7 @@ public sealed class Game
 
     RunStep Step(RunState? run, string command, JsonElement give) => command switch
     {
-        "hero.create" => Give<HeroDraft>(give) is var d ? _run.Create(_newSeed(), d.Name, d.Species, d.Weapon, d.Attributes) : throw new JsonException(),
+        "hero.create" => Give<HeroDraft>(give) is var d ? _run.Create(_newSeed(), d.Name, d.Species, d.Weapon, StackOf(d), d.Attributes) : throw new JsonException(),
         "save.open" => RunStep.To(run!),
         "contract.take" => _run.Take(run!, Text(give, "contract")),
         "battle.act" => _run.Act(run!, Give<BattleCommand>(give)),
@@ -121,6 +121,8 @@ public sealed class Game
         "tree.reset" => _run.ResetNodes(run!),
         _ => RunStep.No(run, $"There is no command '{command}'."),
     };
+
+    string StackOf(HeroDraft d) => d.Stack ?? _rules.Content.Tuning.StartStacks[0];
 
     IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => _pages.Sheet(before).To(_pages.Sheet(after));
 

@@ -15,20 +15,22 @@ public sealed class Run
 
     public Run(RpgRules rules) => (_rules, _content) = (rules, rules.Content);
 
-    public RunStep Create(ulong seed, string name, string species, string weapon, IReadOnlyDictionary<string, int> scores)
+    /// <param name="stack">The species whose bodies march along.</param>
+    public RunStep Create(ulong seed, string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
-        if (RefuseDraft(name, species, weapon, scores) is { } why) return RunStep.No(null, why);
+        if (RefuseDraft(name, species, weapon, stack, scores) is { } why) return RunStep.No(null, why);
         if (Spent(scores) < _content.Tuning.CreationPoints) return RunStep.No(null, $"You still have {_content.Tuning.CreationPoints - Spent(scores)} points to spend.");
-        return RunStep.To(Board(Draft(seed, name.Trim(), species, weapon, scores)));
+        return RunStep.To(Board(Draft(seed, name.Trim(), species, weapon, stack, scores)));
     }
 
     /// <summary>The hero a draft would be, for the preview; it may have points left.</summary>
-    internal string? RefuseDraft(string name, string species, string weapon, IReadOnlyDictionary<string, int> scores)
+    internal string? RefuseDraft(string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
         var t = _content.Tuning;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
         if (!_content.Species.Has(species)) return "There is no such species.";
         if (_content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
+        if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
         if (scores.Values.Any(v => v < 1 || v > t.CreationMax)) return $"An attribute starts between 1 and {t.CreationMax}.";
         return Spent(scores) > t.CreationPoints ? $"You have only {t.CreationPoints} points." : null;
@@ -36,10 +38,11 @@ public sealed class Run
 
     int Spent(IReadOnlyDictionary<string, int> scores) => scores.Values.Sum() - _content.Attributes.All.Count;
 
-    internal RunState Draft(ulong seed, string name, string species, string weapon, IReadOnlyDictionary<string, int> scores) => new()
+    internal RunState Draft(ulong seed, string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores) => new()
     {
         Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
-        Worn = new[] { Plain("start-weapon", weapon), Plain("start-armour", _content.Tuning.HeroArmour) },
+        Worn = new[] { Plain("start-weapon", weapon), Plain("start-armour", _content.Tuning.StartArmour) },
+        Stacks = new[] { new Stack(stack, _content.Tuning.StartBodies) },
     };
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
@@ -47,14 +50,14 @@ public sealed class Run
     RunState Board(RunState run)
     {
         var offers = OfferMaker.Draw(_content, run);
-        return run with { Offers = offers, Captains = offers.Where(o => o.Captain is not null).Select(o => new Captain(o.Captain!.Unit, o.Opening)).ToArray() };
+        return run with { Offers = offers, Captains = offers.Where(o => o.Captain is not null).Select(o => new Captain(o.Captain!.Species, o.Opening)).ToArray() };
     }
 
     public RunStep Take(RunState run, string offer)
     {
         if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
         if (run.Offers.FirstOrDefault(o => o.Id == offer) is not { } chosen) return RunStep.No(run, "That contract is not on the board.");
-        var start = Battle.Start(_rules, chosen.Setup(_content, run.Hero(_content)));
+        var start = Battle.Start(_rules, run.Meet(_content, chosen));
         return new RunStep(run with { Battle = new BattleLog(chosen, Array.Empty<BattleCommand>()), Live = start.State, Offers = Array.Empty<Offer>(), News = null }, start.Events);
     }
 

@@ -12,12 +12,15 @@ public sealed record Spoils(IReadOnlyList<Item> Items);
 public sealed record News(bool Won, int Xp, bool Levelled);
 
 /// <summary>A captain the last board showed, and how it would have met the hero.</summary>
-public sealed record Captain(string Unit, string Opening);
+public sealed record Captain(string Species, string Opening);
+
+/// <summary>Nameless bodies that march with the hero.</summary>
+public sealed record Stack(string Species, int Bodies);
 
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -28,6 +31,7 @@ public sealed record RunState
     public IReadOnlyList<string> Nodes { get; init; } = Array.Empty<string>();
     public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
     public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
+    public IReadOnlyList<Stack> Stacks { get; init; } = Array.Empty<Stack>();
     public int Xp { get; init; }
     public int Won { get; init; }
     /// <summary>The highest contract won.</summary>
@@ -60,7 +64,17 @@ public sealed record RunState
     /// <summary>Nodes a hero owns at the last level, and never more.</summary>
     public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
 
-    public Build Hero(RpgContent c) => Build.Hero(c, Name, Species, Level(c), Scores, Nodes, Worn);
+    public Build Hero(RpgContent c) => Build.Of(c, Name, Species, Level(c), Scores, Nodes, Worn);
+
+    /// <summary>The stacks as they march under <paramref name="hero"/>.</summary>
+    public IReadOnlyList<Build> March(RpgContent c, Build hero) => Stacks.Select(s => Build.Stack(c, s.Species, hero.Level, s.Bodies, Side.Warband, hero)).ToArray();
+
+    /// <summary>The battle this contract leads to.</summary>
+    public BattleSetup Meet(RpgContent c, Offer offer)
+    {
+        var hero = Hero(c);
+        return offer.Setup(c, hero, March(c, hero));
+    }
 }
 
 internal static class Levels
