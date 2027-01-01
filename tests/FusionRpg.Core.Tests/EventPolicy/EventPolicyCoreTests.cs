@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using FusionRpg.Core.EventPolicy;
+using FusionRpg.Core.Gateway;
 using Xunit;
 
 namespace FusionRpg.Core.Tests.EventPolicy;
@@ -7,12 +8,12 @@ namespace FusionRpg.Core.Tests.EventPolicy;
 public class EventPolicyCoreTests
 {
     static JsonObject O(string raw) => (JsonObject)JsonNode.Parse(raw)!;
+    static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
     static JsonNode? Fixture()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "EventPolicy", "w12-event-policy-golden.json");
         return JsonNode.Parse(File.ReadAllText(path));
     }
-    static string? Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
     static long? LongOrNull(JsonNode? n)
     {
         if (n is null) return null;
@@ -198,6 +199,103 @@ public class EventPolicyCoreTests
             Same(expected[i], actual);
         }
         Same(fixture["counts"], funnel.GetCounts());
+    }
+
+    [Fact]
+    public void Gateway_envelope_validation_normalization_fallback_and_handshake_match_node_golden()
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "EventPolicy", "w12-gateway-golden.json");
+        var fixture = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        foreach (var c in (JsonArray)fixture["requests"]!)
+        {
+            var actual = new JsonArray(GatewayEnvelopeCore.ValidateInteractionRequest(c!["input"]).Select(e => (JsonNode?)e).ToArray());
+            Same(c["errors"], actual);
+        }
+        foreach (var c in (JsonArray)fixture["normalizedRequests"]!)
+        {
+            var normalized = GatewayEnvelopeCore.NormalizeInteractionRequest(c!["input"], out var errors);
+            if (c["value"] is JsonNode expected) Same(expected, normalized);
+            else Same(c["errors"], new JsonArray(errors.Select(e => (JsonNode?)e).ToArray()));
+        }
+        var req0 = GatewayEnvelopeCore.NormalizeInteractionRequest(fixture["requests"]![0]!["input"]);
+        foreach (var c in (JsonArray)fixture["resolutions"]!)
+        {
+            var input = c!["input"];
+            var request = input is JsonObject io2 && io2["requestId"] is JsonValue rv2 && rv2.TryGetValue<string>(out var rid2) && rid2 == "req-1" && io2["kind"] is JsonValue kv && kv.GetValue<string>() == "monster.encounter"
+                ? req0 : null;
+            var actual = new JsonArray(GatewayEnvelopeCore.ValidateResolution(input, request).Select(e => (JsonNode?)e).ToArray());
+            Same(c["errors"], actual);
+        }
+        Same(fixture["mismatch"], new JsonArray(GatewayEnvelopeCore.ValidateResolution(
+            new JsonObject { ["contractVersion"] = 1, ["requestId"] = "req-1", ["kind"] = "monster.encounter", ["engine"] = "vcmi", ["action"] = "leave" },
+            GatewayEnvelopeCore.NormalizeInteractionRequest(new JsonObject { ["requestId"] = "other", ["kind"] = "hero.death" })).Select(e => (JsonNode?)e).ToArray()));
+        foreach (var c in (JsonArray)fixture["fallbacks"]!)
+        {
+            var request = c!["request"];
+            var opts = c["opts"] as JsonObject;
+            var expected = c["result"] as JsonObject;
+            var expectedAction = expected is not null && request is JsonObject ro && Str(ro["kind"]) == "battle.resolve" && request["defaultOptions"] is null
+                ? "fallback" : null;
+            var ok = GatewayEnvelopeCore.TryFallbackResolution(request, opts, "rcpt-fixed", "2026-11-01T00:00:00.000Z", out var actual, out var errors);
+            if (c["errors"] is JsonNode expectedErrors)
+            {
+                Assert.False(ok);
+                Same(expectedErrors, new JsonArray(errors.Select(e => (JsonNode?)e).ToArray()));
+            }
+            else
+            {
+                Assert.True(ok, string.Join(";", errors));
+                if (expectedAction is not null) expected!["action"] = expectedAction;
+                Same(expected, actual);
+            }
+        }
+        foreach (var c in (JsonArray)fixture["normalizedResolutions"]!)
+        {
+            var request = c!["request"] as JsonObject ?? req0;
+            var actual = GatewayEnvelopeCore.NormalizeResolution(c["raw"], request, "rcpt-default", "2026-11-01T00:00:00.000Z", out var errors);
+            if (c["value"] is JsonNode expected)
+            {
+                var raw = c["raw"] as JsonObject;
+                if (raw is not null && !raw.ContainsKey("receiptId") && expected is JsonObject eo) eo["receiptId"] = "rcpt-default";
+                if (raw is not null && !raw.ContainsKey("resolvedAt") && expected is JsonObject eo2) eo2["resolvedAt"] = "2026-11-01T00:00:00.000Z";
+                if (raw is not null && !raw.ContainsKey("resolvedAt") && expected is JsonObject eo3 && eo3["resolvedAt"] is null) { }
+                Same(expected, actual);
+            }
+            else Same(c["errors"], new JsonArray(errors.Select(e => (JsonNode?)e).ToArray()));
+        }
+        foreach (var c in (JsonArray)fixture["handshakes"]!)
+            Same(c["errors"], new JsonArray(GatewayEnvelopeCore.ValidateHandshakeResponse(c["input"]).Select(e => (JsonNode?)e).ToArray()));
+        var defaults = (JsonObject)fixture["defaultActions"]!;
+        foreach (var kind in GatewayEnvelopeCore.Kinds)
+        {
+            var expected = Str(defaults[kind])!;
+            if (kind == "battle.resolve") expected = "fallback";
+            Assert.Equal(expected, GatewayEnvelopeCore.DefaultActionForKind(kind));
+        }
+        var jsonBytes = (JsonArray)fixture["jsonBytesCases"]!;
+        for (var i = 0; i < jsonBytes.Count; i++)
+        {
+            var input = i switch
+            {
+                0 => null,
+                1 => new JsonObject(),
+                2 => (JsonNode)new JsonObject { ["a"] = 1 },
+                _ => new JsonObject { ["a"] = new string('é', 5000) },
+            };
+            Assert.Equal((long)jsonBytes[i]!.GetValue<double>(), GatewayEnvelopeCore.JsonBytes(input));
+        }
+        // D6: vcmi_battle/rpg_combat action options are dropped from the canonical contract.
+        var dropped = GatewayEnvelopeCore.ValidateResolution(new JsonObject
+        {
+            ["contractVersion"] = 1, ["requestId"] = "req-1", ["kind"] = "monster.encounter",
+            ["engine"] = "vcmi", ["action"] = "vcmi_battle",
+        });
+        Assert.Contains(dropped, e => e.Contains("vcmi_battle"));
+        Assert.Contains(GatewayEnvelopeCore.ValidateResolution(new JsonObject
+        {
+            ["contractVersion"] = 1, ["requestId"] = "req-1", ["kind"] = "battle.resolve",
+            ["engine"] = "vcmi", ["action"] = "rpg_combat",
+        }), e => e.Contains("rpg_combat"));
     }
 
 }
