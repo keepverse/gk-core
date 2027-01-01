@@ -9,7 +9,10 @@ Every command and what came of it is added to the log (see --log), one JSON obje
 
   saves | open ID                                           go on with a save
   new NAME SPECIES WEAPON|none [STACK] SCORE=N...           begin; STACK is who marches along
-  camp | board | hero | tree                                read a page
+  camp | board | hero | tree | legion                       read a page
+  places N N...                                             order of your stacks; the first are led first. N from "legion"
+  split N BODIES | join N INTO | send N BODIES new|home|L   bodies into a stack of their own, one stack into another, to a legion
+  accept BODIES                                             take in those who laid down their arms; "try" before any of these looks first
   take safe|even|bold                                       take a contract
   creatures | meet safe|even|bold | make NAME               wild creatures: their book, a fight with them, what their parts make
   look | plans                                              the field; what the enemy means to do
@@ -224,7 +227,8 @@ def order(view, words):
 def page(p, name):
     v = p.read(name)
     if name == "camp":
-        print(brief(v["hero"]) + f"; {v['troop']['bodies']} {v['troop']['name']}. " + " ".join(v["notes"]))
+        print(brief(v["hero"]) + "; " + (", ".join(f"{t['bodies']} {t['name']}" for t in v["troops"]) or "nobody marches with you") + ". " + " ".join(v["notes"]))
+    elif name == "legion": legion(v)
     elif name == "contracts":
         for c in v:
             foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain, %s)' % f['kind'].split('.')[-1] if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}{''.join(' [%s: %s]' % (x['name'], x['value']) for x in f['facts'])}" for f in c["foes"])
@@ -259,6 +263,36 @@ def page(p, name):
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
 
 
+def legion(v):
+    """Who marches, what leading them costs, and who does not obey."""
+    print(f"{v['free']['now']} of {v['free']['max']} free bodies taken (tier {v['freeBelow']} and above always ask). leadership used: " + ", ".join(f"{l['name']} {l['used']:g}/{l['has']:g}" for l in v["leadership"]))
+    def stack(n, s):
+        how = f"obey {s['control']:g}%" + (f", {s['short']} of them unled: 1 turn in {s['astray']:g} is their own{', strikes friends too' if s['wild'] else ''}{', act last' if s['late'] else ''}{', %d%% may leave' % s['leaves'] if s['leaves'] else ''}" if s["short"] else "")
+        print(f"  {n}. {s['bodies']} {s['name']} (tier {s['tier']}; each asks {', '.join('%g %s' % (a['amount'], a['name']) for a in s['asks'])}): {s['covered']} free, {s['led']} led; {how}")
+    for n, s in enumerate(v["stacks"], 1): stack(n, s)
+    for n, o in enumerate(v["others"], 1):
+        print(f"resting {n}: {o['name']}")
+        for m, s in enumerate(o["stacks"], 1): stack(f"{n}.{m}", s)
+    if a := v["after"]:
+        for what, text in (("fell", "dead for good"), ("left", "walked away")):
+            if a[what]: print(f"{text}: " + ", ".join(f"{c['bodies']} {c['name']}" for c in a[what]))
+        if a["yielded"]: print(f"{a['yielded']['bodies']} {a['yielded']['name']} lay down their arms and would march with you (accept)")
+
+
+def arrange(p, words):
+    """A command about stacks: its name and what it is given."""
+    do, rest, v = words[0], words[1:], p.read("legion")
+    def stack(n): return (v["others"][int(n.split(".")[0]) - 1]["stacks"][int(n.split(".")[1]) - 1] if "." in n else v["stacks"][int(n) - 1])["id"]
+    if do == "places": return "legion.order", {"stacks": [stack(n) for n in rest]}
+    if do == "split": return "legion.split", {"stack": stack(rest[0]), "bodies": int(rest[1])}
+    if do == "join": return "legion.join", {"stack": stack(rest[0]), "into": stack(rest[1])}
+    if do == "send": return "legion.send", {"stack": stack(rest[0]), "bodies": int(rest[1]), "legion": {"new": "new", "home": None}[rest[2]] if rest[2] in ("new", "home") else v["others"][int(rest[2]) - 1]["id"]}
+    return "legion.accept", {"bodies": int(rest[0])}
+
+
+STACKS = ("places", "split", "join", "send", "accept")
+
+
 def act(p, words):
     """Carries out one command, says what came of it, and gives back what the log keeps."""
     do, rest = words[0], words[1:]
@@ -275,7 +309,9 @@ def act(p, words):
         weapon = None if rest[2] == "none" else find(c["weapons"], rest[2], "base", "name")["base"]
         p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)
         page(p, "camp")
-    elif do in ("camp", "hero", "tree"): page(p, do)
+    elif do in ("camp", "hero", "tree", "legion"): page(p, do)
+    elif do in STACKS: command, give = arrange(p, words); legion(p.send(command, **give))
+    elif do == "try" and rest and rest[0] in STACKS: command, give = arrange(p, rest); legion(p.preview(command, **give))
     elif do == "board": page(p, "contracts")
     elif do == "take":
         p.send("contract.take", contract=find(p.read("contracts"), rest[0], "offer", "title")["id"])
