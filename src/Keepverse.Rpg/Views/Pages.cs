@@ -2,7 +2,15 @@ namespace Keepverse.Rpg;
 
 // The pages of the client, field for field. The client's port is the contract; names here follow it.
 
-public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, string? Weapon);
+/// <summary>A worn piece, as far as it can be seen.</summary>
+public sealed record PieceView(string Base, string? Fabled);
+public sealed record OutfitView(
+    [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] PieceView? Weapon,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] PieceView? Armour,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] PieceView? Charm);
+
+/// <param name="Save">The id the host keeps this hero under.</param>
+public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save);
 public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
 public sealed record NamedKind(string Kind, string Name);
@@ -23,11 +31,12 @@ public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<str
 
 /// <param name="Late">The round it enters; none when it is there from the start.</param>
 public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late);
+public sealed record OpeningView(string Id, string Name, string Text);
 public sealed record TwistView(string Id, string Name, string Text);
 /// <param name="Words">For its grounds.</param>
 /// <param name="Changes">What wearing the promised item would change on this hero now.</param>
 public sealed record ContractView(string Id, string Offer, int Level, string Title, IReadOnlyList<FoeView> Foes, IReadOnlyList<string> Grounds,
-    IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<ChangeView> Changes);
+    IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<ChangeView> Changes, OpeningView Opening);
 
 public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
 public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled);

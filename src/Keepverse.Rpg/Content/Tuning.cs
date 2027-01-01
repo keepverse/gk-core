@@ -2,17 +2,19 @@ namespace Keepverse.Rpg;
 
 public sealed record SideScaling(string Hp, string Armour, string Power);
 
-public sealed record OfferRule(string Id, string Name, int Levels, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
+/// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
+public sealed record OfferRule(string Id, string Name, int Levels, decimal Budget, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
 
 public sealed record CountFrom(int From, int Count);
 
+/// <param name="MirrorCost">Body points an elite with the hero's own nodes is worth on top.</param>
 public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int LossShare, decimal Budget, decimal BudgetPerLevel, int MaxBodies,
-    IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int ChampionFrom, int ChampionChance, int MirrorFrom, int Drops, int DropsHeroFell, int FabledWin);
+    IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int ChampionFrom, int ChampionChance, int MirrorFrom, decimal MirrorCost, int Drops, int DropsHeroFell, int FabledWin);
 
 public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
     IReadOnlyDictionary<Rarity, int> Affixes, int Tiers, int LevelsPerTier);
 
-public sealed record StartTuning(Hex Hero, Hex Troop, IReadOnlyList<Hex> Melee, IReadOnlyList<Hex> Ranged);
+public sealed record StartTuning(Hex Hero, Hex Troop);
 
 public sealed record BoardTuning(string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
     (int Least, int Most) First, (int Least, int Most) Second, int SecondWithin, int Tries);
@@ -30,6 +32,7 @@ public sealed class Tuning
     public IReadOnlyList<GiftSpec> TroopGifts { get; private set; } = null!;
     public int TroopBodies { get; private set; }
     public IReadOnlyList<GiftSpec> EliteGifts { get; private set; } = null!;
+    /// <summary>What an elite costs on top of a body of its unit.</summary>
     public decimal EliteCost { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
     public decimal LeastShare { get; private set; }
@@ -45,6 +48,7 @@ public sealed class Tuning
     public int ChainReach { get; private set; }
     public decimal MindOwnLoss { get; private set; }
     public decimal MindDistance { get; private set; }
+    public decimal MindAlone { get; private set; }
     public int LevelCap { get; private set; }
     public int LevelXp { get; private set; }
     public int LevelXpStep { get; private set; }
@@ -113,10 +117,10 @@ public sealed class Tuning
         cooldown.End();
         (Rounds, ChainReach) = (n.Int("rounds"), n.Int("chainReach"));
         var mind = n.Child("mind");
-        (MindOwnLoss, MindDistance) = (mind.Number("ownLoss"), mind.Number("distance"));
+        (MindOwnLoss, MindDistance, MindAlone) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"));
         mind.End();
         var s = n.Child("starts");
-        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hex("troop"), s.Hexes("melee"), s.Hexes("ranged")));
+        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hex("troop")));
     }
 
     void ReadRun(Node n)
@@ -130,8 +134,8 @@ public sealed class Tuning
         var c = n.Child("contract");
         Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Int("maxBodies"),
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"),
-            c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
-        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), o.Int("levels"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
+            c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
+        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), o.Int("levels"), o.Number("budget"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
             o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),

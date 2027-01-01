@@ -6,7 +6,7 @@ internal sealed partial class Resolver
 {
     /// <summary>How strong a status is when this fighter causes it.</summary>
     static decimal StrengthOf(StatusEntry e, Fighter by, decimal factor) =>
-        e.HitMore > 0 ? Math.Min(e.HitMoreMax, e.HitMore * factor) : (e.StartTick + e.HexTick) * by.Stats.Power * factor * Strength(by);
+        e.HitMore > 0 ? Math.Min(e.HitMoreMax, e.HitMore * factor) : (e.StartTick + e.HexTick) * by.Stats.Power * factor * Stats.Headcount(by.Bodies);
 
     void Gain(Fighter f, StatusEntry e, int stacks, decimal amount, int by, string source)
     {

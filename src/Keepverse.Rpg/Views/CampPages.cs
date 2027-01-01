@@ -14,7 +14,7 @@ internal sealed class CampPages
 
     public Sheet Sheet(RunState run) => new(_rules, run.Hero(_content));
 
-    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run), _run.NoteOf(s.Run))).ToArray(), true, lost);
+    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
 
     public CreationView Creation()
     {
@@ -57,8 +57,10 @@ internal sealed class CampPages
         var grounds = o.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, o.Level, o.Title, o.Foes.Select(f => Foe(f, null)).Concat(o.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
             o.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
-            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised));
+            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[o.Opening]));
     }
+
+    public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
 
     FoeView Foe(Foe f, int? late) => new(f.Unit, f.Title ?? _content.Units[f.Unit].Name, f.Bodies, f.Elite, late);
 
@@ -92,7 +94,14 @@ internal sealed class CampPages
     public HeroBrief Brief(RunState run)
     {
         var level = run.Level(_content);
-        return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content), _content.WeaponOf(run.Worn));
+        return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content),
+            Outfit(_content, run.Worn), run.Save);
+    }
+
+    public static OutfitView Outfit(RpgContent c, IReadOnlyList<Item> worn)
+    {
+        PieceView? Piece(GearSlot slot) => worn.FirstOrDefault(i => c.Bases[i.Base].Slot == slot) is { } i ? new PieceView(i.Base, i.Fabled) : null;
+        return new(Piece(GearSlot.Weapon), Piece(GearSlot.Armour), Piece(GearSlot.Charm));
     }
 
     public ItemView Item(Item i, IReadOnlyDictionary<string, int>? scores)

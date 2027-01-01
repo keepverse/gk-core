@@ -189,7 +189,7 @@ public sealed class LoopTests
         Assert.Contains("cannot be read", p.Refused("gear.wear", new { }));
         p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
         Assert.Contains("battle first", p.Refused("gear.remove", new { slot = "Armour" }));
-        Assert.Contains("cannot reach", p.Refused("battle.act", new { @do = "move", to = new { q = 9, r = 9 } }));
+        Assert.Contains("off the field", p.Refused("battle.act", new { @do = "move", to = new { q = 9, r = 9 } }));
         Assert.Contains("Needs Wits 4", p.Refused("battle.act", new { @do = "skill", skill = "skill.rime-lance", at = new { q = 0, r = 0 } }));
         Assert.Equal("camp", p.Send("battle.leave", null).GetProperty("place").GetString());
         Assert.Equal(2, p.Run.Contract);
@@ -286,19 +286,43 @@ public sealed class LoopTests
                 foreach (var o in run.Offers)
                 {
                     var units = o.Foes.Select(f => c.Units[f.Unit]).ToArray();
-                    Assert.Equal(o.Level < 3 ? 2 : o.Level < 7 ? 3 : 4, units.Length);
+                    Assert.Equal(o.Level < 3 ? 2 : o.Level < 8 ? 3 : 4, units.Length);
                     Assert.Contains(units, u => u.Melee);
                     Assert.True(units.Count(u => u.Support) <= 1);
                     Assert.Equal(units.Length, units.Distinct().Count());
                     Assert.All(units, u => Assert.True(u.From <= o.Level));
                     Assert.All(o.Foes, f => Assert.InRange(f.Bodies, 1, 5));
                     Assert.Equal(o.Foes.Count, o.Foes.Select(f => f.At).Distinct().Count());
-                    Assert.Equal(o.Kind == "Safe" ? 0 : o.Kind == "Even" ? (o.Level >= 6 ? 1 : 0) : o.Level >= 9 ? 2 : o.Level >= 3 ? 1 : 0, o.Twists.Distinct().Count());
+                    Assert.Equal(o.Kind == "Safe" ? 0 : o.Kind == "Even" ? (o.Level >= 6 ? 1 : 0) : o.Level >= 9 ? 2 : o.Level >= 4 ? 1 : 0, o.Twists.Distinct().Count());
                     Assert.True(!o.Twists.Any(t => c.Twists[t].Mirror) || o.Foes[0].Elite);
                     if (o.Kind == "Bold" && o.Level >= 10) Assert.Contains(o.Twists, t => c.Twists[t].Mirror);
                     if (o.Kind == "Bold") Assert.True(o.Promised.Rarity >= Rarity.Wrought && (o.Level < 3 || o.Foes[0].Elite));
-                    Assert.DoesNotContain(o.Ground, g => g.At == c.Tuning.Starts.Hero || g.At == c.Tuning.Starts.Troop || o.Foes.Any(f => f.At == g.At));
+                    Assert.DoesNotContain(o.Ground, g => g.At == c.Tuning.Starts.Hero || g.At == c.Tuning.Starts.Troop || c.Openings[o.Opening].Cover != g.Ground && o.Foes.Any(f => f.At == g.At));
                 }
             }
+    }
+
+    [Fact]
+    public void The_same_captain_never_meets_you_the_same_way_on_two_boards_in_a_row()
+    {
+        var c = Pack.Content;
+        var rules = new Run(Pack.Rules);
+        foreach (var level in new[] { 1, 3, 7, 10 })
+            for (var seed = 1UL; seed <= 20; seed++)
+            {
+                var run = GrownHero.Of("Ram", level).Run(seed);
+                for (var board = 0; board < 8; board++)
+                {
+                    Assert.All(run.Offers, o => Assert.True(c.Openings[o.Opening].From <= o.Level));
+                    if (run.Offers.All(o => o.Level >= 3)) Assert.Equal(3, run.Offers.Select(o => o.Opening).Distinct().Count());
+                    var captains = run.Offers.Where(o => o.Captain is not null).Select(o => o.Captain!.Unit).ToArray();
+                    Assert.Equal(captains.Length, captains.Distinct().Count());
+                    var next = rules.Leave(rules.Take(run, run.Offers[0].Id).Run).Run with { Xp = run.Xp };
+                    Assert.Empty(Meetings(run).Intersect(Meetings(next)));
+                    run = next;
+                }
+            }
+
+        static IEnumerable<(string, string)> Meetings(RunState r) => r.Offers.Where(o => o.Captain is not null).Select(o => (o.Captain!.Unit, o.Opening));
     }
 }

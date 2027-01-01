@@ -22,6 +22,9 @@ public static class Save
         try { run = JsonSerializer.Deserialize<RunState>(json, Options) ?? throw new JsonException("it is empty"); }
         catch (JsonException e) { throw new ContentException($"save: {e.Message}"); }
         if (run.Version != RunState.CurrentVersion) throw new ContentException($"save: version {run.Version} cannot be read, only {RunState.CurrentVersion}");
+        // A save from before contracts had openings: the enemy simply came.
+        Offer Opened(Offer o) => o.Opening is null ? o with { Opening = rules.Content.Openings.All[0].Id } : o;
+        run = run with { Offers = run.Offers.Select(Opened).ToArray(), Battle = run.Battle is { } b ? b with { Offer = Opened(b.Offer) } : null };
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
         var step = Battle.Start(rules, log.Offer.Setup(rules.Content, run.Hero(rules.Content)));
@@ -43,6 +46,7 @@ public static class Save
         var offers = run.Battle is null ? run.Offers : run.Offers.Append(run.Battle.Offer);
         foreach (var o in offers)
         {
+            _ = c.Openings[o.Opening];
             foreach (var f in o.Foes) _ = c.Units[f.Unit];
             foreach (var t in o.Twists) _ = c.Twists[t];
             foreach (var g in o.Ground) _ = c.Grounds[g.Ground];

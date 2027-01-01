@@ -39,6 +39,7 @@ public sealed class RpgContent
     public Book<FabledEntry> Fabled { get; }
     public Book<NodeEntry> Nodes { get; }
     public Book<TwistEntry> Twists { get; }
+    public Book<OpeningEntry> Openings { get; }
     public Book<PresetEntry> Presets { get; }
     public IReadOnlyDictionary<string, TriggerRule> Rules { get; }
 
@@ -49,7 +50,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "attributes", "species", "skills", "statuses", "elements", "grounds", "units", "bases", "affixes", "fabled", "tree", "twists", "presets", "words",
+        "tuning", "attributes", "species", "skills", "statuses", "elements", "grounds", "units", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -75,6 +76,7 @@ public sealed class RpgContent
         Fabled = Read("fabled", read.Fabled, only: true);
         Nodes = Read("tree", read.Node, only: true);
         Twists = Read("twists", read.Twist, only: true);
+        Openings = Read("openings", EntryReader.Opening, only: true);
         Presets = Read("presets", read.Preset);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
@@ -95,7 +97,7 @@ public sealed class RpgContent
     Entry? Find(string id) => new Entry?[]
     {
         Attributes.Find(id), Species.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id), Units.Find(id),
-        Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Presets.Find(id),
+        Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Openings.Find(id), Presets.Find(id),
     }.FirstOrDefault(e => e is not null);
 
     internal IEnumerable<(string Where, GiftSpec Gift)> AllGifts()

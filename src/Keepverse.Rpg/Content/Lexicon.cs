@@ -47,7 +47,7 @@ public sealed class Lexicon
     {
         "gift.flat", "gift.increased", "gift.reduced", "gift.more", "gift.less", "gift.scoped", "gift.troop",
         "number.health", "number.armour", "number.move", "number.speed", "number.mains", "number.pincer", "number.troop", "number.bodies", "number.damage", "number.range", "number.radius",
-        "number.push", "number.chains", "number.cooldown", "number.status", "number.impact", "number.tags", "number.ward", "number.heal",
+        "number.push", "number.chains", "number.cooldown", "number.status", "number.impact", "number.tags", "number.headcount", "number.ward", "number.heal",
         "change.none", "change.locked", "change.open",
         "fact.strike", "fact.strike.value", "fact.special", "fact.carries", "fact.nodes", "fact.about", "fact.speed", "fact.armour", "fact.move",
         "note.impact", "note.frozen",

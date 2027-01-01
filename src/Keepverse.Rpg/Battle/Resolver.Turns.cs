@@ -41,6 +41,17 @@ internal sealed partial class Resolver
         S.Turn++;
     }
 
+    /// <summary>Ends the waiting of an enemy that holds its ground, when the one about to act has a reason.</summary>
+    public void Rouse(Fighter f)
+    {
+        if (!S.Waiting || S.Opening?.Hold is not { } hold) return;
+        var enemies = S.Living.Where(o => o.Side == f.Side).ToArray();
+        if (S.Round < hold.Round && enemies.All(o => o.Hp == o.MaxHp) && !S.Living.Any(o => Hostile(o, f) && enemies.Any(e => e.Hex.DistanceTo(o.Hex) <= hold.Near))) return;
+        S.Waiting = false;
+        Beat();
+        Emit(S.Opening.Id, new Triggered(f.Name, hold.Call));
+    }
+
     public void Hold(Fighter f)
     {
         f.Held = true;

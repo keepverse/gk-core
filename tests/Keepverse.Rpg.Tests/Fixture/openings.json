@@ -1,0 +1,4 @@
+[
+  { "id": "opening.plain", "name": "Plain", "only": "-", "text": "-", "from": 1, "melee": [[2, -1]], "ranged": [[4, -2]] },
+  { "id": "opening.wait", "name": "Wait", "only": "-", "text": "-", "from": 9, "melee": [[2, -1]], "ranged": [[4, -2]], "cover": "ground.grass", "hold": { "near": 2, "round": 3, "call": "Now" } }
+]

@@ -12,6 +12,7 @@ sealed class Scene
     readonly Build _hero;
     Hex _heroAt = new(0, 0);
     Hex? _troopAt;
+    string? _opening;
 
     public Scene(Build? hero = null) => _hero = hero ?? Small.Hero();
 
@@ -27,11 +28,13 @@ sealed class Scene
     public Scene Twist(string id) { _twists.Add("twist." + id); return this; }
     public Scene Late(int round, string unit, int q, int r) { _late.Add(new(round, Small.Foe(unit), new(q, r))); return this; }
 
+    public Scene Opening(string id) { _opening = "opening." + id; return this; }
+
     public Scene Start()
     {
         var troop = Build.Troop(Small.Rules.Content, _hero);
         var warband = new List<Placed> { new(_hero, _heroAt), new(_troopAt is null ? troop with { Bodies = 0 } : troop, _troopAt ?? _heroAt) };
-        var step = Battle.Start(Small.Rules, new BattleSetup(warband, _foes, _ground, _twists, _late));
+        var step = Battle.Start(Small.Rules, new BattleSetup(warband, _foes, _ground, _twists, _late, _opening));
         (State, Events) = (step.State, step.Events);
         return this;
     }

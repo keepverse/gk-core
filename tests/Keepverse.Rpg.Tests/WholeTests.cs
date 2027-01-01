@@ -20,6 +20,7 @@ public sealed class WholeTests
         foreach (var u in Small.Rules.Content.Units.All.Where(u => u.Id != "foe.post").OrderBy(_ => random.Next()).Take(4).Select((u, i) => (u, i))) s.Foe(u.u.Id[4..], free[u.i].Q, free[u.i].R, 1 + random.Next(3));
         foreach (var (h, i) in free.Skip(4).Take(20).Select((h, i) => (h, i))) s.Ground(Small.Rules.Content.Grounds.All[1 + i % 5].Id[7..], (h.Q, h.R));
         foreach (var t in twists) s.Twist(t);
+        if (seed % 3 == 0) s.Opening("wait");
         return s.Late(2, "bird", 4, 0).Twist("late").Start();
     }
 
@@ -75,20 +76,20 @@ public sealed class WholeTests
     }
 
     [Fact]
-    public void The_opening_tells_what_happened_before_the_first_choice_and_then_is_gone()
+    public void The_view_tells_what_happened_before_the_first_choice_and_then_is_gone()
     {
         var s = new Scene().At(-3, 0).Foe("hare", 2, 0).Start();
         var view = BattlePages.View(s.State, null);
-        Assert.NotNull(view.Opening);
-        Assert.Null(view.Opening!.From.Opening);
-        Assert.Null(view.Opening.From.Choices);
-        Assert.Equal(new Hex(2, 0), view.Opening.From.Actors.Single(a => a.Id == "foe-1").At);
-        Assert.Equal(100, view.Opening.From.Actors[0].Hp.Now);
-        Assert.All(view.Opening.From.Order, t => Assert.Equal("waiting", t.State));
-        Assert.Equal(Text(s.Events), Text(view.Opening.Events));
-        Assert.Contains(view.Opening.Events, e => e is Hit { Actor: "hero" });
+        Assert.NotNull(view.Before);
+        Assert.Null(view.Before!.From.Before);
+        Assert.Null(view.Before.From.Choices);
+        Assert.Equal(new Hex(2, 0), view.Before.From.Actors.Single(a => a.Id == "foe-1").At);
+        Assert.Equal(100, view.Before.From.Actors[0].Hp.Now);
+        Assert.All(view.Before.From.Order, t => Assert.Equal("waiting", t.State));
+        Assert.Equal(Text(s.Events), Text(view.Before.Events));
+        Assert.Contains(view.Before.Events, e => e is Hit { Actor: "hero" });
         Assert.Equal(90, view.Actors[0].Hp.Now);
-        Assert.Null(BattlePages.View(s.Move(-4, 0).State, null).Opening);
+        Assert.Null(BattlePages.View(s.Move(-4, 0).State, null).Before);
     }
 
     [Fact]

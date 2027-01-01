@@ -44,7 +44,11 @@ public sealed class Run
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
 
-    RunState Board(RunState run) => run with { Offers = OfferMaker.Draw(_content, run) };
+    RunState Board(RunState run)
+    {
+        var offers = OfferMaker.Draw(_content, run);
+        return run with { Offers = offers, Captains = offers.Where(o => o.Captain is not null).Select(o => new Captain(o.Captain!.Unit, o.Opening)).ToArray() };
+    }
 
     public RunStep Take(RunState run, string offer)
     {

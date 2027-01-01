@@ -11,6 +11,9 @@ public sealed record Spoils(IReadOnlyList<Item> Items);
 /// <summary>How the last contract ended.</summary>
 public sealed record News(bool Won, int Xp, bool Levelled);
 
+/// <summary>A captain the last board showed, and how it would have met the hero.</summary>
+public sealed record Captain(string Unit, string Opening);
+
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
@@ -32,6 +35,8 @@ public sealed record RunState
     /// <summary>Counts boards of offers; every random stream is numbered by it.</summary>
     public int Contract { get; init; } = 1;
     public IReadOnlyList<Offer> Offers { get; init; } = Array.Empty<Offer>();
+    /// <summary>Of the last board drawn, so that the next one is different.</summary>
+    public IReadOnlyList<Captain> Captains { get; init; } = Array.Empty<Captain>();
     public BattleLog? Battle { get; init; }
     public Spoils? Spoils { get; init; }
     public News? News { get; init; }
@@ -39,6 +44,10 @@ public sealed record RunState
     /// <summary>The battle now, so that a command need not replay it. Never saved: the log is the truth.</summary>
     [JsonIgnore]
     public BattleState? Live { get; init; }
+
+    /// <summary>What the host keeps this run under, for pages to pass on.</summary>
+    [JsonIgnore]
+    public string? Save { get; init; }
 
     public string Place => Battle is not null ? "battle" : Spoils is not null ? "drop" : "camp";
 

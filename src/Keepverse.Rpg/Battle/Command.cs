@@ -16,5 +16,6 @@ public sealed record Placed(Build Build, Hex At);
 public sealed record Arrival(int Round, Build Build, Hex At);
 
 /// <summary>Everything a battle starts from. The same setup and commands always give the same battle.</summary>
+/// <param name="Opening">How the enemy meets the warband; without one it simply comes.</param>
 public sealed record BattleSetup(IReadOnlyList<Placed> Warband, IReadOnlyList<Placed> Enemies, IReadOnlyDictionary<Hex, string> Ground,
-    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals);
+    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals, string? Opening = null);

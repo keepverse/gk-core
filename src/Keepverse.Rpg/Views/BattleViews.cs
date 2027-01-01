@@ -3,7 +3,7 @@ namespace Keepverse.Rpg;
 public sealed record Meter(int Now, int Max);
 public sealed record Fact(string Name, string Value);
 public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
-    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon);
+    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn);
 public sealed record TileView(Hex At, string Ground);
 public sealed record TurnView(string Actor, string Round, string State);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure);
@@ -13,10 +13,10 @@ public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyLis
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes);
 public sealed record ContractBrief(int Level, string Offer);
 /// <summary>What happened before the player's first choice, from the field as it was set up.</summary>
-public sealed record Opening(BattleView From, IReadOnlyList<BattleEvent> Events);
+public sealed record Before(BattleView From, IReadOnlyList<BattleEvent> Events);
 public sealed record BattleView(string Title, int Round, int LastRound, int Radius, IReadOnlyList<TileView> Tiles, IReadOnlyList<ActorView> Actors,
     IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result,
-    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract, Opening? Opening);
+    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract, OpeningView Opening, Before? Before);
 
 public sealed record Change(int Before, int After);
 public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes);
@@ -32,14 +32,14 @@ public static class BattlePages
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
         s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, m.Hexes.Select(i => Field.Hexes[i]).ToArray())).ToArray(),
         WordsOf(s), contract is null ? null : new ContractBrief(contract.Level, contract.Kind),
-        s.Opening is { } o ? new Opening(View(o.From, contract), o.Events) : null);
+        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, contract), b.Events) : null);
 
     /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
     /// that anyone here, or still to come, is made of.</summary>
     static IReadOnlyDictionary<string, Word> WordsOf(BattleState s)
     {
         var c = s.Content;
-        var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists);
+        var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
         foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
             ids = ids.Append(b.Body).Concat(b.Skills).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
                 .Concat(c.Units.Find(b.Body)?.Gifts.Where(g => g.Rule is { Effect: Effect.DelayedHit }).Select(g => g.Rule!.What!) ?? Array.Empty<string>());
@@ -93,7 +93,7 @@ public static class BattlePages
     {
         var rank = f.Stats.Is("Hero") ? "hero" : f.Build.Elite ? "elite" : "troop";
         return new(f.Name, f.Build.Body, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f),
-            f.Build.Elite ? null : s.Content.WeaponOf(f.Build.Gear));
+            f.Build.Elite ? null : s.Content.WeaponOf(f.Build.Gear), rank == "hero" ? CampPages.Outfit(s.Content, f.Build.Gear) : null);
     }
 
     static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
@@ -106,7 +106,7 @@ public static class BattlePages
         {
             new(say.Say("fact.armour"), GiftText.Plain((double)stats.Armour)), new(say.Say("fact.move"), GiftText.Plain(stats.Move)), new(say.Say("fact.speed"), GiftText.Plain(stats.Speed)),
         };
-        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * (f.Bodies + 1) / 2)), a.Range)));
+        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(f.Bodies))), a.Range)));
         facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Body)));
         if (c.Units.Find(f.Build.Body) is { } unit && f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), unit.Mind.About));
         if (f.Build.Elite)

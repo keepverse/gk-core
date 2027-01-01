@@ -26,7 +26,7 @@ RunState? Run(string? id)
     if (open is { } o && o.Id == id) return o.Run;
     if (saves.Read(id) is not { } text) return null;
     RunState run;
-    try { run = game.Load(text); }
+    try { run = game.Load(text) with { Save = id }; }
     catch (ContentException e)
     {
         app.Logger.LogWarning("Save {Id} cannot be read: {Why}", id, e.Message);
@@ -74,7 +74,7 @@ play.MapPost("/send", (Ask ask) =>
         if (reply.Refusal is not null) return Answer(null, reply.Refusal, ask.Save);
         id ??= Guid.NewGuid().ToString("N");
         saves.Write(id, game.Save(reply.Run!));
-        open = (id, reply.Run!);
+        open = (id, reply.Run! with { Save = id });
         return Answer(reply.Result, null, id);
     }
 });

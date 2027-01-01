@@ -1,0 +1,37 @@
+namespace Keepverse.Rpg;
+
+/// <summary>Why a hex cannot be chosen, as one sentence, in the order a player would put it right.</summary>
+internal static class WhyNot
+{
+    public static string Move(BattleState s, Fighter f, Hex? to)
+    {
+        if (to is not { } hex || Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
+        if (Standing(s, at) is { } why) return why;
+        var far = f.Hex.DistanceTo(hex) > f.Stats.Move;
+        return far ? $"Too far: you can move {f.Stats.Move}." : $"The way there is too long: you can move {f.Stats.Move}.";
+    }
+
+    public static string Aim(BattleState s, Fighter f, Ability a, Hex? to)
+    {
+        if (to is not { } hex || Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
+        var (there, shape, distance) = (s.At(at), a.Skill.Shape, f.Hex.DistanceTo(hex));
+        if (shape is Shape.Single or Shape.Dash or Shape.Order && there?.Side != Other(f.Side)) return "It needs an enemy.";
+        if (shape == Shape.Friend && there?.Side != f.Side) return "It needs a friend.";
+        if (shape == Shape.Order) return Rpg.Aim.Followers(s, f).Any() ? "Your troops cannot reach it." : "You have no troops.";
+        if (shape == Shape.Leap && Standing(s, at) is { } taken) return taken;
+        if (shape is Shape.Arc or Shape.Line && there is null && s.Grounds[at].BlocksMove) return $"{s.Grounds[at].Name} is in the way.";
+        if (shape is Shape.Line or Shape.Dash && f.Hex.StraightTo(hex) < 0) return "Not in a straight line.";
+        if (distance > a.Range) return $"Too far: reaches {a.Range}, this is {distance} away.";
+        if (shape == Shape.Dash) return "Something stands in the way.";
+        if (a.Ranged && Hides(s, f.At, at) is { } ground) return $"{ground.Name} blocks the view.";
+        return "That skill cannot be aimed there.";
+    }
+
+    static string? Standing(BattleState s, int at) => s.At(at) is not null ? "Somebody stands there." : s.Grounds[at].BlocksMove ? $"{s.Grounds[at].Name} is in the way." : null;
+
+    /// <summary>The ground that is in the way on both sides of the line; what can be walked around comes last.</summary>
+    static GroundEntry? Hides(BattleState s, int from, int to) => s.Content.Grounds.All.Where(g => g.BlocksSight).OrderByDescending(g => g.BlocksMove)
+        .FirstOrDefault(g => !Field.Clear(from, to, i => s.Grounds[i] == g)) ?? (Field.Clear(from, to, i => s.Grounds[i].BlocksSight) ? null : s.Content.Grounds.All.First(g => g.BlocksSight && g.BlocksMove));
+
+    static Side Other(Side side) => side == Side.Warband ? Side.Enemy : Side.Warband;
+}

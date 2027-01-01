@@ -8,17 +8,17 @@ public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes);
 /// <summary>A battle at one moment. Callers treat it as a value: every command gives a new one.</summary>
 public sealed class BattleState
 {
-    internal BattleState(RpgRules rules, IReadOnlyList<string> twists)
+    internal BattleState(RpgRules rules, IReadOnlyList<string> twists, OpeningEntry? opening = null)
     {
-        (Rules, Twists) = (rules, twists);
+        (Rules, Twists, Opening) = (rules, twists, opening);
         Array.Fill(Grounds, rules.Content.PlainGround);
     }
 
     internal BattleState Copy()
     {
-        var c = new BattleState(Rules, Twists)
+        var c = new BattleState(Rules, Twists, Opening)
         {
-            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled,
+            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Waiting = Waiting,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
@@ -30,11 +30,15 @@ public sealed class BattleState
 
     /// <summary>The field before anyone acted, and what happened until the player's first choice. Only the first state
     /// has it: a copy, and so every state after a command, does not.</summary>
-    internal (BattleState From, IReadOnlyList<BattleEvent> Events)? Opening { get; set; }
+    internal (BattleState From, IReadOnlyList<BattleEvent> Events)? Before { get; set; }
 
     public RpgRules Rules { get; }
     public RpgContent Content => Rules.Content;
     public IReadOnlyList<string> Twists { get; }
+    public OpeningEntry? Opening { get; }
+
+    /// <summary>The enemy still holds its ground.</summary>
+    public bool Waiting { get; internal set; }
 
     internal readonly List<Fighter> All = new();
     internal readonly GroundEntry[] Grounds = new GroundEntry[Field.Count];

@@ -69,7 +69,7 @@ internal sealed partial class Resolver
 
         if (target.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) boosts.Add(reeling.Source);
         var through = Math.Max(damage * T.LeastShare, damage - target.Stats.Armour);
-        var total = Math.Max(1, Rounding.HalfUp(through * Strength(by)));
+        var total = Math.Max(1, Rounding.HalfUp(through * Stats.Headcount(by.Bodies)));
         var dealt = Harm(target, total, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, boosts));
 
         if (target.Alive)

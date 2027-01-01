@@ -65,6 +65,9 @@ public sealed class Stats
     public decimal Shelter { get; }
     public decimal Shared { get; }
 
+    /// <summary>How many times one body's blow a stack lands.</summary>
+    public static decimal Headcount(int bodies) => (bodies + 1) / 2m;
+
     public bool Is(string tag) => Actor.Tags.Has(tag);
 
     public Ability Ability(string id)

@@ -37,7 +37,7 @@ public sealed class SheetTests
     static decimal TroopHit(Build b)
     {
         var s = new Scene(b).At(-4, 0).Troops(2, 0).Foe("post", 3, 0, 10).End().Use("hit", 3, 0);
-        return s.Events.OfType<Hit>().Single().Amount / ((s.Troop.Bodies + 1) / 2m);
+        return s.Events.OfType<Hit>().Single().Amount;
     }
 
     [Theory]
@@ -91,6 +91,14 @@ public sealed class SheetTests
         Assert.Equal(("skill.hit", "foe.post", null), (Of("hero/skill.hit/damage"), Of("troop/bodies"), Of("hero/health")));
 
         string? Of(string id) => before.Numbers.Single(n => n.Id == id).Of;
+    }
+
+    [Fact]
+    public void A_stack_shows_the_damage_it_does_together_and_says_how_many_there_are()
+    {
+        var line = new Sheet(Small.Rules, Small.Hero("troop")).Numbers.Single(n => n.Id == "troop/skill.hit/damage");
+        Assert.Equal("50", line.Value); // 10, doubled by the node, from 4 bodies
+        Assert.Contains(line.Gifts, g => g.Text == "4 bodies 2.5");
     }
 
     [Theory]

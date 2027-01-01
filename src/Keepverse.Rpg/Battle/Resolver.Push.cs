@@ -39,7 +39,7 @@ internal sealed partial class Resolver
     {
         var hex = Field.IndexOf(into);
         var other = hex < 0 ? null : S.At(hex);
-        var damage = a.ImpactStep * scale * Math.Min(left, T.ImpactSteps) * Strength(by);
+        var damage = a.ImpactStep * scale * Math.Min(left, T.ImpactSteps) * Stats.Headcount(by.Bodies);
         Beat();
         foreach (var f in new[] { target, other })
             if (f is not null)

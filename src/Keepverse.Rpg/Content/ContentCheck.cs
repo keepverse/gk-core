@@ -40,6 +40,8 @@ internal static class ContentCheck
         foreach (var n in c.Nodes.All)
             foreach (var l in n.Links.Where(l => l != NodeEntry.Centre)) Need(c.Nodes, l, $"tree.json, {n.Id}");
         foreach (var t in c.Twists.All) Maybe(c.Grounds, t.Ring?.Ground, $"twists.json, {t.Id}");
+        foreach (var o in c.Openings.All) Maybe(c.Grounds, o.Cover, $"openings.json, {o.Id}");
+        if (!c.Openings.All.Any(o => o.From <= 1)) throw new ContentException("openings.json: no record is open to the first contract");
         foreach (var p in c.Presets.All)
         {
             Need(c.Species, p.Species, $"presets.json, {p.Id}");

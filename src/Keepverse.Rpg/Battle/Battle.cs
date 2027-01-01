@@ -8,7 +8,8 @@ public static class Battle
 {
     public static BattleStep Start(RpgRules rules, BattleSetup setup)
     {
-        var s = new BattleState(rules, setup.Twists) { Arrivals = setup.Arrivals };
+        var s = new BattleState(rules, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals };
+        s.Waiting = s.Opening?.Hold is not null;
         foreach (var (hex, id) in setup.Ground.OrderBy(g => g.Key.Q).ThenBy(g => g.Key.R))
         {
             var i = Field.IndexOf(hex);
@@ -19,7 +20,7 @@ public static class Battle
         r.StartRound();
         var from = s.Copy();
         r.Advance();
-        s.Opening = (from, r.Events);
+        s.Before = (from, r.Events);
         return new BattleStep(s, r.Events);
     }
 
@@ -54,24 +55,27 @@ public static class Battle
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
             case "move":
                 if (s.Moved) return "It has already moved.";
-                return c.To is { } to && Field.Has(to) && Paths.Of(s, f).Reaches(Field.IndexOf(to)) ? null : "It cannot reach that hex.";
+                return c.To is { } to && Field.Has(to) && Paths.Of(s, f).Reaches(Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
             case "skill":
                 if (c.Skill is null || !s.Content.Skills.Has(c.Skill) || !f.Build.Skills.Contains(c.Skill)) return "It does not know that skill.";
-                if (Blocked(s, f, c.Skill) is { } blocked) return blocked;
-                return c.At is { } at && Field.Has(at) && Aim.Targets(s, f, f.Stats.Ability(c.Skill)).Contains(Field.IndexOf(at)) ? null : "That skill cannot be aimed there.";
+                if (Unready(s, f, c.Skill) is { } unready) return unready;
+                return c.At is { } at && Field.Has(at) && Aim.Targets(s, f, f.Stats.Ability(c.Skill)).Contains(Field.IndexOf(at)) ? null : WhyNot.Aim(s, f, f.Stats.Ability(c.Skill), c.At);
             default: return $"'{c.Do}' is not a battle command.";
         }
     }
 
     /// <summary>Why the active fighter cannot use a skill at all now, or null.</summary>
-    public static string? Blocked(BattleState s, Fighter f, string skill)
+    public static string? Blocked(BattleState s, Fighter f, string skill) =>
+        Unready(s, f, skill) ?? (Aim.Targets(s, f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
+
+    /// <summary>The same, whatever it might be aimed at.</summary>
+    static string? Unready(BattleState s, Fighter f, string skill)
     {
         if (!f.Stats.Actor.Actions.Contains(skill))
             return "Needs " + NeedText.Of(s.Content, s.Content.Skills[skill].Need) + ".";
         var a = f.Stats.Ability(skill);
         if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
-        if (a.Slot == Slot.Main ? s.Mains <= 0 : s.Quicks <= 0) return $"No {a.Slot} action left.";
-        return Aim.Targets(s, f, a).Any() ? null : "No target in reach.";
+        return (a.Slot == Slot.Main ? s.Mains : s.Quicks) > 0 ? null : $"No {a.Slot} action left.";
     }
 
     /// <summary>Every legal command, in a fixed order.</summary>

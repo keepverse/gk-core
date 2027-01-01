@@ -60,4 +60,16 @@ public sealed record LateStack(int Round, decimal Budget);
 /// <param name="Mirror">The elite gets the hero's tree nodes.</param>
 public sealed record TwistEntry(string Id, string Name, string Text, bool ToAll, IReadOnlyList<GiftSpec> Gifts, ClosingRing? Ring, LateStack? Late, bool Mirror) : Entry(Id, Name, Text);
 
+/// <summary>Enemies stay where they are until someone comes near, one of them is hurt, or a round starts.</summary>
+/// <param name="Call">What the player sees when they set out.</param>
+public sealed record HoldRule(int Near, int Round, string Call);
+
+/// <summary>How the enemy meets you: where it stands at first, and whether it waits.</summary>
+/// <param name="From">The lowest contract it is drawn for.</param>
+/// <param name="Cover">The ground laid under its shooters.</param>
+public sealed record OpeningEntry(string Id, string Name, string Text, int From, IReadOnlyList<Hex> Melee, IReadOnlyList<Hex> Ranged, string? Cover, HoldRule? Hold) : Entry(Id, Name, Text)
+{
+    public IReadOnlyList<Hex> StartsOf(UnitEntry unit) => unit.Melee ? Melee : Ranged;
+}
+
 public sealed record PresetEntry(string Id, string Name, string Text, string Species, string Weapon, IReadOnlyDictionary<string, int> Scores) : Entry(Id, Name, Text);

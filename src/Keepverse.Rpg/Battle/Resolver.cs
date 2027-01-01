@@ -30,8 +30,6 @@ internal sealed partial class Resolver
     /// <param name="Had">What the other one carried just before.</param>
     readonly record struct Happened(Moment When, Fighter Owner, Fighter? Other, TagSet Tags, int Hex, int Distance, int Damage, IReadOnlyList<Status> Had);
 
-    static decimal Strength(Fighter f) => (f.Bodies + 1) / 2m;
-
     bool Hostile(Fighter a, Fighter b) => a.Side != b.Side;
 
     bool FirstUse(Fighter who, string what, Limit limit)

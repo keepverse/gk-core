@@ -73,6 +73,18 @@ internal sealed class EntryReader
         return new(n.Text("id"), n.Text("name"), n.Text("text"), to == "all", Gifts(n), ring, late, n.Flag("mirror"));
     }
 
+    public static OpeningEntry Opening(Node n)
+    {
+        HoldRule? hold = null;
+        if (n.Has("hold"))
+        {
+            var h = n.Child("hold");
+            hold = new HoldRule(h.Int("near"), h.Int("round"), h.Text("call"));
+            h.End();
+        }
+        return new(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("from"), n.Hexes("melee"), n.Hexes("ranged"), n.TextOrNull("cover"), hold);
+    }
+
     public PresetEntry Preset(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("species"), n.Text("weapon"),
         n.Map("scores", (c, k) => _tuning.Scores.Contains(k) ? c.Int(k) : throw c.Wrong($"'{k}' is not an attribute")).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
 

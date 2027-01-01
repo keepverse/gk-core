@@ -3,22 +3,25 @@ namespace Keepverse.Rpg;
 /// <summary>Draws the ground of a contract.</summary>
 internal static class BoardMaker
 {
-    public static IReadOnlyList<GroundAt> Draw(RpgContent c, RunState run, string offer, IReadOnlyList<Foe> foes)
+    public static IReadOnlyList<GroundAt> Draw(RpgContent c, RunState run, string offer, IReadOnlyList<Foe> foes, OpeningEntry opening)
     {
         var t = c.Tuning.Board;
         var draw = RandomStream.Of(run.Seed, "board", run.Contract, offer);
         for (var tries = 1; ; tries++)
         {
-            var board = Once(c, draw, withStone: tries <= t.Tries);
-            if (tries > t.Tries || Connected(c, board, foes)) return board.OrderBy(g => g.Key).Select(g => new GroundAt(Field.Hexes[g.Key], g.Value)).ToArray();
+            var board = Once(c, draw, opening, withStone: tries <= t.Tries);
+            if (tries <= t.Tries && !Connected(c, board, foes)) continue;
+            if (opening.Cover is { } cover)
+                foreach (var f in foes.Where(f => !c.Units[f.Unit].Melee)) board[Field.IndexOf(f.At)] = cover;
+            return board.OrderBy(g => g.Key).Select(g => new GroundAt(Field.Hexes[g.Key], g.Value)).ToArray();
         }
     }
 
-    static Dictionary<int, string> Once(RpgContent c, RandomStream draw, bool withStone)
+    static Dictionary<int, string> Once(RpgContent c, RandomStream draw, OpeningEntry opening, bool withStone)
     {
         var (t, starts) = (c.Tuning.Board, c.Tuning.Starts);
         var board = new Dictionary<int, string>();
-        var kept = starts.Melee.Concat(starts.Ranged).Append(starts.Hero).Append(starts.Troop).ToHashSet();
+        var kept = opening.Melee.Concat(opening.Ranged).Append(starts.Hero).Append(starts.Troop).ToHashSet();
         bool Free(Hex h, string ground) => Field.IndexOf(h) is var i and >= 0 && !board.ContainsKey(i) && !kept.Contains(h)
             && (c.Grounds[ground].Grants is null || kept.All(k => k.DistanceTo(h) > 1));
         bool FreeTwice(Hex h, string ground) => Free(h, ground) && Free(-h, ground);
