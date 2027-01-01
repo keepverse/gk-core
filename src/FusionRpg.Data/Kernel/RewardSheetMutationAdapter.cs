@@ -27,6 +27,11 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
     readonly GameFlowStore _flow;
     readonly CharacterCarriedInventoryStore _inventory;
 
+    /// <summary>Test-only seam (InternalsVisibleTo Data.Tests): invoked after the pending
+    /// marker/inventory/flag commit and before XP application, to simulate a failure
+    /// (e.g. concurrent actor retirement) and verify compensation.</summary>
+    internal Action<string>? AfterPendingCommitForTests { get; set; }
+
     sealed record ScopeInfo(string SessionId, string CampaignId, string ScopeKey, List<string> Actors);
     sealed record FlagPlan(string Target, string TargetId, string Key, JsonNode? Value, string FlagId);
     sealed record RewardPlan(
@@ -334,19 +339,35 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
                 ["value"] = f.Value is null ? null : NodeClone(f.Value),
             }).ToArray()),
         };
+        var invBefore = new JsonObject();
+        var flagBefore = new JsonArray();
         var operations = new List<KernelOperation>
         {
             new PutOperation(MarkerKind, recordKey, MarkerSchemaVersion, payload, 0),
         };
         foreach (var pair in plan.InventoryAdds.OrderBy(p => p.Key, StringComparer.Ordinal))
         {
+            var existingInv = _kernel.GetRecord(CharacterCarriedInventoryStore.KindName, pair.Key);
             var (invPayload, expected) = _inventory.BuildAddItemsPayload(pair.Key, pair.Value);
+            invBefore[pair.Key] = new JsonObject
+            {
+                ["existed"] = existingInv is not null,
+                ["revision"] = existingInv?.Revision ?? 0,
+                ["data"] = existingInv?.Data is null ? null : JsonNode.Parse(existingInv.Data.ToJsonString()),
+            };
             operations.Add(new PutOperation(CharacterCarriedInventoryStore.KindName, pair.Key,
                 CharacterCarriedInventoryStore.SchemaVersion, invPayload, expected));
         }
         foreach (var flag in plan.Flags)
         {
             var existingFlag = _kernel.GetRecord(FlagKind, flag.FlagId);
+            flagBefore.Add(new JsonObject
+            {
+                ["flagId"] = flag.FlagId,
+                ["existed"] = existingFlag is not null,
+                ["revision"] = existingFlag?.Revision ?? 0,
+                ["data"] = existingFlag?.Data is null ? null : JsonNode.Parse(existingFlag.Data.ToJsonString()),
+            });
             var flagPayload = new JsonObject
             {
                 ["scopeKey"] = plan.Scope.ScopeKey,
@@ -361,6 +382,8 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
             operations.Add(new PutOperation(FlagKind, flag.FlagId, MarkerSchemaVersion, flagPayload,
                 existingFlag?.Revision ?? 0));
         }
+        payload["inventoryBefore"] = invBefore;
+        payload["flagsBefore"] = flagBefore;
         var commit = _kernel.Commit(new CommitRequest(
             Owner,
             $"rewardSheetApplication:{recordKey}:prepare",
@@ -369,6 +392,7 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
         switch (commit)
         {
             case CommitResult.Committed:
+                AfterPendingCommitForTests?.Invoke(recordKey);
                 return Task.FromResult(FinishPendingAsync(recordKey, context, replay: false));
             case CommitResult.Replayed:
                 return Task.FromResult(FinishPendingAsync(recordKey, context, replay: true));
@@ -409,8 +433,13 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
             }
         var xpResult = _store.ApplyRewardXpOnce(recordKey, xpGrants, context.RequestId);
         if (!xpResult.Ok)
-            return MutationResult<RewardSheetMutationResult>.Refused(
-                new Refusal(xpResult.Code, xpResult.Message));
+        {
+            var compensated = CompensatePending(recordKey, pendingRecord!, pending, context);
+            var refusal = new Refusal(xpResult.Code, xpResult.Message);
+            if (!compensated)
+                refusal = new Refusal(xpResult.Code, xpResult.Message + " (pending compensation could not be committed; retry will resume/compensate)");
+            return MutationResult<RewardSheetMutationResult>.Refused(refusal);
+        }
         var ids = (pending["appliedCharacterIds"] as JsonArray)?
             .Select(n => StrOf(n) ?? "").Where(s => s.Length > 0).ToArray() ?? Array.Empty<string>();
         var revisions = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -460,6 +489,52 @@ public sealed class RewardSheetMutationAdapter : RewardSheetMutationPort
                 return MutationResult<RewardSheetMutationResult>.Refused(
                     new Refusal("invalid_request", "unknown kernel commit result"));
         }
+    }
+
+    bool CompensatePending(string recordKey, RecordEnvelope pendingRecord, JsonObject pending, OperationContext context)
+    {
+        var ops = new List<KernelOperation>();
+        if (pending["inventoryBefore"] is JsonObject invBefore)
+            foreach (var pair in invBefore)
+            {
+                if (pair.Value is not JsonObject entry) continue;
+                var existed = entry["existed"] is JsonValue ev && ev.TryGetValue<bool>(out var eb) && eb;
+                var expected = (entry["revision"] is JsonValue rv && rv.TryGetValue<long>(out var rl) ? rl
+                    : (entry["revision"] is JsonValue ri && ri.TryGetValue<int>(out var rint) ? rint : 0L)) + 1;
+                if (existed)
+                {
+                    if (entry["data"] is not JsonObject data) continue;
+                    ops.Add(new PutOperation(CharacterCarriedInventoryStore.KindName, pair.Key,
+                        CharacterCarriedInventoryStore.SchemaVersion, NodeClone(data)!, expected));
+                }
+                else ops.Add(new DeleteOperation(CharacterCarriedInventoryStore.KindName, pair.Key, expected));
+            }
+        if (pending["flagsBefore"] is JsonArray flagBefore)
+            foreach (var node in flagBefore.OfType<JsonObject>())
+            {
+                var flagId = StrOf(node["flagId"]) ?? "";
+                if (flagId.Length == 0) continue;
+                var existed = node["existed"] is JsonValue ev && ev.TryGetValue<bool>(out var eb) && eb;
+                var expected = (node["revision"] is JsonValue rv && rv.TryGetValue<long>(out var rl) ? rl
+                    : (node["revision"] is JsonValue ri && ri.TryGetValue<int>(out var rint) ? rint : 0L)) + 1;
+                if (existed)
+                {
+                    if (node["data"] is not JsonObject data) continue;
+                    ops.Add(new PutOperation(FlagKind, flagId, MarkerSchemaVersion, NodeClone(data)!, expected));
+                }
+                else ops.Add(new DeleteOperation(FlagKind, flagId, expected));
+            }
+        ops.Add(new DeleteOperation(MarkerKind, recordKey, pendingRecord.Revision));
+        var marker = new JsonObject
+        {
+            ["encounterId"] = pending["encounterId"]?.DeepClone(),
+            ["rewardDigest"] = pending["rewardDigest"]?.DeepClone(),
+            ["operation"] = "compensate",
+        };
+        var commit = _kernel.Commit(new CommitRequest(Owner,
+            $"rewardSheetApplication:{recordKey}:compensate",
+            CanonicalJson.ComputeIntentHash(marker), ops.ToArray()));
+        return commit is CommitResult.Committed or CommitResult.Replayed;
     }
 
     public JsonNode? ReadFlag(string scopeKey, string target, string targetId, string key)

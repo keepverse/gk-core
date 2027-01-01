@@ -140,7 +140,20 @@ public class CharacterCreationGatewayTests : IDisposable
         Assert.NotNull(view.ItemBook);
         var stacks = inventory.ReadProjection(view.CharacterId)["stacks"] as JsonArray;
         Assert.NotNull(stacks);
+        Assert.Single(stacks!.OfType<JsonObject>());
         Assert.Contains(stacks!.OfType<JsonObject>(), st => st["quantity"]!.GetValue<double>() == 3);
+
+        // Replaying the same create action returns the same actor and never double-grants gear.
+        var replay = await gateway.ExecuteAsync(
+            new ActionProposal<CreateCharacterArgs, CreatedCharacterView>(ActionName.CreateCharacter)
+            {
+                ProposalId = "create-gear", Payload = args, Source = OperationSource.Tool,
+            }, new ActionGatewayContext("create-gear-req", ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.True(replay.Ok, replay.Refusal?.Message);
+        Assert.Equal(view.CharacterId, replay.Value!.CharacterId);
+        var replayStacks = inventory.ReadProjection(view.CharacterId)["stacks"] as JsonArray;
+        Assert.Single(replayStacks!.OfType<JsonObject>());
+        Assert.Contains(replayStacks!.OfType<JsonObject>(), st => st["quantity"]!.GetValue<double>() == 3);
 
         // Invalid definition refuses before the actor is created.
         var before = _store.ListUniqueActors(_playerId).Items.Count;
@@ -155,6 +168,23 @@ public class CharacterCreationGatewayTests : IDisposable
         Assert.False(bad.Ok);
         Assert.Equal("invalid_payload", bad.Refusal!.Code);
         Assert.Equal(before, _store.ListUniqueActors(_playerId).Items.Count);
+
+        // Unknown gear item refuses at preflight before actor creation (no orphan/partial gear).
+        var beforeGear = _store.ListUniqueActors(_playerId).Items.Count;
+        var badGearDef = (JsonObject)definition.DeepClone();
+        var gearRows = (JsonArray)badGearDef["items"]!["startingGear"]!;
+        gearRows.Add(JsonNode.Parse("""{"id":"bad-kit","label":"Bad Kit","lines":[{"item":"ghost"}],"choices":[]}"""));
+        var badGear = await gateway.ExecuteAsync(
+            new ActionProposal<CreateCharacterArgs, CreatedCharacterView>(ActionName.CreateCharacter)
+            {
+                ProposalId = "create-bad-gear",
+                Payload = new CreateCharacterArgs(preset, badGearDef, null,
+                    (JsonObject)JsonNode.Parse("""{"gear":"bad-kit","choices":[],"picks":{}}""")!),
+                Source = OperationSource.Tool,
+            }, new ActionGatewayContext("create-bad-gear-req", ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.False(badGear.Ok);
+        Assert.Equal("unknown-item", badGear.Refusal!.Code);
+        Assert.Equal(beforeGear, _store.ListUniqueActors(_playerId).Items.Count);
     }
 
 }

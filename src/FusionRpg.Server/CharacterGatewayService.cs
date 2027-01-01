@@ -64,6 +64,7 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                 Refuse("invalid_name", "displayName must be at most 80 characters")));
         JsonObject? startingGearResolution = null;
+        var gearGrants = new List<(string ItemId, int Quantity, ContentRef? ItemRef)>();
         JsonObject? sheetEnvelope = null;
         JsonObject? itemBook = null;
         if (args.RulesetDefinition is JsonObject definition)
@@ -92,6 +93,18 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
                     return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(Refuse(reason, detail)));
                 }
                 startingGearResolution = resolved;
+                if (resolved["adds"] is JsonArray resolvedAdds)
+                    foreach (var addNode in resolvedAdds.OfType<JsonObject>())
+                    {
+                        var itemId = addNode["item"] is JsonValue iv && iv.TryGetValue<string>(out var iid) ? iid
+                            : (addNode["name"] is JsonValue nv && nv.TryGetValue<string>(out var nm) ? nm : "");
+                        var count = addNode["count"] is JsonValue qv && qv.TryGetValue<double>(out var qd) ? (int)Math.Max(1, qd) : 1;
+                        if (addNode.ContainsKey("rolled")) continue;
+                        if (itemId.Trim().Length == 0)
+                            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                                Refuse("invalid_payload", "starting gear add is missing an item id")));
+                        gearGrants.Add((itemId.Trim(), count, new ContentRef("item", itemId.Trim(), "1", null)));
+                    }
             }
         }
         else if (args.StartingGear is not null)
@@ -151,19 +164,14 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
                 return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                     saved.Refusal ?? Refuse("provenance_failed", "character provenance could not be persisted")));
         }
-        if (startingGearResolution?["adds"] is JsonArray gearAdds)
-            foreach (var addNode in gearAdds.OfType<JsonObject>())
-            {
-                var itemId = addNode["item"] is JsonValue iv && iv.TryGetValue<string>(out var iid) ? iid
-                    : (addNode["name"] is JsonValue nv && nv.TryGetValue<string>(out var nm) ? nm : "");
-                var count = addNode["count"] is JsonValue qv && qv.TryGetValue<double>(out var qd) ? (int)Math.Max(1, qd) : 1;
-                if (itemId.Length == 0 || addNode.ContainsKey("rolled")) continue;
-                var added = _inventory!.AddItem(actor.InstanceId, itemId, count,
-                    new ContentRef("item", itemId, "1", null));
-                if (!added.Ok)
-                    return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
-                        added.Refusal ?? Refuse("invalid_request", "starting gear grant refused")));
-            }
+        if (gearGrants.Count > 0)
+        {
+            var granted = _inventory!.GrantItemsOnce(
+                actor.InstanceId, $"create_character:{context.RequestId}", gearGrants, "startingGear");
+            if (!granted.Ok)
+                return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                    granted.Refusal ?? Refuse("invalid_request", "starting gear grant refused")));
+        }
         var view = new CreatedCharacterView(
             CharacterId: actor.InstanceId,
             DisplayName: outcome.Replayed && !string.IsNullOrWhiteSpace(actor.DisplayName) ? actor.DisplayName : displayName,

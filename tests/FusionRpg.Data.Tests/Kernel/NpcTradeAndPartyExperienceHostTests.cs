@@ -108,10 +108,21 @@ public class NpcTradeAndPartyExperienceHostTests : IDisposable
         Assert.False(conflict["ok"]!.GetValue<bool>());
         Assert.Equal("idempotency_conflict", conflict["refusal"]!["code"]!.GetValue<string>());
 
-        // Missing chat session header fails closed; read requires matching scope.
+        // Missing chat session header fails closed even with matching campaign; outsider actor fails membership.
         var badScope = _trade.ExecuteTrade(request, new OperationContext("trade-bad", OperationSource.Tool, CampaignId: "camp-2"));
         Assert.False(badScope["ok"]!.GetValue<bool>());
         Assert.Equal("scope_mismatch", badScope["refusal"]!["code"]!.GetValue<string>());
+        var missingSession = _trade.ExecuteTrade(request, new OperationContext("trade-no-session", OperationSource.Tool, CampaignId: "camp-1"));
+        Assert.False(missingSession["ok"]!.GetValue<bool>());
+        Assert.Equal("scope_mismatch", missingSession["refusal"]!["code"]!.GetValue<string>());
+        var outsider = _testStore.Store.CreateUniqueActor(_testStore.Store.GetCurrentPlayerId(), "plant", 1);
+        _inventory.AddItem(outsider.InstanceId, "sword", 1, new ContentRef("weapon", "sword", "1", "sha256:s"));
+        var outsiderReq = (JsonObject)request.DeepClone();
+        outsiderReq["characterId"] = outsider.InstanceId;
+        outsiderReq["requestId"] = "trade-outsider";
+        var outsiderRes = _trade.ExecuteTrade(outsiderReq, Ctx("trade-op-outsider"));
+        Assert.False(outsiderRes["ok"]!.GetValue<bool>());
+        Assert.Equal("scope_mismatch", outsiderRes["refusal"]!["code"]!.GetValue<string>());
         var badRead = _trade.ReadNpc("camp-1", "npc:bach", Ctx("read-bad", "sess-1", "camp-2"));
         Assert.False(badRead.Ok);
         Assert.Equal("scope_mismatch", badRead.Refusal!.Code);

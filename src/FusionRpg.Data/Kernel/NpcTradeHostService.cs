@@ -146,9 +146,10 @@ public sealed class NpcTradeHostService
             return Refuse("invalid_request", "trade requires kind sell|buy|barter, campaignId, characterId, npcId, requestId");
         if (string.IsNullOrWhiteSpace(context.CampaignId) || context.CampaignId != campaignId)
             return Refuse("scope_mismatch", "context campaignId does not match trade campaignId (fail closed)");
-        if (!string.IsNullOrWhiteSpace(context.ChatSessionId))
+        if (string.IsNullOrWhiteSpace(context.ChatSessionId))
+            return Refuse("scope_mismatch", "context chatSessionId header is required for NPC trade (fail closed)");
         {
-            var session = _flow.GetChatSession(context.ChatSessionId!);
+            var session = _flow.GetChatSession(context.ChatSessionId!.Trim());
             if (session is null) return Refuse("scope_mismatch", "context chat session not found");
             if (session.CampaignId != campaignId) return Refuse("scope_mismatch", "chat session campaign does not match trade campaign");
             var party = _flow.GetPartyForChat(session.Id);

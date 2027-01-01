@@ -147,6 +147,11 @@ public class HostResidueRouteScopeTests : IAsyncLifetime
         };
         var classNoHeaders = await Send(HttpMethod.Post, "/api/gateway/party-experience/class-tree", classBody, null, null);
         await AssertStatus(classNoHeaders, HttpStatusCode.Conflict);
+        var badClassBody = (JsonObject)classBody.DeepClone();
+        badClassBody["classCatalog"] = new JsonObject();
+        var classBad = await Send(HttpMethod.Post, "/api/gateway/party-experience/class-tree", badClassBody);
+        await AssertStatus(classBad, HttpStatusCode.Conflict);
+        Assert.Contains("invalid_payload", await classBad.Content.ReadAsStringAsync());
         var classValid = await Send(HttpMethod.Post, "/api/gateway/party-experience/class-tree", classBody);
         await AssertStatus(classValid, HttpStatusCode.OK);
     }

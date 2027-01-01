@@ -14,6 +14,7 @@ public sealed class CharacterCarriedInventoryStore
 {
     public const string Owner = "rpg";
     public const string KindName = "characterCarriedInventory";
+    public const string GrantKindName = "characterInventoryGrant";
     public const int SchemaVersion = 1;
 
     readonly DataKernel _kernel;
@@ -23,6 +24,11 @@ public sealed class CharacterCarriedInventoryStore
         _kernel = kernel ?? throw new ArgumentNullException(nameof(kernel));
         if (_kernel.ListKinds().All(k => k.Kind != KindName))
             _kernel.RegisterKind(new KindDefinition(KindName, Owner, SchemaVersion, (data, _) => ValidatePayload(data)));
+        if (_kernel.ListKinds().All(k => k.Kind != GrantKindName))
+            _kernel.RegisterKind(new KindDefinition(GrantKindName, Owner, SchemaVersion, (data, _) =>
+                data is JsonObject o && o["actorId"] is JsonValue av && av.TryGetValue<string>(out var aid) && !string.IsNullOrWhiteSpace(aid)
+                    && o["operationKey"] is JsonValue kv && kv.TryGetValue<string>(out var key) && !string.IsNullOrWhiteSpace(key)
+                    ? null : new[] { "inventory grant marker requires actorId and operationKey" }));
     }
 
     static IReadOnlyList<string>? ValidatePayload(JsonNode? node)
@@ -267,6 +273,73 @@ public sealed class CharacterCarriedInventoryStore
         };
         if (payloadData?["coins"] is JsonObject existingCoins) payload["coins"] = JsonNode.Parse(existingCoins.ToJsonString());
         return (payload, expectedRevision);
+    }
+
+
+    /// <summary>
+    /// Idempotent canonical item grant keyed by (actorId, operationKey): commits
+    /// the merged inventory payload and a durable grant marker in one DataKernel
+    /// transaction. Replay returns Replayed without touching inventory; a
+    /// mid-list failure cannot leave partial grants because all adds merge into
+    /// one normalized payload before commit. Used by create_character starting
+    /// gear so replaying the create action never grants twice.
+    /// </summary>
+    public MutationResult<JsonObject> GrantItemsOnce(
+        string actorId, string operationKey,
+        IReadOnlyList<(string ItemId, int Quantity, ContentRef? ItemRef)> adds,
+        string? reason = null)
+    {
+        if (string.IsNullOrWhiteSpace(actorId))
+            return MutationResult<JsonObject>.Refused(new Refusal("invalid_request", "actorId is required"));
+        if (string.IsNullOrWhiteSpace(operationKey))
+            return MutationResult<JsonObject>.Refused(new Refusal("invalid_request", "operationKey is required"));
+        var id = actorId.Trim();
+        var markerId = $"{id}:{operationKey.Trim()}";
+        var existingMarker = _kernel.GetRecord(GrantKindName, markerId);
+        if (existingMarker?.Data is JsonObject priorMarker)
+            return MutationResult<JsonObject>.Replayed(
+                (JsonObject)JsonNode.Parse(priorMarker.ToJsonString())!,
+                new ReceiptRef($"rc:inventory_grant:{markerId}", "replayed", CanonicalJson.ComputeIntentHash(priorMarker), null));
+        var cleanAdds = adds.Where(a => !string.IsNullOrWhiteSpace(a.ItemId) && a.Quantity > 0).ToList();
+        if (cleanAdds.Count == 0)
+            return MutationResult<JsonObject>.Refused(new Refusal("invalid_payload", "inventory grant requires at least one item"));
+        var existing = _kernel.GetRecord(KindName, id);
+        var expectedRevision = existing?.Revision ?? 0;
+        var (payload, _) = BuildAddItemsPayload(id, cleanAdds);
+        var markerPayload = new JsonObject
+        {
+            ["actorId"] = id,
+            ["operationKey"] = operationKey.Trim(),
+            ["requestedByName"] = reason,
+            ["itemCount"] = cleanAdds.Count,
+            ["quantityTotal"] = cleanAdds.Sum(a => a.Quantity),
+            ["inventoryRevision"] = expectedRevision + 1,
+        };
+        var operations = new KernelOperation[]
+        {
+            new PutOperation(KindName, id, SchemaVersion, payload, expectedRevision),
+            new PutOperation(GrantKindName, markerId, SchemaVersion, markerPayload, 0),
+        };
+        var commit = _kernel.Commit(new CommitRequest(Owner, $"inventoryGrant:{markerId}",
+            CanonicalJson.ComputeIntentHash(markerPayload), operations));
+        switch (commit)
+        {
+            case CommitResult.Committed committed:
+                return MutationResult<JsonObject>.Committed(markerPayload,
+                    new ReceiptRef(committed.Receipt.ReceiptId, committed.Receipt.RequestId, committed.Receipt.IntentHash, committed.Receipt.Profile));
+            case CommitResult.Replayed replayed:
+                return MutationResult<JsonObject>.Replayed(markerPayload,
+                    new ReceiptRef(replayed.Receipt.ReceiptId, replayed.Receipt.RequestId, replayed.Receipt.IntentHash, replayed.Receipt.Profile));
+            case CommitResult.Refused refused:
+                var raced = _kernel.GetRecord(GrantKindName, markerId);
+                if (raced?.Data is JsonObject racedMarker)
+                    return MutationResult<JsonObject>.Replayed(racedMarker,
+                        new ReceiptRef($"rc:inventory_grant:{markerId}", "replayed", CanonicalJson.ComputeIntentHash(racedMarker), null));
+                return MutationResult<JsonObject>.Refused(
+                    refused.RefusalDetail ?? new Refusal("invalid_request", "inventory grant commit refused"));
+            default:
+                return MutationResult<JsonObject>.Refused(new Refusal("invalid_request", "unknown kernel commit result"));
+        }
     }
 
     public MutationResult<int> AddItem(string actorId, string itemId, int quantity, ContentRef? itemRef = null)
