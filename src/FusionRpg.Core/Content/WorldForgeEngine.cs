@@ -16,7 +16,8 @@ public sealed class WorldForgeContentEngine :
     LootTablePort,
     RewardResolverPort,
     BattlefieldResolverPort,
-    MapProfileResolverPort
+    MapProfileResolverPort,
+    CharacterCreationContentResolverPort
 {
     readonly ContentStore _store;
     readonly MutationLedger _ledger;
@@ -82,6 +83,10 @@ public sealed class WorldForgeContentEngine :
     /// <summary>Map time scale from the resolved profile (blueprint `resolveMapTimeScale`).</summary>
     public Task<ReadResult<MapTimeScale>> ResolveMapTimeScaleAsync(string mapRef, ContentResolutionContext context) =>
         Task.FromResult(MapProfileResolver.ResolveMapTimeScale(_store, mapRef, context));
+
+    public Task<ReadResult<ResolvedCharacterPreset>> ResolveCharacterPresetAsync(
+        CharacterCreationPreset preset, ContentResolutionContext context) =>
+        Task.FromResult(CharacterPresetResolver.ResolveCharacterPresetContent(_store, preset, context));
 
     public static WorldForgeContentEngine Create() => new();
 }
