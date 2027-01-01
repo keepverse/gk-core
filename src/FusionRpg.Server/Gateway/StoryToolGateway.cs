@@ -245,7 +245,38 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                     }
                     node["autoFilled"] = arr;
                 }
+                if (view.Sheet is { } sheet)
+                {
+                    var scores = new JsonObject();
+                    foreach (var pair in sheet.Scores) scores[pair.Key] = pair.Value;
+                    node["sheet"] = new JsonObject
+                    {
+                        ["revision"] = sheet.Revision,
+                        ["scores"] = scores,
+                        ["unspentPoints"] = sheet.UnspentPoints,
+                        ["hpCurrent"] = sheet.HpCurrent,
+                        ["hpMax"] = sheet.HpMax,
+                    };
+                }
                 return new StoryToolCallResult.Value(node);
+            }
+            case "allocate_attribute" when call.Args is AllocateAttributeToolArgs allocateArgs:
+            {
+                if (string.IsNullOrWhiteSpace(allocateArgs.AttributeId))
+                    return RefusedTool("invalid_args", "allocate_attribute requires attributeId");
+                if (allocateArgs.Points <= 0)
+                    return RefusedTool("invalid_args", "allocate_attribute requires positive points");
+                var proposal = new ActionProposal<AllocateCharacterAttributeArgs, CharacterSheetView>(ActionName.AllocateCharacterAttribute)
+                {
+                    ProposalId = $"{context.RequestId}:allocate-attribute",
+                    Payload = new AllocateCharacterAttributeArgs(
+                        allocateArgs.CharacterId, allocateArgs.AttributeId.Trim(), allocateArgs.Points, allocateArgs.ExpectedRevision),
+                    Source = context.Source,
+                };
+                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
             }
             case "get_story_event":
             case "list_event_definitions":

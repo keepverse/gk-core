@@ -130,6 +130,21 @@ public static class GatewayEndpoints
             return ResultOf(result);
         });
 
+        g.MapPost("/allocate-attribute", async (
+            [FromBody] AllocateCharacterAttributeArgs args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<AllocateCharacterAttributeArgs, CharacterSheetView>(ActionName.AllocateCharacterAttribute)
+                {
+                    ProposalId = $"{ctx.RequestId}:allocate-attribute",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
         g.MapPost("/create-world-preset", async (
             [FromBody] WorldPreset preset,
             ActionGateway gateway, HttpContext http) =>
@@ -198,6 +213,7 @@ public static class GatewayEndpoints
         "create_character" => Parse<CreateCharacterToolArgs>(args),
         "propose_encounter" => Parse<ProposeEncounterToolArgs>(args),
         "get_character_projection" => Parse<GetCharacterProjectionToolArgs>(args),
+        "allocate_attribute" => Parse<AllocateAttributeToolArgs>(args),
         "get_story_event" => Parse<GetStoryEventArgs>(args),
         "list_event_definitions" => Parse<ListEventDefinitionsArgs>(args),
         "propose_event_trigger" => Parse<ProposeEventTriggerArgs>(args),
@@ -210,10 +226,12 @@ public static class GatewayEndpoints
         _ => new GetFsmSnapshotToolArgs(),
     };
 
+    static readonly JsonSerializerOptions ToolArgsJson = new() { PropertyNameCaseInsensitive = true };
+
     static T Parse<T>(JsonElement? args) where T : StoryToolArgs =>
         args is null
             ? throw new ArgumentException("tool args are required")
-            : JsonNode.Parse(args.Value.GetRawText())!.Deserialize<T>()!;
+            : JsonNode.Parse(args.Value.GetRawText())!.Deserialize<T>(ToolArgsJson)!;
 
     static IResult ResultOf<TResult>(MutationResult<TResult> result) =>
         result.Ok
@@ -240,7 +258,7 @@ public static class GatewayRegistration
         var characterStore = new FusionRpg.Data.RpgStore(
             System.IO.Path.Combine(dataDir, "gateway-characters.db"), inMemory);
         var characterGateway = new CharacterGatewayService(characterStore, flow);
-        var gateway = new ActionGateway(flow, forge, combatResultApply, rewardApply, characterGateway);
+        var gateway = new ActionGateway(flow, forge, combatResultApply, rewardApply, characterGateway, characterGateway);
         services.AddSingleton(kernel);
         services.AddSingleton(flow);
         services.AddSingleton(forge);
@@ -249,6 +267,7 @@ public static class GatewayRegistration
         services.AddSingleton(characterStore);
         services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(characterGateway);
         services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(characterGateway);
+        services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(characterGateway);
         services.AddSingleton(gateway);
         services.AddSingleton<ActionGatewayPort>(gateway);
         services.AddSingleton(sp => new StoryToolGateway(gateway, flow, forge: forge, characterProjection: characterGateway));

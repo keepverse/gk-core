@@ -11,7 +11,7 @@ namespace FusionRpg.Server;
 /// resolved content preset through RpgStore.CreateUnifiedCharacter (idempotent
 /// by requestId) and reads a bounded character projection from the same store.
 /// </summary>
-public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort
+public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort, CharacterSheetCommandPort
 {
     readonly RpgStore _store;
     readonly GameFlowStore? _flow;
@@ -88,10 +88,9 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         return Task.FromResult(result);
     }
 
-    public Task<ReadResult<CharacterProjectionView>> ReadCharacterProjectionAsync(
-        CharacterProjectionQuery query, OperationContext context)
+    string? ResolveActorId(string? explicitId, OperationContext context)
     {
-        var actorId = query.CharacterId?.Trim();
+        var actorId = explicitId?.Trim();
         if (string.IsNullOrEmpty(actorId) && _flow is not null && !string.IsNullOrWhiteSpace(context.ChatSessionId))
         {
             var party = _flow.GetPartyForChat(context.ChatSessionId!);
@@ -99,6 +98,17 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
                 ?? party?.Members.FirstOrDefault(m => m.Active)?.CharacterId
                 ?? party?.Members.FirstOrDefault()?.CharacterId;
         }
+        return string.IsNullOrEmpty(actorId) ? null : actorId;
+    }
+
+    static CharacterSheetSummary SummaryOf(CharacterAttributeState state) =>
+        new(state.Revision, new Dictionary<string, int>(state.Scores, StringComparer.Ordinal),
+            state.UnspentPoints, state.HpCurrent, state.HpMax);
+
+    public Task<ReadResult<CharacterProjectionView>> ReadCharacterProjectionAsync(
+        CharacterProjectionQuery query, OperationContext context)
+    {
+        var actorId = ResolveActorId(query.CharacterId, context);
         if (string.IsNullOrEmpty(actorId))
             return Task.FromResult(ReadResult<CharacterProjectionView>.Refused(
                 Refuse("character_not_found", "No character id or chat party member available for projection")));
@@ -113,7 +123,41 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             DisplayName: string.IsNullOrWhiteSpace(actor.DisplayName) ? actor.InstanceId : actor.DisplayName!,
             Level: (int)Math.Max(1, actor.Level),
             ContentDigest: null,
-            AutoFilled: null);
+            AutoFilled: null,
+            Sheet: attrs is null ? null : SummaryOf(attrs));
         return Task.FromResult(ReadResult<CharacterProjectionView>.Success(view));
+    }
+
+    public Task<MutationResult<CharacterSheetView>> AllocateAttributeAsync(
+        AllocateCharacterAttributeArgs args, OperationContext context)
+    {
+        if (args is null || string.IsNullOrWhiteSpace(args.AttributeId))
+            return Task.FromResult(MutationResult<CharacterSheetView>.Refused(Refuse("invalid_request", "attributeId is required")));
+        var actorId = ResolveActorId(args.CharacterId, context);
+        if (string.IsNullOrEmpty(actorId))
+            return Task.FromResult(MutationResult<CharacterSheetView>.Refused(Refuse("character_not_found", "No character id or chat party member available for allocation")));
+        if (!CharacterAttributeRulesHub.IsConfigured)
+            return Task.FromResult(MutationResult<CharacterSheetView>.Refused(Refuse("rules_unconfigured", "character attribute rules are not configured")));
+        var result = _store.AllocateUniqueActorAttribute(
+            actorId, args.AttributeId, args.Points, args.ExpectedRevision, CharacterAttributeRulesHub.Rules);
+        if (!result.Accepted || result.State is null)
+            return Task.FromResult(MutationResult<CharacterSheetView>.Refused(
+                Refuse(result.Code, result.Message), ReceiptFor(result.State, actorId, context)));
+        var state = result.State;
+        var view = new CharacterSheetView(
+            actorId, state.Revision, new Dictionary<string, int>(state.Scores, StringComparer.Ordinal),
+            state.UnspentPoints, state.HpCurrent, state.HpMax);
+        return Task.FromResult(MutationResult<CharacterSheetView>.Committed(
+            view, ReceiptFor(state, actorId, context)!));
+    }
+
+    static ReceiptRef? ReceiptFor(CharacterAttributeState? state, string actorId, OperationContext context)
+    {
+        if (state is null) return null;
+        return new ReceiptRef(
+            $"rc:allocate_attribute:{actorId}:{context.RequestId}",
+            context.RequestId,
+            $"sheet:{state.Revision}",
+            null);
     }
 }

@@ -16,13 +16,36 @@ public sealed record CreatedCharacterView(
     string? ContentDigest = null,
     IReadOnlyList<AutoFilledField>? AutoFilled = null);
 
+public sealed record CharacterSheetSummary(
+    int Revision,
+    IReadOnlyDictionary<string, int> Scores,
+    int UnspentPoints,
+    int HpCurrent,
+    int HpMax);
+
 public sealed record CharacterProjectionView(
     string CharacterId,
     int Revision,
     string DisplayName,
     int? Level = null,
     string? ContentDigest = null,
-    IReadOnlyList<AutoFilledField>? AutoFilled = null);
+    IReadOnlyList<AutoFilledField>? AutoFilled = null,
+    CharacterSheetSummary? Sheet = null);
+
+/// <summary>W10 T10.5e canonical absolute-attribute sheet CAS payload.</summary>
+public sealed record AllocateCharacterAttributeArgs(
+    string? CharacterId,
+    string AttributeId,
+    int Points,
+    int? ExpectedRevision = null);
+
+public sealed record CharacterSheetView(
+    string CharacterId,
+    int Revision,
+    IReadOnlyDictionary<string, int> Scores,
+    int UnspentPoints,
+    int HpCurrent,
+    int HpMax);
 
 public sealed record CharacterProjectionQuery(string? CharacterId = null, string? ChatId = null);
 
@@ -36,4 +59,10 @@ public interface CharacterProjectionReadPort
 {
     Task<ReadResult<CharacterProjectionView>> ReadCharacterProjectionAsync(
         CharacterProjectionQuery query, OperationContext context);
+}
+
+public interface CharacterSheetCommandPort
+{
+    Task<MutationResult<CharacterSheetView>> AllocateAttributeAsync(
+        AllocateCharacterAttributeArgs args, OperationContext context);
 }

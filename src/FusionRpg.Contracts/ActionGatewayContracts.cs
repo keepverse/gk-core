@@ -8,6 +8,7 @@ namespace FusionRpg.Contracts;
 public enum ActionName
 {
     CreateCharacter,
+    AllocateCharacterAttribute,
     AttachCharacter,
     ManageParty,
     CreateWorldPreset,
@@ -23,6 +24,7 @@ public static class ActionNames
     public static string Of(ActionName action) => action switch
     {
         ActionName.CreateCharacter => "create_character",
+        ActionName.AllocateCharacterAttribute => "allocate_character_attribute",
         ActionName.AttachCharacter => "attach_character",
         ActionName.ManageParty => "manage_party",
         ActionName.CreateWorldPreset => "create_world_preset",
@@ -38,6 +40,7 @@ public static class ActionNames
         action = raw switch
         {
             "create_character" => ActionName.CreateCharacter,
+            "allocate_character_attribute" => ActionName.AllocateCharacterAttribute,
             "attach_character" => ActionName.AttachCharacter,
             "manage_party" => ActionName.ManageParty,
             "create_world_preset" => ActionName.CreateWorldPreset,
