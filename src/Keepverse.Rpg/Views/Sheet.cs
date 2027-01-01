@@ -14,7 +14,7 @@ public sealed record ChangeView(string Name, string Before, string After, bool? 
 /// reads. A comparison is two sheets side by side; there is no second formula.</summary>
 public sealed class Sheet
 {
-    /// <param name="Amount">Null for text, such as tags or a rule.</param>
+    /// <param name="Amount">Null for text, such as tags; for a rule, how many times it is there.</param>
     /// <param name="MoreIs">1 when more is better, -1 when less is.</param>
     sealed record Line(string Id, string Name, string Text, decimal? Amount, int MoreIs, bool Shown, IReadOnlyList<Contribution> From, string? Of = null, GiftView? Also = null);
 
@@ -39,6 +39,13 @@ public sealed class Sheet
             Skills(Troop, "troop", n => say.Say("number.troop", n));
         }
         Rules(Hero);
+    }
+
+    public static Sheet Of(RpgRules rules, RunState run)
+    {
+        var hero = run.Hero(rules);
+        // The hero's gifts reach every stack alike, so the first shows them; without any there are no troops to show.
+        return new(rules, hero, run.March(rules, hero).FirstOrDefault() ?? Build.Stack(rules.Content, rules.Content.Tuning.StartStacks[0], hero.Level, 0, Side.Warband));
     }
 
     public Stats Hero { get; }
@@ -68,6 +75,10 @@ public sealed class Sheet
         }
         return changes;
     }
+
+    /// <summary>Something on <paramref name="after"/> is new or better: a number, a skill or a rule.</summary>
+    public bool Gains(Sheet after) => after._lines.Any(now => _lines.Find(l => l.Id == now.Id) is var was && now.Text != was?.Text
+        && (now.Amount is null || ((now.Amount ?? 0) - (was?.Amount ?? 0)) * (now.MoreIs == 0 ? 1 : now.MoreIs) > 0));
 
     void Actor(Stats s, string who, Func<string, string> name)
     {
@@ -111,9 +122,13 @@ public sealed class Sheet
     /// <summary>Skills that open, tags and triggers: things without a number that a choice can still change.</summary>
     void Rules(Stats s)
     {
-        foreach (var c in s.Actor.Applied)
-            if (c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Species)
-                if ($"rule/{c.Source}/{c.Needs}" is var id && _lines.All(l => l.Id != id)) _lines.Add(new(id, _content.NameOf(c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
+        foreach (var rule in s.Actor.Applied.Where(c => c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Species).GroupBy(c => (c.Source, Needs: c.Needs.ToString())))
+        {
+            // Two pieces with the same affix do it twice.
+            var times = rule.GroupBy(c => c.Gives).Max(g => g.Count());
+            var text = _content.TextOf(rule.Key.Source);
+            _lines.Add(new($"rule/{rule.Key.Source}/{rule.Key.Needs}", _content.NameOf(rule.Key.Source), times == 1 ? text : _content.Words.Say("change.times", text, times), times, 0, false, rule.ToArray()));
+        }
         foreach (var skill in _content.SkillsOf(_hero))
         {
             var open = s.Actor.Actions.Contains(skill);

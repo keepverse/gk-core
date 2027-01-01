@@ -1,10 +1,12 @@
 namespace Keepverse.Rpg;
 
-/// <summary>What a player can tell the active actor: move, skill, hold, leave or end.</summary>
+/// <summary>What a player can tell the active actor: move, back, skill, hold, leave or end.</summary>
 public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = null, Hex? At = null)
 {
     public static BattleCommand Move(Hex to) => new("move", To: to);
     public static BattleCommand Use(string skill, Hex at) => new("skill", Skill: skill, At: at);
+    /// <summary>Takes back a move that came to nothing but the walking.</summary>
+    public static readonly BattleCommand Back = new("back");
     public static readonly BattleCommand Hold = new("hold");
     public static readonly BattleCommand End = new("end");
 

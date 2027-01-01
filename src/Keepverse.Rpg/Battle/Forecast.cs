@@ -34,22 +34,29 @@ public static class Forecast
             var from = r.Events.Count;
             var played = false;
             r.Advance(_ => played || !(played = true));
-            intents.Add(Read(next, r.Events.Skip(from).ToArray(), sure));
+            intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure));
         }
         return intents;
     }
 
-    static IntentView Read(Fighter f, IReadOnlyList<BattleEvent> events, bool sure)
+    static IntentView Read(RpgContent c, Fighter f, IReadOnlyList<BattleEvent> events, bool sure)
     {
-        // The first use after its own move is the choice; what landed before belongs to marks it made earlier.
+        // The last Main after its own move is the choice; what landed before belongs to marks it made earlier.
         var turn = events.SkipWhile(e => e is not Turn).Skip(1).TakeWhile(e => e is not Turn).ToArray();
-        var path = turn.OfType<Moved>().Where(m => m.Actor == f.Name && m.How is "walk" or "fly" or "dash" or "charge").SelectMany(m => m.Path).ToArray();
-        var act = turn.OfType<Acted>().LastOrDefault(a => a.Actor == f.Name);
+        var acts = turn.OfType<Acted>().Where(a => a.Actor == f.Name).ToArray();
+        bool IsQuick(Acted a) => c.Skills[a.Skill].Slot == Slot.Quick;
+        var (act, quick) = (acts.LastOrDefault(a => !IsQuick(a)), acts.FirstOrDefault(IsQuick));
+        IReadOnlyList<Hex> Steps(Func<Moved, bool> which) => turn.OfType<Moved>().Where(m => m.Actor == f.Name && m.How is not "pushed" && which(m)).SelectMany(m => m.Path).ToArray();
+        var path = Steps(m => m.Source != quick?.Skill);
         var hits = turn.SkipWhile(e => e != act).OfType<Hit>().Where(h => h.By == f.Name).ToArray();
+        // All that comes of the blow belongs to it: being thrown into something, and whatever that sets off.
+        var harms = turn.SkipWhile(e => e != act).Select(e => e switch { Hit h => (h.Actor, h.Amount), Impact i => (i.Actor, i.Amount), _ => (Actor: "", Amount: 0) })
+            .Where(x => x.Amount > 0).GroupBy(x => x.Actor, StringComparer.Ordinal).Select(g => new Harm(g.Key, g.Sum(x => x.Amount))).ToArray();
         var healed = turn.SkipWhile(e => e != act).OfType<Healed>().FirstOrDefault(h => h.Source == act?.Skill);
-        var target = hits.FirstOrDefault()?.Actor ?? healed?.Actor;
-        var (ready, leaves) = (turn.OfType<Prepared>().LastOrDefault(p => p.Actor == f.Name), turn.OfType<Left>().Any(l => l.Actor == f.Name));
-        if (ready is not null && target is null) return new(f.Name, path, null, ready.Skill, 0, sure) { Marks = ready.Area };
-        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? hits.Where(h => h.Actor == target).Sum(h => h.Amount) : healed!.Amount, sure) { Leaves = leaves };
+        var target = act is null ? null : hits.FirstOrDefault()?.Actor ?? healed?.Actor;
+        var (ready, leaves) = (turn.OfType<Prepared>().LastOrDefault(p => p.Actor == f.Name && p.Source != quick?.Skill), turn.OfType<Left>().Any(l => l.Actor == f.Name));
+        var with = quick is null ? null : new QuickIntent(quick.Skill, quick.Target, Steps(m => m.Source == quick.Skill) is { Count: > 0 } steps ? steps : quick.Area, act is null || Array.IndexOf(turn, quick) < Array.IndexOf(turn, act));
+        if (ready is not null && target is null) return new(f.Name, path, null, ready.Skill, 0, sure) { Marks = ready.Area, Quick = with };
+        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? harms.First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms };
     }
 }

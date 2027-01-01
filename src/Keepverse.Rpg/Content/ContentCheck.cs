@@ -18,7 +18,12 @@ internal static class ContentCheck
             if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
             foreach (var g in rule.Ground) Need(c.Grounds, g, where);
         }
-        foreach (var s in c.Skills.All) Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
+        foreach (var s in c.Skills.All)
+        {
+            Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
+            Maybe(c.Grounds, s.Makes, $"skills.json, {s.Id}");
+            Maybe(c.Skills, s.Marks, $"skills.json, {s.Id}");
+        }
         foreach (var x in c.Species.All)
         {
             foreach (var s in x.Skills) Need(c.Skills, s, $"species.json, {x.Id}");

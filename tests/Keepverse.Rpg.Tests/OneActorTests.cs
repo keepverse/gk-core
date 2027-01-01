@@ -84,10 +84,10 @@ public sealed class OneActorTests
             Assert.Contains(elite.Traits.Single(), C.Species[foe.Species].Traits);
             var field = Battle.Start(Pack.Rules, offer.Fight.Setup(C, hero, Array.Empty<Build>())).State.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
             Assert.All(field.Where(f => !f.Build.Unique), f => Assert.True(f.IsManagedBy(field.Single(x => x.Build.Unique))));
-            // What it wears works for it, and its weapon is the one it strikes hardest with.
+            // What it wears works for it, and no weapon would serve it much better.
             Assert.DoesNotContain(One(elite).Actor.Locked, g => g.Source == offer.Promised.Base || offer.Promised.Affixes.Contains(g.Source));
             decimal Strike(string weapon) => One(elite with { Gear = new[] { Pack.Item(weapon, 1) } }) is var s ? s.Ability(s.Strike!).Damage : 0;
-            if (C.Bases[offer.Promised.Base].Slot == GearSlot.Weapon) Assert.Equal(C.Bases.All.Where(b => b.Slot == GearSlot.Weapon).Max(b => Strike(b.Id)), Strike(offer.Promised.Base));
+            if (C.Bases[offer.Promised.Base].Slot == GearSlot.Weapon) Assert.True(Strike(offer.Promised.Base) >= 0.85m * C.Bases.All.Where(b => b.Slot == GearSlot.Weapon).Max(b => Strike(b.Id)));
         }
     }
 

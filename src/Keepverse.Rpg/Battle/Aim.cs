@@ -7,7 +7,7 @@ internal static class Aim
     {
         switch (a.Skill.Shape)
         {
-            case Shape.Single:
+            case Shape.Single or Shape.Foe:
                 return s.Living.Where(o => o.Side != f.Side && Reaches(s, f.At, o.At, a)).Select(o => o.At);
             case Shape.Dash:
                 return s.Living.Where(o => o.Side != f.Side && DashPath(s, f, a, o.At) is not null).Select(o => o.At);
@@ -20,13 +20,24 @@ internal static class Aim
             case Shape.Leap:
                 return Hexes(s, i => s.At(i) is null && !s.Grounds[i].BlocksMove && f.Hex.DistanceTo(s.Field.Hexes[i]) <= a.Range);
             case Shape.Friend:
-                return s.Living.Where(o => o.Side == f.Side && f.Hex.DistanceTo(o.Hex) <= a.Range).Select(o => o.At);
+                // Nobody takes their own place.
+                var apart = a.Skill.Status is { } status && s.Content.Statuses[status].Redirects;
+                return s.Living.Where(o => o.Side == f.Side && f.Hex.DistanceTo(o.Hex) <= a.Range && !(apart && o.Id == f.Id)).Select(o => o.At);
+            case Shape.Anyone:
+                return s.Living.Where(o => o.Id != f.Id && f.Hex.DistanceTo(o.Hex) <= a.Range && !Fixed(f, o, a)).Select(o => o.At);
+            case Shape.Walk:
+                return Paths.Of(s, f, a.Range).Reachable;
+            case Shape.Ground:
+                return Hexes(s, i => i != f.At && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove && s.Grounds[i].Id != a.Skill.Makes);
             case Shape.Order:
                 return Followers(s, f).SelectMany(t => s.Living.Where(o => o.Side != f.Side && Answer(s, f, t, o) is not null)).Select(o => o.At).Distinct();
             default:
                 return Array.Empty<int>();
         }
     }
+
+    /// <summary>Nothing moves this one, or the one who would have to change places with it.</summary>
+    public static bool Fixed(Fighter f, Fighter other, Ability a) => other.Stats.Is("Rooted") || a.Skill.Swaps && f.Stats.Is("Rooted");
 
     /// <summary>In range, and in sight when the skill is ranged.</summary>
     public static bool Reaches(BattleState s, int from, int to, Ability a) =>
@@ -36,6 +47,7 @@ internal static class Aim
     public static IReadOnlyList<int> Area(BattleState s, int from, int at, Ability a)
     {
         var (origin, target) = (s.Field.Hexes[from], s.Field.Hexes[at]);
+        if (a.Skill.Marks is { } marks) return Area(s, from, at, s.All.First(f => f.Alive && f.At == from).Stats.Ability(marks));
         switch (a.Skill.Shape)
         {
             case Shape.Arc:

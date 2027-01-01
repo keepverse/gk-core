@@ -16,8 +16,9 @@ public sealed class WholeTests
         var nodes = Small.Rules.Content.Nodes.All.Select(n => n.Id[5..]).OrderBy(_ => random.Next()).Take(6);
         var twists = Small.Rules.Content.Twists.All.Where(t => t.Late is null).Select(t => t.Id[6..]).OrderBy(_ => random.Next()).Take(1);
         var s = new Scene(Small.Hero(string.Join(" ", nodes), random.Next(2) == 0 ? "club" : "bow", red: 3)).At(-3, 2).Troops(-3, 1);
+        var quicks = Small.Rules.Content.Skills.All.Where(q => q.Slot == Slot.Quick && q.Shape != Shape.Order).Select(q => q.Id).ToArray();
         var free = new List<Hex>(Grid.Hexagon(4).Hexes.Where(h => h.Q > -2).OrderBy(_ => random.Next()));
-        foreach (var u in Small.Rules.Content.Species.All.Where(u => u.Foe is not null && u.Id != "foe.post").OrderBy(_ => random.Next()).Take(4).Select((u, i) => (u, i))) s.Foe(u.u.Id[4..], free[u.i].Q, free[u.i].R, 1 + random.Next(3));
+        foreach (var u in Small.Rules.Content.Species.All.Where(u => u.Foe is not null && u.Id != "foe.post").OrderBy(_ => random.Next()).Take(4).Select((u, i) => (u, i))) s.Foe(Small.Learned(u.u.Id[4..], quicks[random.Next(quicks.Length)], 1 + random.Next(3)), free[u.i].Q, free[u.i].R);
         foreach (var (h, i) in free.Skip(4).Take(20).Select((h, i) => (h, i))) s.Ground(Small.Rules.Content.Grounds.All[1 + i % 5].Id[7..], (h.Q, h.R));
         foreach (var t in twists) s.Twist(t);
         if (seed % 3 == 0) s.Opening("wait");
@@ -63,8 +64,10 @@ public sealed class WholeTests
                 foreach (var i in sure)
                 {
                     var own = s.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor).Skip(1).TakeWhile(e => e is not Turn).ToArray();
-                    Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How is "walk" or "fly" or "dash" or "charge").SelectMany(m => m.Path));
-                    Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor)?.Skill ?? own.OfType<Prepared>().LastOrDefault()?.Skill);
+                    Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How != "pushed" && m.Source != i.Quick?.Skill).SelectMany(m => m.Path));
+                    bool IsQuick(string skill) => Small.Rules.Content.Skills[skill].Slot == Slot.Quick;
+                    Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor && !IsQuick(a.Skill))?.Skill ?? own.OfType<Prepared>().LastOrDefault(p => p.Source != i.Quick?.Skill)?.Skill);
+                    Assert.Equal(i.Quick?.Skill, own.OfType<Acted>().FirstOrDefault(a => a.Actor == i.Actor && IsQuick(a.Skill))?.Skill);
                     Assert.Equal(i.Leaves, own.OfType<Left>().Any());
                     seen++;
                 }

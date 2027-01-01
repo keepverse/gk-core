@@ -20,7 +20,7 @@ public sealed class BattleState
     {
         var c = new BattleState(Rules, Radius, Twists, Opening)
         {
-            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Waiting = Waiting,
+            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
@@ -33,6 +33,10 @@ public sealed class BattleState
     /// <summary>The field before anyone acted, and what happened until the player's first choice. Only the first state
     /// has it: a copy, and so every state after a command, does not.</summary>
     internal (BattleState From, IReadOnlyList<BattleEvent> Events)? Before { get; set; }
+
+    /// <summary>The state before the move that led here, while that move can be taken back. A copy does not have it, so
+    /// whatever is done next settles the move.</summary>
+    internal BattleState? Unmoved { get; set; }
 
     public RpgRules Rules { get; }
     public RpgContent Content => Rules.Content;
@@ -66,6 +70,8 @@ public sealed class BattleState
     internal int Mains;
     internal int Quicks;
     internal int Travelled;
+    /// <summary>A Main has been used in this activation.</summary>
+    internal bool Followed;
 
     /// <summary>Who acts now, while the battle runs.</summary>
     public Fighter? Current => Outcome == Outcome.None && Turn < Strip.Count ? All[Strip[Turn]] : null;
@@ -84,6 +90,10 @@ public sealed class BattleState
     public bool Adjacent(Fighter a, Fighter b) => a.Hex.DistanceTo(b.Hex) == 1;
 
     public IEnumerable<Fighter> Beside(Fighter f) => Living.Where(o => o.Id != f.Id && Adjacent(o, f));
+
+    /// <summary>Who takes a hit meant for this one, and the status that says so.</summary>
+    internal (Fighter Who, string? Why) InPlaceOf(Fighter meant) =>
+        meant.Statuses.FirstOrDefault(s => Content.Statuses[s.Id].Redirects) is { } given && All[given.By] is { Alive: true } stands && Adjacent(stands, meant) ? (stands, given.Id) : (meant, null);
 
     /// <summary>The order a round starting now would have.</summary>
     public IReadOnlyList<int> NextOrder() => Living.OrderBy(f => f.Stats.Control < Content.Tuning.Control.Late).ThenByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();

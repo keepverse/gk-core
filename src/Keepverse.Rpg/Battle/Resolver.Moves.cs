@@ -7,6 +7,11 @@ internal sealed partial class Resolver
     public void Move(Fighter f, IReadOnlyList<int> path)
     {
         S.Moved = true;
+        Walk(f, path, RuleSource.Move);
+    }
+
+    void Walk(Fighter f, IReadOnlyList<int> path, string source)
+    {
         var near = S.Living.Where(o => Hostile(o, f) && S.Adjacent(o, f)).ToArray();
         var flies = f.Stats.Is("Flying");
         for (var i = 0; i < path.Count && f.Alive; i++)
@@ -14,7 +19,7 @@ internal sealed partial class Resolver
             if (!f.Stats.Is("Evasive")) PartingBlows(f, S.Field.Hexes[path[i]]);
             if (!f.Alive) return;
             Beat();
-            Enter(f, path[i], flies ? "fly" : "walk", RuleSource.Move, null, lands: !flies || i == path.Count - 1);
+            Enter(f, path[i], flies ? "fly" : "walk", source, null, lands: !flies || i == path.Count - 1);
             S.Travelled++;
         }
         foreach (var o in S.Living.Where(o => Hostile(o, f)).ToArray())
@@ -50,6 +55,15 @@ internal sealed partial class Resolver
             foreach (var h in mine) Fire(h);
     }
 
+    /// <summary>Two change places, on whatever ground. Nobody gets a parting blow.</summary>
+    void Swap(Fighter f, Fighter other, string source)
+    {
+        var (mine, theirs) = (f.At, other.At);
+        Beat();
+        Enter(f, theirs, "swap", source, null);
+        if (other.Alive) Enter(other, mine, "swap", source, null);
+    }
+
     /// <summary>Goes over the rim if it gets there with a step to spare, and as near to it as it can otherwise.</summary>
     public void Leave(Fighter f)
     {
@@ -67,6 +81,7 @@ internal sealed partial class Resolver
         if (!f.Alive) return;
         S.Moved = true;
         f.Left = true;
+        EndGiven(f);
         S.Marks = S.Marks.Where(m => m.Owner != f.Id).ToArray();
         Beat();
         Emit(RuleSource.Leaving, new Left(f.Name, f.Bodies));
