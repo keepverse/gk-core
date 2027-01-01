@@ -308,8 +308,12 @@ public static class GatewayRegistration
         services.AddSingleton(forge);
         services.AddSingleton<CombatResultApplyPort>(combatResultApply);
         services.AddSingleton<RewardApplyPort>(rewardApply);
+        services.AddSingleton<FusionRpg.Contracts.CharacterProvenanceStorePort>(
+            sp => new FusionRpg.Data.Kernel.CharacterProvenanceStore(sp.GetRequiredService<DataKernel>()));
         services.AddSingleton(sp => new CharacterGatewayService(
-            sp.GetRequiredService<FusionRpg.Data.RpgStore>(), sp.GetRequiredService<GameFlowStore>()));
+            sp.GetRequiredService<FusionRpg.Data.RpgStore>(),
+            sp.GetRequiredService<GameFlowStore>(),
+            provenance: sp.GetRequiredService<FusionRpg.Contracts.CharacterProvenanceStorePort>()));
         services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());

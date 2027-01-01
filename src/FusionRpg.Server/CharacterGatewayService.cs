@@ -18,12 +18,16 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
     readonly RpgStore _store;
     readonly GameFlowStore? _flow;
     readonly long? _defaultPlayerId;
+    readonly CharacterProvenanceStorePort? _provenance;
 
-    public CharacterGatewayService(RpgStore store, GameFlowStore? flow = null, long? defaultPlayerId = null)
+    public CharacterGatewayService(
+        RpgStore store, GameFlowStore? flow = null, long? defaultPlayerId = null,
+        CharacterProvenanceStorePort? provenance = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _flow = flow;
         _defaultPlayerId = defaultPlayerId;
+        _provenance = provenance;
     }
 
     static Refusal Refuse(string code, string message) => new(code, message);
@@ -86,6 +90,15 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                 Refuse(outcome.RefusalCode ?? "create_failed", outcome.RefusalMessage ?? "character creation failed")));
         var actor = outcome.Actor;
+        var provenanceSnapshot = new CharacterProvenanceSnapshot(
+            preset.PresetRef, preset.ContentDigest, preset.AutoFilled, preset.SelectedContentRefs);
+        if (_provenance is not null)
+        {
+            var saved = _provenance.SaveAsync(actor.InstanceId, provenanceSnapshot, context).GetAwaiter().GetResult();
+            if (!saved.Ok)
+                return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                    saved.Refusal ?? Refuse("provenance_failed", "character provenance could not be persisted")));
+        }
         var view = new CreatedCharacterView(
             CharacterId: actor.InstanceId,
             DisplayName: outcome.Replayed && !string.IsNullOrWhiteSpace(actor.DisplayName) ? actor.DisplayName : displayName,
@@ -193,14 +206,17 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             return Task.FromResult(ReadResult<CharacterProjectionView>.Refused(
                 Refuse("character_not_found", $"Character \"{actorId}\" not found")));
         var attrs = _store.GetUniqueActorAttributes(actorId);
+        var provenance = _provenance?.ReadAsync(actorId).GetAwaiter().GetResult();
         var view = new CharacterProjectionView(
             CharacterId: actor.InstanceId,
             Revision: attrs?.Revision ?? 1,
             DisplayName: string.IsNullOrWhiteSpace(actor.DisplayName) ? actor.InstanceId : actor.DisplayName!,
             Level: (int)Math.Max(1, actor.Level),
-            ContentDigest: null,
-            AutoFilled: null,
-            Sheet: attrs is null ? null : SummaryOf(attrs));
+            ContentDigest: provenance?.ContentDigest,
+            AutoFilled: provenance?.AutoFilled,
+            Sheet: attrs is null ? null : SummaryOf(attrs),
+            SelectedContentRefs: provenance?.SelectedContentRefs,
+            ContentRef: provenance?.ContentRef);
         return Task.FromResult(ReadResult<CharacterProjectionView>.Success(view));
     }
 

@@ -31,7 +31,23 @@ public sealed record CharacterProjectionView(
     int? Level = null,
     string? ContentDigest = null,
     IReadOnlyList<AutoFilledField>? AutoFilled = null,
-    CharacterSheetSummary? Sheet = null);
+    CharacterSheetSummary? Sheet = null,
+    IReadOnlyList<ContentRef>? SelectedContentRefs = null,
+    ContentRef? ContentRef = null);
+
+/// <summary>Durable creation provenance keyed by canonical actor id (W11 T11.5b).</summary>
+public sealed record CharacterProvenanceSnapshot(
+    ContentRef? ContentRef,
+    string? ContentDigest,
+    IReadOnlyList<AutoFilledField>? AutoFilled,
+    IReadOnlyList<ContentRef>? SelectedContentRefs);
+
+public interface CharacterProvenanceStorePort
+{
+    Task<MutationResult<CharacterProvenanceSnapshot>> SaveAsync(
+        string actorId, CharacterProvenanceSnapshot snapshot, OperationContext context);
+    Task<CharacterProvenanceSnapshot?> ReadAsync(string actorId);
+}
 
 /// <summary>W10 T10.5e canonical absolute-attribute sheet CAS payload.</summary>
 public sealed record AllocateCharacterAttributeArgs(
