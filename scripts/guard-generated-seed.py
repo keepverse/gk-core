@@ -258,11 +258,7 @@ def has_generator_provenance(root: Path, rel_path: str) -> bool:
 def declared_trees_present(root: Path) -> list[str]:
     """The declared `generated` roots that do not exist under `root`, as repo-relative strings.
 
-    A guard whose declared scan root is absent must REFUSE, not pass. That is the whole fix, and it is
-    the same rule the two sibling guards in this repository already state for themselves:
-    guard-population-pin.py names `EXIT_FORGE_ROOT_MISSING` for its unreachable scan root, and
-    guard-vocabulary-mirror.py refuses on the same condition. This one had no such check, which is why
-    it was the only one of the three that reported green while inspecting nothing.
+    A guard whose declared scan root is absent must REFUSE, not pass.
 
     THE PROBE IS THE ROOT DIRECTORY, DERIVED FROM THE PATTERN, not a hardcoded list — so a tree added
     to TREES is covered by this automatically instead of needing a second edit nobody would remember.

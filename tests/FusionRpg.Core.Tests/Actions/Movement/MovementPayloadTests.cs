@@ -23,11 +23,6 @@ namespace FusionRpg.Core.Tests.Actions.Movement;
 /// own §4 numbering — stubbed transport, determinism/replay, planted violations, and the inertness
 /// test that tells the truth about <c>move.range</c>/<c>skill.cooldown.*</c>/<c>skill.effectiveness.*</c>
 /// having no production reader today (§4 case 4, AC10).
-///
-/// <para>The Unity-reference planted violation (§4, "a Unity type referenced from this module's own
-/// source") lives in <c>FusionRpg.Guard.Tests.MovementPayloadNoUnityGuardTests</c>, not here — a
-/// scan of this module's OWN files, since <c>guard-secondary-no-unity.ps1</c> never reaches
-/// <c>Actions/Movement/</c> (AC4).</para>
 /// </summary>
 public class MovementPayloadTests
 {

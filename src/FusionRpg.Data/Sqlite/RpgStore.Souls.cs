@@ -96,8 +96,7 @@ public sealed partial class RpgStore
         if (factKind == PvzActivityKinds.ZombieKilled)
         {
             // Deliberately NOT named after the field BattleReportEmitter.cs writes for the unread SR-18
-            // dark carrier (DarkCarrierGuardTests scans plain text, so even a comment repeating that
-            // exact identifier trips its canary). This is a different mechanism entirely: the LAWN'S
+            // dark carrier. This is a different mechanism entirely: the LAWN'S
             // OWN killerPtr-based attribution (ResolveLawnKillCreditUnlocked) -- SR-18's own register
             // text says the lawn side still has "no credit to spend" from that battle-side field, so
             // this local must never spell the same identifier, even by coincidence.

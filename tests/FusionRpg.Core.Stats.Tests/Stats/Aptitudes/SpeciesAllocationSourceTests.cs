@@ -175,8 +175,7 @@ public class SpeciesAllocationSourceTests
     [Fact]
     public void SourceFile_performsNoIO_everyCollaboratorIsAnInjectedDelegate()
     {
-        // "No I/O on the Hot path" (T3.2's own verify step) -- a text-scan guard, matching this
-        // repo's established rigor for this class of assertion (DalGuardTests etc.): the type itself
+        // "No I/O on the Hot path" (T3.2's own verify step) -- a text-scan guard: the type itself
         // must never reference File/Http/Sqlite/async I/O; every real read happens behind a delegate
         // the CALLER supplies, which is what makes this fully fake-able in a test with no game or DB.
         var path = FindSourceFile();

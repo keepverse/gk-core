@@ -73,7 +73,6 @@ public sealed class DerivedStatRegistry
         // dropped with a count by `AptitudeTuningLoader.Parse` wherever archived tuning names it
         // (v1–v8 all do). Unregistering is what finally lets the loader's drop be complete: no edge
         // can resolve to this channel any more, so any future reference fails loudly at resolve time.
-        // The regression guard is `guard-class-system` G3, which now exits 0 and gates in CI.
         Register(new(DerivedStatChannels.ProgressionBonusDefense, DerivedComposeKind.FlatSum, 0,
                      Class: StatClass.Pool, Unit: UnitClass.GameUnits));
         Register(new(DerivedStatChannels.ProgressionBonusArm1, DerivedComposeKind.FlatSum, 0,

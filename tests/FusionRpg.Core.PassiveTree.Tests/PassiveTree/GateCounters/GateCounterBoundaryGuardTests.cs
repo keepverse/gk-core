@@ -8,8 +8,7 @@ namespace FusionRpg.Core.Tests.PassiveTree.GateCounters;
 /// forbids writing an <c>AptitudeAllocation</c> row from a counter; §5.3 closes OQ2 in favour of this
 /// module owning <c>gateCounters.statusMasteryRatePoints</c> rather than reading
 /// <c>AllocationScope.Aspect</c> / <c>PointBudget.PointsFor(Aspect, ...)</c>. A text guard over the
-/// SOURCE rather than a runtime assertion, mirroring the <c>StatusDerivedWiringGuardTests</c> precedent
-/// spec-gate-counters.md §12 names for the same reason: the property being protected is "this name never
+/// SOURCE rather than a runtime assertion: the property being protected is "this name never
 /// appears in this file", which a behavioural test cannot observe the absence of as directly as a
 /// source scan can.
 /// </summary>

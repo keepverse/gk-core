@@ -34,8 +34,7 @@ namespace FusionRpg.Core.Tests.ClassSystem;
 /// then exercises the real <c>share^γ</c> branch.</para>
 ///
 /// <para><b>Not duplicated here:</b> channel registration (<c>AptitudeTuningTests
-/// .EveryEdgeChannel_isRegistered_inDerivedStatRegistry</c>) and the reader-less-family census
-/// (<c>ReaderCensusTests</c>) already exist and are cited rather than re-implemented.</para>
+/// .EveryEdgeChannel_isRegistered_inDerivedStatRegistry</c>).</para>
 /// </summary>
 public class AptitudeMatrixTests
 {
@@ -596,15 +595,11 @@ public class AptitudeMatrixTests
     // ── 8. the reader-less edges, cross-checked from a real resolve ──────────────────────────────
 
     /// <summary>
-    /// TC1's last acceptance box. <c>ReaderCensusTests</c> proves the reader-less count by running
-    /// <c>gk-core/scripts/audit-reader-census.py</c> — a <b>static scan</b> of <c>gk-core/src/FusionRpg.Core</c> for
-    /// reader call sites. This is the same claim approached from the opposite side: those 18 edges are
-    /// driven through a real <see cref="AptitudeResolver"/> call and shown to produce <b>live, nonzero
-    /// values</b>.
+    /// TC1's last acceptance box. The edges no consumer reads are driven through a real
+    /// <see cref="AptitudeResolver"/> call and shown to produce <b>live, nonzero values</b>.
     ///
-    /// <para><b>Why that matters and is not a duplicate.</b> A static scan can tell you nothing reads
-    /// <c>skill.cooldown</c>. It cannot tell you whether the player's points are nonetheless being
-    /// <i>spent</i> on it. They are — these edges resolve and compose exactly like every other, they
+    /// <para><b>Why that matters.</b> Nothing reads <c>skill.cooldown</c>, yet the player's points are
+    /// <i>spent</i> on it — these edges resolve and compose exactly like every other, they
     /// simply reach no consumer. That is the honest shape of the gap (<c>_meta.measurable</c>:
     /// coefficients here are <i>"DESIGNED, not measured, and must not be reported as balanced"</i>),
     /// and pinning it stops the count from drifting silently in either direction: a family quietly
@@ -615,7 +610,7 @@ public class AptitudeMatrixTests
     {
         var (raw, _, _, _) = ParseIndependently();
 
-        // The five families audit-reader-census.py reports with no shipped reader at all. Named here so
+        // The families with no shipped reader at all. Named here so
         // that a family GAINING a reader (good news) also turns this red and forces the number to be
         // re-stated rather than silently diverging from _meta.measurable. move.range moved OUT of this
         // list 2026-09-07 (A9 movement-actions, BasicAttack.cs's ApplyBasicAttack) -- exactly the event

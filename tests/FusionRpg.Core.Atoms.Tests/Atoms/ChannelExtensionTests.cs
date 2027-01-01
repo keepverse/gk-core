@@ -50,9 +50,8 @@ public class ChannelExtensionTests
     public void There_are_twentythree_primary_channels()
     {
         // 11 since E16; E38 (spec-entity-fields-12plus.md) took it to 23 — see
-        // EntityFieldsTwelvePlusTests for that module's own channel-list assertions. The count is
-        // pinned once, AtomCatalogSsotDriftTests (population-pin SE3.3, 2026-09-19); this test's own
-        // job is the membership check below, not a second count literal.
+        // EntityFieldsTwelvePlusTests for that module's own channel-list assertions. This
+        // checks membership, not a count.
         Assert.Contains(StatChannels.AttackInterval, StatChannels.All);
         Assert.Contains(StatChannels.ProduceInterval, StatChannels.All);
         Assert.Contains(StatChannels.ZombieSpeed, StatChannels.All);

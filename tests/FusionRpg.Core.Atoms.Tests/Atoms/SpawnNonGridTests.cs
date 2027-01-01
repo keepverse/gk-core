@@ -16,9 +16,7 @@ namespace FusionRpg.Core.Tests.Atoms;
 /// <para>The fourth executor arm (<c>coin</c>) is refused at LOAD by its own named block in
 /// <see cref="AtomKindRegistry.Validate"/>, not wired: <c>CreateItem.SetCoin</c>'s call safety outside
 /// the game's own drop flow is UNVERIFIED (§3), and this repo cannot run the live lawn session that
-/// would settle it. <c>SpawnNonGridExecutorGuardTests</c> (FusionRpg.Guard.Tests) proves the four
-/// executor arms exist as TEXT, since the injector needs a real PVZ Fusion install and never builds
-/// under CI.</para>
+/// would settle it.</para>
 /// </summary>
 public class SpawnNonGridTests
 {

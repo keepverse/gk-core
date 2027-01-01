@@ -185,8 +185,7 @@ public class AptitudeTuningTests
 
     /// <summary>`retire-atk` R1/R2's boundary, asserted exactly: those two retire the id in the LOADER,
     /// and do NOT unregister it. Unregistering is R4's step, and it is deliberately not done there —
-    /// `gk-data/packs/sunpetal/data/seed/derived-stats/catalog.json` still names the channel and `guard-class-system`'s G2
-    /// checks the seed catalog against the registry, so R4 must move them together. (R3 has since
+    /// `gk-data/packs/sunpetal/data/seed/derived-stats/catalog.json` still names the channel, so R4 must move them together. (R3 has since
     /// published `aptitudes.v9` without the channel, which is why the LIVE file no longer needs the
     /// drop; the loader keeps it for the archived versions.)</summary>
     [Fact]

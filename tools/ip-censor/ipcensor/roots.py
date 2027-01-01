@@ -8,8 +8,8 @@ does not have it, and the tool refused with `marks.v1.json: cannot be read` whil
 present two directories away. Both CI steps throw on that: the tool's own suite and the advisory scan.
 
 THE RESOLVER IS SHARED, NOT RE-DERIVED. gk-core already owns one
-(`scripts/lib/keepverse_roots.py`, `owned_path(rel, start)`), held byte-identical to its copies in
-gk-fusion and gk-forge by `ResolverCopyParityTests`. Fourteen `gk-core/scripts/**` tools reach it the
+(`scripts/lib/keepverse_roots.py`, `owned_path(rel, start)`), byte-identical to its copies in
+gk-fusion and gk-forge. The `gk-core/scripts/**` tools reach it the
 same way, and this module copies that idiom verbatim rather than inventing a sibling lookup that would
 drift from it on the next split:
 
@@ -21,10 +21,7 @@ importable and `gk-core/scripts/lib` is not on `sys.path` by default. `gk-core`'
 import - it is a FILE IN THIS REPOSITORY two levels up, not a sibling repository, which is why this
 import is unconditional: every accessor's ABSENCE is already fail-closed (`owned_path` falls back to
 the caller's spelling of the path, and `seed_root` returns a path that does not exist), so there is no
-refusal for an optional import to soften. The `guard-verification-boundaries.py` optional-import dance
-exists because guard tests plant COPIES of that guard into temporary directories; a fixture copy of
-this tool is not a supported layout, and a planted copy would rather fail loudly at import than
-resolve every path against its own root.
+refusal for an optional import to soften.
 
 TWO FORMS, BECAUSE A DIRECTORY IS NOT A FILE. `owned_path` answers "which repository carries this
 file?" by testing `(base / rel).exists()`, so it needs a complete file path - `owned_path("data/seed")`

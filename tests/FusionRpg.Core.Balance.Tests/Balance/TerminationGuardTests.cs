@@ -299,8 +299,7 @@ public class TerminationGuardTests
         // kMilli 1500->1063 and Agility kMilli 1200->990 (solved against a target ratio of 0.90,
         // matching Might/Bulwark's own already-shipped level -- not arbitrary). Checked against the
         // REAL shipped config directly -- no patching, this IS what ships to the game and server now
-        // (RpgHost.cs / Server/Program.cs both load aptitudes.v2.json, confirmed by
-        // AptitudeHostInjectionTests.cs).
+        // (RpgHost.cs / Server/Program.cs both load aptitudes.v2.json).
         var tuning = AptitudeTuningLoader.Parse(File.ReadAllText(FindShippedAptitudesTuningPath()));
         AptitudeTuningHub.Configure(tuning);
 
@@ -427,7 +426,6 @@ public class TerminationGuardTests
     // power-scale.v2.json's own RpgHost.cs comment is the precedent, T4.2).
     static string FindShippedAptitudesTuningPath() => FindAptitudesTuningPath("v2");
 
-    // Same repo-root-finding pattern as gk-core/tests/FusionRpg.Guard.Tests/AptitudeHostInjectionTests.cs.
     static string FindAptitudesTuningPath(string version)
     {
         var filename = "aptitudes." + version + ".json";

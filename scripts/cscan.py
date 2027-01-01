@@ -1,31 +1,6 @@
 #!/usr/bin/env python3
 """
-Shared C# source scanner used by the SQL/DAL boundary guards.
-
-Why this module exists
-----------------------
-Five PowerShell guards each carry their own comment stripper -
-`guard-clock-seam.ps1`, `guard-debug-scope.ps1`, `guard-sim-fabrication.ps1`,
-`guard-single-writer.py` and `guard-test-substrate.ps1` - and a sixth guard,
-`guard-open-identity.ps1`, does the same job inline with a line-prefix test. They have already
-drifted: some blank comment lines and keep the array index, some delete them, and the
-line-prefix form flags a pattern named in a trailing `//` comment or in a `/* */` body whose
-lines do not begin with a `*`. Two guards disagreeing about what "code" means is how a boundary
-quietly stops being a boundary. The Python port of `guard-vocabulary-mirror.py` carried a
-seventh copy, which was correct; this module is that copy given a name so the next port imports
-it instead of re-deriving it.
-
-VERIFIED, not recalled: the five-file list above is what `git grep -E 'function (Strip|Remove)-
-Comments|Strip-Comments' -- scripts/**` returns. An earlier draft of this docstring named
-`guard-secondary-no-unity.ps1` as one of the three copies; it has no stripper at all and scans
-raw text, so the claim was wrong. The file list here is a reading, and a reader who needs it
-fresh should re-run that grep rather than trust it.
-
-KNOWN DEBT (deliberate, and it shrinks as guards are ported)
-------------------------------------------------------------
-`guard-vocabulary-mirror.py` still holds its own private copy, and the remaining PowerShell copies
-are untouched. Rather than edit guards that currently work, each port imports from here; the old
-copies fold in when their own guard is next touched.
+The C# comment and literal strippers the boundary guards share, in gk-core and gk-fusion.
 
 THERE ARE FIVE POLICIES, NOT ONE - and the number is a reading, not a preference
 -------------------------------------------------------------------------------
@@ -50,8 +25,7 @@ other, and the two are independent. `Log("p.theHealth = 0")` separates the strin
 a large block comment near the top separates the line-number axis, because the collapsing policies
 report lines that do not exist in the source and send an operator to the wrong place. A guard that
 reports a line wants a layout-preserving policy; a guard whose patterns must not match inside a
-literal wants a blanking one; `guard-battle-responsibility` asks for both at once, which is why the fifth
-exists rather than the second being stretched.
+literal wants a blanking one; the fifth does both.
 
 If a port needs a policy that is not here, ADD one with its own name and its own differential.
 Do not widen an existing one: a scanner that quietly gets stronger turns a passing guard red for
@@ -252,21 +226,6 @@ def strip_comments_and_literals_preserving_layout(text: str) -> str:
         `strip_comments_preserving_layout`  keeps literals, KEEPS length and line count
         THIS                               blanks literals AND keeps length and line count
 
-    It exists because the shape of the evidence a guard needs is two independent choices, and the
-    registry-driven battle-responsibility guard asks for both at once: a mechanism must not be
-    satisfied by text inside a string literal or a comment (so literals must be blanked), and a
-    registered pattern is written against the source's own spacing (so layout must hold).
-
-    THE SECOND HALF IS FIDELITY, NOT A CURRENT REQUIREMENT, and that distinction is worth keeping
-    straight. Measured against `gk-core/scripts/battle-responsibility.v1.json`: all 6 patterns use `\\s*` -
-    zero-or-more - which matches whether a comment between two tokens became one space or five, so
-    NO pattern in the register today distinguishes this policy from `strip_comments_and_literals`.
-    A fixture with `\\s{3,}` across a block comment does distinguish them, which is the point: the
-    two policies are not interchangeable in general, so a future pattern that needs the real spacing
-    will not find that the guard quietly changed meaning underneath it. Substituting the collapsing
-    policy here would be a latent behaviour change, and the original's own choice is the cheaper
-    thing to honour.
-
     Two details no other policy here has, both transcribed rather than invented:
 
     * `@"..."` VERBATIM strings are recognised. A raw C# string's contents are code-shaped text, and
@@ -392,8 +351,7 @@ def strip_whole_line_comments(text: str) -> str:
         /*\\nTakeDamage is forbidden\\n*/         <- body survives, still scanned
         /*\\n * TakeDamage is forbidden\\n */     <- body stripped
 
-    `guard-open-identity` had the false positive and it was fixed there; `guard-funnel-delta`'s
-    own comment says the weaker form is intended, so it is preserved and named here rather than
+    `guard-funnel-delta`'s own comment says the weaker form is intended, so it is preserved and named here rather than
     quietly upgraded.
 
     Comment lines are BLANKED, not removed, so `cscan.line_of` still reports the line number in

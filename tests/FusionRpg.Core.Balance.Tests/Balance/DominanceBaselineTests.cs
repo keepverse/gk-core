@@ -50,8 +50,7 @@ public class DominanceBaselineTests
         // corner is what the action/passive/skill layer is for, and it is red by design today"), so a
         // legitimate tuning-driven dominance finding updates this test's own pinned reading rather than
         // blocking the build or being hidden. `docs/research/class-system/_baseline-dominance.json`
-        // (regenerated the same session via `scripts/regen-class-system-baselines.ps1`, which drives
-        // this exact tool) carries the same finding. The HARD half (termination — no unending pairing)
+        // carries the same finding. The HARD half (termination — no unending pairing)
         // is asserted below exactly as before and still holds.
         var (exit, stdout, stderr) = Run("--theta 100");
         Assert.True(exit == 0, $"exit {exit}\n{stdout}\n{stderr}");

@@ -33,8 +33,7 @@ namespace FusionRpg.Server.Tests;
 /// successful equip needs a rolled item instance in the player's inventory, which no Server test
 /// creates today (checked); building that fixture would test the item pipeline, not this
 /// vocabulary. So the equip half is a source-text guard over the two handlers
-/// (<c>ItemEquipEndpoints.MapItemEquip</c>) plus the shared emitter's own kind — the same
-/// soundness caveat <c>DarkCarrierGuardTests</c> documents: a source-text guard is weaker than a
+/// (<c>ItemEquipEndpoints.MapItemEquip</c>) plus the shared emitter's own kind. A source-text guard is weaker than a
 /// behavioural one, and it is labelled so nobody mistakes it for one.</para>
 /// </summary>
 [Trait("VerificationId", "server.liveness-invalidation")]

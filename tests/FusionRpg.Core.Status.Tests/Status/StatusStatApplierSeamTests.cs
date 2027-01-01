@@ -14,8 +14,7 @@ namespace FusionRpg.Core.Tests.Status;
 /// apply and <c>CheatState.Stats.WithdrawSource("effect", sourceId)</c> on removal, exactly the shape
 /// <c>ToModifiers</c>/<c>SourceIdOf</c> already produce with <c>SourceKind = "status"</c>. No new
 /// plugin was needed — the fix is two calls in <c>EffectRuntime.OnApplied</c>/<c>OnEnded</c> (Unity-
-/// hosted, untestable outside the game process; guarded by
-/// <c>Guard.Tests/StatusStatApplierGuardTests</c>) mirroring that existing pattern.</para>
+/// hosted, untestable outside the game process) mirroring that existing pattern.</para>
 ///
 /// <para>This test proves the half that <b>is</b> testable outside Unity: <see cref="StatSystem"/>,
 /// <see cref="StatContext"/> and <see cref="StatComposer"/> are pure Core, so the real

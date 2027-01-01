@@ -5,9 +5,7 @@
 table), `ScenarioValidator.cs` (every refusal), `JsonPointer.cs` (the selection grammar),
 `CanonicalJson.cs` (the one writing of a value).
 **Tests:** `gk-core/tests/FusionRpg.E2E.Tests/RpgSimFormatContractTests.cs`.
-**Corpus home:** `gk-core/tests/fixtures/rpg-scenarios/**` (owner ruling **C1 (a)**), mapped to the `e2e`
-verification boundary as `e2e-scenario-fixtures`
-(`gk-core/scripts/verification-boundaries.v1.json`, landed `80f388db7`).
+**Corpus home:** `gk-core/tests/fixtures/rpg-scenarios/**` (owner ruling **C1 (a)**).
 
 > **Where this spec lives, and why.** The map promises
 > `docs/architecture/rpg-simulator/spec-scenario-format.md`. That tree is outside this lane's fence, so

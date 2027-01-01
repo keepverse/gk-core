@@ -270,11 +270,7 @@ static string LatestTuningFileName(string tuningDir, string domain)
 static bool PathsRefEqual(string a, string b) =>
     string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
-/// Marker: `Directory.Build.props`, the tracked MSBuild root file -- NOT a tool. The marker this
-/// used to name, `scripts/guard-class-system.ps1`, was ported to `.py` and no longer exists, so
-/// EVERY invocation threw `could not locate repo root`. A marker must be a file no tool migration
-/// can delete; the two `FusionRpg.Core.ClassSystem.Tests` files beside this one already used
-/// `Directory.Build.props`, and this adopts their convention.
+/// Marker: `Directory.Build.props`, a file no tool migration can delete.
 static string FindRepoRoot()
 {
     var dir = new DirectoryInfo(AppContext.BaseDirectory);

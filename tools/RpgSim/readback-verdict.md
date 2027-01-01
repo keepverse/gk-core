@@ -166,12 +166,6 @@ checked-in golden (`daa9df408054f32e…` unchanged, the reading set and exclusio
 **falsifier seen to fail**: a moved digest, a dropped reading and a changed exclusion field are each reported by
 name, while a values-only move under the same digest is correctly *not* reported.
 
-**One guard interaction, resolved rather than discovered later:** `scripts/guard-sim-fabrication.ps1` scans
-`gk-core/tests/fixtures/rpg-scenarios/**` recursively for scenarios, and a golden is not one — it has no `steps` array,
-no `clock` block and no `digest` step, so scanning it reported a wall of honesty violations that said nothing.
-The guard now **skips the `golden/` subtree and prints the count it skipped** (`golden verdicts skipped=1`), so
-the exclusion is visible in every run instead of being a silent filter.
-
 ## 6. What this document does NOT cover
 
 - **Running the scenario** (the client, the `simEnabled` refusal, the settle wait) — RS2.3/RS2.4.

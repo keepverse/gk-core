@@ -73,8 +73,7 @@ public static class SalvagePolicy
         if (item.RungIndex > 0 && coefficient.ShardBack > 0)
         {
             // Indexed off the ladder's own ordered list, never `(CreatureRarity)index` — a bare cast is
-            // what silently changed meaning the day the enum widened from four values to ten, and
-            // CreatureRarityLadderGuardTests forbids the form outside the helper.
+            // what silently changed meaning the day the enum widened from four values to ten.
             var below = CreatureRarityLadder.OneRungBelow(CreatureRarityLadder.All[item.RungIndex]);
             lines.Add(new MaterialCostLine(MaterialClass.Shard, MaterialCatalog.ShardId(below), coefficient.ShardBack));
         }

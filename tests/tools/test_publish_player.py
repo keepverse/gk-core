@@ -472,9 +472,7 @@ class TheChokePoint(unittest.TestCase):
 
     def test_the_pipeline_calls_NPM_CI_before_NPM_BUILD(self) -> None:
         """The order is a contract: a build against an unlocked tree is not reproducible, and CI consumes
-        the result. This case IS that assertion -- it used to defer to a `VerificationTopologyTests`
-        that does not exist in this repository, measured: zero definitions across gk-core, gk-fusion,
-        gk-forge and gk-web, so the ordering was claimed by a name that asserted nothing.
+        the result. This case IS that assertion.
 
         The literals are the RESOLVED-program forms (`[npm, "ci"]`), which is what the code says now that
         `stage_web` passes `which`'s answer instead of the bare string -- otherwise this case would pass

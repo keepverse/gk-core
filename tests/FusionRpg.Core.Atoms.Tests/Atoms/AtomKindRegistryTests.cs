@@ -422,8 +422,7 @@ public class AtomKindRegistryTests
         // them into real composed channels (8 -> 11), so the absent-assertions became wrong. E38
         // (spec-entity-fields-12plus.md) repeated the same promotion for twelve more (11 -> 23).
         // AtomKindRegistry.PrimaryChannels IS FusionRpg.Core.Stats.StatChannels.All (same array,
-        // AtomKindRegistry.cs) -- StatChannels.All is pinned once, AtomCatalogSsotDriftTests
-        // (population-pin SE3.3, 2026-09-19); reads that same live length, never a second literal.
+        // AtomKindRegistry.cs), so this reads its live length, never a literal.
         Assert.Equal(FusionRpg.Core.Stats.StatChannels.All.Length, AtomKindRegistry.PrimaryChannels.Length);
         Assert.Contains("defense", AtomKindRegistry.PrimaryChannels);
         Assert.Contains("arm1Max", AtomKindRegistry.PrimaryChannels);

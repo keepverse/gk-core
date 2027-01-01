@@ -2,11 +2,7 @@ namespace FusionRpg.Core.Actions.Movement;
 
 /// <summary>
 /// A-M1 (spec-movement-payload.md §2): the RPG-layer half of a movement action — a pure, deterministic
-/// policy over the published <see cref="MovementPayloadTuning"/> vocabulary. No Unity reference
-/// anywhere in this file (asserted by a new <c>FusionRpg.Guard.Tests</c> case that scans this
-/// directory directly — <c>scripts/guard-secondary-no-unity.ps1</c> never reaches
-/// <c>Actions/Movement/</c>, so a test claiming that guard already covers it would pass for the wrong
-/// reason, per §4/AC4). Never reads PvZ state, never makes a model call, never runs on a hot path — it
+/// policy over the published <see cref="MovementPayloadTuning"/> vocabulary. Never reads PvZ state, never makes a model call, never runs on a hot path — it
 /// is read by the planner (A-S1, not yet built) to build the pool a movement brief may draw from, and
 /// by <see cref="ActionValidator"/> to refuse a bad one.
 /// </summary>

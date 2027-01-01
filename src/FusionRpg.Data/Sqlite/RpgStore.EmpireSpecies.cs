@@ -17,16 +17,14 @@ namespace FusionRpg.Data;
 /// row reads level 1, the same answer the progression writer's create-then-read path gives.</para>
 ///
 /// <para><b>Why a reader at all.</b> Two storages must never become two readers: every species-level read
-/// goes through here, and a Guard test forbids a direct `GetRpgActor(..., RpgActorKinds.Species, ...)`
-/// outside this file and the progression writer (`SpeciesLevelReaderGuardTests`). The writer still owns
+/// goes through here, never a direct `GetRpgActor(..., RpgActorKinds.Species, ...)`. The writer still owns
 /// levels - this only asks.</para>
 ///
 /// <para><b>It does not hold its own query text (EP-F1).</b> The read is the store's existing wide row
 /// read, <see cref="ReadEmpireActorUnlocked"/> (`RpgStore.Progression.cs`), projected to its
 /// <c>Level</c>. A local `SELECT level FROM rpg_actor_progression` here would be a second copy of the
-/// narrow level shape `zomboss-commander-clock` SP7.3 keeps to one seam
-/// (`ZombossCommanderLevelSingleReaderGuardTests`) - and a second reader of the same row is the shape the
-/// species guard exists to prevent anyway. One query, two concepts of interest (a level for this reader, a
+/// narrow level shape `zomboss-commander-clock` SP7.3 keeps to one seam.
+/// One query, two concepts of interest (a level for this reader, a
 /// whole row for everyone else).</para>
 /// </summary>
 public sealed partial class RpgStore

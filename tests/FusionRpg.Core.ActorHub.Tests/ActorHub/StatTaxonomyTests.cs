@@ -180,11 +180,8 @@ public class StatTaxonomyTests
         // solid-enforcement population-pin (SE3.2, 2026-09-19): this used to open with
         // `Assert.Equal(268, AllRegistered.Count)`, backed by a from-first-principles category
         // breakdown (9 progression + 24 status + 196 combat + 1 healing + 18 resource + 1 move.range
-        // + 10 action-category + 2 turn + 1 loadout.slots + 1 ai.aggression). That is the SAME
-        // registry total the canonical `closed-vocabulary DerivedStatRegistry.AllRegistered` pin
-        // already owns (`AtomCatalogSsotDriftTests.ChannelAndVocabularyCountsMatchCode`) -- a second
-        // literal for the identical fact is the six-fold `269` defect this module measured. This
-        // test's own real, non-redundant contract is the classification checks below (which
+        // + 10 action-category + 2 turn + 1 loadout.slots + 1 ai.aggression). A registry
+        // total grows with content and is not pinned. This test's contract is the classification checks below (which
         // channels are unpaired/Pool/never-CounterpartOf), unaffected by dropping the count re-check.
 
         // Every def classifies except five non-combat channels the counterbalance rule does not apply

@@ -14,9 +14,7 @@ namespace FusionRpg.Core.Tests.Atoms;
 /// instance now works. <b>This file is the generic form</b>: it walks every kind
 /// <see cref="AtomKindRegistry"/> actually ships, every param each one actually declares, and asserts
 /// the param's name literally appears in the real source of whichever file(s) consume that kind — read
-/// as plain TEXT, the same "does the source actually reference X" technique
-/// <c>gk-core/tests/FusionRpg.Guard.Tests/PlantSideStatusGuardTests.cs</c> and
-/// <c>SpawnNonGridExecutorGuardTests.cs</c> use for the Injector's own Unity-hosted half. A future
+/// as plain TEXT. A future
 /// thirteenth kind, or a new param on an existing one, needs no new test written — it is caught by
 /// walking the registry, not by a hand-added case.
 ///
@@ -182,8 +180,6 @@ public class ParamParityGuardTests
             "no repository carries this source file: " + repoRelativePath + " (looked for " + tried + ")");
     }
 
-    // Mirrors the FindRepoRoot pattern PlantSideStatusGuardTests.cs / SpawnNonGridExecutorGuardTests.cs
-    // already use in Guard.Tests, generalised to any src/ path rather than only gk-fusion/src/FusionRpg.Injector.
     static string FindRepoRoot()
     {
         return KeepverseRoots.Core();

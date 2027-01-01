@@ -23,8 +23,7 @@
     <!-- The profile guard runs as Python. The script path, the Exec prefix and the argument
          SPELLINGS all differ between the two, so each is resolved from the extension rather than
          hardcoded, and the .ps1 arm is kept so this file still works on a branch where the port
-         has not landed. That is the same interpreter-aware shape scripts/run_guards.py uses for the
-         enforcement registry, and it is what lets a port land without editing every caller. -->
+         has not landed. -->
     <FusionRpgProfileGuardScript Condition="Exists('$(MSBuildThisFileDirectory)scripts\guard-game-profile.py')">$(MSBuildThisFileDirectory)scripts\guard-game-profile.py</FusionRpgProfileGuardScript>
     <FusionRpgProfileGuardScript Condition="'$(FusionRpgProfileGuardScript)' == ''">$(MSBuildThisFileDirectory)scripts\guard-game-profile.ps1</FusionRpgProfileGuardScript>
     <FusionRpgPython Condition="'$(FusionRpgPython)' == ''">python</FusionRpgPython>

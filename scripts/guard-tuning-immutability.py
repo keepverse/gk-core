@@ -49,7 +49,7 @@ the rule - but it is asserted, so a later editor tightening it has to decide rat
 THE T1 COMPARISON, AND WHY THE HOST'S JSON SHAPE DOES NOT MATTER
 ---------------------------------------------------------------
 The original walked a `PSCustomObject` tree and could not use `-AsHashtable`, because Windows
-PowerShell 5.1 - what every `FusionRpg.Guard.Tests` fixture launches - has no such parameter, while
+PowerShell 5.1 has no such parameter, while
 CI's `pwsh` does. A guard that only works under one host is not portable.
 
 This port parses with `json` and sorts keys ordinally, which is a DIFFERENT sort: PowerShell's

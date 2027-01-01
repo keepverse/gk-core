@@ -145,8 +145,8 @@ public sealed partial class RpgStore
     /// <summary>
     /// `creature-type-allocation` (module 5) — THE named entry point for a species' effective allocation
     /// (spec-creature-type-allocation.md: "composition lives behind a single named entry point... and
-    /// `LoadAllocation` is not called directly by any consumer of species allocation" —
-    /// `SpeciesAllocationSeamTests` guards this). Override REPLACES the baseline wholesale, never
+    /// `LoadAllocation` is not called directly by any consumer of species allocation").
+    /// Override REPLACES the baseline wholesale, never
     /// layers (spec's own "Override semantics"): a nonzero CreatureType override wins outright; otherwise
     /// the baseline is computed fresh from the committed plan and the species' CURRENT level — never
     /// persisted (audit finding A9). A species the player has never overridden reads its baseline, not

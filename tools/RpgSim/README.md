@@ -65,10 +65,8 @@ Two transports, one runner (owner ruling **E2 (a)**: one scenario file, two host
 | [`ProcessHost.cs`](ProcessHost.cs) (beside its machine) | `process-host` | RS2.5 — the real-process lane, its boot flags and its teardown contract |
 | [`GoldenVerdict.cs`](GoldenVerdict.cs) (beside its machine) | `readback-verdict` §5 | the golden comparison: the digest, the seed, the reading set and the exclusion fields — never the values |
 
-The corpus lives at `gk-core/tests/fixtures/rpg-scenarios/**` (owner ruling **C1 (a)**), mapped to the `e2e`
-verification boundary by `e2e-scenario-fixtures` in `gk-core/scripts/verification-boundaries.v1.json`, with its golden at
-`gk-core/tests/fixtures/rpg-scenarios/golden/<id>.verdict.json`. The honesty guard (`scripts/guard-sim-fabrication.ps1`)
-scans that tree and **skips the `golden/` subtree by name**, printing the count it skipped.
+The corpus lives at `gk-core/tests/fixtures/rpg-scenarios/**` (owner ruling **C1 (a)**), with its golden at
+`gk-core/tests/fixtures/rpg-scenarios/golden/<id>.verdict.json`.
 
 **Tests:** `gk-core/tests/FusionRpg.E2E.Tests/RpgSimFormatContractTests.cs` (the format),
 `RpgSimVerdictContractTests.cs` (the verdict and digest), `RpgSimGoldenTests.cs` (the golden, with a falsifier

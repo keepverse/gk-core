@@ -18,8 +18,7 @@ public class ProveAptitudeJsonEmitTests : IClassFixture<ProveAptitudeJsonEmitTes
     [Fact]
     public void BothComposersAgree_mightToCombatPowerOmni_checkpointTwoScope()
     {
-        // The default invocation IS Checkpoint 2's own proof: `.\scripts\prove-aptitude.ps1` with no
-        // args runs exactly this. Exit 0, Pass=true, zero delta.
+        // The default invocation IS Checkpoint 2's own proof. Exit 0, Pass=true, zero delta.
         Assert.True(_fx.DefaultExit == 0, $"prove-aptitude (default) failed:\n{_fx.DefaultStdout}\n{_fx.DefaultStderr}");
         var root = _fx.DefaultDoc!.RootElement;
         Assert.True(root.GetProperty("Pass").GetBoolean());

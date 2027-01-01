@@ -15,14 +15,6 @@ public static class CooldownMath
     /// (spec-stat-taxonomy.md §2.4's divisor rule). It bounds a crash, not a player's power, so it
     /// stays a `const`, never a tuning key: tunables-ssot.md's own test is "would a balance pass
     /// change this", and this number answers "does the game still function", not "how does it feel".
-    ///
-    /// Named <c>MinTicksFloor</c>, not <c>MinCooldownTicks</c> — deliberately, not by omission.
-    /// <c>gk-core/scripts/audit-magic-numbers.py</c>'s <c>BALANCE_WORD</c> list matches "cooldown" and
-    /// "duration" (real balance vocabulary in general), which would misfile this specific constant as
-    /// M2 "belongs in config" — exactly the false-positive class the script's own header comment
-    /// documents fixing before (the "star"/"xp"/"epsilon" lessons). A rename sidesteps the collision
-    /// without loosening the shared regex for every other cooldown/duration constant in the tree,
-    /// which would risk hiding a real one.
     /// </summary>
     public const long MinTicksFloor = 1;
 

@@ -178,9 +178,7 @@ public static class ExpeditionResolver
     /// § "E3a is NOT one read", point 3), so one rung must represent the whole tick. The wave roster
     /// itself is a fixed, `waveId`-seeded compile (`WaveCatalog.StableSeed`), never re-rolled per
     /// expedition run, so this stays plan-time-deterministic by construction — no RNG is drawn here.
-    /// `.Max()` over the enum, never a bare relational compare against a named member
-    /// (`CreatureRarityLadderGuardTests` forbids that shape; ordinal `Max`/`OrderBy` is the sanctioned
-    /// one, per that guard's own "safe shapes" list).
+    /// `.Max()` over the enum, never a bare relational compare against a named member.
     /// </summary>
     internal static string PlannedRungFor(IReadOnlyList<BattleActorSetup> wave) =>
         wave.Select(e => CreatureSpeciesCatalog.Get(e.SpeciesId).BaseRarity).Max().ToId();

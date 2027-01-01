@@ -64,8 +64,7 @@ public static class ProjectCatalog
     /// <summary>
     /// <c>CostMilli</c>/<c>ProjectTurns</c>/<c>DevelopmentBonus</c> are provisional placeholders, not
     /// yet tuning-backed — matching `loam-source-placeholder`'s own <c>CostMilli = 0</c> precedent
-    /// one file over. Every literal here (100, 1, 1) is in <c>audit-magic-numbers.py</c>'s own exempt
-    /// set, so none of them are flagged as an un-tuned balance number by that audit; a later balance
+    /// one file over. A later balance
     /// pass that adds a real roster is expected to route real rows through a named tuning accessor
     /// the same way `StructureCatalog`'s own well/waystation/granary rows already do.
     /// </summary>

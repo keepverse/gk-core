@@ -66,7 +66,7 @@ class SeamGuard(unittest.TestCase):
     A stub that outlives its `with` block is invisible from inside the case that opened it -- that case
     already has what it asked for and reports green. The damage lands on whatever runs NEXT, in a file
     that has nothing to do with the tool, which is why it was found as 506 unexplained failures in
-    `test_ps1_port_census.py` rather than as a bug in the suite that caused it.
+    another suite rather than as a bug in the suite that caused it.
 
     So the check lives in `tearDown`, which runs after EVERY case and therefore attributes the failure to
     the case that actually leaked. Asserted at the end of the run as well: a final reading is the only
@@ -118,7 +118,7 @@ class dotnet_stub:  # noqa: N801 - a context manager, lowercase reads like a fix
     objects -- `dm.subprocess` is the process-wide `subprocess` module -- so patching through them makes
     the whole process see a mock, and a patch that outlives its `with` block breaks every other test in
     the project while this suite stays green. It happened: 40 cases here, 506 failures in
-    `test_ps1_port_census.py`, and the first symptom was a case of MINE reading the literal string
+    another suite, and the first symptom was a case of MINE reading the literal string
     `'stdout'` and reporting that `--ml-game-dir` was "not found in it".
     """
 
@@ -719,7 +719,7 @@ class Surface(SeamGuard):
         while this suite stays green.
 
         It happened, and the count is why this case exists: 40 cases here produced 506 failures in
-        `test_ps1_port_census.py`, whose sandbox calls `subprocess.run(["git", "init"], check=True)` and
+        another suite, whose sandbox calls `subprocess.run(["git", "init"], check=True)` and
         so silently never created its throwaway repo. The first symptom visible from inside was a case of
         MINE reading the stub's literal `'stdout'` and reporting that `--ml-game-dir` was "not found in
         it" -- which is why a suite can be fully self-consistent and still be wrong.

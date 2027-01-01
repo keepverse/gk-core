@@ -93,8 +93,7 @@ public sealed partial class RpgStore
 
     /// <summary>Single-`(scope, scopeKey)` read — the EDITING SURFACE ONLY (§6 rule 3). Battle setup
     /// must use <see cref="LoadTreeStateBatch"/> instead; a named seam test
-    /// (<c>TreeStateBattleSeamTests</c>) asserts the battle path never calls this in a loop, the same
-    /// discipline <c>SpeciesAllocationSeamTests</c> already enforces for <c>LoadAllocation</c>.</summary>
+    /// (<c>TreeStateBattleSeamTests</c>) asserts the battle path never calls this in a loop.</summary>
     public IReadOnlyDictionary<string, long> LoadTreeState(AllocationScope scope, string scopeKey)
     {
         if (string.IsNullOrWhiteSpace(scopeKey))

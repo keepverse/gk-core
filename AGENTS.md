@@ -24,13 +24,11 @@ Workspace rules: `../AGENTS.md`.
 
 ```
 dotnet build FusionRpg.slnx
-python scripts/test_changed.py            # tests and guards selected by your diff
-python scripts/test_changed.py --plan     # preview
+dotnet test tests/<Touched>.Tests --filter FullyQualifiedName~<TestClass>
 ```
 
-Do not loop over every `*.Tests.csproj`; the unfiltered suite belongs to CI and release. When the tree
-holds someone else's changes, pass `--paths`. Before adding or removing tests:
-`../docs/contributing/testing-standard.md`.
+Do not loop over every `*.Tests.csproj`; the unfiltered suite and the guards
+(`python scripts/run_guards.py`) belong to CI and release.
 
 A clone without the sibling repositories builds. Tools that need a sibling refuse by name; that refusal
 is intended, do not turn it into a pass.

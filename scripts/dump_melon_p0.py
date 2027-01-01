@@ -56,7 +56,7 @@ TOOL_ID = "dump-melon-p0"
 # called. Not style: the contract suite has to substitute them, and `dm.subprocess` IS the process-wide
 # `subprocess` module -- so `mock.patch.object(dm.subprocess, "run", ...)` is a global patch wearing a
 # local name. When such a patch outlives its `with` block, every OTHER test in the process breaks while
-# this one stays green: that is how a 40-case suite produced 506 failures in `test_ps1_port_census.py`
+# this one stays green: that is how a 40-case suite produced 506 failures in another suite
 # (whose sandbox calls `subprocess.run(["git", "init"], check=True)`, so with `run` still a mock the
 # throwaway repo was never created). Binding the seam here makes a leak impossible by construction
 # rather than by discipline.

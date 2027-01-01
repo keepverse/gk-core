@@ -7,11 +7,8 @@ namespace FusionRpg.Core.Tests.Atoms;
 /// <summary>
 /// E40 (spec-spawn-non-grid.md §4): "a plan item whose payload carries type, row and col; the
 /// executor calls SetPet once." The compiled half of that claim is provable in Core — the injector's
-/// own <c>ExecSpawnEntity</c>/<c>SpawnPetOnce</c> forwarding (untestable here, no Unity reference) is
-/// covered separately by <c>SpawnNonGridExecutorGuardTests</c> in FusionRpg.Guard.Tests, which reads
-/// the sink's source text and asserts it forwards <c>col</c> rather than silently falling back to
-/// <c>CheatState.SpawnCol</c>'s stale value (the exact G1-class defect the spec's own planted
-/// violation names).
+/// own <c>ExecSpawnEntity</c>/<c>SpawnPetOnce</c> forwarding has no test: the
+/// injector needs the game to build.
 ///
 /// <para>Same chain <see cref="BulletModifyCompileTests"/> proves for <c>bullet.modify</c>: kind ->
 /// opcode -> compiled <c>EffectDefActionDto</c>, with every declared param passed through VERBATIM
@@ -55,8 +52,7 @@ public class SpawnNonGridCompileTests
     // PLANTED VIOLATION (§4): drop col from the authored atom -- the compiled action must not carry
     // it either, and must not silently substitute a default the way the injector's own
     // CheatState.SpawnCol fallback would if the SINK forgot to forward it. Proves the compiler is
-    // pure pass-through (never inventing a value), which is the precondition the executor-guard text
-    // check in FusionRpg.Guard.Tests builds on.
+    // pure pass-through (never inventing a value).
     [Fact]
     public void PLANTED_VIOLATION_dropping_col_from_the_authored_atom_drops_it_from_the_compiled_action()
     {

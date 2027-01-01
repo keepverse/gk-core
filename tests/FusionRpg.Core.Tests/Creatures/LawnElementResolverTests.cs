@@ -563,7 +563,7 @@ public class LawnElementResolverTests
         Assert.DoesNotContain(".ReforgePlayerSpecies(", endpoints);
     }
 
-    // ---- source reading (the ElementHubDocDriftTests pattern) -----------------------------------------
+    // ---- source reading -----------------------------------------
 
     static string MethodBody(string source, string signature)
     {

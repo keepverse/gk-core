@@ -370,8 +370,7 @@ public class ThresholdGrantCorpusTests
             // building the path from RepoRoot() (which is KeepverseRoots.Core()) looked in gk-core for a
             // directory it does not have. Measured: both files exist only under gk-forge. The `path` here is
             // a runtime value, which is why the per-site path router could not see it and why this one had
-            // to be read and edited rather than rewritten - the same limit as
-            // ElementHubDocDriftTests.ReadDoc, which joins `docs` in the same shape.
+            // to be read and edited rather than rewritten.
             var text = File.ReadAllText(Path.Combine(KeepverseRoots.Forge(), path));
             var line = text.Split('\n').Single(l => l.Contains(constant + " = frozenset", StringComparison.Ordinal));
             Assert.Contains("ward-array", line);

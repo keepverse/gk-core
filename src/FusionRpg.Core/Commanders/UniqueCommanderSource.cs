@@ -32,7 +32,7 @@ public interface ICommanderRoleReader
 /// fallbacks, and this source only answers for `commander:unique:{instanceId}` stable ids. Every answer
 /// comes from data — the role binding, the creature's own name, and the authored default for the R4
 /// scope key — so there is no `switch` over <see cref="CommanderRef"/> or <see cref="EmpireId"/>
-/// anywhere (guarded by `scripts/guard-open-identity.ps1`).</para>
+/// anywhere.</para>
 /// </summary>
 public sealed class UniqueCommanderSource : ICommanderRoster
 {

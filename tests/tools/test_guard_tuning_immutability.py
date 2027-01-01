@@ -139,8 +139,7 @@ class CliSurface(unittest.TestCase):
         self.assertEqual("OK", got["verdict"], got["failures"][:3])
 
     def test_the_denylist_default_is_relative_to_the_SCRIPT_not_the_root(self) -> None:
-        # The guard is invoked FROM the real repo but pointed AT a fixture, which is what
-        # TuningImmutabilityGuardTests does. A port that resolved the denylist against --root would
+        # The guard is invoked FROM the real repo but pointed AT a fixture. A port that resolved the denylist against --root would
         # find nothing in every fixture and pass every T4 case VACUOUSLY.
         proc = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True,
                               timeout=120)

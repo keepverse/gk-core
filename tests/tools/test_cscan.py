@@ -262,7 +262,7 @@ class TheFourPoliciesAreDistinct(unittest.TestCase):
 class PolicyBlankingAndPreservingLayout(unittest.TestCase):
     """The FIFTH policy: literals blanked AND length/line count kept.
 
-    `guard-battle-responsibility` needs both axes at once. Its findings carry a line number, so the
+    A finding carries a line number, so the
     layout must hold; and a mechanism must not be satisfied by text inside a string literal, so the
     literal must be blanked. Verified 23/23 against `lib/SourceText.ps1`'s
     `Remove-CSharpCommentsAndStrings`, with the length and line-count invariant checked on every

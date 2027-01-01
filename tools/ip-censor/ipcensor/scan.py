@@ -7,7 +7,7 @@ player-facing name. A scanner that cannot tell those apart produces the thousand
 failure that gets a tool disabled.
 
 `scan` produces findings and never edits anything; it has no write path at all. It is a **release
-gate and only that** (IC-3): it never blocks a commit, a `verify-change.ps1` run or CI.
+gate and only that** (IC-3): it never blocks a commit or CI.
 """
 
 from __future__ import annotations

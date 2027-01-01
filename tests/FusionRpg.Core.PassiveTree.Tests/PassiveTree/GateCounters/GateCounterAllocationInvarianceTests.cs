@@ -7,14 +7,7 @@ namespace FusionRpg.Core.Tests.PassiveTree.GateCounters;
 
 /// <summary>
 /// Task G4 — spec-gate-counters.md §11 test 9 / success criterion 4: D35's invariant, made executable
-/// rather than argued. spec-gate-counters.md §10's project-structure table names this test
-/// <c>tests/FusionRpg.Guard.Tests/GateCounterAllocationGuardTests.cs</c>, but
-/// <c>FusionRpg.Guard.Tests.csproj</c> carries NO <c>ProjectReference</c> at all (verified by opening
-/// the file) — every existing guard test in that project is a pure text scan over source files, by
-/// design, and none of them can call a real <c>AptitudeAllocation</c> or <c>GateQuantityRegistry</c>.
-/// A behavioural proof needs to run somewhere that can actually construct and call those types, so it
-/// lives here in <c>FusionRpg.Core.Tests</c> (which already references Core) instead — the SAME
-/// text-guard half of the split (no gate-counter file references the aptitude-allocation machinery) is
+/// rather than argued. The text half (no gate-counter file references the aptitude-allocation machinery) is
 /// already covered by <see cref="GateCounterBoundaryGuardTests"/>, extended for task G4's two new files.
 /// </summary>
 public class GateCounterAllocationInvarianceTests

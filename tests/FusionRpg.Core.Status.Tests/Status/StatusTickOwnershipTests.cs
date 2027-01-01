@@ -20,8 +20,7 @@ namespace FusionRpg.Core.Tests.Status;
 /// <c>gk-core/src/FusionRpg.Core/</c> is walked and each <c>.Tick(</c> is attributed to a
 /// <see cref="CoreStatus.StatusRuntime"/> by REFLECTING OVER CORE for every field and property whose
 /// declared type is a runtime — never by matching the name <c>Status</c>, which is how a scan ends up
-/// guarding two spellings a future author would not use. This is <c>ActionBaseNoAtkReadGuardTests</c>'s
-/// shape (Guard.Tests) — a single-line allowlist keyed by repo-relative path — not a new mechanism.</item>
+/// guarding two spellings a future author would not use.</item>
 /// <item><b>The observable half, at the lawn seam.</b> <c>EffectBag.UtcNow</c> is the seam's clock and
 /// it is an injected delegate that THROWS rather than defaulting if no composition root chose one, so a
 /// seam that read the wall clock itself could not be driven to an exact instant at all.</item></list>

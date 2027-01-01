@@ -14,7 +14,7 @@ mirrors --
 -- and emits the full `resource.*` edge set. Both roster files are the CHECKED-IN MIRROR their own
 `_meta.note` says they are ("Code is the load source; this file describes it, it does not drive it" --
 tunables-ssot.md SS7.2); Python cannot reference FusionRpg.Core, so reading them here is the same
-pattern `scripts/guard-class-system.ps1` and the web app already use, not a third copy of either list.
+pattern the web app already uses, not a third copy of either list.
 
 Usage (repo root):
     python gk-core/tools/tuning/resource_ownership.py --check          # regenerate + diff vs the shipped file

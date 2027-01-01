@@ -91,7 +91,7 @@ public static class DominanceGuard
     /// and read, but fed by no production site and untouchable by this no-actions predictor, so it
     /// belongs in the coverage report. The tracked
     /// <c>docs/research/class-system/_baseline-dominance.json</c> <c>coverage.reservedFamilies</c> has
-    /// not been regenerated with it; <c>scripts/regen-class-system-baselines.ps1</c> owns that file.</summary>
+    /// not been regenerated with it.</summary>
     public static CoverageReport StandardCoverage() => new(
         ElementAxis: "NEUTRALISED -- StrikeMixture is omni-only (P4.1); every corner here is a 1-D slice of a live element axis",
         ReservedFamilies: BuildReservedFamilies());

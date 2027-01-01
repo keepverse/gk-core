@@ -150,8 +150,7 @@ public class RpgSimClockOffsetTests
     //    reproducible (since CS-F3 an empty data dir also boots — the server self-heals the shipped tree,
     //    Program.cs:683 — but the corpus wants the committed one), and gk-core/tools/RpgSim keeps no store reference
     //    on purpose). The data dir lives
-    //    under the test's own output, never %TEMP% — the test-substrate guard refuses a tests/** file that
-    //    pairs a store with a temp root, and a directory beside the assembly is what this suite already
+    //    under the test's own output, never %TEMP% — a directory beside the assembly is what this suite already
     //    does for the same purpose. ──────────────────────────────────────────────────────────────────────
 
     static string NewDataDir() =>

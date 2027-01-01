@@ -72,8 +72,7 @@ public class NamingBanTests
     [Fact]
     public void NoGuardInEvasionModule_failsOnAPlantedViolation()
     {
-        // A guard never proven to fail is not evidence -- same discipline as guard-stat-pairs.ps1's
-        // planted violations and every other standing-guard test in this program. Runs the REAL
+        // A guard never proven to fail is not evidence. Runs the REAL
         // StripComments function, not just a raw Contains, so both halves of the mechanism are proven:
         // a genuine code identifier still trips the ban, and ordinary prose about "guard clauses" does
         // not -- the exact false positive this test's own build hit and fixed.

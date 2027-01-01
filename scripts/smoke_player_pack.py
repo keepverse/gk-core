@@ -91,7 +91,7 @@ REFUSAL_REASONS = {
 
 # Bound once, module-private: the process-wide `subprocess` and `shutil` must never be patched by a test
 # of this tool. Proven the hard way twice in this program, where a suite that patched `subprocess.run`
-# made 506 unrelated failures in `test_ps1_port_census.py`.
+# made 506 unrelated failures in another suite.
 _RUN = subprocess.run
 _POPEN = subprocess.Popen
 _WHICH = shutil.which

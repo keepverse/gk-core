@@ -232,7 +232,7 @@ public class AptitudeReadFunctionsTests
         Assert.True(wholeFromTwoHalves < whole, $"expected two half-shares ({wholeFromTwoHalves}) < one whole share ({whole}) at gamma=2");
     }
 
-    // ── one implementation only (structural echo of guard-class-system.ps1 G5) ─────────────────────
+    // ── one implementation only ─────────────────────
 
     [Fact]
     public void OnlyOneAptitudeReadFunctionsTypeExists_inFusionRpgCore()

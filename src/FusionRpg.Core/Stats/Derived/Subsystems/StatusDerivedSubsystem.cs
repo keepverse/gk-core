@@ -40,7 +40,7 @@ public sealed class StatusDerivedSubsystem : IActorStatSubsystem
 
     /// <summary>Namespaced by OWNER, like `rpg.aptitude` and `atom.derived` — and deliberately NOT
     /// `status.derived`, because `status.*` is a live derived-channel family (`status.resist.*`,
-    /// `status.immune.*`) so that id reads as a channel claim. `SpecChannelClaimTests` caught it.</summary>
+    /// `status.immune.*`) so that id reads as a channel claim.</summary>
     public string SubsystemId => "l2b.derived";
 
     /// <summary>After <see cref="AtomDerivedSubsystem"/>'s reserved 350. A status is the shortest-lived

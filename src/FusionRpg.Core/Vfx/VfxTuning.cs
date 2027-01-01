@@ -21,8 +21,7 @@ public sealed record VfxRenderTuning(
     double MarkerSizeScale, double MarkerYOffsetScale,
     VfxShieldBarTuning ShieldBar, double TintReassertSeconds);
 
-/// <summary>`StatusVfxIdentity`'s own collision-detection thresholds (guard-magic-numbers.ps1 M2,
-/// 2026-08-30) — an offline dev-facing audit heuristic (how far apart two statuses' colors must be
+/// <summary>`StatusVfxIdentity`'s own collision-detection thresholds — an offline dev-facing audit heuristic (how far apart two statuses' colors must be
 /// before they read as visually distinct), not a runtime/gameplay balance number, but still a number
 /// a VFX pass could legitimately want to retune without a rebuild.</summary>
 public sealed record VfxIdentityTuning(int SimilarRgbDistanceThreshold, int SimilarApplyRgbDistanceThreshold);

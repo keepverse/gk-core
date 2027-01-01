@@ -78,7 +78,7 @@ public sealed class CoreIntentPolicy : IIntentSource
     /// not a balance number and not a cap on any magnitude: a decision with more candidates than this still
     /// works, the list simply grows once (which is why the zero-allocation assertions warm first). Same
     /// shape as `CostLedger.StackCostRows`, and named for the same reason: a bare `new(64)` in a
-    /// balance-surface file is indistinguishable from a balance dial to `guard-magic-numbers.ps1`, and the
+    /// balance-surface file is indistinguishable from a balance dial, and the
     /// name is what makes the structural role reviewable.
     /// </summary>
     const int DecisionScratchCapacity = 64;

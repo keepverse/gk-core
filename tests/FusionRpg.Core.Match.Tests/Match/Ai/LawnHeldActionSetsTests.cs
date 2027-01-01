@@ -21,8 +21,7 @@ namespace FusionRpg.Core.Tests.Match.Ai;
 ///
 /// <para>Lives in the Balance project because this lane's fence covers
 /// <c>gk-core/tests/FusionRpg.Core.Balance.Tests/**</c>; the project already hosts this program's decision and
-/// schedule policy tests, and no new test project can be registered from inside the lane
-/// (`FusionRpg.slnx` and <c>gk-core/scripts/verification-boundaries.v1.json</c> both belong to other sessions).</para>
+/// schedule policy tests.</para>
 /// </summary>
 public class LawnHeldActionSetsTests
 {

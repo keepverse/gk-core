@@ -256,9 +256,7 @@ public sealed class ActorSurfaceCatalogTests
         var registered = registry.AllRegistered.Select(d => d.ChannelId).ToHashSet(StringComparer.Ordinal);
         // solid-enforcement population-pin (SE3.2, 2026-09-19): this test's own name says the real
         // contract -- the expand-parity walk below must never MOVE registered.Count (a defensive
-        // check against a HashSet somehow mutating mid-iteration, not a re-assertion of the
-        // registry's total, which `AtomCatalogSsotDriftTests`'s own canonical `closed-vocabulary
-        // DerivedStatRegistry.AllRegistered` pin already owns). Captured once, compared against
+        // check against a HashSet somehow mutating mid-iteration). Captured once, compared against
         // itself at the end -- no literal needed either way.
         var countBeforeExpandWalk = registered.Count;
 

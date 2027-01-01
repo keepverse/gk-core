@@ -15,8 +15,7 @@ namespace FusionRpg.Core.Creatures;
 /// <para>⛔ <b>Never cast to/from <see cref="int"/> or compare with <c>&lt;</c>/<c>&gt;</c>/<c>&lt;=</c>/
 /// <c>&gt;=</c> against a named member directly</b> — the same landmine <see cref="CreatureRarity"/>
 /// carries: a bare ordinal comparison silently changes what fraction of the ladder it covers the day
-/// the ladder widens. Use <see cref="CreatureRankLadder"/>'s named helpers; a guard test
-/// (<c>CreatureRankLadderGuardTests</c>) forbids the bare forms outside the ladder file.</para>
+/// the ladder widens. Use <see cref="CreatureRankLadder"/>'s named helpers.</para>
 /// </summary>
 public enum CreatureRank
 {

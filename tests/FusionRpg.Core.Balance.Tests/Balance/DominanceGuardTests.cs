@@ -237,8 +237,7 @@ public class DominanceGuardTests
         // (500/1000 in the shipped aptitudes.v10.json) is exactly such a legitimate tuning change, and
         // it measurably produces one: `Might` (roster index 0, "corner0" — pure combat.power.omni) is
         // now an absolute dominant corner (beats all eleven others), confirmed both here and by
-        // `docs/research/class-system/_baseline-dominance.json` (regenerated the same session via
-        // `scripts/regen-class-system-baselines.ps1`, which drives this exact roster/corner shape
+        // `docs/research/class-system/_baseline-dominance.json` (regenerated the same session
         // through `gk-forge/tools/DominanceBaseline` against the live shipped config). The dominance matrix is
         // explicitly the SOFT half of this guard (decisions.md's Class system row: "the dominance
         // matrix... is SOFT and reports with its coverage — a dominant corner is what the

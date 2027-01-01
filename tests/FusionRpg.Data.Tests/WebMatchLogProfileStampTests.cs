@@ -20,7 +20,7 @@ namespace FusionRpg.Data.Tests;
 /// <see cref="ContentHashStamp"/> rather than hand-written so the store is fed the true grammar
 /// without this file owning that grammar.
 /// </para>
-/// <para>In memory throughout (<c>testing-standard.md</c> R1/R2, <c>guard-test-substrate.ps1</c>):
+/// <para>In memory throughout (<c>testing-standard.md</c> R1/R2):
 /// nothing here writes a file, so there is no directory to clean up.</para>
 /// </summary>
 public class WebMatchLogProfileStampTests : IDisposable

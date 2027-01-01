@@ -1329,7 +1329,6 @@ store.RecordContentBootOutcome(contentBoot.ContentSource, contentBoot.Detail);
 // species for every player, and it refused every eligible fusion afterwards (defect C2). Layer 1b now
 // comes from `rpg_player_species_mod` (the ledger) or `SpeciesRollPreview`, both written/computed only
 // at the moment a pick is actually made, so a save that never fused has no 1b rows at all.
-// `No_production_code_rolls_a_players_species_eagerly` (Guard.Tests) keeps this from coming back.
 Console.WriteLine(contentBoot.Status switch
 {
     SeedImportStatus.Imported =>

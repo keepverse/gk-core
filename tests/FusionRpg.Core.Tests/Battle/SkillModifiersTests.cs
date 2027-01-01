@@ -174,8 +174,7 @@ public class SkillModifiersTests
     [Fact]
     public void NoCooldownCounterpartRegistered()
     {
-        // skill.cooldown.* is Race -- guard-stat-pairs.ps1 enforces this at the catalog level; this is
-        // the same claim proven directly against the live registry.
+        // skill.cooldown.* is Race: it has no counterpart.
         var registry = DerivedStatRegistry.CreateDefault();
         foreach (var category in DerivedStatChannels.ActionCategories)
         {

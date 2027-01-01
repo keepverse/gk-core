@@ -17,7 +17,7 @@ namespace FusionRpg.Core.Tests.Atoms;
 ///
 /// <para>The injector is not built by CI (spec §4) — compose/direction/pricing/validation all
 /// assert here in Core.Tests; the writer half is covered by
-/// <c>EntityFields12PlusGuardTests</c> (text-based, Guard.Tests) plus <c>guard-single-writer.py</c>.</para>
+/// <c>guard-single-writer.py</c>.</para>
 /// </summary>
 public class EntityFieldsTwelvePlusTests
 {
@@ -79,8 +79,6 @@ public class EntityFieldsTwelvePlusTests
     [Fact]
     public void There_are_twentythree_primary_channels_including_the_twelve()
     {
-        // The count is pinned once, AtomCatalogSsotDriftTests (population-pin SE3.3, 2026-09-19);
-        // this test's own job is the membership check below, not a second count literal.
         foreach (var channel in TwelveChannels)
             Assert.Contains(channel, StatChannels.All);
     }

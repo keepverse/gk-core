@@ -10,7 +10,7 @@ using FusionRpg.Core.Stats.Derived;
 // emits { theta, perChannel: {overlay, battle}, deltas } -- fails (exit 1) on any non-zero delta.
 // Follows prove-overlay-combat.ps1's -OutJson/exit-1-on-failure shape; unlike that script, both
 // engines being compared are pure FusionRpg.Core types, so this is a console tool, not a live-game
-// REST probe (V3's own note on why prove-aptitude.ps1 could not be written before this existed).
+// REST probe.
 
 string repoRoot = FindRepoRoot();
 string tuningDir = Path.Combine(repoRoot, "data", "tuning");
@@ -131,11 +131,7 @@ Console.WriteLine(anyNonZero
 
 return anyNonZero ? 1 : 0;
 
-/// Marker: `Directory.Build.props`, the tracked MSBuild root file -- NOT a tool. The marker this
-/// used to name, `scripts/guard-class-system.ps1`, was ported to `.py` and no longer exists, so
-/// EVERY invocation threw `could not locate repo root`. A marker must be a file no tool migration
-/// can delete; the two `FusionRpg.Core.ClassSystem.Tests` files beside this one already used
-/// `Directory.Build.props`, and this adopts their convention.
+/// Marker: `Directory.Build.props`, a file no tool migration can delete.
 static string FindRepoRoot()
 {
     var dir = new DirectoryInfo(AppContext.BaseDirectory);

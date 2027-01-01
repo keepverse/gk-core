@@ -26,7 +26,7 @@
 
       CorpusDumpTests.cs is the only file in the whole gk-core test tree that compiles against a
       gk-forge namespace — measured with a `git grep FusionRpg.Tools` over tests, whose other hits
-      (RpgSim, FileMove, SquadHarness) are all gk-core's own tools. So unlike the five build-order
+      (RpgSim, SquadHarness) are all gk-core's own tools. So unlike the five build-order
       references below, this one cannot become ReferenceOutputAssembly="false": the test calls
       CorpusReader/DumpWriter and constructs DumpAlmanacRow in process.
 
@@ -49,9 +49,8 @@
         (c) DELETE the coverage. Not on the table: this file is the module's whole behavioural contract
             (byte-identical rerun, manifest hash sensitivity, CJK non-escaping, null-vs-absent).
 
-      So the reference is Conditioned on the sibling being present, the test file is excluded from
-      compilation under the SAME condition, and guard-repo-boundary.py's B4 rule fails if either half is
-      ever changed alone. In a workspace nothing changes. In a standalone clone the file is absent and
+      So the reference is Conditioned on the sibling being present, and the test file is excluded from
+      compilation under the SAME condition. In a workspace nothing changes. In a standalone clone the file is absent and
       THAT IS VISIBLE — it is not silently skipped, and it is not counted as passing.
     -->
     <ProjectReference Include="$(GkForgeRoot)tools\CreatureCorpusDump\CreatureCorpusDump.csproj"

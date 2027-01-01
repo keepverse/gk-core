@@ -118,8 +118,7 @@ internal static class ContractTuningTestBootstrap
         FusionRpg.Core.Actions.ActionTimingPolicy.Configure(DefaultActionTiming);
         // action-enrich action-base (AE1.1): read the real shipped file, like production does —
         // the value is authored data (a measured calibration), not an inline working set.
-        // Rooted from the test assembly the same way ElementHubDocDriftTests.FindRepoRoot does
-        // (walk up to the dir holding gk-fusion/src/FusionRpg.Injector), never from the CWD.
+        // Rooted from the test assembly (walk up to the dir holding gk-fusion/src/FusionRpg.Injector), never from the CWD.
         // v2 (AE1.4): the shipped version production loads — a test bootstrap on v1 would hide a
         // reader/publish split.
         SummoningTuningHub.Configure(DefaultSummoning);

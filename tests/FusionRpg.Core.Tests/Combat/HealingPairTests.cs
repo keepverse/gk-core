@@ -75,10 +75,6 @@ public class HealingPairTests
     [Fact]
     public void HealIsPoolNotContest()
     {
-        // The negative half of this claim -- that reclassifying heal.power as Contest actually fails
-        // guard-stat-pairs.ps1, so this classification is load-bearing rather than incidental -- is
-        // HealPowerReclassifiedAsContestFailsTheGuard in Guard.Tests/StatTaxonomyGuardTests.cs (it
-        // needs to shell out to the real script; this project doesn't).
         var registry = DerivedStatRegistry.CreateDefault();
         Assert.True(registry.TryGet(DerivedStatChannels.ResourceRestore("hp"), out var def));
         Assert.Equal(StatClass.Pool, def.Class);
@@ -172,7 +168,7 @@ public class HealingPairTests
         // spec-healing-pair.md §6 -- still `+signedAmount -> Funnel -> FA10`, the SAME mailbox as
         // damage. CombatDamageDispatcher is the one caller of ICombatMath.Finalize; proving it applies
         // the result through exactly one path, with no sign-based branch, is the structural half of
-        // this claim -- guard-funnel-delta.py's green run (FunnelDeltaGuardTests, Guard.Tests) is the
+        // this claim -- guard-funnel-delta.py's green run is the
         // runtime-wide half, already covered there rather than duplicated here.
         var text = ReadCoreFile("Combat", "CombatDamageDispatcher.cs");
         var finalizeCallIndex = text.IndexOf("math.Finalize(", StringComparison.Ordinal);

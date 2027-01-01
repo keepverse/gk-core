@@ -225,8 +225,7 @@ public static class QuestPreflight
     /// constant `docs/architecture/tunables-ssot.md` and this program's own "one power ladder, no
     /// private curve" discipline exist to prevent. The 256-seed PROPERTY TEST the spec's own Testing
     /// strategy names separately is free to keep its own literal 256 — a test asserting a property holds
-    /// over a wide, arbitrary sample is a different concern from a production validator's sample depth,
-    /// and `audit-magic-numbers.py` does not scan test files.</para>
+    /// over a wide, arbitrary sample is a different concern from a production validator's sample depth.</para>
     ///
     /// <para><b>Reuses <see cref="QuestOffer.Draw"/>, not a second copy of the D14 filter.</b> Spec §8
     /// says "assert the §2 filter leaves ≥ `offeredAtEntry`" — §2's own title is "Offering at entry and

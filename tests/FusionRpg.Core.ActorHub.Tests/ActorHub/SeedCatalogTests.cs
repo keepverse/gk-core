@@ -128,8 +128,8 @@ public class SeedCatalogTests
         // Found by the T4.4/T4.5 adversarial audit (2026-08-25): SeedCatalogMatchesCode only ever
         // diffed the SET of channel-id strings, so when T4.4 switched resource.efficiency.*/
         // progression.breakthroughSuccess from FlatSum (no Cap) to SumIncreased + Cap in the C#
-        // registry, catalog.json -- guard-stat-pairs.ps1's own documented "machine-readable mirror"
-        // -- silently kept the stale compose/cap/statClass and nothing caught it. This closes that
+        // registry, catalog.json
+        // silently kept the stale compose/cap/statClass and nothing caught it. This closes that
         // gap: every entries row's compose/cap/statClass must match what CreateDefault() actually
         // registers for every channel id that row expands to, not just that the id exists somewhere.
         var expected = ExpandCatalogEntries();

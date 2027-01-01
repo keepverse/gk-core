@@ -34,8 +34,6 @@ The BUILD CHECK IS KEYED ON THE BUILD OUTPUT EXISTING, NEVER ON THE RECIPE'S OWN
 the original's own explicit design note: a real run has real HTTP side effects (it mints a specimen,
 spends allocation points, equips an item), so retrying on ANY nonzero exit would silently re-run a
 genuine step refusal a second time against the live server. This port therefore NEVER retries the recipe.
-It is also deliberately NOT `prove-hub-combat.ps1`'s "--no-build, retry once with a build on any nonzero
-exit" shape, for the same reason.
 
 `--run` takes the rest of the command line verbatim, as `ValueFromRemainingArguments` did. A bare `--`
 separator is NOT accepted: argparse raises `SystemExit: 2` before this module's code runs, so this

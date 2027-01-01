@@ -7,13 +7,11 @@ namespace FusionRpg.Core.Tests.Status;
 /// <summary>
 /// E39 (spec-plant-side-status.md): <c>InjectorEffectActionSink.ExecApplyStatus</c>/
 /// <c>ExecClearStatus</c> live in the Injector and need the game's Unity/interop assemblies to build,
-/// so — same constraint E21's <c>StatusStatApplierGuardTests</c> hit for a different Unity-hosted
-/// half — they cannot be unit-tested directly. Per the spec's own §4 ("the planted-violation tests
+/// so they cannot be unit-tested directly. Per the spec's own §4 ("the planted-violation tests
 /// must live on the Core side of that line, or they are not run by anything"), this file tests the
 /// SAME target-resolution algorithm the real executors carry, against
 /// <see cref="FakePlantSideStatusSink"/> — a fake <see cref="IEffectActionSink"/> built entirely for
-/// this test file, using plain ptr sets instead of a live Unity registry/scan. The real executors'
-/// text shape is separately proven by <c>Guard.Tests/PlantSideStatusGuardTests</c>.
+/// this test file, using plain ptr sets instead of a live Unity registry/scan.
 ///
 /// <para>Two tests in this file (<see cref="A_zombie_only_resolver_would_miss_a_plant_target"/>,
 /// <see cref="An_empty_ptr_board_wide_loop_would_broadcast_instead_of_refuse"/>) deliberately
@@ -246,9 +244,7 @@ public class PlantSideStatusTargetingTests
 /// <summary>
 /// Test-only fake mirroring <c>InjectorEffectActionSink</c>'s post-E39 target-resolution algorithm
 /// (registry-first-side-second, G5 closed, §2c side-capability refusal) without any Unity/Injector
-/// dependency. Not production code — the real executors are guarded separately by
-/// <c>Guard.Tests/PlantSideStatusGuardTests</c> (a text guard, same pattern as
-/// <c>StatusStatApplierGuardTests</c>) since the Injector is not built by CI.
+/// dependency. Not production code.
 /// </summary>
 sealed class FakePlantSideStatusSink : IEffectActionSink
 {
