@@ -51,6 +51,6 @@ internal static class WildMaker
 
     /// <summary>What the fallen of one species give: each body one unit of every part its last blow did not spoil.</summary>
     public static IReadOnlyDictionary<string, int> PartsOf(RpgContent c, IEnumerable<Fallen> fallen) => fallen.Where(f => f.Side == Side.Enemy)
-        .SelectMany(f => c.Goods.All.Where(g => g.From == f.Species && !g.Spoils.Any(f.Tags.Contains)))
+        .SelectMany(f => c.Goods.All.Where(g => g.LeftBy(f)))
         .GroupBy(g => g.Id).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
 }

@@ -128,7 +128,6 @@ internal static class Minds
     {
         var s = r.S;
         decimal sum = 0;
-        static decimal Share(Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Lands(by, on, a.Damage * on.Stats.Taken(a.Tags))) / on.MaxHp;
         decimal Smoulders(Fighter f) => 100m * Math.Min(f.Hp, f.Statuses.Where(x => s.Content.Statuses[x.Id].StartTick > 0).Sum(x => x.Amount * x.Turns)) / f.MaxHp;
         foreach (var o in s.Living)
         {
@@ -153,13 +152,21 @@ internal static class Minds
         return sum;
     }
 
+    /// <summary>What a blow would take of somebody, in percent of its health.</summary>
+    static decimal Share(Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Lands(by, on, a.Damage * on.Stats.Taken(a.Tags))) / on.MaxHp;
+
+    /// <summary>What a friend's charge would do to this one where it stands. It can be pushed or called into that line, but never
+    /// walks there by itself.</summary>
+    static decimal InTheWay(BattleState s, Fighter me) => s.Marks.Where(m => m.Owner != me.Id && m.From >= 0 && s.All[m.Owner] is { Alive: true } o && o.Side == me.Side
+        && o.Stats.Ability(m.Skill).Skill.Shape == Shape.Charge && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
+
     /// <summary>It has had enough.</summary>
     static bool Runs(BattleState s, Fighter f) => !s.Waiting && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
 
     static IEnumerable<Option> Options(BattleState s, Fighter f, Paths paths, bool alone)
     {
         // Whoever holds its ground fights from there: it neither walks nor charges.
-        var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a).Slot == Slot.Main && (!s.Waiting || f.Stats.Ability(a).Skill.Shape != Shape.Dash)).ToArray();
+        var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a).Slot == Slot.Main && (!s.Waiting || f.Stats.Ability(a).Skill.Shape is not (Shape.Dash or Shape.Charge))).ToArray();
         foreach (var hex in s.Waiting || s.Moved ? new[] { f.At } : Unmet(s, f) ? Unreached(s, f, paths) : paths.Reachable.Prepend(f.At))
         {
             var moved = new Resolver(s.Copy());
@@ -232,6 +239,7 @@ internal static class Minds
             else score -= mind.Damage * percent + mind.Kill * (was.Bodies - now.Bodies);
         }
         if (!me.Alive) return score;
+        score -= t.MindOwnLoss * InTheWay(after, me);
         if (mind.Friends != 0) score += mind.Friends * after.Beside(me).Count(o => o.Side == me.Side);
         var near = Nearest(after, me);
         if (alone && !felled && near <= Contact) score -= t.MindAlone;
