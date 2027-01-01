@@ -39,13 +39,18 @@ public sealed record Blow(decimal Power, int Range, IReadOnlyList<string> Tags);
 /// <summary>How a species is drawn as an enemy of a contract. One without this never is.</summary>
 public sealed record FoeRule(int From, bool Champion, bool Support);
 
+/// <summary>It lives on its own out there.</summary>
+/// <param name="Habit">What the compendium says of its days.</param>
+/// <param name="Least">It is never met in fewer bodies, unless the others are dead.</param>
+public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds);
+
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>
 /// <param name="Share">How one of them spends its points: each attribute's part of <see cref="WholeShare"/>.</param>
 /// <param name="Skills">What it can do without learning.</param>
 /// <param name="Traits">Those one of them may have for itself.</param>
 public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow Blow, IReadOnlyDictionary<string, int> Share, decimal Cost,
-    FoeRule? Foe, IReadOnlyList<string> Skills, IReadOnlyList<string> Traits, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
+    FoeRule? Foe, WildRule? Wild, IReadOnlyList<string> Skills, IReadOnlyList<string> Traits, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
 {
     public const int WholeShare = 1000;
 
@@ -55,8 +60,15 @@ public sealed record SpeciesEntry(string Id, string Name, string One, string Tex
 /// <summary>What one actor can have and its kind has not.</summary>
 public sealed record TraitEntry(string Id, string Name, string Text, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
-/// <param name="Melee">A weapon that strikes the hex beside you.</param>
-public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, bool Melee, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+/// <param name="Made">It is made by hand, so nobody ever finds one.</param>
+public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, bool Made, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+
+/// <summary>Something that can be carried. One unit is what one fallen body gives.</summary>
+/// <param name="From">The species it comes from, and from nobody else.</param>
+/// <param name="Spoils">Tags of a last blow that leaves nothing of it.</param>
+public sealed record GoodEntry(string Id, string Name, string Text, string? From, IReadOnlyList<string> Spoils) : Entry(Id, Name, Text);
+
+public sealed record RecipeEntry(string Id, string Name, string Text, string Makes, IReadOnlyDictionary<string, int> Needs) : Entry(Id, Name, Text);
 
 public sealed record AffixEntry(string Id, string Name, string Text, IReadOnlyList<GearSlot> Slots, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 

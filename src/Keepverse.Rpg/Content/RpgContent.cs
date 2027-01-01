@@ -25,6 +25,8 @@ public sealed class RpgContent
     public Book<TwistEntry> Twists { get; }
     public Book<OpeningEntry> Openings { get; }
     public Book<PresetEntry> Presets { get; }
+    public Book<GoodEntry> Goods { get; }
+    public Book<RecipeEntry> Recipes { get; }
     public IReadOnlyDictionary<string, TriggerRule> Rules { get; }
 
     /// <summary>The ground with nothing on it.</summary>
@@ -34,7 +36,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "words",
+        "tuning", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -65,6 +67,8 @@ public sealed class RpgContent
         Twists = Read("twists", read.Twist, only: true);
         Openings = Read("openings", EntryReader.Opening, only: true);
         Presets = Read("presets", read.Preset);
+        Goods = Read("goods", read.Good, only: true);
+        Recipes = Read("recipes", EntryReader.Recipe, only: true);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
         Words = new Lexicon(new Node(Root("words"), "words.json"), Vocabulary);
@@ -84,13 +88,13 @@ public sealed class RpgContent
     /// <summary>How many of this stack march with a new hero of this species.</summary>
     public int StartBodies(string hero, string stack) => Math.Max(1, (int)((Tuning.StartWorth - Species[hero].Cost) / Species[stack].Cost));
 
-    /// <summary>What an actor may ever do: what it was born with, then what it can learn.</summary>
-    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).ToArray();
+    /// <summary>What an actor may ever do: what it was born with, what it can learn, and what its gear teaches.</summary>
+    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).Union(b.Gear.SelectMany(i => Bases[i.Base].Gifts).Select(g => g.Teaches).OfType<string>(), StringComparer.Ordinal).ToArray();
 
     Entry? Find(string id) => new Entry?[]
     {
         Attributes.Find(id), Species.Find(id), Traits.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id),
-        Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Openings.Find(id), Presets.Find(id),
+        Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Openings.Find(id), Presets.Find(id), Goods.Find(id), Recipes.Find(id),
     }.FirstOrDefault(e => e is not null);
 
     internal IEnumerable<(string Where, GiftSpec Gift)> AllGifts()

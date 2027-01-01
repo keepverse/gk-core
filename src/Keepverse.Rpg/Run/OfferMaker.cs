@@ -1,3 +1,5 @@
+using Keepverse.Actor;
+
 namespace Keepverse.Rpg;
 
 /// <summary>Draws the three contracts on the board at camp.</summary>
@@ -6,23 +8,25 @@ internal static class OfferMaker
     /// <summary>A contract before anyone has a place on its field.</summary>
     sealed record Draft(OfferRule Rule, int Level, string Title, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists, int Xp);
 
-    public static IReadOnlyList<Offer> Draw(RpgContent c, RunState run, DropMaker prizes)
+    public static IReadOnlyList<Offer> Draw(RpgRules rules, RunState run, DropMaker prizes)
     {
+        var c = rules.Content;
         var drafts = new List<Draft>();
         foreach (var rule in c.Tuning.Offers)
-            drafts.Add(Write(c, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray()));
-        var promised = Promises(c, run, drafts, prizes);
+            drafts.Add(Write(rules, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray()));
+        var promised = Promises(rules, run, drafts, prizes);
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
     }
 
     /// <param name="captains">Species that already lead a contract of this board.</param>
-    static Draft Write(RpgContent c, RunState run, OfferRule rule, IReadOnlyList<string> captains)
+    static Draft Write(RpgRules rules, RunState run, OfferRule rule, IReadOnlyList<string> captains)
     {
+        var c = rules.Content;
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
         var draw = run.Draw("contract", rule.Id);
         var elite = level >= t.EliteFrom && (rule.EliteSure || draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
-        var foes = Roster(c, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, draw);
+        var foes = Roster(c, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, run.Captains.Select(x => x.Species).ToHashSet(), draw);
         LateFoe? late = null;
         if (twists.Select(id => c.Twists[id].Late).FirstOrDefault(l => l is not null) is { } bell)
         {
@@ -36,22 +40,46 @@ internal static class OfferMaker
 
     /// <summary>What each contract promises. The more a contract dares, the better its prize: each rolls how rare one is, and
     /// the rarest goes to the hardest. Nothing else is rarer than what the hardest pays.</summary>
-    static IReadOnlyDictionary<Draft, Item> Promises(RpgContent c, RunState run, IReadOnlyList<Draft> drafts, DropMaker prizes)
+    static IReadOnlyDictionary<Draft, Item> Promises(RpgRules rules, RunState run, IReadOnlyList<Draft> drafts, DropMaker prizes)
     {
+        var c = rules.Content;
         var hardest = drafts.OrderByDescending(d => d.Rule.Levels).Select(d => (Draft: d, Draw: run.Draw("prize", d.Rule.Id))).ToArray();
         var rarest = hardest.Select(x => prizes.Roll(x.Draft.Level, x.Draw) is var r && r < x.Draft.Rule.Least ? x.Draft.Rule.Least : r).OrderByDescending(r => r).ToArray();
         var (promised, slots) = (new Dictionary<Draft, Item>(), Enum.GetValues<GearSlot>());
         Rarity? most = null;
         foreach (var ((d, draw), rolled) in hardest.Zip(rarest))
         {
-            // An elite wears what it promises, so its weapon must suit how it fights.
-            var wearer = d.Foes.Where(f => f.Elite).Select(f => c.Species[f.Species]).FirstOrDefault();
+            var wearer = d.Foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, d.Level, d.Twists.Any(id => c.Twists[id].Mirror), run.Hero(c)) : null;
             var item = prizes.Make(draw.Pick(slots, slots.Length), d.Level, rolled < (most ?? rolled) ? rolled : most ?? rolled, _ => $"i{run.Contract}-{d.Rule.Id}", draw,
-                most ?? Rarity.Wrought, b => wearer is null || b.Slot != GearSlot.Weapon || b.Melee == wearer.Melee);
+                most ?? Rarity.Wrought, wearer is null ? null : Suits(rules, wearer, d.Level));
             promised[d] = item;
             most ??= item.Rarity;
         }
         return promised;
+    }
+
+    /// <summary>An elite wears what it promises, and chose it: the weapon it strikes hardest with, and nothing that does nothing
+    /// for it.</summary>
+    static Func<Entry, bool> Suits(RpgRules rules, Build wearer, int level)
+    {
+        var bases = rules.Content.Bases.All;
+        Stats With(Item item) => rules.Stats(wearer with { Gear = new[] { item } });
+        decimal Strikes(BaseEntry b) => With(Run.Plain("", b.Id)) is { Strike: { } id } s ? s.Ability(id).Damage : 0;
+        var weapon = bases.Where(b => b.Slot == GearSlot.Weapon).MaxBy(Strikes)!;
+        bool Works(string source, Item item)
+        {
+            var s = With(item with { Level = level });
+            // A gift for some blows is for nothing when it has none of them; what it suffers comes from others.
+            bool Idle(Contribution g) => g.Gives is Gift.Number { Channel: not ("taken" or "stacks" or "cost") } n && !s.Actor.Actions.Any(a => n.For.Covers(s.Ability(a).Tags));
+            return !s.Actor.Locked.Concat(s.Actor.Applied.Where(Idle)).Any(g => g.Source == source);
+        }
+        return e => e switch
+        {
+            BaseEntry b => b.Slot == GearSlot.Weapon ? b == weapon : Works(b.Id, Run.Plain("", b.Id)),
+            FabledEntry f => Works(f.Id, Run.Plain("", f.Base) with { Fabled = f.Id }),
+            AffixEntry a => Works(a.Id, Run.Plain("", a.Slots.Contains(GearSlot.Weapon) ? weapon.Id : bases.First(b => a.Slots.Contains(b.Slot)).Id) with { Affixes = new[] { a.Id } }),
+            _ => true,
+        };
     }
 
     /// <summary>One opening for each contract: as different on one board as their levels allow, and never the same
@@ -94,7 +122,10 @@ internal static class OfferMaker
         return twists.Select(t => t.Id).ToArray();
     }
 
-    static IReadOnlyList<Foe> Roster(RpgContent c, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, RandomStream draw)
+    /// <summary>Body points of a fight of this strength.</summary>
+    public static decimal Budget(RpgContent c, OfferRule rule, int level) => c.Tuning.Contract is var t ? t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
+
+    static IReadOnlyList<Foe> Roster(RpgContent c, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, IReadOnlyCollection<string> last, RandomStream draw)
     {
         var t = c.Tuning.Contract;
         var open = Ranks(c, level);
@@ -103,11 +134,11 @@ internal static class OfferMaker
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
-        var budget = t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0);
+        var budget = Budget(c, rule, level);
         string? name = null;
         if (elite)
         {
-            kinds = kinds.OrderBy(u => captains.Contains(u.Id)).ToArray();
+            kinds = kinds.OrderBy(u => captains.Contains(u.Id)).ThenBy(u => last.Contains(u.Id)).ToArray();
             if (level >= t.ChampionFrom && draw.Chance(t.ChampionChance) && c.Species.All.Where(x => x.Foe is { Champion: true } f && f.From <= level && !captains.Contains(x.Id)).ToArray() is { Length: > 0 } champions)
                 kinds = kinds.Skip(1).Prepend(draw.Pick(champions)).ToArray();
             name = draw.Pick(c.Tuning.EliteNames);

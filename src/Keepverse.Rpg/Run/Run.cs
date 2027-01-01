@@ -3,6 +3,9 @@ namespace Keepverse.Rpg;
 /// <summary>The run after a command, what the battle did meanwhile, or why the command is refused.</summary>
 public sealed record RunStep(RunState Run, IReadOnlyList<BattleEvent> Events, string? Refusal = null)
 {
+    /// <summary>A page the player should look at next, when it is not simply where the run is.</summary>
+    public string? Goes { get; init; }
+
     internal static RunStep To(RunState run) => new(run, Array.Empty<BattleEvent>());
     internal static RunStep No(RunState? run, string why) => new(run ?? new RunState(), Array.Empty<BattleEvent>(), why);
 }
@@ -51,7 +54,7 @@ public sealed class Run
     RunState Board(RunState run)
     {
         var prizes = new DropMaker(_rules, run);
-        var offers = OfferMaker.Draw(_content, run, prizes);
+        var offers = OfferMaker.Draw(_rules, run, prizes);
         return run with { Offers = offers, Seen = prizes.Seen, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 

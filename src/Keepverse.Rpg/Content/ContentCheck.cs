@@ -7,6 +7,7 @@ internal static class ContentCheck
     {
         foreach (var (where, gift) in c.AllGifts())
         {
+            if (gift.Teaches is { } skill) Need(c.Skills, skill, where);
             if (gift.Rule is not { } rule) continue;
             switch (rule.Effect)
             {
@@ -54,6 +55,15 @@ internal static class ContentCheck
             Need(c.Species, p.Species, $"presets.json, {p.Id}");
             Need(c.Bases, p.Weapon, $"presets.json, {p.Id}");
             if (!c.Tuning.StartStacks.Contains(p.Stack)) throw new ContentException($"presets.json, {p.Id}: nobody starts with '{p.Stack}'");
+        }
+        foreach (var s in c.Species.All.Where(s => s.Wild is not null))
+            foreach (var g in s.Wild!.Grounds) Need(c.Grounds, g, $"species.json, {s.Id}");
+        foreach (var g in c.Goods.All) Maybe(c.Species, g.From, $"goods.json, {g.Id}");
+        foreach (var r in c.Recipes.All)
+        {
+            Need(c.Bases, r.Makes, $"recipes.json, {r.Id}");
+            if (!c.Bases[r.Makes].Made) throw new ContentException($"recipes.json, {r.Id}: '{r.Makes}' is found, not made");
+            foreach (var g in r.Needs.Keys) Need(c.Goods, g, $"recipes.json, {r.Id}");
         }
         foreach (var s in c.Tuning.Learn) Need(c.Skills, s, "tuning.json, learn");
         Need(c.Bases, c.Tuning.StartArmour, "tuning.json, start");

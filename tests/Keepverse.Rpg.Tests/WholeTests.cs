@@ -91,9 +91,11 @@ public sealed class WholeTests
         Assert.Equal(100, view.Before.From.Actors[0].Hp.Now);
         Assert.All(view.Before.From.Order, t => Assert.Equal("waiting", t.State));
         Assert.Equal(Text(s.Events), Text(view.Before.Events));
-        Assert.Contains(view.Before.Events, e => e is Hit { Actor: "hero" });
-        Assert.Equal(90, view.Actors[0].Hp.Now);
-        Assert.Null(BattlePages.View(s.Move(-4, 0).State, Scene.Any).Before);
+        // The faster one had its turn, but nobody is struck before their side has had an order.
+        Assert.Contains(view.Before.Events, e => e is Turn { Actor: "foe-1" });
+        Assert.Equal(100, view.Actors[0].Hp.Now);
+        Assert.Contains(s.End().Events, e => e is Turn { Actor: "hero" });
+        Assert.Null(BattlePages.View(s.State, Scene.Any).Before);
     }
 
     [Fact]

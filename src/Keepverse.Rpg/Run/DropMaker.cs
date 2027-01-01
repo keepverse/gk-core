@@ -55,13 +55,13 @@ internal sealed class DropMaker
     /// <summary>An item of this rarity, or a wrought one when no fabled one is left to show. Where one slot has nothing to
     /// give this hero, the next is tried, and then a rarer item.</summary>
     /// <param name="most">No item is made rarer than this for want of a useful one.</param>
-    /// <param name="fits">Which bases will do.</param>
-    public Item Make(IReadOnlyList<GearSlot> slots, int level, Rarity rarity, Func<GearSlot, string> id, RandomStream draw, Rarity most = Rarity.Wrought, Func<BaseEntry, bool>? fits = null)
+    /// <param name="fits">Which bases, affixes and fabled rules will do; all of them without it.</param>
+    public Item Make(IReadOnlyList<GearSlot> slots, int level, Rarity rarity, Func<GearSlot, string> id, RandomStream draw, Rarity most = Rarity.Wrought, Func<Entry, bool>? fits = null)
     {
         if (rarity == Rarity.Fabled)
         {
             foreach (var slot in slots)
-                if (_fresh.Where(f => _content.Bases[f.Base] is var b && b.Slot == slot && fits?.Invoke(b) != false).ToArray() is { Length: > 0 } fabled)
+                if (_fresh.Where(f => _content.Bases[f.Base] is var b && b.Slot == slot && fits?.Invoke(b) != false && fits?.Invoke(f) != false).ToArray() is { Length: > 0 } fabled)
                 {
                     var named = draw.Pick(fabled);
                     _fresh.Remove(named);
@@ -75,7 +75,8 @@ internal sealed class DropMaker
         {
             foreach (var slot in slots)
             {
-                var bases = _content.Bases.All.Where(b => b.Slot == slot && fits?.Invoke(b) != false).ToArray();
+                var bases = _content.Bases.All.Where(b => b.Slot == slot && !b.Made && fits?.Invoke(b) != false).ToArray();
+                if (bases.Length == 0) continue;
                 var held = _run.Worn.Where(i => slot == GearSlot.Weapon && bases.Any(b => b.Id == i.Base)).Select(i => i.Base).FirstOrDefault();
                 var (item, good) = Best(slot, rarity, () => held is not null && draw.Chance(_content.Tuning.Drop.SameWeapon) ? held : draw.Pick(bases).Id);
                 if (good) return item;
@@ -87,9 +88,10 @@ internal sealed class DropMaker
         (Item Item, bool Good) Best(GearSlot slot, Rarity of, Func<string> kind, string? named = null)
         {
             Item? enough = null, last = null;
+            var affix = _content.Affixes.All.Where(a => a.Slots.Contains(slot) && fits?.Invoke(a) != false).ToArray();
             for (var i = 0; i < Tries; i++)
             {
-                var affixes = draw.Pick(_content.Affixes.All.Where(a => a.Slots.Contains(slot)).ToArray(), _content.Tuning.Drop.Affixes[of]);
+                var affixes = draw.Pick(affix, _content.Tuning.Drop.Affixes[of]);
                 last = new Item(id(slot), kind(), of, level, affixes.Select(a => a.Id).ToArray(), named);
                 if (Helps(last, owned: true)) return (last, true);
                 if (enough is null && Helps(last, owned: false)) enough = last;

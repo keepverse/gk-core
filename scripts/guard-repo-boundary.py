@@ -25,7 +25,8 @@ ALLOWED_GRAPH: dict[str, tuple[str, ...]] = {
     # The actor platform knows no game, and both games stand on it without knowing each other.
     "Keepverse.Actor": (),
     "Keepverse.Kernel": (),
-    "Keepverse.Rpg": ("Keepverse.Actor", "Keepverse.Kernel"),
+    "Keepverse.World": ("Keepverse.Kernel",),
+    "Keepverse.Rpg": ("Keepverse.Actor", "Keepverse.Kernel", "Keepverse.World"),
     "Keepverse.Server": ("Keepverse.Rpg",),
     "FusionRpg.Contracts": (),
     "FusionRpg.Core": ("FusionRpg.Contracts", "Keepverse.Actor", "Keepverse.Kernel"),

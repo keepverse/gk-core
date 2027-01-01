@@ -1,3 +1,4 @@
+using Keepverse.Actor;
 using Xunit;
 
 namespace Keepverse.Rpg.Tests;
@@ -45,8 +46,10 @@ public sealed class LootTests
                 Assert.Contains(run.Offers, o => Worth(o.Promised).CompareTo(Worth(safe)) > 0);
                 Assert.Contains(run.Offers, o => Worth(o.Promised).CompareTo(Worth(bold)) < 0);
                 Assert.All(Page<IReadOnlyList<ContractView>>(run, "contracts"), v => Assert.NotEmpty(v.Changes));
-                foreach (var o in run.Offers.Where(o => o.Fight.Captain is not null && c.Bases[o.Promised.Base].Slot == GearSlot.Weapon))
-                    Assert.Equal(c.Species[o.Fight.Captain!.Species].Melee, c.Bases[o.Promised.Base].Melee);
+                // Whoever leads a contract can use all of what it wears.
+                foreach (var o in run.Offers.Where(o => o.Fight.Captain is not null))
+                    Assert.DoesNotContain(Rules.Take(run, o.Id).Run.Live!.Fighters.SelectMany(f => f.Side == Side.Enemy ? f.Stats.Actor.Locked : Array.Empty<Contribution>()),
+                        g => g.Source == o.Promised.Base || g.Source == o.Promised.Fabled || o.Promised.Affixes.Contains(g.Source));
 
                 run = Win(run, run.Offers[i % 3], heroFell: false);
                 Assert.Equal(3, run.Spoils!.Items.Count);
@@ -63,28 +66,35 @@ public sealed class LootTests
     [Fact]
     public void A_fabled_item_comes_back_only_after_the_others()
     {
-        var shown = 0;
-        for (var seed = 1UL; seed <= 40; seed++)
+        var again = 0;
+        for (var seed = 1UL; seed <= 6; seed++)
         {
             var run = New("Ram", seed, "base.hook-axe") with { Xp = 2000 };
             var since = new List<string>();
-            for (var board = 0; board < 20; board++)
+            void See(IEnumerable<Item> items)
             {
-                foreach (var id in run.Offers.Select(o => o.Promised.Fabled).OfType<string>())
+                foreach (var id in items.Select(i => i.Fabled).OfType<string>())
                 {
-                    // Everything this hero could be offered has passed by before one is seen again.
+                    // Everything this hero could be offered, on a board or a table, has passed by before one is seen again.
                     if (since.Contains(id))
                     {
                         Assert.Equal(Pack.Content.Fabled.All.Count, since.Count);
                         since.Clear();
+                        again++;
                     }
                     since.Add(id);
-                    shown++;
                 }
-                run = Rules.Leave(Rules.Take(run, run.Offers[0].Id).Run).Run with { Xp = 2000 };
+            }
+            for (var i = 0; i < 24; i++)
+            {
+                See(run.Offers.Select(o => o.Promised));
+                var taken = run.Offers[0].Promised.Id;
+                run = Win(run, run.Offers[0], heroFell: false);
+                See(run.Spoils!.Items.Where(x => x.Id != taken));
+                run = Rules.TakeDrop(run, run.Spoils.Items[0].Id).Run with { Bag = Array.Empty<Item>(), Xp = 2000 };
             }
         }
-        Assert.True(shown > 100, $"only {shown}");
+        Assert.True(again >= 5, $"only {again} came back");
     }
 
     [Fact]

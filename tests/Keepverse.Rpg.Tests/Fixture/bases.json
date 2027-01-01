@@ -3,5 +3,6 @@
   {"id": "item.bow", "only": "-", "name": "bow", "text": "-", "slot": "weapon", "gifts": [{"number": "power", "op": "flat", "amount": 10}, {"number": "range", "op": "flat", "amount": 4, "for": ["Strike"]}, {"tag": "Ranged", "for": ["Strike"]}, {"tag": "Iron", "for": ["Strike"]}]},
   {"id": "item.rags", "only": "-", "name": "rags", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 0}]},
   {"id": "item.mail", "only": "-", "name": "mail", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 2, "scale": "double"}]},
-  {"id": "item.coin", "only": "-", "name": "coin", "text": "-", "slot": "charm", "gifts": []}
+  {"id": "item.coin", "only": "-", "name": "coin", "text": "-", "slot": "charm", "gifts": []},
+  { "id": "item.ram", "only": "-", "name": "ram", "text": "-", "slot": "charm", "made": true, "gifts": [{"action": "skill.charge"}] }
 ]

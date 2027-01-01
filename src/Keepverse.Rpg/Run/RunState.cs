@@ -36,6 +36,8 @@ public sealed record RunState
     public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
     public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
     public IReadOnlyList<Stack> Stacks { get; init; } = Array.Empty<Stack>();
+    /// <summary>Parts of creatures and whatever else can be carried, by id.</summary>
+    public IReadOnlyDictionary<string, int> Goods { get; init; } = new Dictionary<string, int>();
     public int Xp { get; init; }
     public int Won { get; init; }
     /// <summary>The highest contract won.</summary>

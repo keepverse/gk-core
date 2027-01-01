@@ -1,0 +1,103 @@
+using System.Text.Json;
+using Keepverse.World;
+using Xunit;
+
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>Wild legions between fights: how many they are, what is left of them, what they give, and what it makes.</summary>
+public class WildTests
+{
+    static readonly RpgContent C = Small.Rules.Content;
+    static readonly Game G = new(C, () => 1);
+    static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
+    static RunState Start(int red = 1) => new()
+    {
+        Seed = 5, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("foe.post", 3) },
+    };
+    static CompendiumView Book(RunState run) => (CompendiumView)G.Read(run, "compendium").Value!;
+    static HerdView Herd(RunState run) => Assert.Single(Assert.Single(Book(run).Creatures).Herds);
+    static RunState Do(RunState run, string command, object give) { var r = G.Send(run, command, Give(give)); Assert.Null(r.Refusal); return r.Run!; }
+    static RunState Meet(RunState run) => Do(run, "wild.meet", new { herd = Herd(run).Id });
+
+    static RunState FightOn(RunState run, Func<BattleState, BattleCommand> how, int most = 400)
+    {
+        for (var i = 0; i < most && run.Live!.Outcome == Outcome.None; i++) run = Do(run, "battle.act", how(run.Live));
+        return run;
+    }
+
+    [Fact]
+    public void The_same_legion_is_found_by_looking_twice_and_split_into_stacks_that_count_as_many()
+    {
+        var run = Start();
+        Assert.Equal(Herd(run), Herd(run) with { Grounds = Herd(run).Grounds }, new SameHerd());
+        var fight = Meet(run).Battle!.Fight;
+        Assert.Equal((Herd(run).Bodies, "compendium", Herd(run).Id), (fight.Foes.Sum(f => f.Bodies), fight.From, fight.About));
+        Assert.InRange(fight.Foes.Count, 1, C.Tuning.Offers[0].Wild.Stacks);
+        Assert.All(fight.Foes, f => Assert.Equal("foe.boar", f.Species));
+    }
+
+    sealed class SameHerd : IEqualityComparer<HerdView>
+    {
+        public bool Equals(HerdView? a, HerdView? b) => (a!.Id, a.Bodies, a.Level) == (b!.Id, b.Bodies, b.Level);
+        public int GetHashCode(HerdView h) => h.Bodies;
+    }
+
+    [Fact]
+    public void Who_is_left_is_there_again_in_the_same_number_and_only_the_dead_give_parts()
+    {
+        var run = Start();
+        var before = Herd(run);
+        run = Meet(run);
+        while (run.Live!.Fighters.Where(f => f.Side == Side.Enemy).Sum(f => f.Bodies) == before.Bodies) run = FightOn(run, Greedy.Choose, 1);
+        var left = run.Live.Fighters.Where(f => f.Side == Side.Enemy).Sum(f => f.Bodies);
+        Assert.Equal(("compendium", left), (((NowAt)G.Send(run, "battle.leave", Give(new { })).Result!).Place, before.Bodies - 1));
+        run = G.Load(G.Save(Do(run, "battle.leave", new { })));
+        Assert.Equal((before.Id, left, 1, "camp"), (Herd(run).Id, Herd(run).Bodies, Herd(run).Met, run.Place));
+        Assert.InRange(run.Goods.Values.Sum(), 1, 2);
+        var tale = Book(run).Last!;
+        Assert.Equal((false, 1, left), (tale.Won, tale.Fell, tale.Escaped));
+    }
+
+    [Theory]
+    [InlineData("skill.fire", 0, 1)]
+    [InlineData("skill.storm", 1, 1)]
+    public void How_a_body_falls_decides_what_it_gives(string with, int hides, int tusks)
+    {
+        var run = Meet(Start());
+        while (run.Live!.Fighters.Where(f => f.Side == Side.Enemy).All(f => f.Bodies == f.StartBodies))
+            run = FightOn(run, s => Battle.Legal(s).FirstOrDefault(c => c.Skill == with && s.At(s.Field.IndexOf(c.At!.Value))!.Side == Side.Enemy) ?? BattleCommand.End, 1);
+        run = Do(run, "battle.leave", new { });
+        Assert.Equal((hides, tusks), (run.Goods.GetValueOrDefault("good.hide"), run.Goods.GetValueOrDefault("good.tusk")));
+    }
+
+    [Fact]
+    public void Parts_make_one_item_that_is_never_found_and_teaches_its_skill()
+    {
+        var run = Start() with { Goods = new Dictionary<string, int> { ["good.tusk"] = 1 } };
+        Assert.Equal("Needs 1 more tusk.", G.Send(run, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
+        run = Do(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 3 } }, "good.make", new { recipe = "recipe.ram" });
+        Assert.Equal((1, "item.ram"), (run.Goods["good.tusk"], run.Bag.Single().Base));
+        Assert.Equal("You have one already.", G.Send(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 9 } }, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
+        run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
+        Assert.Contains("skill.charge", C.SkillsOf(run.Hero(C)));
+        Assert.Contains("skill.charge", Small.Rules.Stats(run.Hero(C)).Actor.Actions);
+        for (var seed = 1UL; seed < 200; seed++)
+            Assert.All(new Run(Small.Rules).TakeDrop(Start() with { Seed = seed, Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run.Offers, o => Assert.NotEqual("item.ram", o.Promised.Base));
+    }
+
+    [Fact]
+    public void Every_fight_is_written_down_once_and_read_back_from_the_save()
+    {
+        var run = Start(red: 9);
+        run = FightOn(Meet(run), Greedy.Choose);
+        var (won, rounds) = (run.Live!.Outcome == Outcome.Won, run.Live.Round);
+        run = G.Load(G.Save(Do(run, "battle.leave", new { })));
+        var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Facts);
+        Assert.Equal((won ? "won" : "lost", "compendium", "foe.boar", rounds), (fact.Words["result"], fact.Words["from"], fact.Words["foe"], fact.Numbers["rounds"]));
+        Assert.Contains("first", fact.Notable);
+        // A contract is a fight like any other.
+        var camp = new Run(Small.Rules).TakeDrop(Start() with { Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run;
+        camp = Do(Do(camp, "contract.take", new { contract = camp.Offers[0].Id }), "battle.leave", new { });
+        Assert.Equal("contract", Assert.Single(camp.Kept.Of<Chronicle>("chronicle")!.Facts).Words["from"]);
+    }
+}

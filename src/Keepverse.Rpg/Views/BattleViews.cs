@@ -1,7 +1,8 @@
 namespace Keepverse.Rpg;
 
 public sealed record Meter(int Now, int Max);
-public sealed record Fact(string Name, string Value);
+/// <param name="Kind">What a fact is about, for a page that shows some apart: trait, scores, carries, skills or nodes.</param>
+public sealed record Fact(string Name, string Value, string? Kind = null);
 public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
     IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn);
 public sealed record TileView(Hex At, string Ground);
@@ -114,14 +115,21 @@ public static class BattlePages
     static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
         : f.Statuses.Where(s => s.Until == 0 && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
 
-    static IReadOnlyList<Fact> Facts(BattleState s, Fighter f)
+    internal static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
     {
-        var (c, say, stats) = (s.Content, s.Content.Words, f.Stats);
+        var say = c.Words;
         var facts = new List<Fact>
         {
             new(say.Say("fact.armour"), GiftText.Plain((double)stats.Armour)), new(say.Say("fact.move"), GiftText.Plain(stats.Move)), new(say.Say("fact.speed"), GiftText.Plain(stats.Speed)),
         };
-        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(f.Bodies))), a.Range)));
+        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(bodies))), a.Range)));
+        return facts;
+    }
+
+    static IReadOnlyList<Fact> Facts(BattleState s, Fighter f)
+    {
+        var (c, say) = (s.Content, s.Content.Words);
+        var facts = Numbers(c, f.Stats, f.Bodies).ToList();
         facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Species)));
         facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
@@ -134,12 +142,15 @@ public static class BattlePages
     public static IEnumerable<Fact> Known(RpgContent c, Build b)
     {
         var say = c.Words;
-        Fact Of(string word, string id) => new(say.Say(word), $"{c.NameOf(id)}: {c.TextOf(id)}");
-        foreach (var t in b.Traits) yield return Of("fact.trait", t);
-        if (b.Scores.Count > 0) yield return new(say.Say("fact.scores"), string.Join(", ", c.Attributes.All.Where(a => b.Scores[a.Id] > 1).OrderByDescending(a => b.Scores[a.Id]).Select(a => $"{a.Name} {b.Scores[a.Id]}")));
+        Fact Of(string kind, string id) => new(say.Say("fact." + kind), $"{c.NameOf(id)}: {c.TextOf(id)}", kind);
+        Fact Names(string kind, IEnumerable<string> ids) => new(say.Say("fact." + kind), string.Join(", ", ids.Select(c.NameOf)), kind);
+        foreach (var t in b.Traits) yield return Of("trait", t);
+        if (b.Scores.Count > 0) yield return new(say.Say("fact.scores"), string.Join(", ", c.Attributes.All.Where(a => b.Scores[a.Id] > 1).OrderByDescending(a => b.Scores[a.Id]).Select(a => $"{a.Name} {b.Scores[a.Id]}")), "scores");
         foreach (var i in b.Gear)
-            foreach (var id in (i.Fabled is { } f ? new[] { f } : new[] { i.Base }).Concat(i.Affixes)) yield return Of("fact.carries", id);
-        foreach (var n in b.Nodes) yield return Of("fact.nodes", n);
+            foreach (var id in (i.Fabled is { } f ? new[] { f } : new[] { i.Base }).Concat(i.Affixes)) yield return Of("carries", id);
+        var learned = b.Learns.Where(s => c.Skills[s].Need.Scores.All(n => b.Scores.GetValueOrDefault(n.Key) >= n.Value)).ToArray();
+        if (learned.Length > 0) yield return Names("skills", learned);
+        if (b.Nodes.Count > 0) yield return Names("nodes", b.Nodes);
     }
 
     static IReadOnlyList<TurnView> Order(BattleState s)

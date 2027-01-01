@@ -20,5 +20,14 @@ internal static class Tree
         return earned.Where(standing.Contains).ToArray();
     }
 
+    /// <summary>The nodes of someone who opens one at a time along what it is best at, as far as its scores reach.</summary>
+    public static IReadOnlyList<string> Grown(RpgContent c, IReadOnlyDictionary<string, int> scores, int count)
+    {
+        var owned = new List<string>();
+        int Liking(NodeEntry n) => n.Arm is { } arm ? scores[arm] : n.Need.Scores.Keys.Select(s => scores.GetValueOrDefault(s)).DefaultIfEmpty(0).Min();
+        while (owned.Count < count && c.Nodes.All.Where(n => !owned.Contains(n.Id) && Linked(c, owned, n) && Earned(scores, n)).MaxBy(Liking) is { } next) owned.Add(next.Id);
+        return owned;
+    }
+
     public static bool Earned(IReadOnlyDictionary<string, int> scores, NodeEntry node) => node.Need.Scores.All(n => scores.GetValueOrDefault(n.Key) >= n.Value);
 }

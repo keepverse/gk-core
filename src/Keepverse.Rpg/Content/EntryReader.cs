@@ -52,17 +52,24 @@ internal sealed class EntryReader
             foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"));
             f.End();
         }
+        WildRule? wild = null;
+        if (n.Has("wild"))
+        {
+            var w = n.Child("wild");
+            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"));
+            w.End();
+        }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
-            n.Number("cost"), foe, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
+            n.Number("cost"), foe, wild, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
     }
 
     public TraitEntry Trait(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), Gifts(n));
 
-    public BaseEntry Base(Node n)
-    {
-        var (id, gifts) = (n.Text("id"), Gifts(n));
-        return new(id, n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), gifts.Any(g => g.From(id, _tuning).Gives is Keepverse.Actor.Gift.Number { Channel: Words.GainsPrefix + "Melee" }), gifts);
-    }
+    public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
+
+    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), GiftSpec.Tags(n, "spoils", Known));
+
+    public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), n.Map("needs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
 
     public AffixEntry Affix(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Texts("slots").Select(s =>
         Enum.TryParse<GearSlot>(s, ignoreCase: true, out var slot) ? slot : throw n.Wrong($"unknown slot '{s}'")).ToArray(), Gifts(n));

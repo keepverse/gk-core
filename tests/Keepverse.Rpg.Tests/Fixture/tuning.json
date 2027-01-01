@@ -4,7 +4,7 @@
   "learn": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard",
     "skill.set", "skill.pin", "skill.off", "skill.cover", "skill.step", "skill.flood", "skill.throw", "skill.swap", "skill.name"],
   "start": { "armour": "item.rags", "stacks": ["foe.post"], "worth": 4 },
-  "elite": { "cost": 3, "names": ["Nobody"] },
+  "elite": { "cost": 3, "levels": 0, "names": ["Nobody"] },
   "hit": { "leastShare": 0.25, "partingBlow": 50, "momentumHexes": 3 },
   "push": { "impactCoef": 0.5, "impactSteps": 4, "maxHexes": 8, "status": "status.stun" },
   "cooldown": { "main": 0, "quick": 1 },
@@ -16,7 +16,7 @@
     "xp": 100, "xpPerLevel": 0, "xpPerTwist": 0, "lossShare": 50, "budget": 2, "budgetPerLevel": 0, "maxBodies": 5,
     "actors": [{ "from": 1, "count": 1 }], "eliteFrom": 9, "eliteChance": 0, "championFrom": 9, "championChance": 0, "mirrorFrom": 9, "mirrorCost": 0, "drops": 3, "dropsHeroFell": 2, "fabledWin": 3
   },
-  "offers": [{ "id": "only", "name": "Even", "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
+  "offers": [{ "id": "only", "name": "Even", "wild": { "stacks": 2, "worth": 100 }, "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
   "drop": { "fabled": 0, "fabledPerLevel": 0, "wrought": 0, "wroughtPerLevel": 0, "sameWeapon": 50, "affixes": { "plain": 1, "wrought": 1, "fabled": 0 }, "tiers": 2, "levelsPerTier": 1 },
   "starts": { "hero": [-3, 2], "stacks": [[-3, 1]] },
   "board": { "radius": 4, "stone": "ground.rock", "stones": [1, 1], "stoneWithin": 2, "grounds": ["ground.grass", "ground.lake"], "first": [1, 1], "second": [1, 1], "secondWithin": 1, "tries": 5 }
