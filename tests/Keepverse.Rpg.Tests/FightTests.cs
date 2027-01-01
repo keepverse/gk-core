@@ -131,4 +131,22 @@ public sealed class FightTests
         var s = new Scene().At(-1, 0).Foe("bird", 2, 0).Ground("rock", (1, 0), (1, 1), (2, -1)).End();
         Assert.Equal(1, s[1].Hex.DistanceTo(s.Hero.Hex));
     }
+
+    /// <summary>The largest fight there is: a hero, four commanders and eight stacks on each side.</summary>
+    [Fact]
+    public void A_field_of_any_size_holds_thirteen_a_side_to_the_end()
+    {
+        const int radius = 6;
+        IReadOnlyList<Placed> Side13(Side side)
+        {
+            // The stacks in the front column, those with a name behind them.
+            IEnumerable<Hex> Column(int q) => Grid.Hexagon(radius).Hexes.Where(h => h.Q == (side == Side.Warband ? q : -q));
+            var named = Column(-radius).Take(5).Select((at, i) => new Placed($"{side}-{i + 1}", Small.Hero() with { Side = side }, at));
+            return named.Concat(Column(1 - radius).Select((at, i) => new Placed($"{side}-stack-{i + 1}", Small.Foe("walker", 40) with { Side = side }, at))).ToArray();
+        }
+        var step = Battle.Start(Small.Rules, new BattleSetup(radius, Side13(Side.Warband), Side13(Side.Enemy), new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>()));
+        Assert.Equal((26, 127), (step.State.Fighters.Count, step.State.Field.Count));
+        while (step.State.Outcome == Outcome.None) step = Battle.Apply(step.State, BattleCommand.End);
+        Assert.NotEqual(Outcome.None, step.State.Outcome);
+    }
 }

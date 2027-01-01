@@ -16,6 +16,9 @@ sealed class Scene
 
     public Scene(Build? hero = null) => _hero = hero ?? Small.Hero();
 
+    /// <summary>For pages, which ask what the fight is called.</summary>
+    public static readonly Fight Any = new("test", "", 1, 4, Array.Empty<Foe>(), null, Array.Empty<string>(), Array.Empty<GroundAt>(), "");
+
     public BattleState State { get; private set; } = null!;
     public IReadOnlyList<BattleEvent> Events { get; private set; } = Array.Empty<BattleEvent>();
     public List<BattleCommand> Commands { get; } = new();

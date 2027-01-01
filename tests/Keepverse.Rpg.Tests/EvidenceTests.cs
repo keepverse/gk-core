@@ -18,8 +18,8 @@ public sealed class EvidenceTests
     public void Two_opposed_builds_meet_the_same_contract()
     {
         var offer = GrownHero.Of("Ram", 6).Run(Seed).Offers.Single(o => o.Kind == "Even");
-        _out.WriteLine($"Seed {Seed}: \"{offer.Title}\", contract {offer.Level}, {string.Join(", ", offer.Foes.Select(f => $"{f.Bodies} {f.Title ?? Pack.Content.NameOf(f.Species)}{(f.Elite ? $" (elite {Pack.Content.NameOf(f.Species)})" : "")}"))}"
-            + $"; opening: {Pack.Content.NameOf(offer.Opening)}; twists: {string.Join(", ", offer.Twists.Select(Pack.Content.NameOf).DefaultIfEmpty("none"))}; ground: {string.Join(", ", offer.Ground.Select(g => Pack.Content.NameOf(g.Ground)).Distinct())}");
+        _out.WriteLine($"Seed {Seed}: \"{offer.Fight.Title}\", contract {offer.Fight.Level}, {string.Join(", ", offer.Fight.Foes.Select(f => $"{f.Bodies} {f.Title ?? Pack.Content.NameOf(f.Species)}{(f.Elite ? $" (elite {Pack.Content.NameOf(f.Species)})" : "")}"))}"
+            + $"; opening: {Pack.Content.NameOf(offer.Fight.Opening)}; twists: {string.Join(", ", offer.Fight.Twists.Select(Pack.Content.NameOf).DefaultIfEmpty("none"))}; ground: {string.Join(", ", offer.Fight.Ground.Select(g => Pack.Content.NameOf(g.Ground)).Distinct())}");
         var used = new[] { "Ram", "Kiln" }.Select(path => Tell(GrownHero.Of(path, 6), offer)).ToArray();
         Assert.NotEqual(used[0], used[1]);
     }
@@ -30,7 +30,7 @@ public sealed class EvidenceTests
         var build = hero.Run(Seed).Hero(Pack.Content);
         _out.WriteLine("");
         _out.WriteLine($"=== {hero.Name}: {Pack.Content.NameOf(hero.Species)}, {string.Join(" ", hero.Scores.Select(s => $"{s.Key} {s.Value}"))}; {string.Join(", ", hero.Gear.Select(g => string.Join(" ", g.Affixes.Append(g.Base).Select(Pack.Content.NameOf))))}; {string.Join(", ", build.Nodes.Select(Pack.Content.NameOf))}");
-        var step = Battle.Start(Pack.Rules, hero.Run(Seed).Meet(Pack.Content, offer));
+        var step = Battle.Start(Pack.Rules, hero.Run(Seed).Meet(Pack.Content, offer.Fight));
         var diary = new Diary(step.State);
         diary.Read(step);
         var used = new SortedDictionary<string, int>(StringComparer.Ordinal);
