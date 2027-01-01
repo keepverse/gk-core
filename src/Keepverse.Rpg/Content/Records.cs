@@ -6,8 +6,9 @@ public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For)
 
 public sealed record AttributeEntry(string Id, string Name, string Text, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
 
+/// <param name="Prepared">It is shown where it will land, and lands there when its owner acts again, whoever stands there then.</param>
 public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, IReadOnlyList<string> Tags, Shape Shape, int Range, int Radius,
-    decimal Coef, int Cooldown, int Push, int Pull, int Chains, int Stacks, decimal Ward, decimal Heal, decimal Order, bool Cleanses,
+    decimal Coef, int Cooldown, int Push, int Pull, int Chains, int Stacks, decimal Ward, decimal Heal, decimal Order, bool Cleanses, bool Prepared,
     string? Status, Need Need) : Entry(Id, Name, Text);
 
 /// <param name="Turns">Activations of the bearer it lasts; for a counted status, one is lost each.</param>

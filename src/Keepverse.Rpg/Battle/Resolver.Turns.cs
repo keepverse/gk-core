@@ -80,19 +80,6 @@ internal sealed partial class Resolver
 
     bool Living(Fighter f) => f.Alive && Winner() == Outcome.None;
 
-    void LandMarks(Fighter f)
-    {
-        var due = S.Marks.Where(m => m.Owner == f.Id).ToArray();
-        S.Marks = S.Marks.Where(m => m.Owner != f.Id).ToArray();
-        foreach (var m in due)
-        {
-            var a = f.Stats.Ability(m.Skill);
-            Beat();
-            Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, S.Field.Hexes[m.Hexes[0]], m.Hexes.Select(i => S.Field.Hexes[i]).ToArray()));
-            Blow(f, a, m.Hexes, 1, a.Id);
-        }
-    }
-
     public void StartRound()
     {
         S.Round++;

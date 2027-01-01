@@ -63,8 +63,9 @@ public sealed class WholeTests
                 foreach (var i in sure)
                 {
                     var own = s.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor).Skip(1).TakeWhile(e => e is not Turn).ToArray();
-                    Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How is "walk" or "fly" or "dash").SelectMany(m => m.Path));
-                    Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor)?.Skill);
+                    Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How is "walk" or "fly" or "dash" or "charge").SelectMany(m => m.Path));
+                    Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor)?.Skill ?? own.OfType<Prepared>().LastOrDefault()?.Skill);
+                    Assert.Equal(i.Leaves, own.OfType<Left>().Any());
                     seen++;
                 }
                 if (s.State.Outcome != Outcome.None) break;

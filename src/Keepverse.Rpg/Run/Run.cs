@@ -89,7 +89,7 @@ public sealed class Run
         var after = run with { Battle = null, Live = null, Taken = null, Xp = run.Xp + xp };
         after = after with { News = new News(won, xp, after.Level(_content) > run.Level(_content)) };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
-        var spoils = new Spoils(DropMaker.Draw(_content, run, contract, heroFell: !live.Fighters[0].Alive));
+        var spoils = new Spoils(DropMaker.Draw(_content, run, contract, heroFell: live.Fighters[0].Fell));
         return RunStep.To(after with { Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
     }
 

@@ -6,11 +6,18 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
     IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn);
 public sealed record TileView(Hex At, string Ground);
 public sealed record TurnView(string Actor, string Round, string State);
-public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure);
+public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure)
+{
+    /// <summary>The hexes it will mark for a blow that lands later.</summary>
+    public IReadOnlyList<Hex> Marks { get; init; } = Array.Empty<Hex>();
+    /// <summary>It will go over the rim.</summary>
+    public bool Leaves { get; init; }
+}
 public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets,
     IReadOnlyList<NeedView> Missing);
-public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold);
-public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes);
+public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave);
+/// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
+public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From);
 public sealed record ContractBrief(int Level, string Offer);
 /// <summary>What happened before the player's first choice, from the field as it was set up.</summary>
 public sealed record Before(BattleView From, IReadOnlyList<BattleEvent> Events);
@@ -28,9 +35,9 @@ public sealed record BattleReport(IReadOnlyList<BattleEvent> Events, BattleView 
 public static class BattlePages
 {
     public static BattleView View(BattleState s, Fight fight, Offer? contract = null) => new(fight.Title, s.Round, s.Content.Tuning.Rounds, s.Radius, Tiles(s, _ => true),
-        s.Fighters.Where(f => f.StartBodies > 0).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
+        s.Fighters.Where(f => f.StartBodies > 0 && !f.Left).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
-        s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, m.Hexes.Select(i => s.Field.Hexes[i]).ToArray())).ToArray(),
+        s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, Aim.Covered(s, m).Select(i => s.Field.Hexes[i]).ToArray(), s.Content.Skills[m.Skill].Shape == Shape.Charge ? s.Field.Hexes[m.From] : null)).ToArray(),
         WordsOf(s), contract is null ? null : new ContractBrief(fight.Level, contract.Kind),
         CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null);
 
@@ -66,7 +73,7 @@ public static class BattlePages
         var notes = Notes(now, events, c);
         var moved = now.At != was.At;
         if (was.Hp == now.Hp && was.Ward == now.Ward && !moved && before.SequenceEqual(after) && notes.Count == 0) return null;
-        return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && !now.Alive, after, notes);
+        return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && now.Fell, after, notes);
     }
 
     static IReadOnlyList<string> Notes(Fighter f, IReadOnlyList<BattleEvent> events, RpgContent c)
@@ -81,6 +88,7 @@ public static class BattlePages
                     break;
                 case Impact i when i.Actor == f.Name: notes.Add(c.Words.Say("note.impact")); break;
                 case Triggered t when t.Actor == f.Name: notes.Add(t.Name); break;
+                case Left l when l.Actor == f.Name: notes.Add(c.NameOf(RuleSource.Leaving)); break;
             }
         if (f.Alive && f.Statuses.Any(s => c.Statuses[s.Id].FreezeAt is var at and > 0 && s.Stacks >= at)) notes.Add(c.Words.Say("note.frozen"));
         return notes.Distinct().ToArray();
@@ -138,7 +146,7 @@ public static class BattlePages
     static Choices? ChoicesOf(BattleState s)
     {
         if (s.Current is not { Begun: true } f) return null;
-        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s));
+        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s));
     }
 
     static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)

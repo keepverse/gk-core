@@ -27,6 +27,9 @@ internal sealed class Paths
 
     public bool Reaches(int hex) => !_blocked[hex] && _any.Reaches(hex);
 
+    /// <summary>0 for where it stands.</summary>
+    public int CostOf(int hex) => (_safe.Reaches(hex) ? _safe : _any).CostOf(hex);
+
     /// <summary>The hexes entered on the way, the last included.</summary>
     public IReadOnlyList<int> To(int hex) => (_safe.Reaches(hex) ? _safe : _any).To(hex);
 
