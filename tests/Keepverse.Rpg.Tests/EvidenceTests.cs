@@ -73,7 +73,7 @@ public sealed class EvidenceTests
         var hero = Of(h);
         // The Bowman is quicker, so he stands cornered: two stones, and the hero in the only way out.
         var stones = new Dictionary<Hex, string> { [new(4, -1)] = "ground.stone", [new(3, 1)] = "ground.stone" };
-        var setup = new BattleSetup(new Placed[] { new("hero", hero, new(3, 0)) },
+        var setup = new BattleSetup(4, new Placed[] { new("hero", hero, new(3, 0)) },
             new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.bowman", 5, 1, Side.Enemy), new(4, 0)) }, stones, Array.Empty<string>(), Array.Empty<Arrival>());
         return Battle.Apply(Battle.Start(Pack.Rules, setup).State, BattleCommand.Use("skill.strike", new(4, 0))).Events.OfType<Hit>().First().Amount;
     }

@@ -24,7 +24,7 @@ public sealed class ContentTests
 
     static BattleState Duel(Build hero, int level)
     {
-        return Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new("hero", hero, new(0, 0)) }, new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.spearman", level, 1, Side.Enemy), new(1, 0)) },
+        return Battle.Start(Pack.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(0, 0)) }, new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.spearman", level, 1, Side.Enemy), new(1, 0)) },
             new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
     }
 

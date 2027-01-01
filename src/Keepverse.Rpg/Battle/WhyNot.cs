@@ -5,7 +5,7 @@ internal static class WhyNot
 {
     public static string Move(BattleState s, Fighter f, Hex? to)
     {
-        if (to is not { } hex || Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
+        if (to is not { } hex || s.Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
         if (Standing(s, at) is { } why) return why;
         var far = f.Hex.DistanceTo(hex) > f.Stats.Move;
         return far ? $"Too far: you can move {f.Stats.Move}." : $"The way there is too long: you can move {f.Stats.Move}.";
@@ -13,7 +13,7 @@ internal static class WhyNot
 
     public static string Aim(BattleState s, Fighter f, Ability a, Hex? to)
     {
-        if (to is not { } hex || Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
+        if (to is not { } hex || s.Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
         var (there, shape, distance) = (s.At(at), a.Skill.Shape, f.Hex.DistanceTo(hex));
         if (shape is Shape.Single or Shape.Dash or Shape.Order && there?.Side != Other(f.Side)) return "It needs an enemy.";
         if (shape == Shape.Friend && there?.Side != f.Side) return "It needs a friend.";
@@ -31,7 +31,7 @@ internal static class WhyNot
 
     /// <summary>The ground that is in the way on both sides of the line; what can be walked around comes last.</summary>
     static GroundEntry? Hides(BattleState s, int from, int to) => s.Content.Grounds.All.Where(g => g.BlocksSight).OrderByDescending(g => g.BlocksMove)
-        .FirstOrDefault(g => !Field.Clear(from, to, i => s.Grounds[i] == g)) ?? (Field.Clear(from, to, i => s.Grounds[i].BlocksSight) ? null : s.Content.Grounds.All.First(g => g.BlocksSight && g.BlocksMove));
+        .FirstOrDefault(g => !s.Field.Clear(from, to, i => s.Grounds[i] == g)) ?? (s.Field.Clear(from, to, i => s.Grounds[i].BlocksSight) ? null : s.Content.Grounds.All.First(g => g.BlocksSight && g.BlocksMove));
 
     static Side Other(Side side) => side == Side.Warband ? Side.Enemy : Side.Warband;
 }

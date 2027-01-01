@@ -21,7 +21,7 @@ public sealed record Offer(string Id, string Kind, int Level, string Title, IRea
         Build Of(Foe f) => f.Elite ? Build.EliteFoe(content, f.Species, Level, f.Title ?? content.Species[f.Species].One, Promised, mirrored) : Build.Stack(content, f.Species, Level, f.Bodies, Side.Enemy);
         static string Name(string first, int n) => n == 0 ? first : FormattableString.Invariant($"{first}-{n + 1}");
         static string FoeName(int n) => FormattableString.Invariant($"foe-{n + 1}");
-        return new BattleSetup(
+        return new BattleSetup(content.Tuning.Board.Radius,
             stacks.Zip(starts.Stacks, (b, at) => (b, at)).Select((x, i) => new Placed(Name("troops", i), x.b, x.at)).Prepend(new Placed("hero", hero, starts.Hero)).ToArray(),
             Foes.Select((f, i) => new Placed(FoeName(i), Of(f), f.At)).ToArray(), Ground.ToDictionary(g => g.At, g => g.Ground), Twists,
             Late is { } l ? new[] { new Arrival(l.Round, FoeName(Foes.Count), Of(l.Foe), l.Foe.At) } : Array.Empty<Arrival>(), Opening);

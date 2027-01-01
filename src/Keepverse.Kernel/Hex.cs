@@ -1,4 +1,4 @@
-namespace Keepverse.Rpg;
+namespace Keepverse.Kernel;
 
 /// <summary>Axial coordinates.</summary>
 public readonly record struct Hex(int Q, int R)

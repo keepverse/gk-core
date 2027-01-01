@@ -8,6 +8,7 @@
     <Project Path="src/FusionRpg.Data/FusionRpg.Data.csproj" />
     <Project Path="src/FusionRpg.Server/FusionRpg.Server.csproj" />
     <Project Path="src/Keepverse.Actor/Keepverse.Actor.csproj" />
+    <Project Path="src/Keepverse.Kernel/Keepverse.Kernel.csproj" />
     <Project Path="src/Keepverse.Rpg/Keepverse.Rpg.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -89,6 +90,7 @@
     <Project Path="tests/FusionRpg.Core.Vocabulary.Tests/FusionRpg.Core.Vocabulary.Tests.csproj" />
     <Project Path="tests/FusionRpg.Core.Workspace.Tests/FusionRpg.Core.Workspace.Tests.csproj" />
     <Project Path="tests/Keepverse.Actor.Tests/Keepverse.Actor.Tests.csproj" />
+    <Project Path="tests/Keepverse.Kernel.Tests/Keepverse.Kernel.Tests.csproj" />
     <Project Path="tests/Keepverse.Rpg.Tests/Keepverse.Rpg.Tests.csproj" />
   </Folder>
 </Solution>

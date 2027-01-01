@@ -1,10 +1,10 @@
 using System.Text.Json;
 
-namespace Keepverse.Rpg;
+namespace Keepverse.Kernel;
 
 /// <summary>A JSON object read strictly: every error names the file and record, and a field nobody asked for
 /// is an error.</summary>
-internal sealed class Node
+public sealed class Node
 {
     readonly JsonElement _json;
     readonly HashSet<string> _unread = new(StringComparer.Ordinal);

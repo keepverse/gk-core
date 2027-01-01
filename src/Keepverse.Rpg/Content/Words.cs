@@ -72,8 +72,3 @@ public enum GearSlot { Weapon, Armour, Charm }
 public enum Rarity { Plain, Wrought, Fabled }
 
 public enum Side { Warband, Enemy }
-
-public sealed class ContentException : Exception
-{
-    public ContentException(string message) : base(message) { }
-}

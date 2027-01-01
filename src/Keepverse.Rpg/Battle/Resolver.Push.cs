@@ -18,7 +18,7 @@ internal sealed partial class Resolver
                 if (S.Adjacent(by, target)) break;
                 direction = target.Hex.DirectionTo(by.Hex);
             }
-            var next = Field.Neighbour(target.At, direction);
+            var next = S.Field.Neighbour(target.At, direction);
             if (next < 0 || S.Grounds[next].BlocksMove || S.At(next) is not null)
             {
                 Collide(by, a, target, target.Hex + Hex.Directions[direction], left, scale, source, then);
@@ -37,7 +37,7 @@ internal sealed partial class Resolver
     /// <summary>The pushed one and whoever it hits take the same damage, straight through armour.</summary>
     void Collide(Fighter by, Ability a, Fighter target, Hex into, int left, decimal scale, string source, List<Happened> then)
     {
-        var hex = Field.IndexOf(into);
+        var hex = S.Field.IndexOf(into);
         var other = hex < 0 ? null : S.At(hex);
         var damage = a.ImpactStep * scale * Math.Min(left, T.ImpactSteps) * Stats.Headcount(by.Bodies);
         Beat();

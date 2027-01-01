@@ -8,15 +8,16 @@ public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes);
 /// <summary>A battle at one moment. Callers treat it as a value: every command gives a new one.</summary>
 public sealed class BattleState
 {
-    internal BattleState(RpgRules rules, IReadOnlyList<string> twists, OpeningEntry? opening = null)
+    internal BattleState(RpgRules rules, int radius, IReadOnlyList<string> twists, OpeningEntry? opening = null)
     {
-        (Rules, Twists, Opening) = (rules, twists, opening);
+        (Rules, Radius, Field, Twists, Opening) = (rules, radius, Grid.Hexagon(radius), twists, opening);
+        (Grounds, GroundLeft) = (new GroundEntry[Field.Count], new int[Field.Count]);
         Array.Fill(Grounds, rules.Content.PlainGround);
     }
 
     internal BattleState Copy()
     {
-        var c = new BattleState(Rules, Twists, Opening)
+        var c = new BattleState(Rules, Radius, Twists, Opening)
         {
             Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Waiting = Waiting,
         };
@@ -34,6 +35,9 @@ public sealed class BattleState
 
     public RpgRules Rules { get; }
     public RpgContent Content => Rules.Content;
+    /// <summary>The field is a hexagon this far from its centre to its rim.</summary>
+    public int Radius { get; }
+    public Grid Field { get; }
     public IReadOnlyList<string> Twists { get; }
     public OpeningEntry? Opening { get; }
 
@@ -41,9 +45,9 @@ public sealed class BattleState
     public bool Waiting { get; internal set; }
 
     internal readonly List<Fighter> All = new();
-    internal readonly GroundEntry[] Grounds = new GroundEntry[Field.Count];
+    internal readonly GroundEntry[] Grounds;
     /// <summary>Round ends until a ground goes out; 0 means it never does.</summary>
-    internal readonly int[] GroundLeft = new int[Field.Count];
+    internal readonly int[] GroundLeft;
     internal readonly List<int> Strip = new();
     /// <summary>Limited things already done: by whom, what, and whether the round or the activation clears it.</summary>
     internal readonly List<(int Who, string What, bool Round)> Used = new();

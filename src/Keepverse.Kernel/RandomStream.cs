@@ -1,4 +1,4 @@
-namespace Keepverse.Rpg;
+namespace Keepverse.Kernel;
 
 /// <summary>SplitMix64, one stream for each thing that is drawn, so adding a draw to one never moves another.</summary>
 public sealed class RandomStream
@@ -7,10 +7,11 @@ public sealed class RandomStream
 
     RandomStream(ulong state) => _state = state;
 
-    public static RandomStream Of(ulong runSeed, string label, int contract, string offer = "")
+    /// <param name="name">What is drawn, and for what: "drop/12/c12-even".</param>
+    public static RandomStream Of(ulong seed, string name)
     {
-        var h = 14695981039346656037UL ^ runSeed;
-        foreach (var ch in FormattableString.Invariant($"{label}/{contract}/{offer}")) h = unchecked((h ^ ch) * 1099511628211UL);
+        var h = 14695981039346656037UL ^ seed;
+        foreach (var ch in name) h = unchecked((h ^ ch) * 1099511628211UL);
         return new RandomStream(h);
     }
 

@@ -11,7 +11,7 @@ internal sealed partial class Resolver
         var flies = f.Stats.Is("Flying");
         for (var i = 0; i < path.Count && f.Alive; i++)
         {
-            if (!f.Stats.Is("Evasive")) PartingBlows(f, Field.Hexes[path[i]]);
+            if (!f.Stats.Is("Evasive")) PartingBlows(f, S.Field.Hexes[path[i]]);
             if (!f.Alive) return;
             Beat();
             Enter(f, path[i], flies ? "fly" : "walk", RuleSource.Move, null, lands: !flies || i == path.Count - 1);
@@ -36,7 +36,7 @@ internal sealed partial class Resolver
     {
         var left = f.At;
         f.At = hex;
-        Emit(source, new Moved(f.Name, new[] { Field.Hexes[hex] }, how));
+        Emit(source, new Moved(f.Name, new[] { S.Field.Hexes[hex] }, how));
         Fire(new(Moment.HexLeft, f, null, TagSet.Any, left, 0, 0, Array.Empty<Status>()));
         var mine = then ?? new List<Happened>();
         foreach (var s in f.Statuses.Where(s => C.Statuses[s.Id].HexTick > 0 && !s.Immune).ToArray())
