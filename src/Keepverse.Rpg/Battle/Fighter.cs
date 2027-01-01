@@ -14,9 +14,9 @@ public sealed class Fighter
     readonly ConcurrentDictionary<string, Stats> _resolved;
     Stats? _stats;
 
-    internal Fighter(RpgRules rules, int id, Build build, int at, IReadOnlyList<string> twists)
+    internal Fighter(RpgRules rules, int id, string name, Build build, int at, IReadOnlyList<string> twists)
     {
-        (_rules, Id, Build, At, _twists) = (rules, id, build, at, twists);
+        (_rules, Id, Name, Build, At, _twists) = (rules, id, name, build, at, twists);
         _resolved = new();
         Hp = Stats.MaxHp;
         StartBodies = Stats.StartBodies;
@@ -24,16 +24,22 @@ public sealed class Fighter
 
     Fighter(Fighter f)
     {
-        (_rules, _twists, _resolved, _stats, Id, Build) = (f._rules, f._twists, f._resolved, f._stats, f.Id, f.Build);
+        (_rules, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
         (At, Hp, StartBodies, Statuses, Cooldowns, Begun, Held) = (f.At, f.Hp, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held);
     }
 
     internal Fighter Copy() => new(this);
 
     public int Id { get; }
-    public string Name => Id switch { 0 => "hero", 1 => "troops", _ => "foe-" + (Id - 1).ToString(System.Globalization.CultureInfo.InvariantCulture) };
+    public string Name { get; }
     public Build Build { get; }
     public Side Side => Build.Side;
+
+    /// <summary>It started as one body: nobody beside it shares a blow.</summary>
+    public bool Lone => StartBodies == 1;
+
+    /// <summary>The gifts for troops of <paramref name="other"/> reach it.</summary>
+    public bool IsManagedBy(Fighter other) => ReferenceEquals(Build.Manager, other.Build);
 
     /// <summary>Hex number. A fallen fighter keeps the last one.</summary>
     public int At { get; internal set; }

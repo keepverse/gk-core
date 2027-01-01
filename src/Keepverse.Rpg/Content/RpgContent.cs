@@ -33,7 +33,6 @@ public sealed class RpgContent
     public Book<StatusEntry> Statuses { get; }
     public Book<ElementEntry> Elements { get; }
     public Book<GroundEntry> Grounds { get; }
-    public Book<UnitEntry> Units { get; }
     public Book<BaseEntry> Bases { get; }
     public Book<AffixEntry> Affixes { get; }
     public Book<FabledEntry> Fabled { get; }
@@ -50,7 +49,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "attributes", "species", "skills", "statuses", "elements", "grounds", "units", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "words",
+        "tuning", "attributes", "species", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -70,7 +69,6 @@ public sealed class RpgContent
         Statuses = Read("statuses", read.Status, only: true);
         Elements = Read("elements", EntryReader.Element);
         Grounds = Read("grounds", EntryReader.Ground, only: true);
-        Units = Read("units", read.Unit, only: true);
         Bases = Read("bases", read.Base, only: true);
         Affixes = Read("affixes", read.Affix, only: true);
         Fabled = Read("fabled", read.Fabled, only: true);
@@ -94,18 +92,21 @@ public sealed class RpgContent
     /// <summary>The base of the weapon among these items.</summary>
     public string? WeaponOf(IEnumerable<Item> worn) => worn.FirstOrDefault(i => Bases[i.Base].Slot == GearSlot.Weapon)?.Base;
 
+    /// <summary>What an actor may ever do: what it was born with, then what it can learn.</summary>
+    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).ToArray();
+
     Entry? Find(string id) => new Entry?[]
     {
-        Attributes.Find(id), Species.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id), Units.Find(id),
+        Attributes.Find(id), Species.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id),
         Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Openings.Find(id), Presets.Find(id),
     }.FirstOrDefault(e => e is not null);
 
     internal IEnumerable<(string Where, GiftSpec Gift)> AllGifts()
     {
         IEnumerable<(string, GiftSpec)> Of(string where, IReadOnlyList<GiftSpec> gifts) => gifts.Select(g => (where, g));
-        return Of("tuning.json, hero", Tuning.HeroGifts).Concat(Of("tuning.json, troop", Tuning.TroopGifts)).Concat(Of("tuning.json, elite", Tuning.EliteGifts))
+        return Of("tuning.json, elite", Tuning.EliteGifts)
             .Concat(Species.All.SelectMany(e => Of($"species.json, {e.Id}", e.Gifts))).Concat(Statuses.All.SelectMany(e => Of($"statuses.json, {e.Id}", e.Gifts)))
-            .Concat(Units.All.SelectMany(e => Of($"units.json, {e.Id}", e.Gifts))).Concat(Bases.All.SelectMany(e => Of($"bases.json, {e.Id}", e.Gifts)))
+            .Concat(Bases.All.SelectMany(e => Of($"bases.json, {e.Id}", e.Gifts)))
             .Concat(Affixes.All.SelectMany(e => Of($"affixes.json, {e.Id}", e.Gifts))).Concat(Fabled.All.SelectMany(e => Of($"fabled.json, {e.Id}", e.Gifts)))
             .Concat(Nodes.All.SelectMany(e => Of($"tree.json, {e.Id}", e.Gifts))).Concat(Twists.All.SelectMany(e => Of($"twists.json, {e.Id}", e.Gifts)));
     }

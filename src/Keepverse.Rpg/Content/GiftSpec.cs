@@ -5,7 +5,7 @@ namespace Keepverse.Rpg;
 /// <summary>What a trigger does beyond its moment and amount. Battle finds it by <see cref="Key"/>, which
 /// travels as the argument of the platform's trigger gift.</summary>
 /// <param name="Name">What the player sees when it fires; without one, the record's name.</param>
-public sealed record TriggerRule(string Key, Moment When, Effect Effect, string? What, string At, bool ByTroops, bool OfDamage, Limit Limit,
+public sealed record TriggerRule(string Key, Moment When, Effect Effect, string? What, string At, bool ByManaged, bool OfDamage, Limit Limit,
     string? OtherHad, int Distance, IReadOnlyList<string> Ground, IReadOnlyList<string> Without, bool AnyRange, bool NoPush, string? Name);
 
 /// <summary>A gift as content writes it: one shape for every system.</summary>
@@ -73,7 +73,7 @@ public sealed class GiftSpec
         var at = n.Text("at");
         if (!Words.Places.Contains(at)) throw n.Wrong($"unknown place '{at}'");
         var by = n.TextOrNull("by");
-        if (by is not null and not "self" and not "troops") throw n.Wrong($"unknown doer '{by}'");
+        if (by is not null and not "self" and not "managed") throw n.Wrong($"unknown doer '{by}'");
         var of = n.TextOrNull("of");
         if (of is not null and not "health" and not "damage") throw n.Wrong($"unknown share '{of}'");
         var what = n.TextOrNull("what");
@@ -86,7 +86,7 @@ public sealed class GiftSpec
             (had, distance, ground, without) = (c.TextOrNull("otherHad"), c.Int("distance", 0), c.Texts("ground"), Tags(c, "without"));
             c.End();
         }
-        return new TriggerRule(key, when, effect, what, at, by == "troops", of == "damage", n.Word("limit", Limit.Activation),
+        return new TriggerRule(key, when, effect, what, at, by == "managed", of == "damage", n.Word("limit", Limit.Activation),
             had, distance, ground, without, n.Flag("anyRange"), n.Flag("noPush"), n.TextOrNull("name"));
     }
 

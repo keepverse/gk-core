@@ -137,7 +137,7 @@ internal sealed partial class Resolver
     void Spill(Fighter f, int amount, Action<Fighter, int> give)
     {
         if (f.Stats.Share("spill") is var share and > 0)
-            foreach (var t in S.Living.Where(t => t.Side == f.Side && t.Id != f.Id && t.Stats.Is("Troop")).ToArray())
+            foreach (var t in S.Living.Where(t => t.Side == f.Side && t.IsManagedBy(f)).ToArray())
                 give(t, Rounding.HalfUp(amount * share / 100));
     }
 }

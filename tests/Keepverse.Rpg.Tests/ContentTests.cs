@@ -19,13 +19,12 @@ public sealed class ContentTests
         _ => Hero(10, Pack.Scores(12, 1, 1, 6, 8), "", Pack.Item("base.hook-axe", 10, "affix.keen"), Pack.Item("base.coat", 10, "affix.stout")),
     };
 
-    static Build Hero(int level, IReadOnlyDictionary<string, int> scores, string nodes, params Item[] gear) => Build.Hero(Pack.Content, "H", "species.ashling", level, scores,
+    static Build Hero(int level, IReadOnlyDictionary<string, int> scores, string nodes, params Item[] gear) => Build.Of(Pack.Content, "H", "species.ashling", level, scores,
         nodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => "node." + n).ToArray(), gear);
 
     static BattleState Duel(Build hero, int level)
     {
-        var troop = Build.Troop(Pack.Content, hero) with { Bodies = 0 };
-        return Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new(hero, new(0, 0)), new(troop, new(-1, 0)) }, new Placed[] { new(Build.Foe(Pack.Content, "unit.spearman", level, 1), new(1, 0)) },
+        return Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new("hero", hero, new(0, 0)) }, new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.spearman", level, 1, Side.Enemy), new(1, 0)) },
             new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
     }
 
@@ -37,7 +36,7 @@ public sealed class ContentTests
     {
         var s = Duel(Worked(level), level);
         // The Spearman is faster only at level 1, where Finesse 1 ties and the warband goes first.
-        var (hero, foe) = (s.Fighters[0], s.Fighters[2]);
+        var (hero, foe) = (s.Fighters[0], s.Fighters[1]);
         Assert.Equal((decimal)strike, Math.Round(hero.Stats.Ability("skill.strike").Damage, 1));
         Assert.Equal((bodyHp, (decimal)armour), (foe.Stats.BodyHp, Math.Round(foe.Stats.Armour, 1)));
         Assert.Equal(heroHp, hero.MaxHp);
@@ -84,7 +83,7 @@ public sealed class ContentTests
         var used = new SortedDictionary<string, string>(StringComparer.Ordinal);
         var wanted = new Entry[][]
         {
-            c.Species.All.ToArray(), c.Skills.All.ToArray(), c.Statuses.All.ToArray(), c.Grounds.All.ToArray(), c.Units.All.ToArray(), c.Bases.All.ToArray(),
+            c.Species.All.ToArray(), c.Skills.All.ToArray(), c.Statuses.All.ToArray(), c.Grounds.All.ToArray(), c.Bases.All.ToArray(),
             c.Affixes.All.ToArray(), c.Fabled.All.ToArray(), c.Nodes.All.ToArray(), c.Twists.All.ToArray(), c.Openings.All.ToArray(),
         }.SelectMany(x => x).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         // A record with a trigger counts when the trigger fires; the others when they are in force on someone fighting.
@@ -98,13 +97,13 @@ public sealed class ContentTests
             var label = $"battle {seed}: {run.Species[8..]} against {offer.Kind} C{offer.Level}, {offer.Title}";
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
-            var step = Battle.Start(Pack.Rules, offer.Setup(c, run.Hero(c)));
+            var step = Battle.Start(Pack.Rules, run.Meet(c, offer));
             foreach (var g in offer.Ground) Use(g.Ground);
             Use("ground.open");
             foreach (var t in offer.Twists.Append(offer.Opening)) Use(t);
             foreach (var f in step.State.Fighters.Where(f => f.Alive))
             {
-                Use(f.Build.Body);
+                Use(f.Build.Species);
                 foreach (var source in f.Stats.Actor.Applied.Select(g => g.Source).Where(x => !firing.Contains(x))) Use(source);
             }
             while (true)
@@ -132,7 +131,7 @@ public sealed class ContentTests
         var c = Pack.Content;
         return new Entry?[]
         {
-            c.Species.Find(id), c.Skills.Find(id), c.Statuses.Find(id), c.Grounds.Find(id), c.Units.Find(id), c.Bases.Find(id), c.Affixes.Find(id), c.Fabled.Find(id), c.Nodes.Find(id), c.Twists.Find(id), c.Openings.Find(id),
+            c.Species.Find(id), c.Skills.Find(id), c.Statuses.Find(id), c.Grounds.Find(id), c.Bases.Find(id), c.Affixes.Find(id), c.Fabled.Find(id), c.Nodes.Find(id), c.Twists.Find(id), c.Openings.Find(id),
         }.First(e => e is not null)!;
     }
 
@@ -142,10 +141,9 @@ public sealed class ContentTests
         SkillEntry s => new[] { $"{s.Slot} skill: {s.Shape}".ToLowerInvariant(), s.Push > 0 ? "push" : "", s.Pull > 0 ? "pull" : "", s.Chains > 0 ? "chains" : "", s.Ward > 0 ? "ward" : "", s.Heal > 0 ? "heal" : "", s.Order > 0 ? "troop order" : "" },
         StatusEntry s => new[] { "status", s.StartTick > 0 ? "tick at turn start" : "", s.HexTick > 0 ? "tick per hex" : "", s.FreezeAt > 0 ? "lost turn" : "", s.HitMore > 0 ? "next hit" : "", s.Absorbs ? "absorbs" : "" }.Concat(Gifts(s.Gifts)),
         GroundEntry g => new[] { "ground", g.BlocksSight ? "sight" : "", g.BlocksMove ? "blocks" : "", g.Cover > 0 ? "cover" : "", g.Grants is not null ? "gives a status" : "", g.Cost > 1 ? "move cost" : "", g.Slides > 0 ? "push length" : "", g.SpreadsTo is not null ? "spreads" : "" },
-        UnitEntry u => new[] { u.Melee ? "melee unit" : $"ranged unit, range {u.Range}" }.Concat(Gifts(u.Gifts)).Concat(u.Skills.Where(s => s != "skill.strike").Select(s => Pack.Content.NameOf(s))),
         TwistEntry t => new[] { "twist", t.Ring is not null ? "closing ring" : "", t.Late is not null ? "late stack" : "", t.Mirror ? "mirrored nodes" : "" }.Concat(Gifts(t.Gifts)),
         OpeningEntry o => new[] { "opening", o.Cover is not null ? "ground under shooters" : "", o.Hold is not null ? "holds its ground" : "" },
-        SpeciesEntry s => Gifts(s.Gifts),
+        SpeciesEntry s => new[] { s.Blow is null ? "" : s.Melee ? "born with a melee blow" : $"born with a blow of range {s.Blow.Range}" }.Concat(Gifts(s.Gifts)).Concat(s.Skills.Where(x => x != "skill.strike").Select(x => Pack.Content.NameOf(x))),
         BaseEntry b => Gifts(b.Gifts),
         AffixEntry a => Gifts(a.Gifts),
         FabledEntry f => Gifts(f.Gifts),
@@ -166,7 +164,7 @@ public sealed class ContentTests
     {
         var (c, rules) = (Pack.Content, new Run(Pack.Rules));
         // Creation allows 4 in one attribute, so two points go elsewhere; they open no Quick skill.
-        var hero = rules.Create(1, "W", "species.ashling", "base.ember-staff", Pack.Scores(3, 1, 4, 1, 1)).Run;
+        var hero = rules.Create(1, "W", "species.ashling", "base.ember-staff", "species.bowman", Pack.Scores(3, 1, 4, 1, 1)).Run;
         Assert.DoesNotContain(Skills(hero), s => s.Slot == Slot.Quick);
         hero = rules.Raise(rules.Raise(hero with { Xp = 100 }, "wits").Run, "wits").Run;
         Assert.Equal(6, hero.Scores["wits"]);
@@ -181,8 +179,9 @@ public sealed class ContentTests
         Build Hero(int wits) => ContentTests.Hero(10, Pack.Scores(1, 1, wits, 1, 1), "flashpoint", Pack.Item("base.ember-staff", 1));
         int Wards(Build b) => Pack.Rules.Stats(b).Triggers(Moment.ActivationEnd).Count();
         Assert.Equal((0, 1), (Wards(Hero(12)), Wards(Hero(13))));
-        Assert.Contains(new Sheet(Pack.Rules, Hero(12)).To(new Sheet(Pack.Rules, Hero(13))), c => c.Name == "Flashpoint");
-        Assert.Equal(0, Wards(Build.EliteFoe(Pack.Content, "unit.spearman", 10, "E", null, new[] { "node.flashpoint" })));
+        Sheet Sheet(Build b) => new(Pack.Rules, b, Build.Stack(Pack.Content, "species.bowman", 10, 3, Side.Warband, b));
+        Assert.Contains(Sheet(Hero(12)).To(Sheet(Hero(13))), c => c.Name == "Flashpoint");
+        Assert.Equal(0, Wards(Build.EliteFoe(Pack.Content, "species.spearman", 10, "E", null, new[] { "node.flashpoint" })));
     }
 
     static RunState RandomHero(Random random, ulong seed)
@@ -200,7 +199,7 @@ public sealed class ContentTests
         var rules = new Run(Pack.Rules);
         var run = new RunState
         {
-            Seed = seed, Name = "R", Species = c.Species.All[random.Next(3)].Id, Scores = scores, Worn = gear, Xp = 3600, Best = random.Next(3, 11), Won = 5,
+            Seed = seed, Name = "R", Species = c.Species.All[random.Next(c.Species.All.Count)].Id, Stacks = new[] { new Stack(c.Tuning.StartStacks[random.Next(3)], 3) }, Scores = scores, Worn = gear, Xp = 3600, Best = random.Next(3, 11), Won = 5,
         };
         for (var tries = 0; tries < 200 && run.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(20)].Id).Run;
         return rules.TakeDrop(run with { Spoils = new Spoils(new[] { gear[0] with { Id = "spare" } }) }, "spare").Run;

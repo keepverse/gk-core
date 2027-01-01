@@ -18,8 +18,6 @@ internal sealed class EntryReader
         return gift;
     }).ToArray());
 
-    public SpeciesEntry Species(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("troop"), Gifts(n));
-
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags"), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
         n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.TextOrNull("status"), Need(n));
@@ -34,13 +32,29 @@ internal sealed class EntryReader
         n.Number("cover", 0), n.Int("coverFrom", 0), OneTag(n), n.Int("cost", 1), n.Int("slides", 0), n.TextOrNull("grants"), n.Number("grantShare", 0),
         n.TextOrNull("clears"), n.Int("lasts", 0), n.TextOrNull("spreadsTo"));
 
-    public UnitEntry Unit(Node n)
+    public SpeciesEntry Species(Node n)
     {
         var m = n.Child("mind");
-        var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("hero"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"));
+        var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"));
         m.End();
-        return new(n.Text("id"), n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("power"), n.Number("armour"), n.Int("move"), n.Int("speed"), n.Int("range"), n.Number("cost"), n.Int("from"),
-            n.Flag("champion"), n.Flag("support"), GiftSpec.Tags(n, "strike"), n.Texts("skills"), Gifts(n), mind);
+        Blow? blow = null;
+        if (n.Has("blow"))
+        {
+            var b = n.Child("blow");
+            blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags"));
+            b.End();
+        }
+        FoeRule? foe = null;
+        if (n.Has("foe"))
+        {
+            var f = n.Child("foe");
+            foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"));
+            f.End();
+        }
+        var growth = n.TextOrNull("growth");
+        if (growth is not null && !_tuning.Scaling.ContainsKey(growth)) throw n.Wrong($"unknown growth '{growth}'");
+        return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, growth,
+            n.Number("cost"), foe, n.Texts("skills"), Gifts(n), mind);
     }
 
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), Gifts(n));
@@ -85,7 +99,7 @@ internal sealed class EntryReader
         return new(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("from"), n.Hexes("melee"), n.Hexes("ranged"), n.TextOrNull("cover"), hold);
     }
 
-    public PresetEntry Preset(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("species"), n.Text("weapon"),
+    public PresetEntry Preset(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("species"), n.Text("weapon"), n.Text("stack"),
         n.Map("scores", (c, k) => _tuning.Scores.Contains(k) ? c.Int(k) : throw c.Wrong($"'{k}' is not an attribute")).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
 
     IReadOnlyList<GiftSpec> Gifts(Node n)

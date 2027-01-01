@@ -37,7 +37,7 @@ static class Greedy
         {
             var health = 100m * (f.Hp + f.Ward * 0.6m) / f.MaxHp;
             var strength = Threat(f);
-            var worth = f.Side == Side.Enemy ? strength * 2 + 20 + f.Hp : f.Stats.Is("Hero") ? health * 2 + 60 : health + 20 * f.Bodies;
+            var worth = f.Side == Side.Enemy ? strength * 2 + 20 + f.Hp : f.Lone ? health * 2 + 60 : health + 20 * f.Bodies;
             foreach (var x in f.Statuses.Where(x => x.Stacks > 0))
             {
                 var e = s.Content.Statuses[x.Id];
@@ -49,7 +49,7 @@ static class Greedy
             {
                 var reach = f.Stats.Strike is { } id ? f.Stats.Ability(id).Range : 1;
                 // Standing where many can strike next is a risk it can see without working out who will.
-                value -= foes.Where(o => o.Hex.DistanceTo(f.Hex) <= o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range).Sum(o => Threat(o)) * 40 / f.MaxHp * (f.Stats.Is("Hero") ? 2 : 1);
+                value -= foes.Where(o => o.Hex.DistanceTo(f.Hex) <= o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range).Sum(o => Threat(o)) * 40 / f.MaxHp * (f.Lone ? 2 : 1);
                 value -= 2 * Math.Max(0, foes.Min(o => o.Hex.DistanceTo(f.Hex)) - reach);
                 if (reach > 1) value -= 4 * foes.Count(o => o.Hex.DistanceTo(f.Hex) == 1);
             }

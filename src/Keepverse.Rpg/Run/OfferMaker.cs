@@ -10,11 +10,11 @@ internal static class OfferMaker
     {
         var drafts = new List<Draft>();
         foreach (var rule in c.Tuning.Offers)
-            drafts.Add(Write(c, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Unit).ToArray()));
+            drafts.Add(Write(c, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray()));
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o)).ToArray();
     }
 
-    /// <param name="captains">Units that already lead a contract of this board.</param>
+    /// <param name="captains">Species that already lead a contract of this board.</param>
     static Draft Write(RpgContent c, RunState run, OfferRule rule, IReadOnlyList<string> captains)
     {
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
@@ -25,8 +25,8 @@ internal static class OfferMaker
         LateFoe? late = null;
         if (twists.Select(id => c.Twists[id].Late).FirstOrDefault(l => l is not null) is { } bell)
         {
-            var unit = draw.Pick(c.Units.All.Where(u => !u.Champion && u.From <= level && u.Cost <= bell.Budget).ToArray());
-            late = new LateFoe(bell.Round, new Foe(unit.Id, (int)(bell.Budget / unit.Cost), false, null, default));
+            var species = draw.Pick(Ranks(c, level).Where(x => x.Cost <= bell.Budget).ToArray());
+            late = new LateFoe(bell.Round, new Foe(species.Id, (int)(bell.Budget / species.Cost), false, null, default));
         }
         var title = draw.Pick(c.Words.TitleFirst) + " " + draw.Pick(c.Words.TitleSecond);
         var promised = DropMaker.Make(c, run, draw.Pick(Enum.GetValues<GearSlot>()), level, rule.Least, $"i{run.Contract}-{rule.Id}", draw, Array.Empty<string>());
@@ -39,7 +39,7 @@ internal static class OfferMaker
     static IReadOnlyList<OpeningEntry> Openings(RpgContent c, RunState run, IReadOnlyList<Draft> drafts)
     {
         IEnumerable<OpeningEntry> Open(Draft d) => c.Openings.All.Where(o => o.From <= d.Level
-            && !d.Foes.Any(f => f.Elite && run.Captains.Contains(new Captain(f.Unit, o.Id))));
+            && !d.Foes.Any(f => f.Elite && run.Captains.Contains(new Captain(f.Species, o.Id))));
         IEnumerable<IReadOnlyList<OpeningEntry>> ways = new[] { Array.Empty<OpeningEntry>() };
         foreach (var d in drafts) ways = ways.SelectMany(w => Open(d).Select(o => w.Append(o).ToArray())).ToArray();
         var most = ways.Max(w => w.Distinct().Count());
@@ -49,11 +49,14 @@ internal static class OfferMaker
     static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening)
     {
         var (melee, ranged) = (new Queue<Hex>(opening.Melee), new Queue<Hex>(opening.Ranged));
-        Foe At(Foe f) => f with { At = (c.Units[f.Unit].Melee ? melee : ranged).Dequeue() };
+        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue() };
         var foes = d.Foes.Select(At).ToArray();
         return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, d.Level, d.Title, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists,
             BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), d.Promised, d.Xp, opening.Id);
     }
+
+    /// <summary>The species that fill the ranks of a contract of this level.</summary>
+    static SpeciesEntry[] Ranks(RpgContent c, int level) => c.Species.All.Where(x => x.Foe is { Champion: false } f && f.From <= level).ToArray();
 
     static int LevelOf(RpgContent c, RunState run, OfferRule rule)
     {
@@ -74,38 +77,38 @@ internal static class OfferMaker
     static IReadOnlyList<Foe> Roster(RpgContent c, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, RandomStream draw)
     {
         var t = c.Tuning.Contract;
-        var open = c.Units.All.Where(u => !u.Champion && u.From <= level).ToArray();
+        var open = Ranks(c, level);
         var count = t.Actors.Last(a => level >= a.From).Count;
-        IReadOnlyList<UnitEntry> units;
-        do units = draw.Pick(open, count);
-        while (units.All(u => !u.Melee) || units.Count(u => u.Support) > 1);
+        IReadOnlyList<SpeciesEntry> kinds;
+        do kinds = draw.Pick(open, count);
+        while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
         var budget = t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget : 0);
         string? name = null;
         if (elite)
         {
-            units = units.OrderBy(u => captains.Contains(u.Id)).ToArray();
-            if (level >= t.ChampionFrom && draw.Chance(t.ChampionChance) && c.Units.All.Where(u => u.Champion && u.From <= level && !captains.Contains(u.Id)).ToArray() is { Length: > 0 } champions)
-                units = units.Skip(1).Prepend(draw.Pick(champions)).ToArray();
+            kinds = kinds.OrderBy(u => captains.Contains(u.Id)).ToArray();
+            if (level >= t.ChampionFrom && draw.Chance(t.ChampionChance) && c.Species.All.Where(x => x.Foe is { Champion: true } f && f.From <= level && !captains.Contains(x.Id)).ToArray() is { Length: > 0 } champions)
+                kinds = kinds.Skip(1).Prepend(draw.Pick(champions)).ToArray();
             name = draw.Pick(c.Tuning.EliteNames);
-            budget -= c.Tuning.EliteCost + units[0].Cost + (mirror ? t.MirrorCost : 0);
+            budget -= c.Tuning.EliteCost + kinds[0].Cost + (mirror ? t.MirrorCost : 0);
         }
 
-        var bodies = units.Select(_ => 1).ToArray();
+        var bodies = kinds.Select(_ => 1).ToArray();
         var first = elite ? 1 : 0;
-        budget -= units.Skip(first).Sum(u => u.Cost);
+        budget -= kinds.Skip(first).Sum(u => u.Cost);
         for (var added = true; added;)
         {
             added = false;
-            for (var i = first; i < units.Count; i++)
-                if (bodies[i] < t.MaxBodies && units[i].Cost <= budget)
+            for (var i = first; i < kinds.Count; i++)
+                if (bodies[i] < t.MaxBodies && kinds[i].Cost <= budget)
                 {
                     bodies[i]++;
-                    budget -= units[i].Cost;
+                    budget -= kinds[i].Cost;
                     added = true;
                 }
         }
 
-        return units.Select((u, i) => new Foe(u.Id, bodies[i], elite && i == 0, elite && i == 0 ? name : null, default)).ToArray();
+        return kinds.Select((x, i) => new Foe(x.Id, bodies[i], elite && i == 0, elite && i == 0 ? name : null, default)).ToArray();
     }
 }

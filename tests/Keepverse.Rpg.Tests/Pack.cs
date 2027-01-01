@@ -10,5 +10,8 @@ static class Pack
     public static IReadOnlyDictionary<string, int> Scores(int might, int finesse, int wits, int vigour, int command) =>
         new Dictionary<string, int> { ["might"] = might, ["finesse"] = finesse, ["wits"] = wits, ["vigour"] = vigour, ["command"] = command };
 
+    /// <summary>The stack a preset of this people brings.</summary>
+    public static IReadOnlyList<Stack> StacksOf(string species) => new[] { new Stack(Content.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? Content.Tuning.StartStacks[0], Content.Tuning.StartBodies) };
+
     public static Item Item(string id, int level, params string[] affixes) => new(id + level, id, Rarity.Plain, level, affixes);
 }

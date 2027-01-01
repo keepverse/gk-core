@@ -13,8 +13,6 @@ public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For)
 
 public sealed record AttributeEntry(string Id, string Name, string Text, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
 
-public sealed record SpeciesEntry(string Id, string Name, string Text, string Troop, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
-
 public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, IReadOnlyList<string> Tags, Shape Shape, int Range, int Radius,
     decimal Coef, int Cooldown, int Push, int Pull, int Chains, int Stacks, decimal Ward, decimal Heal, decimal Order, bool Cleanses,
     string? Status, Need Need) : Entry(Id, Name, Text);
@@ -30,13 +28,24 @@ public sealed record ElementEntry(string Id, string Name, string Text, string? S
 public sealed record GroundEntry(string Id, string Name, string Text, bool Plain, bool BlocksMove, bool BlocksSight, bool Breaks, decimal Cover, int CoverFrom,
     TagSet Tag, int Cost, int Slides, string? Grants, decimal GrantShare, string? Clears, int Lasts, string? SpreadsTo) : Entry(Id, Name, Text);
 
-/// <summary>How a unit weighs what it could do.</summary>
-public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Hero, decimal Status, decimal Heal, decimal Friends, int Keep);
+/// <summary>How a species weighs what it could do, when nobody orders it.</summary>
+/// <param name="Lone">For hurting a stack of one body.</param>
+public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lone, decimal Status, decimal Heal, decimal Friends, int Keep);
 
-public sealed record UnitEntry(string Id, string Name, string Text, decimal Hp, decimal Power, decimal Armour, int Move, int Speed, int Range, decimal Cost, int From,
-    bool Champion, bool Support, IReadOnlyList<string> Strike, IReadOnlyList<string> Skills, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
+/// <summary>The blow a body is born with. A weapon in hand takes its place.</summary>
+public sealed record Blow(decimal Power, int Range, IReadOnlyList<string> Tags);
+
+/// <summary>How a species is drawn as an enemy of a contract. One without this never is.</summary>
+public sealed record FoeRule(int From, bool Champion, bool Support);
+
+/// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
+/// <param name="One">The name of a single one.</param>
+/// <param name="Growth">The curves its body follows; none for those of its side.</param>
+/// <param name="Skills">What it can do without learning.</param>
+public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow? Blow, string? Growth, decimal Cost,
+    FoeRule? Foe, IReadOnlyList<string> Skills, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
 {
-    public bool Melee => Range == 1;
+    public bool Melee => Blow is null or { Range: 1 };
 }
 
 public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
@@ -69,7 +78,7 @@ public sealed record HoldRule(int Near, int Round, string Call);
 /// <param name="Cover">The ground laid under its shooters.</param>
 public sealed record OpeningEntry(string Id, string Name, string Text, int From, IReadOnlyList<Hex> Melee, IReadOnlyList<Hex> Ranged, string? Cover, HoldRule? Hold) : Entry(Id, Name, Text)
 {
-    public IReadOnlyList<Hex> StartsOf(UnitEntry unit) => unit.Melee ? Melee : Ranged;
+    public IReadOnlyList<Hex> StartsOf(SpeciesEntry species) => species.Melee ? Melee : Ranged;
 }
 
-public sealed record PresetEntry(string Id, string Name, string Text, string Species, string Weapon, IReadOnlyDictionary<string, int> Scores) : Entry(Id, Name, Text);
+public sealed record PresetEntry(string Id, string Name, string Text, string Species, string Weapon, string Stack, IReadOnlyDictionary<string, int> Scores) : Entry(Id, Name, Text);

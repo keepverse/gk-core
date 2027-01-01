@@ -15,7 +15,7 @@ public static class Battle
             var i = Field.IndexOf(hex);
             (s.Grounds[i], s.GroundLeft[i]) = (rules.Content.Grounds[id], rules.Content.Grounds[id].Lasts);
         }
-        foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.All.Count, p.Build, Field.IndexOf(p.At), setup.Twists));
+        foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.All.Count, p.Name, p.Build, Field.IndexOf(p.At), setup.Twists));
         var r = new Resolver(s);
         r.StartRound();
         var from = s.Copy();
@@ -57,7 +57,7 @@ public static class Battle
                 if (s.Moved) return "It has already moved.";
                 return c.To is { } to && Field.Has(to) && Paths.Of(s, f).Reaches(Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
             case "skill":
-                if (c.Skill is null || !s.Content.Skills.Has(c.Skill) || !f.Build.Skills.Contains(c.Skill)) return "It does not know that skill.";
+                if (c.Skill is null || !s.Content.Skills.Has(c.Skill) || !s.Content.SkillsOf(f.Build).Contains(c.Skill)) return "It does not know that skill.";
                 if (Unready(s, f, c.Skill) is { } unready) return unready;
                 return c.At is { } at && Field.Has(at) && Aim.Targets(s, f, f.Stats.Ability(c.Skill)).Contains(Field.IndexOf(at)) ? null : WhyNot.Aim(s, f, f.Stats.Ability(c.Skill), c.At);
             default: return $"'{c.Do}' is not a battle command.";

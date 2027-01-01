@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg;
 
 /// <param name="Title">An elite's own name; none for a plain stack.</param>
-public sealed record Foe(string Unit, int Bodies, bool Elite, string? Title, Hex At);
+public sealed record Foe(string Species, int Bodies, bool Elite, string? Title, Hex At);
 
 public sealed record LateFoe(int Round, Foe Foe);
 
@@ -13,13 +13,17 @@ public sealed record Offer(string Id, string Kind, int Level, string Title, IRea
 {
     public Foe? Captain => Foes.FirstOrDefault(f => f.Elite);
 
-    public BattleSetup Setup(RpgContent content, Build hero)
+    /// <param name="stacks">Those who march with the hero, in the order of their places.</param>
+    public BattleSetup Setup(RpgContent content, Build hero, IReadOnlyList<Build> stacks)
     {
         var starts = content.Tuning.Starts;
         var mirrored = Twists.Any(t => content.Twists[t].Mirror) ? hero.Nodes : Array.Empty<string>();
-        Build Of(Foe f) => f.Elite ? Build.EliteFoe(content, f.Unit, Level, f.Title ?? content.Units[f.Unit].Name, Promised, mirrored) : Build.Foe(content, f.Unit, Level, f.Bodies);
-        var troop = Build.Troop(content, hero);
-        return new BattleSetup(new Placed[] { new(hero, starts.Hero), new(troop, starts.Troop) }, Foes.Select(f => new Placed(Of(f), f.At)).ToArray(), Ground.ToDictionary(g => g.At, g => g.Ground), Twists,
-            Late is { } l ? new[] { new Arrival(l.Round, Of(l.Foe), l.Foe.At) } : Array.Empty<Arrival>(), Opening);
+        Build Of(Foe f) => f.Elite ? Build.EliteFoe(content, f.Species, Level, f.Title ?? content.Species[f.Species].One, Promised, mirrored) : Build.Stack(content, f.Species, Level, f.Bodies, Side.Enemy);
+        static string Name(string first, int n) => n == 0 ? first : FormattableString.Invariant($"{first}-{n + 1}");
+        static string FoeName(int n) => FormattableString.Invariant($"foe-{n + 1}");
+        return new BattleSetup(
+            stacks.Zip(starts.Stacks, (b, at) => (b, at)).Select((x, i) => new Placed(Name("troops", i), x.b, x.at)).Prepend(new Placed("hero", hero, starts.Hero)).ToArray(),
+            Foes.Select((f, i) => new Placed(FoeName(i), Of(f), f.At)).ToArray(), Ground.ToDictionary(g => g.At, g => g.Ground), Twists,
+            Late is { } l ? new[] { new Arrival(l.Round, FoeName(Foes.Count), Of(l.Foe), l.Foe.At) } : Array.Empty<Arrival>(), Opening);
     }
 }

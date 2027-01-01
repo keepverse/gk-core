@@ -31,7 +31,7 @@ public static class Words
 
     public static readonly IReadOnlyList<string> ActorTags = new[]
     {
-        "Hero", "Troop", "Elite", "Flying", "Rooted",
+        "Flying", "Rooted",
         "Crossfire", // pincer works for its ranged hits
         "Evasive",   // provokes no parting blows
         "Reeling",   // cannot answer: no parting blow, brace or riposte
@@ -46,7 +46,11 @@ public static class Words
         .Concat(OwnChannels.Select(c => TroopPrefix + c))
         .Concat(ActionTags.Select(t => GainsPrefix + t)).ToArray();
 
-    public static readonly IReadOnlyList<string> Places = new[] { "self", "other", "aroundOther", "hex", "hero" };
+    public static readonly IReadOnlyList<string> Places = new[]
+    {
+        "self", "other", "aroundOther", "hex",
+        "lone", // the nearest enemy who started as one body, or else the nearest
+    };
 }
 
 /// <summary>When a trigger can fire.</summary>

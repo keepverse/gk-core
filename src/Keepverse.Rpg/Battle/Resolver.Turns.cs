@@ -111,7 +111,7 @@ internal sealed partial class Resolver
     {
         var at = Enumerable.Range(0, Field.Count).Where(i => S.At(i) is null && !S.Grounds[i].BlocksMove)
             .OrderBy(i => Field.Hexes[i].DistanceTo(a.At)).ThenBy(i => i).First();
-        var f = new Fighter(S.Rules, S.All.Count, a.Build, at, S.Twists);
+        var f = new Fighter(S.Rules, S.All.Count, a.Name, a.Build, at, S.Twists);
         S.All.Add(f);
         Beat();
         Emit(S.Twists.First(id => C.Twists[id].Late is not null), new Arrived(f.Name, f.Hex));

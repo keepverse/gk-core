@@ -285,19 +285,19 @@ public sealed class LoopTests
                 Assert.Equal(JsonSerializer.Serialize(run.Offers), JsonSerializer.Serialize(GrownHero.Of("Ram", level).Run(seed).Offers));
                 foreach (var o in run.Offers)
                 {
-                    var units = o.Foes.Select(f => c.Units[f.Unit]).ToArray();
+                    var units = o.Foes.Select(f => c.Species[f.Species]).ToArray();
                     Assert.Equal(o.Level < 3 ? 2 : o.Level < 8 ? 3 : 4, units.Length);
                     Assert.Contains(units, u => u.Melee);
-                    Assert.True(units.Count(u => u.Support) <= 1);
+                    Assert.True(units.Count(u => u.Foe!.Support) <= 1);
                     Assert.Equal(units.Length, units.Distinct().Count());
-                    Assert.All(units, u => Assert.True(u.From <= o.Level));
+                    Assert.All(units, u => Assert.True(u.Foe!.From <= o.Level));
                     Assert.All(o.Foes, f => Assert.InRange(f.Bodies, 1, 5));
                     Assert.Equal(o.Foes.Count, o.Foes.Select(f => f.At).Distinct().Count());
                     Assert.Equal(o.Kind == "Safe" ? 0 : o.Kind == "Even" ? (o.Level >= 6 ? 1 : 0) : o.Level >= 9 ? 2 : o.Level >= 4 ? 1 : 0, o.Twists.Distinct().Count());
                     Assert.True(!o.Twists.Any(t => c.Twists[t].Mirror) || o.Foes[0].Elite);
                     if (o.Kind == "Bold" && o.Level >= 10) Assert.Contains(o.Twists, t => c.Twists[t].Mirror);
                     if (o.Kind == "Bold") Assert.True(o.Promised.Rarity >= Rarity.Wrought && (o.Level < 3 || o.Foes[0].Elite));
-                    Assert.DoesNotContain(o.Ground, g => g.At == c.Tuning.Starts.Hero || g.At == c.Tuning.Starts.Troop || c.Openings[o.Opening].Cover != g.Ground && o.Foes.Any(f => f.At == g.At));
+                    Assert.DoesNotContain(o.Ground, g => g.At == c.Tuning.Starts.Hero || c.Tuning.Starts.Stacks.Contains(g.At) || c.Openings[o.Opening].Cover != g.Ground && o.Foes.Any(f => f.At == g.At));
                 }
             }
     }
@@ -315,7 +315,7 @@ public sealed class LoopTests
                 {
                     Assert.All(run.Offers, o => Assert.True(c.Openings[o.Opening].From <= o.Level));
                     if (run.Offers.All(o => o.Level >= 3)) Assert.Equal(3, run.Offers.Select(o => o.Opening).Distinct().Count());
-                    var captains = run.Offers.Where(o => o.Captain is not null).Select(o => o.Captain!.Unit).ToArray();
+                    var captains = run.Offers.Where(o => o.Captain is not null).Select(o => o.Captain!.Species).ToArray();
                     Assert.Equal(captains.Length, captains.Distinct().Count());
                     var next = rules.Leave(rules.Take(run, run.Offers[0].Id).Run).Run with { Xp = run.Xp };
                     Assert.Empty(Meetings(run).Intersect(Meetings(next)));
@@ -323,6 +323,6 @@ public sealed class LoopTests
                 }
             }
 
-        static IEnumerable<(string, string)> Meetings(RunState r) => r.Offers.Where(o => o.Captain is not null).Select(o => (o.Captain!.Unit, o.Opening));
+        static IEnumerable<(string, string)> Meetings(RunState r) => r.Offers.Where(o => o.Captain is not null).Select(o => (o.Captain!.Species, o.Opening));
     }
 }

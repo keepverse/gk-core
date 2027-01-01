@@ -18,7 +18,7 @@ public sealed class EvidenceTests
     public void Two_opposed_builds_meet_the_same_contract()
     {
         var offer = GrownHero.Of("Ram", 6).Run(Seed).Offers.Single(o => o.Kind == "Even");
-        _out.WriteLine($"Seed {Seed}: \"{offer.Title}\", contract {offer.Level}, {string.Join(", ", offer.Foes.Select(f => $"{f.Bodies} {f.Title ?? Pack.Content.NameOf(f.Unit)}{(f.Elite ? $" (elite {Pack.Content.NameOf(f.Unit)})" : "")}"))}"
+        _out.WriteLine($"Seed {Seed}: \"{offer.Title}\", contract {offer.Level}, {string.Join(", ", offer.Foes.Select(f => $"{f.Bodies} {f.Title ?? Pack.Content.NameOf(f.Species)}{(f.Elite ? $" (elite {Pack.Content.NameOf(f.Species)})" : "")}"))}"
             + $"; opening: {Pack.Content.NameOf(offer.Opening)}; twists: {string.Join(", ", offer.Twists.Select(Pack.Content.NameOf).DefaultIfEmpty("none"))}; ground: {string.Join(", ", offer.Ground.Select(g => Pack.Content.NameOf(g.Ground)).Distinct())}");
         var used = new[] { "Ram", "Kiln" }.Select(path => Tell(GrownHero.Of(path, 6), offer)).ToArray();
         Assert.NotEqual(used[0], used[1]);
@@ -30,7 +30,7 @@ public sealed class EvidenceTests
         var build = hero.Run(Seed).Hero(Pack.Content);
         _out.WriteLine("");
         _out.WriteLine($"=== {hero.Name}: {Pack.Content.NameOf(hero.Species)}, {string.Join(" ", hero.Scores.Select(s => $"{s.Key} {s.Value}"))}; {string.Join(", ", hero.Gear.Select(g => string.Join(" ", g.Affixes.Append(g.Base).Select(Pack.Content.NameOf))))}; {string.Join(", ", build.Nodes.Select(Pack.Content.NameOf))}");
-        var step = Battle.Start(Pack.Rules, offer.Setup(Pack.Content, build));
+        var step = Battle.Start(Pack.Rules, hero.Run(Seed).Meet(Pack.Content, offer));
         var diary = new Diary(step.State);
         diary.Read(step);
         var used = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -66,15 +66,15 @@ public sealed class EvidenceTests
 
     static Build Of(GrownHero h) => h.Run(1).Hero(Pack.Content);
 
-    static decimal Sheet(GrownHero h) => new Sheet(Pack.Rules, Of(h)).ValueOf("hero/skill.strike/damage")!.Value;
+    static decimal Sheet(GrownHero h) => new Sheet(Pack.Rules, Of(h), h.Run(1).March(Pack.Content, Of(h))[0]).ValueOf("hero/skill.strike/damage")!.Value;
 
     static int Hit(GrownHero h)
     {
         var hero = Of(h);
         // The Bowman is quicker, so he stands cornered: two stones, and the hero in the only way out.
         var stones = new Dictionary<Hex, string> { [new(4, -1)] = "ground.stone", [new(3, 1)] = "ground.stone" };
-        var setup = new BattleSetup(new Placed[] { new(hero, new(3, 0)), new(Build.Troop(Pack.Content, hero) with { Bodies = 0 }, new(3, 0)) },
-            new Placed[] { new(Build.Foe(Pack.Content, "unit.bowman", 5, 1), new(4, 0)) }, stones, Array.Empty<string>(), Array.Empty<Arrival>());
+        var setup = new BattleSetup(new Placed[] { new("hero", hero, new(3, 0)) },
+            new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.bowman", 5, 1, Side.Enemy), new(4, 0)) }, stones, Array.Empty<string>(), Array.Empty<Arrival>());
         return Battle.Apply(Battle.Start(Pack.Rules, setup).State, BattleCommand.Use("skill.strike", new(4, 0))).Events.OfType<Hit>().First().Amount;
     }
 
