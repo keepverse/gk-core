@@ -238,4 +238,15 @@ public static class WorldBridgeHelpersCore
                 : "Cảnh mở đầu và lượt kể Classic · không có bản đồ thế giới hay truyện Overworld",
         };
     }
+
+    public static JsonNode? NormalizeStudioPromptBudget(JsonNode? raw)
+    {
+        if (raw is null) return null;
+        var normalized = PromptBudgetCore.NormalizePromptBudget(raw)["budget"] as JsonObject;
+        if (normalized is null) return null;
+        var result = (JsonObject)JsonNode.Parse(normalized.ToJsonString())!;
+        if (!result.ContainsKey("updatedBy") || result["updatedBy"] is null)
+            result["updatedBy"] = "profile";
+        return result;
+    }
 }
