@@ -244,4 +244,495 @@ public static class SceneLedgerCore
         Check(expected.All(actual.Contains), "Đoạn văn còn thiếu lời thoại đã chọn. Giữ nguyên lời thoại khi sửa.");
         Check(actual.Count == expected.Count && actual.Select((line, i) => line == expected[i]).All(x => x), "Có câu thoại không thuộc phần đã chọn.");
     }
+
+    readonly struct Opt
+    {
+        public Opt(bool exists, JsonNode? value) { Exists = exists; Value = value; }
+        public bool Exists { get; }
+        public JsonNode? Value { get; }
+    }
+    static Opt GetOpt(JsonObject obj, string key) => obj.ContainsKey(key) ? new Opt(true, obj[key]) : new Opt(false, null);
+    static void SetOpt(JsonObject target, string key, Opt opt) { if (opt.Exists) target[key] = Clone(opt.Value); }
+    static bool SameOpt(Opt a, Opt b)
+    {
+        if (!a.Exists && !b.Exists) return true;
+        if (a.Exists != b.Exists) return false;
+        return SameValue(a.Value, b.Value);
+    }
+    static bool IsNonEmptyStr(JsonNode? node) => Str(node) is { } s && s.Trim().Length > 0;
+    static string CoerceText(JsonNode? value)
+    {
+        if (value is null) return "null";
+        if (value is JsonValue v)
+        {
+            if (v.TryGetValue<string>(out var s)) return s;
+            if (v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+            if (v.TryGetValue<double>(out var d)) return JsJson.Stringify(v);
+            if (v.TryGetValue<int>(out var i)) return i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (v.TryGetValue<long>(out var l)) return l.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        return JsJson.Stringify(value);
+    }
+    static string CoerceTextOpt(Opt opt, string whenMissing = "undefined") => opt.Exists ? CoerceText(opt.Value) : whenMissing;
+    public static string FormatValue(JsonNode? value)
+    {
+        if (value is null) return "null";
+        if (value is JsonValue v)
+        {
+            if (v.TryGetValue<string>(out var s)) return s;
+            if (v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+            return JsJson.Stringify(v);
+        }
+        if (value is JsonArray arr) return "[" + string.Join(", ", arr.Select(item => FormatValue(item))) + "]";
+        if (value is JsonObject) return FormatValueObject(value);
+        return JsJson.Stringify(value);
+    }
+    static string FormatValueObject(JsonNode value)
+    {
+        var text = CanonicalJson(value);
+        return text.Length > 120 ? text[..117] + "…" : text;
+    }
+    static string FormatValueOpt(Opt opt) => opt.Exists ? FormatValue(opt.Value) : "—";
+    static List<string> UniqSorted(IEnumerable<string> values)
+    {
+        var set = new HashSet<string>(StringComparer.Ordinal);
+        var list = new List<string>();
+        foreach (var v in values)
+        {
+            if (string.IsNullOrEmpty(v) || string.IsNullOrWhiteSpace(v)) continue;
+            var trimmed = v.Trim();
+            if (set.Add(trimmed)) list.Add(trimmed);
+        }
+        list.Sort(StringComparer.Ordinal);
+        return list;
+    }
+    static readonly Regex StatBodyRegex = new(@"^(?:hp|health|wounds?|injur|body|fatigue|stress|corruption|hunger|thirst)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static string KindForStatKey(string key) => StatBodyRegex.IsMatch(key) ? "body" : "ruleset";
+    static int? ParseClockMinutes(string? value)
+    {
+        if (value is null) return null;
+        var match = Regex.Match(value, @"^\s*([01]?\d|2[0-3]):([0-5]\d)\s*$");
+        if (!match.Success) return null;
+        return int.Parse(match.Groups[1].Value) * 60 + int.Parse(match.Groups[2].Value);
+    }
+    static JsonObject PoolPartsOpt(Opt raw)
+    {
+        if (!raw.Exists || raw.Value is null) return new JsonObject();
+        if (raw.Value is JsonObject obj) return obj;
+        return new JsonObject { ["value"] = Clone(raw.Value) };
+    }
+    static string SummaryWound(Opt opt)
+    {
+        if (opt.Exists && opt.Value is JsonObject obj)
+        {
+            var marks = obj.ContainsKey("marks") && obj["marks"] is JsonArray ma ? ma.Count : (int?)null;
+            var overflow = NumberOrUndefined(obj.ContainsKey("overflow") ? obj["overflow"] : null);
+            if (marks.HasValue)
+            {
+                var overflowText = overflow.HasValue && overflow.Value != 0
+                    ? "+" + JsNumberText(overflow.Value) : "";
+                return marks.Value + overflowText;
+            }
+        }
+        return FormatValueOpt(opt);
+    }
+    static string JsNumberText(double value) => JsJson.Stringify(JsonValue.Create(value));
+    static string SummaryConditions(JsonArray oldArr, JsonArray newArr)
+    {
+        var oldList = oldArr.Select(Str).Where(v => v is not null).Cast<string>().ToList();
+        var nextList = newArr.Select(Str).Where(v => v is not null).Cast<string>().ToList();
+        var oldSet = new HashSet<string>(oldList, StringComparer.Ordinal);
+        var nextSet = new HashSet<string>(nextList, StringComparer.Ordinal);
+        var added = nextList.Where(v => !oldSet.Contains(v)).ToList();
+        var removed = oldList.Where(v => !nextSet.Contains(v)).ToList();
+        if (added.Count > 0 || removed.Count > 0)
+        {
+            var parts = new List<string>();
+            if (added.Count > 0) parts.Add("+" + string.Join(",", added));
+            if (removed.Count > 0) parts.Add("-" + string.Join(",", removed));
+            return string.Join(" ", parts);
+        }
+        return (oldList.Count > 0 ? string.Join(",", oldList) : "none") + "→" + (nextList.Count > 0 ? string.Join(",", nextList) : "none");
+    }
+    static Dictionary<string, JsonObject> MapByName(JsonNode? list)
+    {
+        var map = new Dictionary<string, JsonObject>(StringComparer.Ordinal);
+        if (list is not JsonArray arr) return map;
+        foreach (var node in arr)
+        {
+            if (node is not JsonObject item) continue;
+            var name = Str(item.ContainsKey("name") ? item["name"] : null);
+            if (string.IsNullOrWhiteSpace(name)) continue;
+            map[name.Trim().ToLowerInvariant()] = item;
+        }
+        return map;
+    }
+    static string LabelOf(JsonNode? item)
+    {
+        if (item is not JsonObject obj) return "";
+        var name = GetOpt(obj, "name");
+        if (name.Exists && name.Value is not null) return CoerceText(name.Value);
+        var cid = GetOpt(obj, "characterId");
+        if (cid.Exists && cid.Value is not null) return CoerceText(cid.Value);
+        return "";
+    }
+    static JsonNode? PresenceId(JsonNode? item)
+    {
+        if (item is not JsonObject obj) return null;
+        if (obj.ContainsKey("characterId") && obj["characterId"] is not null) return Clone(obj["characterId"]);
+        if (obj.ContainsKey("name") && obj["name"] is not null) return Clone(obj["name"]);
+        return null;
+    }
+    static bool Truthy(JsonNode? node)
+    {
+        if (node is null) return false;
+        if (node is JsonValue v)
+        {
+            if (v.TryGetValue<bool>(out var b)) return b;
+            if (v.TryGetValue<string>(out var s)) return s.Length > 0;
+            if (v.TryGetValue<double>(out var d)) return d != 0 && !double.IsNaN(d);
+            if (v.TryGetValue<int>(out var i)) return i != 0;
+            if (v.TryGetValue<long>(out var l)) return l != 0;
+            return true;
+        }
+        return true;
+    }
+    static bool StrictNodeEqual(JsonNode? a, JsonNode? b)
+    {
+        if (a is null && b is null) return true;
+        if (a is null || b is null) return false;
+        if (a is JsonValue av && b is JsonValue bv)
+        {
+            if (av.TryGetValue<string>(out var as_) || bv.TryGetValue<string>(out _))
+                return av.TryGetValue<string>(out as_) && bv.TryGetValue<string>(out var bs) && as_ == bs;
+            if (av.TryGetValue<bool>(out var ab) || bv.TryGetValue<bool>(out _))
+                return av.TryGetValue<bool>(out ab) && bv.TryGetValue<bool>(out var bb) && ab == bb;
+            if (Num(a) is { } an && Num(b) is { } bn) return an == bn;
+        }
+        return false;
+    }
+    static bool StrictOptEqual(Opt a, Opt b)
+    {
+        if (!a.Exists && !b.Exists) return true;
+        if (a.Exists != b.Exists) return false;
+        return StrictNodeEqual(a.Value, b.Value);
+    }
+    static JsonObject AWS(JsonObject obj) => obj;
+    static void AddPresentField(JsonObject target, JsonObject source, string key)
+    {
+        if (source.ContainsKey(key)) target[key] = Clone(source[key]);
+    }
+    static string NullishText(JsonObject obj, string key, string fallback)
+    {
+        if (obj.ContainsKey(key) && obj[key] is not null) return CoerceText(obj[key]);
+        return fallback;
+    }
+
+    /// <summary>
+    /// Pure Studio scene-ledger diffSnapshots: deterministic time/location/presence,
+    /// stats, ruleset live pools/tracks/conditions/wounds, clocks descriptors sorted
+    /// by path. Host actor id resolver is an injected callback.
+    /// </summary>
+    public static JsonArray DiffSnapshots(JsonNode? beforeNode, JsonNode? afterNode, Func<string, string?>? resolveActorId = null)
+    {
+        if (beforeNode is not JsonObject before || afterNode is not JsonObject after) return new JsonArray();
+        var output = new List<JsonObject>();
+        void Add(JsonObject desc) => output.Add(desc);
+
+        foreach (var field in new[] { "date", "time", "weather", "temperature" })
+        {
+            var oldOpt = GetOpt(before, field);
+            var nextOpt = GetOpt(after, field);
+            if (!oldOpt.Exists && !nextOpt.Exists) continue;
+            if (SameOpt(oldOpt, nextOpt)) continue;
+            var desc = new JsonObject { ["kind"] = "time", ["path"] = field };
+            SetOpt(desc, "before", oldOpt);
+            SetOpt(desc, "after", nextOpt);
+            desc["outcome"] = field == "time"
+                ? FormatValueOpt(oldOpt) + "→" + FormatValueOpt(nextOpt)
+                : field + " " + FormatValueOpt(oldOpt) + "→" + FormatValueOpt(nextOpt);
+            if (field == "time")
+            {
+                var oldMinutes = oldOpt.Exists ? ParseClockMinutes(Str(oldOpt.Value)) : null;
+                var nextMinutes = nextOpt.Exists ? ParseClockMinutes(Str(nextOpt.Value)) : null;
+                if (oldMinutes.HasValue && nextMinutes.HasValue && nextMinutes.Value > oldMinutes.Value && nextMinutes.Value - oldMinutes.Value > 0)
+                    desc["cost"] = new JsonObject { ["minutes"] = nextMinutes.Value - oldMinutes.Value };
+            }
+            Add(desc);
+        }
+
+        var bLoc = GetOpt(before, "location");
+        var aLoc = GetOpt(after, "location");
+        if (!SameOpt(bLoc, aLoc))
+        {
+            var desc = new JsonObject { ["kind"] = "move", ["path"] = "location" };
+            SetOpt(desc, "before", bLoc);
+            SetOpt(desc, "after", aLoc);
+            desc["outcome"] = FormatValueOpt(bLoc) + "→" + FormatValueOpt(aLoc);
+            var placeOpt = GetOpt(after, "placeId");
+            if (IsNonEmptyStr(placeOpt.Value))
+            {
+                var arr = new JsonArray();
+                arr.Add(Str(placeOpt.Value)!.Trim());
+                desc["targetIds"] = arr;
+            }
+            Add(desc);
+        }
+
+        var presentBefore = before["presentCharacters"] as JsonArray ?? new JsonArray();
+        var presentAfter = after["presentCharacters"] as JsonArray ?? new JsonArray();
+        var idsBefore = new JsonArray(presentBefore.Select(PresenceId).ToArray());
+        var idsAfter = new JsonArray(presentAfter.Select(PresenceId).ToArray());
+        if (!SameValue(idsBefore, idsAfter))
+        {
+            var labelsBefore = new JsonArray(presentBefore.Select(i => (JsonNode?)LabelOf(i)).ToArray());
+            var labelsAfter = new JsonArray(presentAfter.Select(i => (JsonNode?)LabelOf(i)).ToArray());
+            var labelTextsAfter = presentAfter.Select(LabelOf).Where(x => x.Length > 0).ToList();
+            var desc = new JsonObject
+            {
+                ["kind"] = "move",
+                ["path"] = "presentCharacters",
+                ["before"] = labelsBefore,
+                ["after"] = labelsAfter,
+                ["outcome"] = "present " + (labelTextsAfter.Count > 0 ? string.Join(", ", labelTextsAfter) : "none"),
+            };
+            var addedIds = new List<string>();
+            foreach (var item in presentAfter)
+            {
+                if (item is not JsonObject afterItem) continue;
+                var cidOpt = GetOpt(afterItem, "characterId");
+                if (!Truthy(cidOpt.Value)) continue;
+                var cid = Str(cidOpt.Value);
+                if (cid is null) continue;
+                var found = presentBefore.OfType<JsonObject>().Any(oldItem =>
+                    GetOpt(oldItem, "characterId").Value is JsonNode oldId && Str(oldId) == cid);
+                if (!found && !addedIds.Contains(cid)) addedIds.Add(cid);
+            }
+            var targetIds = UniqSorted(addedIds);
+            if (targetIds.Count > 0)
+            {
+                var arr = new JsonArray();
+                foreach (var v in targetIds) arr.Add(v);
+                desc["targetIds"] = arr;
+            }
+            Add(desc);
+        }
+
+        JsonObject? FindAfterChar(JsonObject old)
+        {
+            var cid = GetOpt(old, "characterId");
+            if (Truthy(cid.Value))
+                return presentAfter.OfType<JsonObject>().FirstOrDefault(c =>
+                    GetOpt(c, "characterId").Value is JsonNode cc && StrictNodeEqual(cc, cid.Value));
+            var name = GetOpt(old, "name");
+            if (Truthy(name.Value))
+                return presentAfter.OfType<JsonObject>().FirstOrDefault(c =>
+                    GetOpt(c, "name").Value is JsonNode cn && StrictNodeEqual(cn, name.Value));
+            return null;
+        }
+        foreach (var oldNode in presentBefore.OfType<JsonObject>())
+        {
+            if (oldNode["stats"] is not JsonObject oldStats) continue;
+            var nextChar = FindAfterChar(oldNode);
+            if (nextChar is null || nextChar["stats"] is not JsonObject nextStats) continue;
+            var label = NullishText(oldNode, "name", NullishText(oldNode, "characterId", "character"));
+            var keys = UniqSorted(oldStats.Select(p => p.Key).Concat(nextStats.Select(p => p.Key)));
+            foreach (var key in keys)
+            {
+                var oldValue = GetOpt(oldStats, key);
+                var newValue = GetOpt(nextStats, key);
+                if (SameOpt(oldValue, newValue)) continue;
+                var cidOpt = GetOpt(oldNode, "characterId");
+                var actorId = cidOpt.Exists && cidOpt.Value is not null ? CoerceText(cidOpt.Value) : null;
+                var desc = new JsonObject
+                {
+                    ["kind"] = KindForStatKey(key),
+                    ["path"] = $"presentCharacters.{label}.stats.{key}",
+                };
+                if (!string.IsNullOrEmpty(actorId)) desc["actorId"] = actorId;
+                SetOpt(desc, "before", oldValue);
+                SetOpt(desc, "after", newValue);
+                desc["outcome"] = $"{label} {key} {FormatValueOpt(oldValue)}→{FormatValueOpt(newValue)}";
+                Add(desc);
+            }
+        }
+
+        foreach (var field in new[] { "playerStats", "personaStats" })
+        {
+            var bField = before[field] as JsonObject;
+            var aField = after[field] as JsonObject;
+            if (bField is null && aField is null) continue;
+            var old = bField ?? new JsonObject();
+            var next = aField ?? new JsonObject();
+            var keys = UniqSorted(old.Select(p => p.Key).Concat(next.Select(p => p.Key)));
+            foreach (var key in keys)
+            {
+                var oldVal = GetOpt(old, key);
+                var nextVal = GetOpt(next, key);
+                if (SameOpt(oldVal, nextVal)) continue;
+                var desc = new JsonObject
+                {
+                    ["kind"] = KindForStatKey(key),
+                    ["path"] = $"{field}.{key}",
+                    ["actorId"] = "pc",
+                };
+                SetOpt(desc, "before", oldVal);
+                SetOpt(desc, "after", nextVal);
+                desc["outcome"] = $"{field} {key} {FormatValueOpt(oldVal)}→{FormatValueOpt(nextVal)}";
+                Add(desc);
+            }
+        }
+
+        var liveBefore = before["rulesetLive"] as JsonObject ?? new JsonObject();
+        var liveAfter = after["rulesetLive"] as JsonObject ?? new JsonObject();
+        var liveKeys = UniqSorted(liveBefore.Select(p => p.Key).Concat(liveAfter.Select(p => p.Key)));
+        foreach (var characterKey in liveKeys)
+        {
+            var oldState = liveBefore[characterKey] as JsonObject ?? new JsonObject();
+            var newState = liveAfter[characterKey] as JsonObject ?? new JsonObject();
+            string? actorId = characterKey == "pc" ? "pc" : characterKey == "party" ? "party" : resolveActorId?.Invoke(characterKey);
+            var prefix = characterKey == "pc" ? "" : characterKey + " ";
+            JsonObject BaseDesc(string kind, string path)
+            {
+                var d = new JsonObject { ["kind"] = kind, ["path"] = path };
+                if (!string.IsNullOrEmpty(actorId)) d["actorId"] = actorId;
+                return d;
+            }
+
+            var oldPools = oldState["pools"] as JsonObject ?? new JsonObject();
+            var newPools = newState["pools"] as JsonObject ?? new JsonObject();
+            foreach (var pool in UniqSorted(oldPools.Select(p => p.Key).Concat(newPools.Select(p => p.Key))))
+            {
+                var oldPool = PoolPartsOpt(GetOpt(oldPools, pool));
+                var newPool = PoolPartsOpt(GetOpt(newPools, pool));
+                if (SameValue(oldPool, newPool)) continue;
+                foreach (var part in new[] { "value", "temp", "sealed", "lasting", "above" })
+                {
+                    var oldVal = GetOpt(oldPool, part);
+                    var newVal = GetOpt(newPool, part);
+                    if (SameOpt(oldVal, newVal)) continue;
+                    if (!oldVal.Exists && !newVal.Exists) continue;
+                    var suffix = part == "value" ? "" : "." + part;
+                    var desc = BaseDesc("ruleset", $"{characterKey}.pools.{pool}{suffix}");
+                    SetOpt(desc, "before", oldVal);
+                    SetOpt(desc, "after", newVal);
+                    desc["outcome"] = $"{prefix}{pool}{suffix} {FormatValueOpt(oldVal)}→{FormatValueOpt(newVal)}";
+                    Add(desc);
+                }
+            }
+
+            foreach (var field in new[] { "tracks", "progress", "lowered", "raised" })
+            {
+                var oldMap = oldState[field] as JsonObject ?? new JsonObject();
+                var newMap = newState[field] as JsonObject ?? new JsonObject();
+                foreach (var key in UniqSorted(oldMap.Select(p => p.Key).Concat(newMap.Select(p => p.Key))))
+                {
+                    var oldVal = GetOpt(oldMap, key);
+                    var newVal = GetOpt(newMap, key);
+                    if (SameOpt(oldVal, newVal)) continue;
+                    var desc = BaseDesc("ruleset", $"{characterKey}.{field}.{key}");
+                    SetOpt(desc, "before", oldVal);
+                    SetOpt(desc, "after", newVal);
+                    desc["outcome"] = $"{prefix}{field}.{key} {FormatValueOpt(oldVal)}→{FormatValueOpt(newVal)}";
+                    Add(desc);
+                }
+            }
+
+            var oldAbilities = oldState["abilities"] as JsonObject ?? new JsonObject();
+            var newAbilities = newState["abilities"] as JsonObject ?? new JsonObject();
+            foreach (var key in UniqSorted(oldAbilities.Select(p => p.Key).Concat(newAbilities.Select(p => p.Key))))
+            {
+                var oldAbility = oldAbilities[key] as JsonObject ?? new JsonObject();
+                var newAbility = newAbilities[key] as JsonObject ?? new JsonObject();
+                foreach (var part in new[] { "score", "max" })
+                {
+                    var oldVal = GetOpt(oldAbility, part);
+                    var newVal = GetOpt(newAbility, part);
+                    if (SameOpt(oldVal, newVal)) continue;
+                    if (!oldVal.Exists && !newVal.Exists) continue;
+                    var desc = BaseDesc("ruleset", $"{characterKey}.abilities.{key}.{part}");
+                    SetOpt(desc, "before", oldVal);
+                    SetOpt(desc, "after", newVal);
+                    desc["outcome"] = $"{prefix}{key}.{part} {FormatValueOpt(oldVal)}→{FormatValueOpt(newVal)}";
+                    Add(desc);
+                }
+            }
+
+            var oldConditions = GetOpt(oldState, "conditions");
+            var newConditions = GetOpt(newState, "conditions");
+            if (!SameOpt(oldConditions, newConditions))
+            {
+                var oldArr = oldConditions.Exists && oldConditions.Value is JsonArray oa ? oa : new JsonArray();
+                var newArr = newConditions.Exists && newConditions.Value is JsonArray na ? na : new JsonArray();
+                var desc = BaseDesc("body", $"{characterKey}.conditions");
+                desc["before"] = Clone(oldArr);
+                desc["after"] = Clone(newArr);
+                desc["outcome"] = $"{prefix}conditions {SummaryConditions(oldArr, newArr)}";
+                Add(desc);
+            }
+
+            var oldWounds = oldState["wounds"] as JsonObject ?? new JsonObject();
+            var newWounds = newState["wounds"] as JsonObject ?? new JsonObject();
+            foreach (var key in UniqSorted(oldWounds.Select(p => p.Key).Concat(newWounds.Select(p => p.Key))))
+            {
+                var oldVal = GetOpt(oldWounds, key);
+                var newVal = GetOpt(newWounds, key);
+                if (SameOpt(oldVal, newVal)) continue;
+                var desc = BaseDesc("body", $"{characterKey}.wounds.{key}");
+                SetOpt(desc, "before", oldVal);
+                SetOpt(desc, "after", newVal);
+                desc["outcome"] = $"{prefix}wounds.{key} {SummaryWound(oldVal)}→{SummaryWound(newVal)}";
+                Add(desc);
+            }
+        }
+
+        var oldClocks = MapByName(before["rulesetClocks"]);
+        var newClocks = MapByName(after["rulesetClocks"]);
+        var clockKeys = UniqSorted(oldClocks.Keys.Concat(newClocks.Keys));
+        foreach (var key in clockKeys)
+        {
+            oldClocks.TryGetValue(key, out var oldClock);
+            newClocks.TryGetValue(key, out var nextClock);
+            var oldLabel = oldClock is not null
+                ? CoerceTextOpt(GetOpt(oldClock, "filled")) + "/" + CoerceTextOpt(GetOpt(oldClock, "size"))
+                : "—";
+            var newLabel = nextClock is not null
+                ? CoerceTextOpt(GetOpt(nextClock, "filled")) + "/" + CoerceTextOpt(GetOpt(nextClock, "size"))
+                : "—";
+            if (oldClock is not null && nextClock is not null
+                && StrictOptEqual(GetOpt(oldClock, "size"), GetOpt(nextClock, "size"))
+                && StrictOptEqual(GetOpt(oldClock, "filled"), GetOpt(nextClock, "filled"))
+                && StrictOptEqual(GetOpt(oldClock, "name"), GetOpt(nextClock, "name")))
+                continue;
+            var desc = new JsonObject { ["kind"] = "ruleset", ["path"] = $"rulesetClocks.{key}" };
+            if (oldClock is not null)
+            {
+                var oldDesc = new JsonObject();
+                AddPresentField(oldDesc, oldClock, "name");
+                AddPresentField(oldDesc, oldClock, "size");
+                AddPresentField(oldDesc, oldClock, "filled");
+                desc["before"] = oldDesc;
+            }
+            if (nextClock is not null)
+            {
+                var nextDesc = new JsonObject();
+                AddPresentField(nextDesc, nextClock, "name");
+                AddPresentField(nextDesc, nextClock, "size");
+                AddPresentField(nextDesc, nextClock, "filled");
+                desc["after"] = nextDesc;
+            }
+            var clockName = nextClock is not null && nextClock.ContainsKey("name") && nextClock["name"] is not null
+                ? CoerceText(nextClock["name"])
+                : oldClock is not null && oldClock.ContainsKey("name") && oldClock["name"] is not null
+                    ? CoerceText(oldClock["name"])
+                    : key;
+            desc["outcome"] = $"clock {clockName} {oldLabel}→{newLabel}";
+            Add(desc);
+        }
+
+        output.Sort((a, b) => string.CompareOrdinal(Str(a["path"]) ?? "", Str(b["path"]) ?? ""));
+        var result = new JsonArray();
+        foreach (var item in output) result.Add(item);
+        return result;
+    }
 }
