@@ -129,14 +129,15 @@ public class ActionGatewayEndToEndTests : IDisposable
         // (wired through the application ports); the remaining W9+ entries refuse
         // by name with their owner wave.
         var map = await _gateway.ExecuteAsync(
-            new ActionProposal<object, object>(ActionName.ApplyMapOutcome)
+            new ActionProposal<MapOutcomeRequest, MapOutcomeResult>(ActionName.ApplyMapOutcome)
             {
                 ProposalId = "p-map",
-                Payload = new object(),
+                Payload = new MapOutcomeRequest("camp-1", "map-1", "started"),
             }, Ctx("gw-deferred-1"));
         Assert.False(map.Ok);
-        Assert.Equal("action_not_wired", map.Refusal!.Code);
-        Assert.Contains("W9", map.Refusal.Details!["ownerWave"]!.GetValue<string>());
+        // W9 wired apply_map_outcome; a gateway without a composed map port refuses by port name.
+        Assert.Equal("domain_port_unavailable", map.Refusal!.Code);
+        Assert.Contains("mapOutcome", map.Refusal.Message);
 
         // create_world_preset left the deferred table in W5 (wired through the
         // forge engine); its live path is covered by

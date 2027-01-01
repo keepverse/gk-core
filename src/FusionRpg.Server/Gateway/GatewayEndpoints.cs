@@ -145,6 +145,51 @@ public static class GatewayEndpoints
             return ResultOf(result);
         });
 
+        g.MapPost("/apply-map-outcome", async (
+            [FromBody] MapOutcomeRequest args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<MapOutcomeRequest, MapOutcomeResult>(ActionName.ApplyMapOutcome)
+                {
+                    ProposalId = $"{ctx.RequestId}:apply-map-outcome",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/propose-world-patch", async (
+            [FromBody] WorldPatchActionRequest args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<WorldPatchActionRequest, WorldPatchActionView>(ActionName.ProposeWorldPatch)
+                {
+                    ProposalId = $"{ctx.RequestId}:propose-world-patch",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
+        g.MapPost("/propose-defeat-outcome", async (
+            [FromBody] ProposeDefeatOutcomeRequest args,
+            ActionGateway gateway, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await gateway.ExecuteAsync(
+                new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
+                {
+                    ProposalId = $"{ctx.RequestId}:propose-defeat-outcome",
+                    Payload = args,
+                    Source = OperationSource.Tool,
+                }, ctx);
+            return ResultOf(result);
+        });
+
         g.MapPost("/create-world-preset", async (
             [FromBody] WorldPreset preset,
             ActionGateway gateway, HttpContext http) =>
@@ -214,6 +259,8 @@ public static class GatewayEndpoints
         "propose_encounter" => Parse<ProposeEncounterToolArgs>(args),
         "get_character_projection" => Parse<GetCharacterProjectionToolArgs>(args),
         "allocate_attribute" => Parse<AllocateAttributeToolArgs>(args),
+        "apply_map_outcome" => Parse<ApplyMapOutcomeToolArgs>(args),
+        "propose_world_patch" => Parse<ProposeWorldPatchToolArgs>(args),
         "get_story_event" => Parse<GetStoryEventArgs>(args),
         "list_event_definitions" => Parse<ListEventDefinitionsArgs>(args),
         "propose_event_trigger" => Parse<ProposeEventTriggerArgs>(args),
@@ -267,19 +314,27 @@ public static class GatewayRegistration
         services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton(sp => new MapGatewayService(
+            sp.GetRequiredService<GameFlowStore>(), sp.GetService<FusionRpg.Contracts.HeroRespawnPort>()));
+        services.AddSingleton<FusionRpg.Contracts.MapOutcomeApplyPort>(sp => sp.GetRequiredService<MapGatewayService>());
+        services.AddSingleton<FusionRpg.Contracts.MapDefeatOutcomePort>(sp => sp.GetRequiredService<MapGatewayService>());
         services.AddSingleton(sp => new ActionGateway(
             sp.GetRequiredService<GameFlowStore>(),
             sp.GetRequiredService<FusionRpg.Core.Content.WorldForgeContentEngine>(),
             sp.GetRequiredService<CombatResultApplyPort>(),
             sp.GetRequiredService<RewardApplyPort>(),
             sp.GetRequiredService<FusionRpg.Contracts.CharacterCreationCommandPort>(),
-            sp.GetRequiredService<FusionRpg.Contracts.CharacterSheetCommandPort>()));
+            sp.GetRequiredService<FusionRpg.Contracts.CharacterSheetCommandPort>(),
+            sp.GetService<FusionRpg.Contracts.MapOutcomeApplyPort>(),
+            sp.GetService<FusionRpg.Contracts.WorldPatchApplyPort>(),
+            sp.GetService<FusionRpg.Contracts.MapDefeatOutcomePort>()));
         services.AddSingleton<ActionGatewayPort>(sp => sp.GetRequiredService<ActionGateway>());
         services.AddSingleton(sp => new StoryToolGateway(
             sp.GetRequiredService<ActionGateway>(),
             sp.GetRequiredService<GameFlowStore>(),
             forge: sp.GetRequiredService<FusionRpg.Core.Content.WorldForgeContentEngine>(),
-            characterProjection: sp.GetRequiredService<FusionRpg.Contracts.CharacterProjectionReadPort>()));
+            characterProjection: sp.GetRequiredService<FusionRpg.Contracts.CharacterProjectionReadPort>(),
+            mapObservation: sp.GetService<FusionRpg.Contracts.MapObservationPort>()));
         services.AddSingleton<StoryToolGatewayPort>(sp => sp.GetRequiredService<StoryToolGateway>());
         services.AddSingleton(sp => new Director(sp.GetRequiredService<ActionGateway>()));
         services.AddSingleton<EventPolicyPort, DefaultEventPolicy>();

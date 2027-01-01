@@ -88,4 +88,38 @@ public class GatewayCompositionTests : IDisposable
         // The gateway resolved the same canonical RpgStore used by endpoints.
         Assert.Same(_testStore.Store, _provider.GetRequiredService<RpgStore>());
     }
+
+    [Fact]
+    public async Task Gateway_registration_wires_w9_map_actions_and_optional_ports()
+    {
+        var flow = _provider.GetRequiredService<GameFlowStore>();
+        flow.ApplyCommands(
+            new GameFlowCommand[]
+            {
+                new GameFlowCommand.CreateCampaign("camp-1"),
+                new GameFlowCommand.ActivateCampaign("camp-1"),
+                new GameFlowCommand.CreateChatSession("sess-1", "camp-1", new ChatRef("chat-1")),
+                new GameFlowCommand.CreateMapInstance("map-1", "camp-1", "mapref:test"),
+            },
+            new GameFlowCommitOptions { RequestId = "map-composition-setup" });
+
+        var tools = _provider.GetRequiredService<StoryToolGateway>();
+        var ctx = new ToolExecutionContext("map-composition-1", OperationSource.Tool, "chat-1", "sess-1", "camp-1", "map-1");
+        var outcome = await tools.ExecuteAsync(
+            new StoryToolCall("apply_map_outcome", new ApplyMapOutcomeToolArgs("preparing")), ctx);
+        Assert.IsType<StoryToolCallResult.Proposed>(outcome);
+        Assert.Equal(FsmMapInstanceState.Preparing, flow.GetState().MapInstances["map-1"].State);
+
+        // No gk-vcmi bridge registered in this standalone composition: observation refuses by name.
+        var knowledge = await tools.ExecuteAsync(
+            new StoryToolCall("get_map_knowledge", new GetMapKnowledgeToolArgs()), ctx);
+        var refused = Assert.IsType<StoryToolCallResult.Refused>(knowledge);
+        Assert.Equal("domain_port_unavailable", refused.Refusal.Code);
+
+        // World patch validates in gate then refuses absent bridge port (not action_not_wired).
+        var patch = await tools.ExecuteAsync(
+            new StoryToolCall("propose_world_patch", new ProposeWorldPatchToolArgs(
+                "patch-c1", null, JsonNode.Parse("""[{"op":"setTile","x":0,"y":0,"terrain":"grass"}]"""))), ctx);
+        Assert.Equal("domain_port_unavailable", Assert.IsType<StoryToolCallResult.Refused>(patch).Refusal.Code);
+    }
 }

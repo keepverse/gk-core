@@ -383,6 +383,12 @@ public static class GameFlowSerialization
                 node["result"] = GameFlowHelpers.MapStateName(c.Result);
                 if (c.SaveRef is not null) node["saveRef"] = c.SaveRef;
                 break;
+            case GameFlowCommand.ApplyMapBridgeOutcome c:
+                node["mapInstanceId"] = c.MapInstanceId;
+                node["result"] = GameFlowHelpers.MapStateName(c.Result);
+                node["regenerate"] = c.Regenerate;
+                if (c.SaveRef is not null) node["saveRef"] = c.SaveRef;
+                break;
             case GameFlowCommand.RegisterWorldMap c:
                 node["worldMapId"] = c.WorldMapId;
                 node["campaignId"] = c.CampaignId;

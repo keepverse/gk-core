@@ -20,8 +20,9 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
     readonly WorldForgeContentEngine? _forge;
     readonly EncounterProposalFlow? _encounterProposal;
     readonly CharacterProjectionReadPort? _characterProjection;
+    readonly MapObservationPort? _mapObservation;
 
-    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null, CharacterProjectionReadPort? characterProjection = null)
+    public StoryToolGateway(ActionGatewayPort gateway, GameFlowStore flow, Func<string, GameFlowState>? loadState = null, WorldForgeContentEngine? forge = null, CharacterProjectionReadPort? characterProjection = null, MapObservationPort? mapObservation = null)
     {
         _gateway = gateway ?? throw new ArgumentNullException(nameof(gateway));
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
@@ -29,6 +30,7 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
         _forge = forge;
         _encounterProposal = forge is null ? null : new EncounterProposalFlow(gateway, flow, forge);
         _characterProjection = characterProjection;
+        _mapObservation = mapObservation;
     }
 
     public async Task<StoryToolCallResult> ExecuteAsync(StoryToolCall call, ToolExecutionContext context)
@@ -54,14 +56,45 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
             }
             case "get_map_knowledge":
             {
-                // Map knowledge is the adventure-map session's projection (W9 bridge);
-                // until then the tool honestly reports no knowledge rather than guessing.
-                return new StoryToolCallResult.Value(new JsonObject
+                if (_mapObservation is null)
+                    return RefusedTool("domain_port_unavailable", "get_map_knowledge needs MapObservationPort (optional gk-vcmi bridge not loaded)");
+                if (string.IsNullOrWhiteSpace(context.CampaignId))
+                    return RefusedTool("invalid_args", "get_map_knowledge requires campaign scope");
+                var observed = await _mapObservation.ObserveAsync(
+                    new MapObservationQuery(context.CampaignId!, context.MapInstanceId),
+                    gatewayContext.ToOperationContext(context.Source));
+                if (!observed.Ok)
+                    return RefusedTool(observed.Refusal!.Code, observed.Refusal.Message);
+                var view = observed.Value!;
+                var node = new JsonObject
                 {
                     ["campaignId"] = context.CampaignId,
-                    ["mapInstanceId"] = context.MapInstanceId,
-                    ["known"] = false,
-                });
+                    ["mapInstanceId"] = view.MapInstanceId,
+                    ["known"] = true,
+                    ["provider"] = view.Provider,
+                };
+                if (view.Digest is not null) node["digest"] = view.Digest;
+                if (view.Snapshot is not null) node["snapshot"] = JsonNode.Parse(view.Snapshot.ToJsonString());
+                return new StoryToolCallResult.Value(node);
+            }
+            case "apply_map_outcome" when call.Args is ApplyMapOutcomeToolArgs outcomeArgs:
+            {
+                if (string.IsNullOrWhiteSpace(outcomeArgs.Outcome))
+                    return RefusedTool("invalid_args", "apply_map_outcome requires an outcome");
+                if (string.IsNullOrWhiteSpace(context.CampaignId) || string.IsNullOrWhiteSpace(context.MapInstanceId))
+                    return RefusedTool("invalid_args", "apply_map_outcome requires campaign and map scope");
+                var proposal = new ActionProposal<MapOutcomeRequest, MapOutcomeResult>(ActionName.ApplyMapOutcome)
+                {
+                    ProposalId = $"{context.RequestId}:apply-map-outcome",
+                    Payload = new MapOutcomeRequest(
+                        context.CampaignId!, context.MapInstanceId!, outcomeArgs.Outcome.Trim(),
+                        context.ChatSessionId, outcomeArgs.SaveRef),
+                    Source = context.Source,
+                };
+                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
             }
             case "manage_party" when call.Args is ManagePartyToolArgs args:
             {
@@ -263,8 +296,29 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                 }
                 return new StoryToolCallResult.Value(arr);
             }
+            case "propose_world_patch" when call.Args is ProposeWorldPatchToolArgs patchArgs:
+            {
+                if (string.IsNullOrWhiteSpace(patchArgs.PatchId))
+                    return RefusedTool("invalid_args", "propose_world_patch requires patchId");
+                if (string.IsNullOrWhiteSpace(context.CampaignId))
+                    return RefusedTool("invalid_args", "propose_world_patch requires campaign scope");
+                var mapId = !string.IsNullOrWhiteSpace(patchArgs.MapInstanceId) ? patchArgs.MapInstanceId : context.MapInstanceId;
+                if (string.IsNullOrWhiteSpace(mapId))
+                    return RefusedTool("invalid_args", "propose_world_patch requires mapInstanceId scope");
+                var proposal = new ActionProposal<WorldPatchActionRequest, WorldPatchActionView>(ActionName.ProposeWorldPatch)
+                {
+                    ProposalId = $"{context.RequestId}:propose-world-patch",
+                    Payload = new WorldPatchActionRequest(
+                        context.CampaignId!, mapId!, patchArgs.PatchId.Trim(), patchArgs.Operations, patchArgs.BaseDigest),
+                    Source = context.Source,
+                };
+                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
+            }
             case "propose_world_patch":
-                return RefusedTool("action_not_wired", "propose_world_patch lands with the W9 map bridge (adventure-map patch ops)");
+                return RefusedTool("invalid_args", "propose_world_patch args are invalid");
             case "get_character_projection" when call.Args is GetCharacterProjectionToolArgs projectionArgs:
             {
                 if (_characterProjection is null)
@@ -336,10 +390,28 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                     ? new StoryToolCallResult.Proposed(result.Receipt!)
                     : new StoryToolCallResult.Refused(result.Refusal!);
             }
+            case "propose_defeat_outcome" when call.Args is ProposeDefeatOutcomeArgs defeatArgs:
+            {
+                if (string.IsNullOrWhiteSpace(context.CampaignId) || string.IsNullOrWhiteSpace(defeatArgs.DefeatEventId))
+                    return RefusedTool("invalid_args", "propose_defeat_outcome requires campaign scope and defeatEventId");
+                var proposal = new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
+                {
+                    ProposalId = $"{context.RequestId}:propose-defeat-outcome",
+                    Payload = new ProposeDefeatOutcomeRequest(
+                        context.CampaignId!, context.MapInstanceId, defeatArgs.DefeatEventId.Trim(),
+                        defeatArgs.Outcome, defeatArgs.Reason, context.ChatSessionId),
+                    Source = context.Source,
+                };
+                var result = await _gateway.ExecuteAsync(proposal, gatewayContext);
+                return result.Ok
+                    ? new StoryToolCallResult.Proposed(result.Receipt!)
+                    : new StoryToolCallResult.Refused(result.Refusal!);
+            }
+            case "propose_defeat_outcome":
+                return RefusedTool("invalid_args", "propose_defeat_outcome args are invalid");
             case "get_story_event":
             case "list_event_definitions":
             case "propose_event_trigger":
-            case "propose_defeat_outcome":
                 return RefusedTool("action_not_wired", $"{call.ToolName} lands with the story-event domain (W8 snapshot services)");
             default:
                 return RefusedTool("invalid_request", $"Unknown story tool \"{call.ToolName}\"");

@@ -17,6 +17,8 @@ public enum ActionName
     ApplyCombatResult,
     ApplyRewards,
     ApplyMapOutcome,
+    ProposeWorldPatch,
+    ProposeDefeatOutcome,
 }
 
 public static class ActionNames
@@ -32,7 +34,9 @@ public static class ActionNames
         ActionName.EndEncounter => "end_encounter",
         ActionName.ApplyCombatResult => "apply_combat_result",
         ActionName.ApplyRewards => "apply_rewards",
-        _ => "apply_map_outcome",
+        ActionName.ApplyMapOutcome => "apply_map_outcome",
+        ActionName.ProposeWorldPatch => "propose_world_patch",
+        _ => "propose_defeat_outcome",
     };
 
     public static bool TryParse(string? raw, out ActionName action)
@@ -49,6 +53,8 @@ public static class ActionNames
             "apply_combat_result" => ActionName.ApplyCombatResult,
             "apply_rewards" => ActionName.ApplyRewards,
             "apply_map_outcome" => ActionName.ApplyMapOutcome,
+            "propose_world_patch" => ActionName.ProposeWorldPatch,
+            "propose_defeat_outcome" => ActionName.ProposeDefeatOutcome,
             _ => default,
         };
         return raw is not null && Enum.IsDefined(action) && Of(action) == raw;
@@ -62,11 +68,7 @@ public static class ActionNames
 /// </summary>
 public static class DeferredActions
 {
-    public static string? OwnerWaveOf(ActionName action) => action switch
-    {
-        ActionName.ApplyMapOutcome => "W9",
-        _ => null,
-    };
+    public static string? OwnerWaveOf(ActionName action) => null;
 }
 
 /// <summary>
