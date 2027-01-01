@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 namespace Keepverse.Rpg;
 
 /// <summary>A run as text and back. A battle is replayed from its commands, so a save cannot hold a battle the
-/// rules would not have given. When the rules have changed since, it goes on from the last command that still stands.</summary>
+/// rules would not have given. When the rules have changed since and a command no longer stands, the fight starts again.</summary>
 public static class Save
 {
     internal static readonly JsonSerializerOptions Options = new()
@@ -26,14 +26,14 @@ public static class Save
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
         var step = Battle.Start(rules, run.Meet(rules.Content, log.Fight));
-        var stands = 0;
+        var first = step.State;
         foreach (var c in log.Commands)
         {
-            var next = Battle.Apply(step.State, c);
-            if (next.Refusal is not null) break;
-            (step, stands) = (next, stands + 1);
+            step = Battle.Apply(step.State, c);
+            // The rules have changed since. Half of an old fight under new rules is nobody's fight, so it starts again.
+            if (step.Refusal is not null) return run with { Battle = log with { Commands = Array.Empty<BattleCommand>() }, Live = first };
         }
-        return run with { Battle = log with { Commands = log.Commands.Take(stands).ToArray() }, Live = step.State };
+        return run with { Live = step.State };
     }
 
     static JsonNode Upgraded(RpgContent c, string json)
@@ -51,7 +51,7 @@ public static class Save
         var save = (JsonObject)JsonNode.Parse(old.ToJsonString().Replace("\"unit.", "\"species.", StringComparison.Ordinal).Replace("\"unit\":", "\"species\":", StringComparison.Ordinal))!;
         var species = save["species"]?.GetValue<string>();
         var stack = c.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? c.Tuning.StartStacks[0];
-        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, c.Tuning.StartBodies) }, Options);
+        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, 3) }, Options); // everyone had three
         save["version"] = 2;
         return save;
     }
@@ -90,13 +90,18 @@ public static class Save
         _ = c.Species[run.Species];
         foreach (var s in run.Stacks) _ = c.Species[s.Species];
         foreach (var n in run.Nodes) _ = c.Nodes[n];
+        foreach (var f in run.Seen) _ = c.Fabled[f];
         foreach (var s in run.Scores.Keys) _ = c.Attributes[s];
         var offers = run.Taken is null ? run.Offers : run.Offers.Append(run.Taken);
         var fights = offers.Select(o => o.Fight).Concat(run.Battle is { } log ? new[] { log.Fight } : Array.Empty<Fight>()).ToArray();
         foreach (var f in fights)
         {
             _ = c.Openings[f.Opening];
-            foreach (var foe in f.All) _ = c.Species[foe.Species];
+            foreach (var foe in f.All)
+            {
+                _ = c.Species[foe.Species];
+                if (foe.Trait is { } trait) _ = c.Traits[trait];
+            }
             foreach (var t in f.Twists) _ = c.Twists[t];
             foreach (var g in f.Ground) _ = c.Grounds[g.Ground];
         }

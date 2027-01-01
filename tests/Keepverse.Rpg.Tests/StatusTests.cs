@@ -34,9 +34,9 @@ public sealed class StatusTests
     }
 
     [Fact]
-    public void An_elite_is_never_frozen()
+    public void A_trait_reaches_the_fight()
     {
-        var s = new Scene().At(-4, 0).Foe(Build.EliteFoe(Small.Rules.Content, "foe.walker", 1, "E", null, Array.Empty<string>()), 1, 0).Use("frost", 1, 0);
+        var s = new Scene().At(-4, 0).Foe(Small.Foe("walker") with { Traits = new[] { "trait.still" } }, 1, 0).Use("frost", 1, 0);
         Assert.Equal(2, s.Stacks(s[1], "chill"));
         Assert.NotEqual(new Hex(1, 0), s.End()[1].Hex);
         Assert.Equal(1, s.Stacks(s[1], "chill"));

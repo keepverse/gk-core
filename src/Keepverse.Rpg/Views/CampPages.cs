@@ -12,11 +12,7 @@ internal sealed class CampPages
 
     public CampPages(RpgRules rules, Run run) => (_rules, _content, _run, _gear) = (rules, rules.Content, run, new GearContributor(rules.Content));
 
-    public Sheet Sheet(RunState run)
-    {
-        var hero = run.Hero(_content);
-        return new(_rules, hero, run.March(_content, hero)[0]);
-    }
+    public Sheet Sheet(RunState run) => Rpg.Sheet.Of(_rules, run);
 
     public IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => Sheet(before).To(Sheet(after));
 
@@ -25,11 +21,13 @@ internal sealed class CampPages
     public CreationView Creation()
     {
         var c = _content;
-        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.One, s.Text)).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text)).ToArray(), c.Tuning.StartBodies,
+        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.One, s.Text, new BlowView(s.Blow.Power, s.Blow.Range, s.Blow.Tags), c.Tuning.StartStacks.ToDictionary(k => k, k => c.StartBodies(s.Id, k)), OwnSkills(s))).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text, OwnSkills(c.Species[s]))).ToArray(),
             c.Attributes.All.Select(a => Attribute(a, 1)).ToArray(), c.Tuning.CreationPoints, c.Tuning.CreationMax,
             c.Bases.All.Where(b => b.Slot == GearSlot.Weapon && !b.Made).Select(b => Item(Run.Plain(b.Id, b.Id), null)).ToArray(),
             c.Presets.All.Select(p => new PresetView(p.Id, p.Name, p.Text, new HeroDraft("", p.Species, p.Weapon, p.Scores, p.Stack))).ToArray());
     }
+
+    IReadOnlyList<OwnSkill> OwnSkills(SpeciesEntry s) => s.Skills.Select(id => _content.Skills[id]).Where(x => !x.Tags.Contains("Strike")).Select(x => new OwnSkill(x.Id, x.Name, x.Slot.ToString(), x.Text)).ToArray();
 
     public CampView Camp(RunState run)
     {
@@ -61,15 +59,19 @@ internal sealed class CampPages
     ContractView Contract(RunState run, Sheet now, Offer o)
     {
         var f = o.Fight;
+        FoeView Foe(Foe x, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, x.Bodies, x.Elite, late,
+            x.Elite ? Captain(f.Elite(_content, x, run.Hero(_content))) : Array.Empty<Fact>());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select(x => Foe(x, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
             f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
             grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
     }
 
-    public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
+    /// <summary>A captain before the fight: what it takes and gives, and what it is made of.</summary>
+    IReadOnlyList<Fact> Captain(Build b) => _rules.Stats(b) is var stats
+        ? BattlePages.Numbers(_content, stats, 1).Prepend(new Fact(_content.Words.Say("number.health"), GiftText.Plain(stats.MaxHp))).Concat(BattlePages.Known(_content, b, stats)).ToArray() : Array.Empty<Fact>();
 
-    FoeView Foe(Foe f, int? late) => new(f.Species, f.Title ?? _content.Species[f.Species].Name, f.Bodies, f.Elite, late);
+    public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
 
     IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
 
@@ -77,7 +79,8 @@ internal sealed class CampPages
     {
         var now = Sheet(run);
         return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Scores), Wearing(run, now, i))).ToArray(),
-            run.News?.Xp ?? 0, run.News?.Levelled ?? false);
+            run.News?.Xp ?? 0, run.News?.Levelled ?? false,
+            run.Spoils is { Forgone: > 0 } s ? _content.Words.Say("drop.fell", run.Name, s.Forgone, s.Items.Count + s.Forgone) : null);
     }
 
     public HeroView Hero(RunState run)

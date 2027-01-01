@@ -22,10 +22,11 @@ internal sealed class EntryReader
 
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
-        n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.Flag("prepared"), n.TextOrNull("status"), Need(n));
+        n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.Flag("prepared"), n.TextOrNull("status"),
+        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n));
 
     public StatusEntry Status(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), OneTag(n), n.Flag("bad"), n.Int("turns", 0), n.Int("rounds", 0), n.Int("max"), n.Word<Stacking>("stacking"),
-        n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), Gifts(n));
+        n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), n.Flag("untilTurn"), n.Flag("redirects"), Gifts(n));
 
     public static ElementEntry Element(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("status"),
         n.Map("changes", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("conducts"), n.Number("conductShare", 0));
@@ -39,13 +40,11 @@ internal sealed class EntryReader
         var m = n.Child("mind");
         var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"));
         m.End();
-        Blow? blow = null;
-        if (n.Has("blow"))
-        {
-            var b = n.Child("blow");
-            blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags", Known));
-            b.End();
-        }
+        var b = n.Child("blow");
+        var blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags", Known));
+        b.End();
+        var share = n.Map("share", (c, k) => _tuning.Scores.Contains(k) ? c.Int(k) : throw c.Wrong($"'{k}' is not an attribute")).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        if (share.Values.Sum() != SpeciesEntry.WholeShare) throw n.Wrong($"share: the parts add up to {share.Values.Sum()}, not {SpeciesEntry.WholeShare}");
         FoeRule? foe = null;
         if (n.Has("foe"))
         {
@@ -60,11 +59,11 @@ internal sealed class EntryReader
             wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"));
             w.End();
         }
-        var growth = n.TextOrNull("growth");
-        if (growth is not null && !_tuning.Scaling.ContainsKey(growth)) throw n.Wrong($"unknown growth '{growth}'");
-        return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, growth,
-            n.Number("cost"), foe, wild, n.Texts("skills"), Gifts(n), mind);
+        return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
+            n.Number("cost"), foe, wild, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
     }
+
+    public TraitEntry Trait(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), Gifts(n));
 
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 

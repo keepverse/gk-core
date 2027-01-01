@@ -7,26 +7,33 @@ public sealed record Item(string Id, string Base, Rarity Rarity, int Level, IRea
 /// turn it into numbers.</summary>
 /// <param name="Bodies">How many of the species stand here. One may still be anyone; what makes someone unique is the rest.</param>
 /// <param name="Learns">Skills it can earn with its scores, beyond those it was born with.</param>
+/// <param name="Traits">What it alone has, and its kind has not.</param>
 /// <param name="Manager">Whose gifts for troops reach this actor.</param>
-public sealed record Build(string Species, string Name, int Level, Side Side, int Bodies, bool Elite, IReadOnlyDictionary<string, int> Scores,
-    IReadOnlyList<string> Nodes, IReadOnlyList<Item> Gear, IReadOnlyList<string> Learns, Build? Manager = null)
+public sealed record Build(string Species, string Name, int Level, Side Side, int Bodies, IReadOnlyDictionary<string, int> Scores,
+    IReadOnlyList<string> Nodes, IReadOnlyList<Item> Gear, IReadOnlyList<string> Learns, IReadOnlyList<string> Traits, Build? Manager = null)
 {
     static readonly IReadOnlyDictionary<string, int> NoScores = new Dictionary<string, int>();
 
     /// <summary>It has a name and a growth of its own. Pages ask this to draw it; no rule does.</summary>
-    public bool Unique => Learns.Count > 0 || Elite;
+    public bool Unique => Scores.Count > 0;
 
     /// <summary>Someone with scores, nodes and gear of their own.</summary>
     public static Build Of(RpgContent content, string name, string species, int level, IReadOnlyDictionary<string, int> scores,
         IReadOnlyList<string> nodes, IReadOnlyList<Item> gear) =>
-        new(species, name, level, Side.Warband, 1, false, scores, nodes, gear, content.Tuning.Learn);
+        new(species, name, level, Side.Warband, 1, scores, nodes, gear, content.Tuning.Learn, Array.Empty<string>());
 
     /// <summary>Nameless bodies of one species.</summary>
     public static Build Stack(RpgContent content, string species, int level, int bodies, Side side, Build? manager = null) =>
-        new(species, content.Species[species].Name, level, side, bodies, false, NoScores, Array.Empty<string>(), Array.Empty<Item>(), Array.Empty<string>(), manager);
+        new(species, content.Species[species].Name, level, side, bodies, NoScores, Array.Empty<string>(), Array.Empty<Item>(), Array.Empty<string>(), Array.Empty<string>(), manager);
 
-    /// <param name="wears">It gets this item's affixes, whatever their needs.</param>
-    /// <param name="nodes">Tree nodes it has, whatever their needs.</param>
-    public static Build EliteFoe(RpgContent content, string species, int level, string name, Item? wears, IReadOnlyList<string> nodes) =>
-        Stack(content, species, level, 1, Side.Enemy) with { Elite = true, Name = name, Gear = wears is null ? Array.Empty<Item>() : new[] { wears }, Nodes = nodes };
+    /// <summary>The scores of someone of this level who spends every point the way its species does: each score by its
+    /// share, what is left over to those who were cut shortest.</summary>
+    public static IReadOnlyDictionary<string, int> ScoresOf(RpgContent content, string species, int level)
+    {
+        var (share, points) = (content.Species[species].Share, content.Tuning.PointsAt(level));
+        var scores = new SortedDictionary<string, int>(content.Attributes.All.ToDictionary(a => a.Id, a => 1 + points * share.GetValueOrDefault(a.Id) / SpeciesEntry.WholeShare), StringComparer.Ordinal);
+        var left = points + scores.Count - scores.Values.Sum();
+        foreach (var id in share.OrderByDescending(x => points * x.Value % SpeciesEntry.WholeShare).ThenBy(x => x.Key, StringComparer.Ordinal).Take(left).Select(x => x.Key)) scores[id]++;
+        return scores;
+    }
 }

@@ -64,6 +64,7 @@ public sealed class Fighter
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;
     /// <summary>What can be healed: whoever stands in front may be hurt, the others are whole or dead.</summary>
     public int Wound => Bodies * Stats.BodyHp - Hp;
+    internal decimal LeastShare => _rules.Content.Tuning.LeastShare;
     public int Ward => Statuses.Where(s => _rules.Content.Statuses[s.Id].Absorbs).Sum(s => (int)s.Amount);
 
     public Stats Stats => _stats ??= _resolved.GetOrAdd(string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists)));

@@ -8,8 +8,10 @@ internal sealed class Paths
 
     Paths(Ways safe, Ways any, bool[] blocked) => (_safe, _any, _blocked) = (safe, any, blocked);
 
-    public static Paths Of(BattleState s, Fighter f)
+    /// <param name="steps">How far, when it is not its Move.</param>
+    public static Paths Of(BattleState s, Fighter f, int? steps = null)
     {
+        var most = steps ?? f.Stats.Move;
         var flies = f.Stats.Is("Flying");
         var blocked = new bool[s.Field.Count];
         for (var i = 0; i < blocked.Length; i++) blocked[i] = s.Grounds[i].BlocksMove;
@@ -18,8 +20,8 @@ internal sealed class Paths
             if (o.Alive) blocked[o.At] = true;
         int? Cost(int hex) => flies ? 1 : blocked[hex] ? null : f.Stats.CostOf(s.Grounds[hex]);
         // A way around harmful ground wins whenever it is within reach; otherwise the cheapest way.
-        var any = Ways.From(s.Field, f.At, f.Stats.Move, Cost);
-        return new Paths(flies ? any : Ways.From(s.Field, f.At, f.Stats.Move, Cost, ends: h => s.Grounds[h].Grants is not null), any, blocked);
+        var any = Ways.From(s.Field, f.At, most, Cost);
+        return new Paths(flies ? any : Ways.From(s.Field, f.At, most, Cost, ends: h => s.Grounds[h].Grants is not null), any, blocked);
     }
 
     /// <summary>Hexes it can stop on, in tie order.</summary>

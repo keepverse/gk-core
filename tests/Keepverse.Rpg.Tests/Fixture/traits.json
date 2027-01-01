@@ -1,0 +1,3 @@
+[
+  {"id": "trait.still", "only": "-", "name": "still", "text": "-", "gifts": [{"number": "stacks", "op": "flat", "amount": -1, "for": ["Frost"]}]}
+]

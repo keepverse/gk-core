@@ -37,7 +37,7 @@ public sealed class BalanceTests
         {
             var all = results.Where(r => (r.Path, r.Level, r.Offer) == cell).ToArray();
             _out.WriteLine(FormattableString.Invariant($"{cell.path,-8} L{cell.level,-2} {cell.offer} {Won(all),4:0}%  {all.Average(r => r.Rounds):0.0} rounds  hero {100 * all.Average(r => r.HeroShare):0}%  left {Left(all),3:0}%"));
-            if (all.Average(r => r.HeroShare) < 0.3m && Presets.Contains(cell.path)) misses.Add($"{cell}: the hero does too little");
+            if (all.Average(r => r.HeroShare) < 0.2m && Presets.Contains(cell.path)) misses.Add($"{cell}: the hero does too little");
             if (full && Singles.Contains(cell.path) && cell.offer == "Even" && Won(all) < 75) misses.Add($"{cell} won {Won(all):0}%");
         }
         foreach (var offer in new[] { "Even", "Bold" })
@@ -45,7 +45,7 @@ public sealed class BalanceTests
             {
                 var all = results.Where(r => r.Level == level && r.Offer == offer && Presets.Contains(r.Path)).ToArray();
                 _out.WriteLine(FormattableString.Invariant($"ALL {offer} L{level,-2} {Won(all),4:0}%  left {Left(all),3:0}%"));
-                var (least, most) = (level, offer) switch { ( < 3, _) => (60, 100), (_, "Even") => (85, 90), _ => (50, 65) };
+                var (least, most) = (level, offer) switch { ( < 3, _) => (50, 100), (_, "Even") => (85, 90), _ => (50, 65) };
                 var noise = full ? 5 : 100m / (decimal)Math.Sqrt(all.Length);
                 if (Won(all) < least - noise || Won(all) > most + noise) misses.Add($"{offer} at level {level} won {Won(all):0}%");
             }

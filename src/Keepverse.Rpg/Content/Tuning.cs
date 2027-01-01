@@ -1,15 +1,13 @@
 namespace Keepverse.Rpg;
 
-/// <summary>The curves a body grows by.</summary>
-public sealed record Growth(string Hp, string Armour, string Power);
-
 /// <summary>Wild creatures of one strength.</summary>
 /// <param name="Stacks">From how many sides they come.</param>
 /// <param name="Worth">Percent of the body points a contract of this strength has.</param>
 public sealed record WildStrength(int Stacks, int Worth);
 
 /// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
-public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Levels, decimal Budget, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
+/// <param name="BudgetPerLevel">And as many for each level above the first.</param>
+public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
 
 public sealed record CountFrom(int From, int Count);
 
@@ -35,18 +33,21 @@ public sealed class Tuning
     public IReadOnlyList<string> Needs { get; private init; } = Array.Empty<string>();
     internal Vocabulary Vocabulary { get; private init; } = Vocabulary.None;
     public IReadOnlyDictionary<string, IReadOnlyList<decimal>> Curves { get; private init; } = new Dictionary<string, IReadOnlyList<decimal>>();
-    /// <summary>By the name of a side, or one a species asks for.</summary>
-    public IReadOnlyDictionary<string, Growth> Scaling { get; private set; } = null!;
+    /// <summary>The curve every body grows by, whatever its species and its side. Gear follows it too, or a weapon would
+    /// one day be worse than a bare hand.</summary>
+    public const string LevelCurve = "level";
     public IReadOnlyDictionary<string, double> Base { get; private set; } = null!;
     /// <summary>What anyone with a growth of their own can learn.</summary>
     public IReadOnlyList<string> Learn { get; private set; } = null!;
     public string StartArmour { get; private set; } = "";
     /// <summary>The species a new warband may bring a stack of.</summary>
     public IReadOnlyList<string> StartStacks { get; private set; } = null!;
-    public int StartBodies { get; private set; }
-    public IReadOnlyList<GiftSpec> EliteGifts { get; private set; } = null!;
-    /// <summary>What an elite costs on top of a body of its unit.</summary>
+    /// <summary>What a new warband is worth in the prices of its species, the hero with it: a cheap hero brings more bodies.</summary>
+    public decimal StartWorth { get; private set; }
+    /// <summary>What an elite costs on top of a body of its species.</summary>
     public decimal EliteCost { get; private set; }
+    /// <summary>How many levels an elite is above those around it.</summary>
+    public int EliteLevels { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
     public decimal LeastShare { get; private set; }
     public decimal PartingBlow { get; private set; }
@@ -64,6 +65,8 @@ public sealed class Tuning
     public decimal MindAlone { get; private set; }
     /// <summary>What a mind counts a blow for that lands only if nobody steps aside.</summary>
     public decimal MindPrepared { get; private set; }
+    /// <summary>What the other side could do next counts for this much of what is done now, when a Quick is weighed.</summary>
+    public decimal MindOutlook { get; private set; }
     public int LevelCap { get; private set; }
     public int LevelXp { get; private set; }
     public int LevelXpStep { get; private set; }
@@ -71,6 +74,9 @@ public sealed class Tuning
     public int NodesPerLevel { get; private set; }
     public int CreationPoints { get; private set; }
     public int CreationMax { get; private set; }
+
+    /// <summary>Points for attributes someone of this level has had to spend.</summary>
+    public int PointsAt(int level) => CreationPoints + PointsPerLevel * (level - 1);
     public ContractTuning Contract { get; private set; } = null!;
     public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
     public DropTuning Drop { get; private set; } = null!;
@@ -101,21 +107,14 @@ public sealed class Tuning
 
     void ReadActors(Node n)
     {
-        Scaling = n.Map("scaling", (c, k) =>
-        {
-            var s = c.Child(k);
-            string Curve(string f) => s.Text(f) is var id && Curves.ContainsKey(id) ? id : throw s.Wrong($"unknown curve '{id}'");
-            return End(s, new Growth(Curve("hp"), Curve("armour"), Curve("power")));
-        }).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
-        foreach (var side in Enum.GetNames<Side>())
-            if (!Scaling.ContainsKey(side.ToLowerInvariant())) throw n.Wrong($"scaling: '{side.ToLowerInvariant()}' is missing");
+        if (!Curves.ContainsKey(LevelCurve)) throw n.Wrong($"curves: '{LevelCurve}' is missing");
         Base = n.Map("base", (c, k) => Vocabulary.HasChannel(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
         Learn = n.Texts("learn");
         var start = n.Child("start");
-        (StartArmour, StartStacks, StartBodies) = (start.Text("armour"), start.Texts("stacks"), start.Int("bodies"));
+        (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();
         var elite = n.Child("elite");
-        (EliteGifts, EliteCost, EliteNames) = (Gifts(elite, "elite"), elite.Number("cost"), elite.Texts("names"));
+        (EliteCost, EliteLevels, EliteNames) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"));
         elite.End();
     }
 
@@ -132,7 +131,7 @@ public sealed class Tuning
         cooldown.End();
         (Rounds, ChainReach) = (n.Int("rounds"), n.Int("chainReach"));
         var mind = n.Child("mind");
-        (MindOwnLoss, MindDistance, MindAlone, MindPrepared) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"));
+        (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();
         var s = n.Child("starts");
         Starts = End(s, new StartTuning(s.Hex("hero"), s.Hexes("stacks")));
@@ -150,7 +149,7 @@ public sealed class Tuning
         Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Int("maxBodies"),
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
-        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("levels"), o.Number("budget"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
+        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("levels"), o.Number("budget"), o.Number("budgetPerLevel", 0), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
             o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
@@ -158,8 +157,6 @@ public sealed class Tuning
         var b = n.Child("board");
         Board = End(b, new BoardTuning(b.Int("radius"), b.Text("stone"), Pair(b, "stones"), b.Int("stoneWithin"), b.Texts("grounds"), Pair(b, "first"), Pair(b, "second"), b.Int("secondWithin"), b.Int("tries")));
     }
-
-    IReadOnlyList<GiftSpec> Gifts(Node n, string id) => n.Children("gifts").Select((g, i) => GiftSpec.Read(g, $"{id}/{i}", this)).ToArray();
 
     static IReadOnlyList<int> Ints(Node n, string name) => n.Numbers(name).Select(x => (int)x).ToArray();
 

@@ -23,6 +23,7 @@ internal static class ActorParts
     public static readonly IReadOnlyList<IActorPart> Core = new IActorPart[]
     {
         new Part((c, _) => new BodyContributor(c), "body") { Words = Words.Core },
+        new Part((c, _) => new TraitContributor(c), "traits"),
         new Part((_, _) => new AttributeContributor(), "attributes") { Points = c => c.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For))) },
         new Part((c, _) => new GearContributor(c), "gear"), new Part((c, _) => new TreeContributor(c), "tree"), new Part((c, _) => new SkillContributor(c), "skills"),
         new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"),
