@@ -11,4 +11,9 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FusionRpg.Core\FusionRpg.Core.csproj" />
   </ItemGroup>
+  <!-- OWNER RULING 2027-01-01 (lean-context pivot): the spec-markdown token/channel-claim document
+       gate is disabled; docs and the channel registry stay on disk. Restore by removing this line. -->
+  <ItemGroup>
+    <Compile Remove="ActorHub\SpecChannelClaimTests.cs" />
+  </ItemGroup>
 </Project>

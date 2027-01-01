@@ -36,4 +36,16 @@
                       Condition="'$(GkForgeAvailable)' == 'true'"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <!--
+    OWNER RULING 2027-01-01 (lean-context pivot): documentation/context-completeness gates are
+    disabled as blocking tests. The markdown docs and the python guard scripts stay on disk; these
+    test classes are excluded from compilation so they run neither in CI nor the dev loop. Restore a
+    gate by deleting its Compile Remove line. Code-correctness guards (CI/shard wiring, test-substrate,
+    repo boundary, purity/architecture) remain active.
+  -->
+  <ItemGroup>
+    <Compile Remove="DocBoundaryTests.cs" />
+    <Compile Remove="NarrativeDoctrineReadingGuardTests.cs" />
+    <Compile Remove="StubRegisterTests.cs" />
+  </ItemGroup>
 </Project>
