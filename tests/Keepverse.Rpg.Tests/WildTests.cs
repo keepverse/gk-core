@@ -25,6 +25,17 @@ public class WildTests
         return run;
     }
 
+    static RunState UntilOneFalls(RunState run, Func<BattleState, BattleCommand> how)
+    {
+        for (var i = 0; i < 400; i++)
+        {
+            if (run.Live!.Fighters.Any(f => f.Side == Side.Enemy && f.Bodies < f.StartBodies)) return run;
+            Assert.Equal(Outcome.None, run.Live.Outcome);
+            run = FightOn(run, how, 1);
+        }
+        throw new InvalidOperationException("nobody fell in 400 commands");
+    }
+
     [Fact]
     public void The_same_legion_is_found_by_looking_twice_and_split_into_stacks_that_count_as_many()
     {
@@ -48,12 +59,16 @@ public class WildTests
         var run = Start();
         var before = Herd(run);
         run = Meet(run);
-        while (run.Live!.Fighters.Where(f => f.Side == Side.Enemy).Sum(f => f.Bodies) == before.Bodies) run = FightOn(run, Greedy.Choose, 1);
+        run = UntilOneFalls(run, Greedy.Choose);
         var left = run.Live.Fighters.Where(f => f.Side == Side.Enemy).Sum(f => f.Bodies);
         Assert.Equal(("compendium", left), (((NowAt)G.Send(run, "battle.leave", Give(new { })).Result!).Place, before.Bodies - 1));
         run = G.Load(G.Save(Do(run, "battle.leave", new { })));
         Assert.Equal((before.Id, left, 1, "camp"), (Herd(run).Id, Herd(run).Bodies, Herd(run).Met, run.Place));
         Assert.InRange(run.Goods.Values.Sum(), 1, 2);
+        // Left alone for a fight elsewhere they have young, up to as many as they were.
+        var camp = new Run(Small.Rules).TakeDrop(run with { Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run;
+        camp = Do(Do(camp, "contract.take", new { contract = camp.Offers[0].Id }), "battle.leave", new { });
+        Assert.Equal((before.Id, before.Bodies), (Herd(camp).Id, Herd(camp).Bodies));
         var tale = Book(run).Last!;
         Assert.Equal((false, 1, left), (tale.Won, tale.Fell, tale.Escaped));
     }
@@ -64,8 +79,8 @@ public class WildTests
     public void How_a_body_falls_decides_what_it_gives(string with, int hides, int tusks)
     {
         var run = Meet(Start());
-        while (run.Live!.Fighters.Where(f => f.Side == Side.Enemy).All(f => f.Bodies == f.StartBodies))
-            run = FightOn(run, s => Battle.Legal(s).FirstOrDefault(c => c.Skill == with && s.At(s.Field.IndexOf(c.At!.Value))!.Side == Side.Enemy) ?? BattleCommand.End, 1);
+        run = UntilOneFalls(run, s => Battle.Legal(s).FirstOrDefault(c => c.Skill == with && s.At(s.Field.IndexOf(c.At!.Value))!.Side == Side.Enemy)
+            ?? (Greedy.Choose(s) is { Do: "move" } walk ? walk : BattleCommand.End));
         run = Do(run, "battle.leave", new { });
         Assert.Equal((hides, tusks), (run.Goods.GetValueOrDefault("good.hide"), run.Goods.GetValueOrDefault("good.tusk")));
     }
@@ -77,7 +92,10 @@ public class WildTests
         Assert.Equal("Needs 1 more tusk.", G.Send(run, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
         run = Do(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 3 } }, "good.make", new { recipe = "recipe.ram" });
         Assert.Equal((1, "item.ram"), (run.Goods["good.tusk"], run.Bag.Single().Base));
-        Assert.Equal("You have one already.", G.Send(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 9 } }, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
+        // It is made at the hero's level, and made anew when the hero has grown.
+        Assert.StartsWith("Yours is as good", G.Send(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 9 } }, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
+        var grown = Do(run with { Xp = 100000, Goods = new Dictionary<string, int> { ["good.tusk"] = 9 } }, "good.make", new { recipe = "recipe.ram" });
+        Assert.Equal((1, grown.Level(C)), (grown.Bag.Count, grown.Bag[0].Level));
         run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
         Assert.Contains("skill.charge", C.SkillsOf(run.Hero(C)));
         Assert.Contains("skill.charge", Small.Rules.Stats(run.Hero(C)).Actor.Actions);
