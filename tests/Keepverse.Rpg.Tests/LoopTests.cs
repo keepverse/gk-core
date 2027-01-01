@@ -185,7 +185,6 @@ public sealed class LoopTests
         Assert.Contains("no point", p.Refused("attribute.raise", new { attribute = "might" }));
         Assert.Contains("no node", p.Refused("tree.open", new { node = "node.heavy-hands" }));
         Assert.Contains("next to it", p.Refused("tree.open", new { node = "node.ram-the-wall" }));
-        Assert.Contains("weapon", p.Refused("gear.remove", new { slot = "Weapon" }));
         Assert.Contains("cannot be read", p.Refused("gear.wear", new { }));
         p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
         Assert.Contains("battle first", p.Refused("gear.remove", new { slot = "Armour" }));
@@ -262,16 +261,16 @@ public sealed class LoopTests
     }
 
     [Fact]
-    public void A_battle_the_rules_no_longer_give_goes_on_from_its_last_good_command()
+    public void A_battle_the_rules_no_longer_give_starts_again()
     {
         var p = new Player();
         p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
         p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
+        var start = p.Game.Save(p.Run!);
         p.Send("battle.act", new { @do = "end" });
-        var good = p.Game.Save(p.Run!);
         var log = p.Run!.Battle!;
         var old = p.Run with { Battle = log with { Commands = log.Commands.Append(BattleCommand.Move(new(9, 9))).Append(BattleCommand.End).ToArray() } };
-        Assert.Equal(good, p.Game.Save(p.Game.Load(p.Game.Save(old))));
+        Assert.Equal(start, p.Game.Save(p.Game.Load(p.Game.Save(old))));
     }
 
     [Fact]
@@ -291,7 +290,7 @@ public sealed class LoopTests
                     Assert.True(units.Count(u => u.Foe!.Support) <= 1);
                     Assert.Equal(units.Length, units.Distinct().Count());
                     Assert.All(units, u => Assert.True(u.Foe!.From <= o.Fight.Level));
-                    Assert.All(o.Fight.Foes, f => Assert.InRange(f.Bodies, 1, 5));
+                    Assert.All(o.Fight.Foes, f => Assert.InRange(f.Bodies, 1, c.Tuning.Contract.MaxBodies));
                     Assert.Equal(o.Fight.Foes.Count, o.Fight.Foes.Select(f => f.At).Distinct().Count());
                     Assert.Equal(o.Kind == "Safe" ? 0 : o.Kind == "Even" ? (o.Fight.Level >= 6 ? 1 : 0) : o.Fight.Level >= 9 ? 2 : o.Fight.Level >= 4 ? 1 : 0, o.Fight.Twists.Distinct().Count());
                     Assert.True(!o.Fight.Twists.Any(t => c.Twists[t].Mirror) || o.Fight.Foes[0].Elite);

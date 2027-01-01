@@ -28,6 +28,7 @@ public static class Battle
     public static BattleStep Apply(BattleState state, BattleCommand command)
     {
         if (Refuse(state, command) is { } why) return new BattleStep(state, Array.Empty<BattleEvent>(), why);
+        if (command.Do == "back") return Back(state);
         var r = new Resolver(state.Copy());
         var f = r.S.Current!;
         switch (command.Do)
@@ -43,7 +44,16 @@ public static class Battle
             r.Finish(f);
             r.Advance();
         }
+        // There are no dice, so steps that nobody answered are only a thought.
+        if (command.Do == "move" && r.Events.All(e => e is Moved m && m.Actor == f.Name)) r.S.Unmoved = state;
         return new BattleStep(r.S, r.Events);
+    }
+
+    static BattleStep Back(BattleState state)
+    {
+        var before = state.Unmoved!.Copy();
+        var f = before.Current!;
+        return new BattleStep(before, new[] { new Moved(f.Name, new[] { f.Hex }, "back") { Source = RuleSource.Move } });
     }
 
     /// <summary>Null when the command is legal now.</summary>
@@ -55,6 +65,7 @@ public static class Battle
             case "end": return null;
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
             case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
+            case "back": return CanTakeBack(s) ? null : s.Moved ? "Too late: something came of that move, or has been done since." : "It has not moved.";
             case "move":
                 if (s.Moved) return "It has already moved.";
                 return c.To is { } to && s.Field.Has(to) && Paths.Of(s, f).Reaches(s.Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
@@ -71,13 +82,15 @@ public static class Battle
         Unready(s, f, skill) ?? (Aim.Targets(s, f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
 
     /// <summary>The same, whatever it might be aimed at.</summary>
-    static string? Unready(BattleState s, Fighter f, string skill)
+    internal static string? Unready(BattleState s, Fighter f, string skill)
     {
         if (!f.Stats.Actor.Actions.Contains(skill))
             return "Needs " + NeedText.Of(s.Content, s.Content.Skills[skill].Need) + ".";
         var a = f.Stats.Ability(skill);
         if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
-        return (a.Slot == Slot.Main ? s.Mains : s.Quicks) > 0 ? null : $"No {a.Slot} action left.";
+        if ((a.Slot == Slot.Main ? s.Mains : s.Quicks) <= 0) return $"No {a.Slot} action left.";
+        if (a.Skill.Stands && s.Moved) return "Too late: this takes the place of moving.";
+        return a.Skill.Follows && !s.Followed ? "Only after a Main skill." : null;
     }
 
     /// <summary>Every legal command, in a fixed order.</summary>
@@ -88,6 +101,7 @@ public static class Battle
         if (!s.Moved) all.AddRange(Moves(s).Select(BattleCommand.Move));
         foreach (var id in f.Stats.Actor.Actions.Where(id => Blocked(s, f, id) is null))
             all.AddRange(Targets(s, id).Select(at => BattleCommand.Use(id, at)));
+        if (CanTakeBack(s)) all.Add(BattleCommand.Back);
         if (CanHold(s)) all.Add(BattleCommand.Hold);
         all.Add(BattleCommand.End);
         return all;
@@ -103,6 +117,8 @@ public static class Battle
         Aim.Area(s, s.Current!.At, s.Field.IndexOf(at), s.Current.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
 
     public static bool CanLeave(BattleState s) => s.Current is { } f && Resolver.WayOut(s, f, Paths.Of(s, f)) is not null;
+
+    public static bool CanTakeBack(BattleState s) => s.Unmoved is not null;
 
     public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
 

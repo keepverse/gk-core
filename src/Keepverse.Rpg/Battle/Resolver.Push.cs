@@ -30,6 +30,8 @@ internal sealed partial class Resolver
             left += S.Grounds[next].Slides - 1;
         }
         if (entered == 0 && !struck) return;
+        // Throwing a friend is help, not a blow.
+        if (!Hostile(by, target)) return;
         then.Add(new(Moment.Pushed, by, target, a.Tags, from, 1, 0, target.Statuses));
         if (struck) then.Add(new(Moment.Impact, by, target, a.ImpactTags, target.At, 1, 0, target.Statuses));
     }

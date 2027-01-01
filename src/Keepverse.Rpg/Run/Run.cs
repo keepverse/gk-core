@@ -18,8 +18,9 @@ public sealed class Run
 
     public Run(RpgRules rules) => (_rules, _content) = (rules, rules.Content);
 
+    /// <param name="weapon">None for whoever fights with what it was born with.</param>
     /// <param name="stack">The species whose bodies march along.</param>
-    public RunStep Create(ulong seed, string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores)
+    public RunStep Create(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
         if (RefuseDraft(name, species, weapon, stack, scores) is { } why) return RunStep.No(null, why);
         if (Spent(scores) < _content.Tuning.CreationPoints) return RunStep.No(null, $"You still have {_content.Tuning.CreationPoints - Spent(scores)} points to spend.");
@@ -27,12 +28,12 @@ public sealed class Run
     }
 
     /// <summary>The hero a draft would be, for the preview; it may have points left.</summary>
-    internal string? RefuseDraft(string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores)
+    internal string? RefuseDraft(string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
         var t = _content.Tuning;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
         if (!_content.Species.Has(species)) return "There is no such species.";
-        if (_content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
+        if (weapon is not null && _content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
         if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
         if (scores.Values.Any(v => v < 1 || v > t.CreationMax)) return $"An attribute starts between 1 and {t.CreationMax}.";
@@ -41,19 +42,20 @@ public sealed class Run
 
     int Spent(IReadOnlyDictionary<string, int> scores) => scores.Values.Sum() - _content.Attributes.All.Count;
 
-    internal RunState Draft(ulong seed, string name, string species, string weapon, string stack, IReadOnlyDictionary<string, int> scores) => new()
+    internal RunState Draft(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores) => new()
     {
         Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
-        Worn = new[] { Plain("start-weapon", weapon), Plain("start-armour", _content.Tuning.StartArmour) },
-        Stacks = new[] { new Stack(stack, _content.Tuning.StartBodies) },
+        Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
+        Stacks = new[] { new Stack(stack, _content.StartBodies(species, stack)) },
     };
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
 
     RunState Board(RunState run)
     {
-        var offers = OfferMaker.Draw(_content, run);
-        return run with { Offers = offers, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
+        var prizes = new DropMaker(_rules, run);
+        var offers = OfferMaker.Draw(_rules, run, prizes);
+        return run with { Offers = offers, Seen = prizes.Seen, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 
     public RunStep Take(RunState run, string offer)
@@ -91,8 +93,9 @@ public sealed class Run
         var after = run with { Battle = null, Live = null, Taken = null, Xp = run.Xp + xp };
         after = after with { News = new News(won, xp, after.Level(_content) > run.Level(_content)) };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
-        var spoils = new Spoils(DropMaker.Draw(_content, run, contract, heroFell: live.Fighters[0].Fell));
-        return RunStep.To(after with { Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
+        var prizes = new DropMaker(_rules, after);
+        var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);
+        return RunStep.To(after with { Seen = prizes.Seen, Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
     }
 
     public RunStep TakeDrop(RunState run, string item)
@@ -112,7 +115,6 @@ public sealed class Run
     public RunStep Remove(RunState run, GearSlot slot)
     {
         if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
-        if (slot == GearSlot.Weapon) return RunStep.No(run, "You never go without a weapon. Wear another one instead.");
         if (run.Worn.FirstOrDefault(i => SlotOf(i) == slot) is not { } worn) return RunStep.No(run, "Nothing is worn there.");
         return RunStep.To(run with { Worn = run.Worn.Where(i => i != worn).ToArray(), Bag = run.Bag.Append(worn).ToArray() });
     }
@@ -150,7 +152,7 @@ public sealed class Run
     /// <summary>One line about where a run stands, for a list of saves.</summary>
     internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
 
-    internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.Worn.Where(i => SlotOf(i) != SlotOf(item)).Append(item).OrderBy(SlotOf).ToArray();
+    internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.WornWith(_content, item);
 
     internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
 

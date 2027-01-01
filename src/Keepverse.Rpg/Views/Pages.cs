@@ -13,18 +13,24 @@ public sealed record OutfitView(
 public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save);
 public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
-public sealed record NamedKind(string Kind, string Name, string Text);
+public sealed record NamedKind(string Kind, string Name, string Text, IReadOnlyList<OwnSkill> Skills);
+/// <summary>A skill a species is born with, beside its Strike.</summary>
+public sealed record OwnSkill(string Id, string Name, string Slot, string Text);
 
 public sealed record SaveView(string Id, HeroBrief Hero, string Note);
 /// <param name="Lost">Saves that are there but cannot be read any more.</param>
 public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, int Lost);
 
-public sealed record SpeciesView(string Id, string Name, string Gift);
+/// <summary>The blow one is born with, for whoever takes no weapon.</summary>
+public sealed record BlowView(decimal Power, int Range, IReadOnlyList<string> Tags);
+/// <param name="Bodies">How many of each stack on offer would march with one of this species.</param>
+public sealed record SpeciesView(string Id, string Name, string Gift, BlowView Blow, IReadOnlyDictionary<string, int> Bodies, IReadOnlyList<OwnSkill> Skills);
+/// <param name="Weapon">None to fight with what the species is born with.</param>
 /// <param name="Stack">The species whose bodies march along; the first on offer when the page does not say.</param>
-public sealed record HeroDraft(string Name, string Species, string Weapon, IReadOnlyDictionary<string, int> Attributes, string? Stack = null);
+public sealed record HeroDraft(string Name, string Species, string? Weapon, IReadOnlyDictionary<string, int> Attributes, string? Stack = null);
 public sealed record PresetView(string Id, string Name, string Text, HeroDraft Draft);
-/// <param name="Stacks">Who may march along, <paramref name="Bodies"/> strong.</param>
-public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<NamedKind> Stacks, int Bodies, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
+/// <param name="Stacks">Who may march along.</param>
+public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<NamedKind> Stacks, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
     IReadOnlyList<ItemView> Weapons, IReadOnlyList<PresetView> Presets);
 
 public sealed record TroopView(string Kind, string Name, int Bodies);
@@ -32,7 +38,8 @@ public sealed record TroopView(string Kind, string Name, int Bodies);
 public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes, News? News);
 
 /// <param name="Late">The round it enters; none when it is there from the start.</param>
-public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late);
+/// <param name="Facts">What an elite is beyond its species.</param>
+public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late, IReadOnlyList<Fact> Facts);
 public sealed record OpeningView(string Id, string Name, string Text);
 public sealed record TwistView(string Id, string Name, string Text);
 /// <param name="Words">For its grounds.</param>
@@ -41,7 +48,8 @@ public sealed record ContractView(string Id, string Offer, int Level, string Tit
     IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<ChangeView> Changes, OpeningView Opening);
 
 public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
-public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled);
+/// <param name="Cost">What it cost that the hero fell, as a sentence; none when the hero stood.</param>
+public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled, string? Cost);
 
 public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing);
 public sealed record WornView(
