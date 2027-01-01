@@ -3,7 +3,8 @@ namespace Keepverse.Rpg;
 /// <summary>A legion of wild creatures that is somewhere now. It is what is left of it after every fight.</summary>
 /// <param name="Strength">The word that set its count when it was drawn: an id of tuning's offers.</param>
 /// <param name="Met">How often it was fought and lived.</param>
-public sealed record Herd(string Id, string Species, string Strength, int Level, int Bodies, int Met);
+/// <param name="Full">How many it was at first, and will be again if it is left alone.</param>
+public sealed record Herd(string Id, string Species, string Strength, int Level, int Bodies, int Met, int Full);
 
 /// <summary>The wild legions a run knows of.</summary>
 public sealed record Wild(IReadOnlyList<Herd> Herds, int Drawn)
@@ -24,10 +25,14 @@ internal static class WildMaker
             var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
             var species = draw.Pick(c.Species.All.Where(s => s.Wild is not null).ToArray());
             var level = Math.Max(1, run.Level(c) + rule.Levels);
-            herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, run, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)), 0));
+            var bodies = Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, run, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost));
+            herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, bodies, 0, bodies));
         }
         return new(c.Tuning.Offers.Select(o => herds.First(h => h.Strength == o.Id)).ToArray(), drawn);
     }
+
+    /// <summary>Time has passed elsewhere, as much as one fight takes: those who lost some have young.</summary>
+    public static Wild Bred(Wild wild, string? except) => wild with { Herds = wild.Herds.Select(h => h.Id == except || h.Bodies >= h.Full ? h : h with { Bodies = Math.Min(h.Full, h.Bodies + Math.Max(1, h.Full / 5)) }).ToArray() };
 
     /// <summary>The fight with one of them, on ground like theirs. The same legion is always found on the same ground.</summary>
     public static Fight Meet(RpgContent c, RunState run, Herd herd)
@@ -35,9 +40,10 @@ internal static class WildMaker
         var (species, rule) = (c.Species[herd.Species], c.Tuning.Offers.First(o => o.Id == herd.Strength));
         var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"meet/{herd.Id}/{herd.Met}"));
         var opening = draw.Pick(c.Openings.All.Where(o => o.From <= herd.Level).ToArray());
-        var starts = opening.StartsOf(species);
+        var places = opening.StartsOf(species);
         // One count becomes several stacks: the weaker of the two comes from fewer sides.
-        var stacks = Math.Min(Math.Min(rule.Wild.Stacks, herd.Bodies), starts.Count);
+        var stacks = Math.Min(Math.Min(rule.Wild.Stacks, herd.Bodies), places.Count);
+        var starts = draw.Pick(places, stacks);
         var foes = Enumerable.Range(0, stacks).Select(i => new Foe(species.Id, herd.Bodies / stacks + (i < herd.Bodies % stacks ? 1 : 0), false, null, starts[i])).ToArray();
         var title = FormattableString.Invariant($"{species.Name} {draw.Pick(c.Words.TitleSecond)}");
         return new(CompendiumPart.Name, title, herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), BoardMaker.Draw(c, draw, foes, opening, species.Wild!.Grounds), opening.Id, herd.Id);

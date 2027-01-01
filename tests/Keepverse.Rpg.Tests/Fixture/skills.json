@@ -14,6 +14,6 @@
   { "id": "skill.mend", "only": "-", "name": "Mend", "text": "-", "slot": "Main", "tags": ["Guard"], "shape": "friend", "range": 3, "cooldown": 1, "heal": 30, "cleanses": true },
   { "id": "skill.hard", "only": "-", "name": "Hard", "text": "-", "slot": "Main", "tags": ["Iron", "Melee"], "shape": "single", "range": 1, "coef": 1, "cooldown": 0, "need": { "red": 3 } },
   { "id": "skill.mark", "only": "-", "name": "Mark", "text": "-", "slot": "Main", "tags": ["Fire", "Area"], "shape": "burst", "range": 0, "radius": 1, "coef": 1, "cooldown": 0 },
-  { "id": "skill.charge", "only": "-", "name": "Charge", "text": "-", "slot": "Main", "tags": ["Iron", "Melee", "Travel"], "shape": "charge", "prepared": true, "range": 5, "coef": 2, "cooldown": 0, "push": 1 },
+  { "id": "skill.charge", "only": "-", "name": "Charge", "text": "-", "slot": "Main", "tags": ["Iron", "Melee", "Travel"], "shape": "charge", "prepared": true, "range": 5, "coef": 2, "cooldown": 2, "push": 1 },
   { "id": "skill.quake", "only": "-", "name": "Quake", "text": "-", "slot": "Main", "tags": ["Iron", "Area"], "shape": "line", "prepared": true, "range": 3, "coef": 2, "cooldown": 0 }
 ]

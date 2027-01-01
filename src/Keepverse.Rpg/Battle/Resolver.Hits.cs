@@ -6,14 +6,15 @@ internal sealed partial class Resolver
 {
     /// <summary>A skill, or a free Strike, landing on hexes. Everyone is hit in the same moment; pushes follow,
     /// then whatever it triggers.</summary>
-    void Blow(Fighter by, Ability a, IReadOnlyList<int> area, decimal scale, string source, bool noPush = false)
+    /// <param name="friends">It cannot tell them apart.</param>
+    void Blow(Fighter by, Ability a, IReadOnlyList<int> area, decimal scale, string source, bool noPush = false, bool friends = false)
     {
         var then = new List<Happened>();
         var hit = new List<Fighter>();
         Beat();
         foreach (var hex in area)
         {
-            var target = S.At(hex) is { } o && Hostile(by, o) ? o : null;
+            var target = S.At(hex) is { } o && o != by && (friends || Hostile(by, o)) ? o : null;
             if (target is not null)
             {
                 hit.Add(target);
