@@ -39,7 +39,33 @@ public sealed record ListEventDefinitionsArgs(string? PresetId = null) : StoryTo
 
 public sealed record ProposeEventTriggerArgs(string EventId, string? TriggerId = null) : StoryToolArgs;
 
+[System.Text.Json.Serialization.JsonConverter(typeof(DefeatOutcomeJsonConverter))]
 public enum DefeatOutcome { RespawnHero, SuspendMap, EndSession }
+
+/// <summary>Blueprint wire strings respawn_hero|suspend_map|end_session (blueprint tools.ts).</summary>
+public sealed class DefeatOutcomeJsonConverter : System.Text.Json.Serialization.JsonConverter<DefeatOutcome>
+{
+    public override DefeatOutcome Read(ref System.Text.Json.Utf8JsonReader reader, Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
+    {
+        if (reader.TokenType != System.Text.Json.JsonTokenType.String) throw new System.Text.Json.JsonException("DefeatOutcome must be a string");
+        var raw = reader.GetString()?.Trim().ToLowerInvariant();
+        return raw switch
+        {
+            "respawn_hero" or "respawnhero" => DefeatOutcome.RespawnHero,
+            "suspend_map" or "suspendmap" => DefeatOutcome.SuspendMap,
+            "end_session" or "endsession" => DefeatOutcome.EndSession,
+            _ => throw new System.Text.Json.JsonException($"DefeatOutcome \"{reader.GetString()}\" must be respawn_hero|suspend_map|end_session"),
+        };
+    }
+
+    public override void Write(System.Text.Json.Utf8JsonWriter writer, DefeatOutcome value, System.Text.Json.JsonSerializerOptions options) =>
+        writer.WriteStringValue(value switch
+        {
+            DefeatOutcome.RespawnHero => "respawn_hero",
+            DefeatOutcome.SuspendMap => "suspend_map",
+            _ => "end_session",
+        });
+}
 
 public sealed record ProposeDefeatOutcomeArgs(string DefeatEventId, DefeatOutcome Outcome, string? Reason = null) : StoryToolArgs;
 

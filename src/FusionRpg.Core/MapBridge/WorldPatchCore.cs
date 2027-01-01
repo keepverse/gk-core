@@ -196,8 +196,9 @@ public static class WorldPatchCore
         if (!sourceOk)
             return Refused("forbidden_source", "World patch proposals require source \"world_sim\"",
                 new JsonObject { ["source"] = proposal.ContainsKey("source") && proposal["source"] is not null ? proposal["source"]!.DeepCloneCompat() : null });
-        if (proposal.ContainsKey("expectedRevision") && proposal["expectedRevision"] is not null)
+        if (proposal.ContainsKey("expectedRevision"))
         {
+            // Blueprint check is `!== undefined`: an explicit JSON null is present and fails integer validation.
             if (!IsInt(proposal["expectedRevision"], out var rev) || rev < 0)
                 return Refused("invalid_field", "expectedRevision must be a non-negative integer",
                     new JsonObject { ["field"] = "expectedRevision" });

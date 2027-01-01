@@ -162,6 +162,15 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.IsType<AuthorityHolder.MapInstance>(state.Authorities["sess-1"].Holder);
         Assert.False(_lifecycle.IsTickable("map-1"));
 
+        // Stale running map without lease (canonical suspended-while-map-active still set):
+        // lifecycle must suspend/return-to-story/re-enter and regenerate successfully.
+        var staleReenter = await _lifecycle.EnterAsync("sess-1", "map-1", OpCtx("life-stale-enter"));
+        Assert.True(staleReenter.Ok, staleReenter.Refusal?.Message);
+        Assert.True(staleReenter.Value!.Regenerate);
+        Assert.Equal(FsmMapInstanceState.RunningVcmi, _flow.GetState().MapInstances["map-1"].State);
+        Assert.Equal(FsmChatSessionState.SuspendedWhileMapActive, _flow.GetState().ChatSessions["sess-1"].State);
+        Assert.IsType<AuthorityHolder.MapInstance>(_flow.GetState().Authorities["sess-1"].Holder);
+
         // Live lease while running + active suspended session -> ticking allowed.
         var lease = _flow.ApplyCommand(
             new GameFlowCommand.RecordMapRuntimeLease("map-1", "sess-1", "2026-01-01T00:00:00Z"),
@@ -169,10 +178,11 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.IsType<GameFlowCommitResult.Committed>(lease);
         Assert.True(_lifecycle.IsTickable("map-1"));
 
-        // Same request id replay while active attaches without repeating commands or mutating state.
+        // Same request id replay returns the original stored GameFlow receipt without repeating commands.
         var replay = await _lifecycle.EnterAsync("sess-1", "map-1", OpCtx("life-enter-1"));
         Assert.True(replay.Ok, replay.Refusal?.Message);
         Assert.Equal(MutationStatus.Replayed, replay.Status);
+        Assert.Equal(entered.Receipt!.ReceiptId, replay.Receipt!.ReceiptId);
         Assert.Equal(FsmMapInstanceState.RunningVcmi, _flow.GetState().MapInstances["map-1"].State);
 
         var exited = await _lifecycle.ExitAsync("sess-1", "map-1", "suspended", "save:1", OpCtx("life-exit-1"));
@@ -185,6 +195,12 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.Null(state.ChatSessions["sess-1"].ActiveMapInstanceId);
         Assert.IsType<AuthorityHolder.Marinara>(state.Authorities["sess-1"].Holder);
         Assert.False(_lifecycle.IsTickable("map-1"));
+
+        var exitReplay = await _lifecycle.ExitAsync("sess-1", "map-1", "suspended", "save:1", OpCtx("life-exit-1"));
+        Assert.True(exitReplay.Ok, exitReplay.Refusal?.Message);
+        Assert.Equal(MutationStatus.Replayed, exitReplay.Status);
+        Assert.Equal(exited.Receipt!.ReceiptId, exitReplay.Receipt!.ReceiptId);
+        Assert.Equal(FsmMapInstanceState.Suspended, _flow.GetState().MapInstances["map-1"].State);
 
         // D4: re-entry from suspended regenerates through canonical handoff/start and clears stale SaveRef.
         var reentered = await _lifecycle.EnterAsync("sess-1", "map-1", OpCtx("life-enter-2"));
@@ -233,6 +249,12 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.Equal(FsmChatSessionState.Closed, state.ChatSessions["sess-1"].State);
         Assert.Equal(FsmMapInstanceState.Suspended, state.MapInstances["map-1"].State);
         Assert.IsType<AuthorityHolder.None>(state.Authorities["sess-1"].Holder);
+
+        var endReplay = await _lifecycle.EndSessionAsync("sess-1", "map-1", OpCtx("end-1"));
+        Assert.True(endReplay.Ok, endReplay.Refusal?.Message);
+        Assert.Equal(MutationStatus.Replayed, endReplay.Status);
+        Assert.Equal(ended.Receipt!.ReceiptId, endReplay.Receipt!.ReceiptId);
+        Assert.Equal(FsmChatSessionState.Closed, _flow.GetState().ChatSessions["sess-1"].State);
 
         // Pending handoff on sess-2: cancel handoff abandons preparing map, then closes session.
         var handoff = _flow.ApplyCommand(
@@ -382,6 +404,17 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.Equal(FsmChatSessionState.InStory, state.ChatSessions["sess-1"].State);
         Assert.IsType<AuthorityHolder.Marinara>(state.Authorities["sess-1"].Holder);
 
+        var suspendReplay = await _gateway.ExecuteAsync(
+            new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
+            {
+                ProposalId = "p-defeat-suspend-replay",
+                Payload = new ProposeDefeatOutcomeRequest("defeat-1", DefeatOutcome.SuspendMap),
+                Source = OperationSource.Tool,
+            }, GwCtx("def-suspend-1"));
+        Assert.True(suspendReplay.Ok, suspendReplay.Refusal?.Message);
+        Assert.Equal(MutationStatus.Replayed, suspendReplay.Status);
+        Assert.Equal(suspend.Receipt!.ReceiptId, suspendReplay.Receipt!.ReceiptId);
+
         var respawn = await _gateway.ExecuteAsync(
             new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
             {
@@ -421,6 +454,18 @@ public class MapBridgeGatewayTests : IDisposable
         Assert.Equal(FsmMapInstanceState.Suspended, state.MapInstances["map-1"].State);
         Assert.IsType<AuthorityHolder.None>(state.Authorities["sess-1"].Holder);
 
+        var endReplay = await _gateway.ExecuteAsync(
+            new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
+            {
+                ProposalId = "p-defeat-end-replay",
+                Payload = new ProposeDefeatOutcomeRequest("defeat-3", DefeatOutcome.EndSession, "story-loss"),
+                Source = OperationSource.Tool,
+            }, GwCtx("def-end-1"));
+        Assert.True(endReplay.Ok, endReplay.Refusal?.Message);
+        Assert.Equal(MutationStatus.Replayed, endReplay.Status);
+        Assert.Equal(endSession.Receipt!.ReceiptId, endReplay.Receipt!.ReceiptId);
+        Assert.Equal(FsmChatSessionState.Closed, _flow.GetState().ChatSessions["sess-1"].State);
+
         var missingCampaign = await _gateway.ExecuteAsync(
             new ActionProposal<ProposeDefeatOutcomeRequest, ProposeDefeatOutcomeResult>(ActionName.ProposeDefeatOutcome)
             {
@@ -453,6 +498,26 @@ public class MapBridgeGatewayTests : IDisposable
         var unavailable = await noKnowledge.ExecuteAsync(
             new StoryToolCall("get_map_knowledge", new GetMapKnowledgeToolArgs()), ToolCtx("knowledge-2"));
         Assert.Equal("domain_port_unavailable", Assert.IsType<StoryToolCallResult.Refused>(unavailable).Refusal.Code);
+
+        // Explicit expectedRevision null is present under blueprint check and refused.
+        var nullRev = WorldPatchCore.ValidateProposal(JsonNode.Parse("""{"requestId":"r","action":"apply_world_patch","source":"world_sim","expectedRevision":null,"payload":{"chatId":"c","ops":[{"op":"remove_object","objectKey":"k"}]}}"""), false);
+        Assert.True(JsonNode.DeepEquals(JsonNode.Parse("""{"ok":false,"status":"refused","refusal":{"code":"invalid_field","message":"expectedRevision must be a non-negative integer","details":{"field":"expectedRevision"}},"receipt":null}"""), nullRev), nullRev.ToJsonString());
+
+        // Blueprint ProposeDefeatOutcomeArgs JSON snake_case strings deserialize for tool/HTTP wire.
+        var parseArgs = typeof(GatewayEndpoints).GetMethod("ParseArgs",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        var parsedDefeat = Assert.IsType<ProposeDefeatOutcomeArgs>(parseArgs.Invoke(null, new object?[]
+        {
+            "propose_defeat_outcome",
+            System.Text.Json.JsonDocument.Parse("""{"defeatEventId":"defeat-json","outcome":"suspend_map","reason":"bad luck"}""").RootElement,
+        }));
+        Assert.Equal(DefeatOutcome.SuspendMap, parsedDefeat.Outcome);
+        Assert.Equal("defeat-json", parsedDefeat.DefeatEventId);
+        var defeatRequest = System.Text.Json.JsonSerializer.Deserialize<ProposeDefeatOutcomeRequest>(
+            """{"defeatEventId":"defeat-json","outcome":"respawn_hero"}""",
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        Assert.Equal(DefeatOutcome.RespawnHero, defeatRequest.Outcome);
+        Assert.Contains("respawn_hero", System.Text.Json.JsonSerializer.Serialize(defeatRequest));
 
         // Blueprint MapObservationPort contract shape (W12 map-adapters implements it over VCMI).
         var observed = await _observation.ObserveAsync(MapObservationQuery.ForChat("chat-1", "vcmi:object:7"));

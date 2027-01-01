@@ -59,28 +59,19 @@ public sealed class MapLifecycleService
             state.ChatSessions.Values.FirstOrDefault(s => s.ActiveMapInstanceId == mapInstanceId)?.Id);
     }
 
-    (MutationResult<MapLifecycleView>? Refusal, ReceiptRef? Receipt, GameFlowState? FinalState) ApplyCommands(
-        string baseRequestId, IReadOnlyList<GameFlowCommand> commands)
+    (MutationResult<MapLifecycleView>? Refusal, ReceiptRef? Receipt, GameFlowState? FinalState, bool Replayed) ApplyCommands(
+        string requestId, IReadOnlyList<GameFlowCommand> commands)
     {
-        ReceiptRef? receipt = null;
-        GameFlowState? finalState = null;
-        for (var i = 0; i < commands.Count; i++)
+        var commit = _flow.ApplyCommands(commands, new GameFlowCommitOptions { RequestId = requestId });
+        if (commit is GameFlowCommitResult.Refused refused)
         {
-            var command = commands[i];
-            var requestId = $"{baseRequestId}:{i}:{command.Type}";
-            var commit = _flow.ApplyCommand(command, new GameFlowCommitOptions { RequestId = requestId });
-            if (commit is GameFlowCommitResult.Refused refused)
-            {
-                return (MutationResult<MapLifecycleView>.Refused(
-                    new Refusal(refused.Refusal.Code, refused.Refusal.Message, refused.Refusal.Details),
-                    refused.Receipt is null ? null : ToRef(refused.Receipt)), null, null);
-            }
-            if (commit is not GameFlowCommitResult.Committed committed)
-                return (MutationResult<MapLifecycleView>.Refused(Refuse("invalid_request", "unknown commit result")), null, null);
-            receipt = ToRef(committed.Receipt);
-            finalState = committed.State;
+            return (MutationResult<MapLifecycleView>.Refused(
+                new Refusal(refused.Refusal.Code, refused.Refusal.Message, refused.Refusal.Details),
+                refused.Receipt is null ? null : ToRef(refused.Receipt)), null, null, false);
         }
-        return (null, receipt, finalState);
+        if (commit is not GameFlowCommitResult.Committed committed)
+            return (MutationResult<MapLifecycleView>.Refused(Refuse("invalid_request", "unknown commit result")), null, null, false);
+        return (null, ToRef(committed.Receipt), committed.State, committed.Status == "replayed");
     }
 
     static void ValidateScope(OperationContext context, ChatSessionNode session)
@@ -126,6 +117,13 @@ public sealed class MapLifecycleService
         if (map.CampaignId != session.CampaignId)
             return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                 Refuse("campaign_mismatch", $"Map instance \"{mapInstanceId}\" belongs to campaign \"{map.CampaignId}\", not \"{session.CampaignId}\"")));
+        var opRequestId = $"{context.RequestId}:enter";
+        if (_flow.GetReceipt(opRequestId) is { } existingReceipt)
+        {
+            var current = CurrentView(mapInstanceId) ?? new MapLifecycleView(mapInstanceId, MapLifecycleCore.Wire(map.State), false, false, map.SaveRef, chatSessionId);
+            return Task.FromResult(MutationResult<MapLifecycleView>.Replayed(
+                current with { ChatSessionId = chatSessionId }, ToRef(existingReceipt)));
+        }
         var sessionActive = session.ActiveMapInstanceId == mapInstanceId && session.State == FsmChatSessionState.SuspendedWhileMapActive;
         var plan = MapLifecycleCore.EntryPlan(map.State, sessionActive, map.Runtime is not null);
         if (!(plan["ok"] is JsonValue okv && okv.TryGetValue<bool>(out var ok) && ok))
@@ -138,14 +136,15 @@ public sealed class MapLifecycleService
             return Task.FromResult(MutationResult<MapLifecycleView>.Replayed(view,
                 Synthetic("map-enter-attach", context.RequestId)));
         }
-        var commands = new List<GameFlowCommand>();
+        var preCommands = new List<GameFlowCommand>();
+        var enterCommands = new List<GameFlowCommand>();
         var regenerate = false;
         if (action == "continue_prepare")
         {
             if (session.State != FsmChatSessionState.HandoffPending)
                 return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                     Refuse("invalid_state", $"map {MapLifecycleCore.Wire(map.State)} requires a pending handoff session")));
-            commands.Add(new GameFlowCommand.StartMapRuntime(mapInstanceId));
+            enterCommands.Add(new GameFlowCommand.StartMapRuntime(mapInstanceId));
             regenerate = false;
         }
         else
@@ -153,6 +152,7 @@ public sealed class MapLifecycleService
             // InStory/Marinara requires RequestMapHandoff; a suspended session must first
             // leave the active map cleanly through canonical SuspendMap/ReturnToStory.
             var projectedSessionState = session.State;
+            var projectedMapState = map.State;
             if (projectedSessionState == FsmChatSessionState.SuspendedWhileMapActive)
             {
                 state.Authorities.TryGetValue(chatSessionId, out var binding);
@@ -161,12 +161,13 @@ public sealed class MapLifecycleService
                     if (binding?.Holder is not AuthorityHolder.MapInstance held || held.MapInstanceId != mapInstanceId)
                         return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                             Refuse("authority_conflict", $"Chat session \"{chatSessionId}\" does not hold map authority")));
-                    commands.Add(new GameFlowCommand.SuspendMap(mapInstanceId));
+                    preCommands.Add(new GameFlowCommand.SuspendMap(mapInstanceId));
+                    projectedMapState = FsmMapInstanceState.Suspended;
                 }
                 else if (map.State != FsmMapInstanceState.Suspended)
                     return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                         Refuse("invalid_state", $"cannot re-enter map from state {MapLifecycleCore.Wire(map.State)}")));
-                commands.Add(new GameFlowCommand.ReturnToStory(chatSessionId));
+                preCommands.Add(new GameFlowCommand.ReturnToStory(chatSessionId));
                 projectedSessionState = FsmChatSessionState.InStory;
             }
             if (projectedSessionState != FsmChatSessionState.HandoffPending)
@@ -174,23 +175,40 @@ public sealed class MapLifecycleService
                 if (projectedSessionState != FsmChatSessionState.InStory)
                     return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                         Refuse("invalid_state", $"chat session state {projectedSessionState} cannot request a map handoff")));
-                if (map.State is not (FsmMapInstanceState.Defined or FsmMapInstanceState.Suspended))
+                if (projectedMapState is not (FsmMapInstanceState.Defined or FsmMapInstanceState.Suspended))
                     return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                         Refuse("invalid_state", $"map state {MapLifecycleCore.Wire(map.State)} cannot start a handoff from story")));
-                commands.Add(new GameFlowCommand.RequestMapHandoff(chatSessionId, mapInstanceId));
-                state.Authorities.TryGetValue(chatSessionId, out _);
+                enterCommands.Add(new GameFlowCommand.RequestMapHandoff(chatSessionId, mapInstanceId));
             }
-            regenerate = action == "regenerate" || map.State == FsmMapInstanceState.Suspended;
-            commands.Add(new GameFlowCommand.StartMapRuntime(mapInstanceId, regenerate));
+            regenerate = action == "regenerate" || projectedMapState == FsmMapInstanceState.Suspended;
+            enterCommands.Add(new GameFlowCommand.StartMapRuntime(mapInstanceId, regenerate));
         }
-        var applied = ApplyCommands($"{context.RequestId}:enter", commands);
+        // Atomicity/prevalidation: simulate the full command sequence on the pure reducer
+        // before committing anything, so a later refusal leaves no partial lifecycle state.
+        var simulated = _flow.GetState();
+        foreach (var command in preCommands.Concat(enterCommands))
+        {
+            var result = GameFlowReducer.ApplyCommand(simulated, command);
+            if (result is CommandResult.Refused refused)
+                return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
+                    new Refusal(refused.Refusal.Code, refused.Refusal.Message, refused.Refusal.Details)));
+            simulated = ((CommandResult.Accepted)result).NextState;
+        }
+        if (preCommands.Count > 0)
+        {
+            var left = ApplyCommands($"{opRequestId}:leave", preCommands);
+            if (left.Refusal is not null) return Task.FromResult(left.Refusal);
+        }
+        var applied = ApplyCommands(opRequestId, enterCommands);
         if (applied.Refusal is not null) return Task.FromResult(applied.Refusal);
         var finalState = applied.FinalState ?? _flow.GetState();
         var finalMap = finalState.MapInstances[mapInstanceId];
         var finalView = new MapLifecycleView(
             mapInstanceId, MapLifecycleCore.Wire(finalMap.State), regenerate,
             IsTickable(mapInstanceId), finalMap.SaveRef, chatSessionId);
-        return Task.FromResult(MutationResult<MapLifecycleView>.Committed(finalView, applied.Receipt!));
+        return Task.FromResult(applied.Replayed
+            ? MutationResult<MapLifecycleView>.Replayed(finalView, applied.Receipt!)
+            : MutationResult<MapLifecycleView>.Committed(finalView, applied.Receipt!));
     }
 
     static string Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
@@ -226,6 +244,16 @@ public sealed class MapLifecycleService
         if (map.CampaignId != session.CampaignId)
             return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
                 Refuse("campaign_mismatch", $"Map instance \"{mapInstanceId}\" belongs to campaign \"{map.CampaignId}\", not \"{session.CampaignId}\"")));
+        var opRequestId = $"{context.RequestId}:exit";
+        if (_flow.GetReceipt(opRequestId) is { } existingReceipt)
+        {
+            var currentMap = _flow.GetState().MapInstances[mapInstanceId];
+            return Task.FromResult(MutationResult<MapLifecycleView>.Replayed(
+                new MapLifecycleView(mapInstanceId, MapLifecycleCore.Wire(currentMap.State),
+                    currentMap.State == FsmMapInstanceState.Suspended, IsTickable(mapInstanceId),
+                    currentMap.SaveRef, null),
+                ToRef(existingReceipt)));
+        }
         var commands = new List<GameFlowCommand>();
         var target = normalizedOutcome switch
         {
@@ -284,21 +312,24 @@ public sealed class MapLifecycleService
         {
             // Terminal map: already exited; return current state (no duplicate command).
         }
+        var replayed = false;
         var receipt = Synthetic("map-exit-noop", context.RequestId);
         if (commands.Count > 0)
         {
-            var applied = ApplyCommands($"{context.RequestId}:exit", commands);
+            var applied = ApplyCommands(opRequestId, commands);
             if (applied.Refusal is not null) return Task.FromResult(applied.Refusal);
             receipt = applied.Receipt!;
+            replayed = applied.Replayed;
         }
         var finalState = _flow.GetState();
         var finalMap = finalState.MapInstances[mapInstanceId];
         var finalSession = finalState.ChatSessions[chatSessionId];
-        return Task.FromResult(MutationResult<MapLifecycleView>.Committed(
-            new MapLifecycleView(mapInstanceId, MapLifecycleCore.Wire(finalMap.State),
-                target == FsmMapInstanceState.Suspended, IsTickable(mapInstanceId), finalMap.SaveRef,
-                finalSession.State == FsmChatSessionState.SuspendedWhileMapActive ? chatSessionId : null),
-            receipt));
+        var view = new MapLifecycleView(mapInstanceId, MapLifecycleCore.Wire(finalMap.State),
+            target == FsmMapInstanceState.Suspended, IsTickable(mapInstanceId), finalMap.SaveRef,
+            finalSession.State == FsmChatSessionState.SuspendedWhileMapActive ? chatSessionId : null);
+        return Task.FromResult(replayed
+            ? MutationResult<MapLifecycleView>.Replayed(view, receipt)
+            : MutationResult<MapLifecycleView>.Committed(view, receipt));
     }
 
     public Task<MutationResult<MapLifecycleView>> EndSessionAsync(
@@ -321,6 +352,19 @@ public sealed class MapLifecycleService
         catch (MapScopeException ex)
         {
             return Task.FromResult(MutationResult<MapLifecycleView>.Refused(Refuse(ex.Code, ex.Message)));
+        }
+        var opRequestId = $"{context.RequestId}:end-session";
+        if (_flow.GetReceipt(opRequestId) is { } existingReceipt)
+        {
+            var currentState = _flow.GetState();
+            var currentMapId = mapInstanceId;
+            var currentMapState = currentMapId is not null && currentState.MapInstances.TryGetValue(currentMapId, out var mapExisting)
+                ? MapLifecycleCore.Wire(mapExisting.State) : "none";
+            var currentSave = currentMapId is not null && currentState.MapInstances.TryGetValue(currentMapId, out var mapExisting2)
+                ? mapExisting2.SaveRef : null;
+            return Task.FromResult(MutationResult<MapLifecycleView>.Replayed(
+                new MapLifecycleView(currentMapId ?? "", currentMapState, false, false, currentSave, chatSessionId),
+                ToRef(existingReceipt)));
         }
         if (session.State == FsmChatSessionState.Closed)
             return Task.FromResult(MutationResult<MapLifecycleView>.Refused(
@@ -351,14 +395,16 @@ public sealed class MapLifecycleService
             commands.Add(new GameFlowCommand.ReturnToStory(chatSessionId));
         }
         commands.Add(new GameFlowCommand.CloseSession(chatSessionId));
-        var applied = ApplyCommands($"{context.RequestId}:end-session", commands);
+        var applied = ApplyCommands(opRequestId, commands);
         if (applied.Refusal is not null) return Task.FromResult(applied.Refusal);
         var finalState = _flow.GetState();
         var finalMapState = activeMapId is not null && finalState.MapInstances.TryGetValue(activeMapId, out var finalMap)
             ? MapLifecycleCore.Wire(finalMap.State) : null;
-        return Task.FromResult(MutationResult<MapLifecycleView>.Committed(
-            new MapLifecycleView(activeMapId ?? "", finalMapState ?? "none", false, false,
-                activeMapId is not null && finalState.MapInstances.TryGetValue(activeMapId, out var m2) ? m2.SaveRef : null,
-                chatSessionId), applied.Receipt!));
+        var view = new MapLifecycleView(activeMapId ?? "", finalMapState ?? "none", false, false,
+            activeMapId is not null && finalState.MapInstances.TryGetValue(activeMapId, out var m2) ? m2.SaveRef : null,
+            chatSessionId);
+        return Task.FromResult(applied.Replayed
+            ? MutationResult<MapLifecycleView>.Replayed(view, applied.Receipt!)
+            : MutationResult<MapLifecycleView>.Committed(view, applied.Receipt!));
     }
 }
