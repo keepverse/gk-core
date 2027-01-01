@@ -159,6 +159,7 @@ def outcome(view, preview):
         part = name.get(o["actor"], o["actor"]) + (f" {hp['before']}->{hp['after']}" if hp["before"] != hp["after"] else "")
         part += " FALLS" if o["falls"] else ""
         part += f" to {at(o['to'])}" if o["to"] else ""
+        part += f" {statuses(view, o['statuses'])}" if o["statuses"] else ""
         parts.append(part + (f" [{', '.join(o['notes'])}]" if o["notes"] else ""))
     return "; ".join(parts) or "nothing"
 
@@ -190,7 +191,7 @@ def page(p, name):
         print(brief(v["hero"]) + f"; {v['troop']['bodies']} {v['troop']['name']}. " + " ".join(v["notes"]))
     elif name == "contracts":
         for c in v:
-            foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain)' if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}{''.join(' [%s: %s]' % (x['name'], x['value']) for x in f['facts'])}" for f in c["foes"])
+            foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain, %s)' % f['kind'].split('.')[-1] if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}{''.join(' [%s: %s]' % (x['name'], x['value']) for x in f['facts'])}" for f in c["foes"])
             print(f"{c['offer']} {c['level']}: {c['title']}. {foes}. {c['opening']['name']}. {'; '.join(t['name'] + ': ' + t['text'] for t in c['twists'])}"
                   f"\n   ground {', '.join(c['words'][g]['name'] for g in c['grounds'])}; {c['xp']} experience; {item(c['promised'])}\n   worn: {changes(c['changes'])}")
     elif name == "hero":
@@ -239,7 +240,7 @@ def act(p, words):
         v = p.read("battle"); print(f"  {' '.join(rest)}: {outcome(v, p.preview('battle.act', **order(v, rest)))}")
     elif do == "tries":
         v = p.read("battle")
-        for s in v["choices"]["skills"]:
+        for s in (v["choices"] or {"skills": []})["skills"]:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
     elif do in ("go", "use", "hold", "end"):

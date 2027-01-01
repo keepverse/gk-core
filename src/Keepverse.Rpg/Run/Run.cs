@@ -50,7 +50,7 @@ public sealed class Run
 
     RunState Board(RunState run)
     {
-        var offers = OfferMaker.Draw(_content, run);
+        var offers = OfferMaker.Draw(_rules, run);
         return run with { Offers = offers, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 

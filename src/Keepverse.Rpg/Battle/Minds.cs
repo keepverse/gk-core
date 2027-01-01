@@ -27,7 +27,7 @@ internal static class Minds
     static IEnumerable<Option> Options(BattleState s, Fighter f, Paths paths)
     {
         // Whoever holds its ground fights from there: it neither walks nor charges.
-        var skills = f.Stats.Actor.Actions.Where(a => !s.Waiting || f.Stats.Ability(a).Skill.Shape != Shape.Dash).ToArray();
+        var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => !s.Waiting || f.Stats.Ability(a).Skill.Shape != Shape.Dash).ToArray();
         var alone = Alone(s, f);
         foreach (var hex in s.Waiting || s.Moved ? new[] { f.At } : paths.Reachable.Prepend(f.At))
         {
@@ -51,6 +51,10 @@ internal static class Minds
             }
         }
     }
+
+    /// <summary>Nobody of the other side has acted yet. A mind takes its place first and sees who comes, so no fight is decided
+    /// before the first order.</summary>
+    static bool Unmet(BattleState s, Fighter f) => s.Round == 1 && !s.Order.Take(s.Turn).Concat(s.Order.Where(id => s.All[id].Held)).Any(id => s.All[id].Side != f.Side);
 
     /// <summary>A prepared blow is worth a part of what it would do if nobody moved. That somebody will is no thought of theirs.</summary>
     static decimal Worth(BattleState before, Resolver tried, Fighter f, Ability a, bool alone)

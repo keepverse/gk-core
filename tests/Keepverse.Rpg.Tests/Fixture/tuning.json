@@ -3,7 +3,7 @@
   "base": { "taken": 1, "mains": 1, "pincer": 50 },
   "learn": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard"],
   "start": { "armour": "item.rags", "stacks": ["foe.post"], "worth": 4 },
-  "elite": { "cost": 3, "names": ["Nobody"] },
+  "elite": { "cost": 3, "levels": 0, "names": ["Nobody"] },
   "hit": { "leastShare": 0.25, "partingBlow": 50, "momentumHexes": 3 },
   "push": { "impactCoef": 0.5, "impactSteps": 4, "maxHexes": 8, "status": "status.stun" },
   "cooldown": { "main": 0, "quick": 1 },

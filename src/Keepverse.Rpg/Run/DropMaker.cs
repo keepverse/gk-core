@@ -20,7 +20,8 @@ internal static class DropMaker
         return table.Take(heroFell ? t.DropsHeroFell : t.Drops).ToArray();
     }
 
-    public static Item Make(RpgContent c, RunState run, GearSlot slot, int level, Rarity least, string id, RandomStream draw, IEnumerable<string> alsoOwned, Func<BaseEntry, bool>? fits = null)
+    /// <param name="fits">Which bases, affixes and fabled rules may be used; all of them without it.</param>
+    public static Item Make(RpgContent c, RunState run, GearSlot slot, int level, Rarity least, string id, RandomStream draw, IEnumerable<string> alsoOwned, Func<Entry, bool>? fits = null)
     {
         var t = c.Tuning.Drop;
         var rarity = draw.Chance(t.Fabled + t.FabledPerLevel * level) ? Rarity.Fabled : draw.Chance(t.Wrought + t.WroughtPerLevel * level) ? Rarity.Wrought : Rarity.Plain;
@@ -28,13 +29,13 @@ internal static class DropMaker
 
         var owned = run.Worn.Concat(run.Bag).Select(i => i.Fabled).Concat(alsoOwned).ToHashSet();
         var bases = c.Bases.All.Where(b => b.Slot == slot && fits?.Invoke(b) != false).ToArray();
-        var fabled = c.Fabled.All.Where(f => bases.Any(b => b.Id == f.Base) && !owned.Contains(f.Id)).ToArray();
+        var fabled = c.Fabled.All.Where(f => fits?.Invoke(f) != false && bases.Any(b => b.Id == f.Base) && !owned.Contains(f.Id)).ToArray();
         if (rarity == Rarity.Fabled && fabled.Length == 0) rarity = Rarity.Wrought;
         var named = rarity == Rarity.Fabled ? draw.Pick(fabled) : null;
 
         var held = run.Worn.FirstOrDefault(i => c.Bases[i.Base].Slot == slot)?.Base;
         var chosen = named?.Base ?? (slot == GearSlot.Weapon && held is not null && bases.Any(b => b.Id == held) && draw.Chance(t.SameWeapon) ? held : draw.Pick(bases).Id);
-        var affixes = draw.Pick(c.Affixes.All.Where(a => a.Slots.Contains(slot)).ToArray(), t.Affixes[rarity]);
+        var affixes = draw.Pick(c.Affixes.All.Where(a => a.Slots.Contains(slot) && fits?.Invoke(a) != false).ToArray(), t.Affixes[rarity]);
         return new Item(id, chosen, rarity, level, affixes.Select(a => a.Id).ToArray(), named?.Id);
     }
 }

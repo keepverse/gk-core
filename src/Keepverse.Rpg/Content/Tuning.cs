@@ -41,6 +41,8 @@ public sealed class Tuning
     public decimal StartWorth { get; private set; }
     /// <summary>What an elite costs on top of a body of its species.</summary>
     public decimal EliteCost { get; private set; }
+    /// <summary>How many levels an elite is above those around it.</summary>
+    public int EliteLevels { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
     public decimal LeastShare { get; private set; }
     public decimal PartingBlow { get; private set; }
@@ -105,7 +107,7 @@ public sealed class Tuning
         (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();
         var elite = n.Child("elite");
-        (EliteCost, EliteNames) = (elite.Number("cost"), elite.Texts("names"));
+        (EliteCost, EliteLevels, EliteNames) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"));
         elite.End();
     }
 

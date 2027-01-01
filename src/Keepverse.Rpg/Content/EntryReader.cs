@@ -57,11 +57,7 @@ internal sealed class EntryReader
 
     public TraitEntry Trait(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), Gifts(n));
 
-    public BaseEntry Base(Node n)
-    {
-        var (id, gifts) = (n.Text("id"), Gifts(n));
-        return new(id, n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), gifts.Any(g => g.From(id, _tuning).Gives is Keepverse.Actor.Gift.Number { Channel: Words.GainsPrefix + "Melee" }), gifts);
-    }
+    public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), Gifts(n));
 
     public AffixEntry Affix(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Texts("slots").Select(s =>
         Enum.TryParse<GearSlot>(s, ignoreCase: true, out var slot) ? slot : throw n.Wrong($"unknown slot '{s}'")).ToArray(), Gifts(n));

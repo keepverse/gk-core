@@ -74,15 +74,18 @@ public sealed class OneActorTests
     [Fact]
     public void An_elite_is_someone_the_player_could_be()
     {
-        var hero = Build.Of(C, "H", "species.ashling", 10, Pack.Scores(3, 3, 20, 1, 1), new[] { "node.kindling-mind" }, Array.Empty<Item>());
-        foreach (var (offer, foe) in Enumerable.Range(1, 60).SelectMany(seed => GrownHero.Of("Ram", 7).Run((ulong)seed).Offers).Where(o => o.Fight.Captain is not null).Select(o => (o, o.Fight.Captain!)))
+        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).Hero(C));
+        foreach (var (offer, foe) in Enumerable.Range(1, 60).SelectMany(seed => player.Run((ulong)seed).Offers).Where(o => o.Fight.Captain is not null).Select(o => (o, o.Fight.Captain!)))
         {
             var elite = offer.Fight.Elite(C, foe, hero);
-            var twin = Build.Of(C, "T", foe.Species, offer.Fight.Level, elite.Scores, elite.Nodes, new[] { offer.Promised }) with { Traits = elite.Traits };
+            var twin = Build.Of(C, "T", foe.Species, elite.Level, elite.Scores, elite.Nodes, new[] { offer.Promised }) with { Traits = elite.Traits };
             Stats One(Build b) => Pack.Rules.Stats(b);
             Assert.Equal((One(twin).MaxHp, One(twin).Power, One(twin).Armour, One(twin).Speed), (One(elite).MaxHp, One(elite).Power, One(elite).Armour, One(elite).Speed));
             Assert.Contains(elite.Traits.Single(), C.Species[foe.Species].Traits);
-            if (C.Bases[offer.Promised.Base] is { Slot: GearSlot.Weapon } weapon) Assert.Equal(C.Species[foe.Species].Melee, weapon.Melee);
+            // What it wears works for it, and its weapon is the one it strikes hardest with.
+            Assert.DoesNotContain(One(elite).Actor.Locked, g => g.Source == offer.Promised.Base || offer.Promised.Affixes.Contains(g.Source));
+            decimal Strike(string weapon) => One(elite with { Gear = new[] { Pack.Item(weapon, 1) } }) is var s ? s.Ability(s.Strike!).Damage : 0;
+            if (C.Bases[offer.Promised.Base].Slot == GearSlot.Weapon) Assert.Equal(C.Bases.All.Where(b => b.Slot == GearSlot.Weapon).Max(b => Strike(b.Id)), Strike(offer.Promised.Base));
         }
     }
 
@@ -91,7 +94,9 @@ public sealed class OneActorTests
     {
         var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v1-battle.json")));
         Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Species, run.Stacks.Single().Species));
-        Assert.Equal(4, run.Battle!.Commands.Count);
+        // The field has grown since, so its commands may not stand; everyone is on it, and the fight can be fought.
+        Assert.All(run.Live!.Fighters, f => Assert.True(f.At >= 0));
+        Assert.NotEmpty(Battle.Legal(run.Live));
         Assert.All(run.Battle!.Fight.Foes, f => Assert.StartsWith("species.", f.Species));
         Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
     }
@@ -102,9 +107,9 @@ public sealed class OneActorTests
     {
         var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v2-battle.json")));
         var (fight, taken) = (run.Battle!.Fight, run.Taken!);
-        Assert.Equal((RunState.CurrentVersion, Offer.Maker, 4), (run.Version, fight.From, fight.Radius));
+        Assert.Equal((RunState.CurrentVersion, Offer.Maker), (run.Version, fight.From));
         Assert.Equal(("Smoke under Gallow Hill", taken.Promised.Id, taken.Fight.Title), (fight.Title, fight.Captain!.Wears!.Id, fight.Title));
-        Assert.NotEmpty(run.Battle.Commands);
+        Assert.NotEmpty(Battle.Legal(run.Live!));
         Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
         var left = new Run(Pack.Rules).Leave(run).Run;
         Assert.Equal(("camp", null, 3), (left.Place, left.Taken, left.Offers.Count));

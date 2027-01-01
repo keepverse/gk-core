@@ -48,8 +48,7 @@ public sealed record SpeciesEntry(string Id, string Name, string One, string Tex
 /// <summary>What one actor can have and its kind has not.</summary>
 public sealed record TraitEntry(string Id, string Name, string Text, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
-/// <param name="Melee">A weapon that strikes the hex beside you.</param>
-public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, bool Melee, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slot, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 public sealed record AffixEntry(string Id, string Name, string Text, IReadOnlyList<GearSlot> Slots, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
