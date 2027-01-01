@@ -74,6 +74,16 @@ public class WildTests
     }
 
     [Fact]
+    public void A_legion_the_hero_has_outgrown_moves_on_and_another_takes_its_place()
+    {
+        var run = Do(Meet(Start()), "battle.leave", new { });
+        var (before, next) = (Herd(run), Herd(run with { Xp = 200 }));
+        Assert.Equal((1, before.Id), (before.Level, Herd(run with { Xp = 100 }).Id));
+        Assert.NotEqual(before.Id, next.Id);
+        Assert.Equal(3, next.Level);
+    }
+
+    [Fact]
     public void A_recipe_goes_on_with_what_an_earlier_one_made_and_takes_its_place()
     {
         string Shown(RunState r) => Assert.Single(Assert.Single(Book(r).Creatures).Recipes).Id;
