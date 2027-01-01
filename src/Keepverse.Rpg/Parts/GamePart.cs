@@ -1,0 +1,50 @@
+using System.Text.Json;
+
+namespace Keepverse.Rpg;
+
+/// <summary>Something a player can look at.</summary>
+/// <param name="Begins">It can be read before there is a hero.</param>
+public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begins = false);
+
+/// <summary>Something a player can do. It is a function from one run to the next, so that a preview is the real call on
+/// a run that is then thrown away.</summary>
+/// <param name="Begins">It can be given before there is a hero.</param>
+public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do, bool Begins = false)
+{
+    /// <summary>What a preview tells: the run before, the step, and what was given. Without it a preview only says whether the
+    /// command is refused.</summary>
+    public Func<RunState, RunStep, JsonElement, object?>? Shows { get; init; }
+
+    /// <summary>A preview that is more than the step: also for what cannot be done yet. Null goes on to the step.</summary>
+    public Func<RunState, JsonElement, GameAnswer?>? Foresees { get; init; }
+
+    /// <summary>What the sender gets back: where the player is now, unless it says more.</summary>
+    public Func<RunStep, object?> Gives { get; init; } = step => new NowAt(step.Run.Place);
+}
+
+/// <summary>One system of the game. It registers what it adds; no list and no switch names it.</summary>
+public interface IGamePart
+{
+    string Id { get; }
+    IEnumerable<Page> Pages => Array.Empty<Page>();
+    IEnumerable<Command> Commands => Array.Empty<Command>();
+
+    /// <summary>What comes of a fight this part has made, once the player walks off its field.</summary>
+    RunStep Settle(RunState run) => throw new InvalidOperationException($"'{Id}' makes no fights");
+
+    /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
+    RunState Opened(RunState run) => run;
+}
+
+/// <summary>What a part may use of the game it is in.</summary>
+/// <param name="Begin">Starts any fight for the player.</param>
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin);
+
+/// <summary>Reads what a command was given.</summary>
+public static class Given
+{
+    public static T As<T>(JsonElement give) => give.ValueKind == JsonValueKind.Object ? give.Deserialize<T>(Game.Json) ?? throw new JsonException("nothing was given") : throw new JsonException("nothing was given");
+
+    public static string Text(JsonElement give, string field) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty(field, out var v) && v.ValueKind == JsonValueKind.String
+        ? v.GetString()! : throw new JsonException($"'{field}' is missing");
+}

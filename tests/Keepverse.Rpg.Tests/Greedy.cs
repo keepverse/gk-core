@@ -23,7 +23,7 @@ static class Greedy
     /// <summary>An area on nobody is legal and never worth a look. A leap is weighed on its own, not after every move.</summary>
     static bool Worth(BattleState s, BattleCommand c, bool leaps) => s.Content.Skills[c.Skill!].Shape switch
     {
-        Shape.Arc or Shape.Line => s.At(Field.IndexOf(c.At!.Value)) is { } f && f.Side == Side.Enemy,
+        Shape.Arc or Shape.Line => s.At(s.Field.IndexOf(c.At!.Value)) is { } f && f.Side == Side.Enemy,
         Shape.Leap => leaps,
         _ => true,
     };

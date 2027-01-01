@@ -1,0 +1,29 @@
+using System.Text.Json;
+
+namespace Keepverse.Rpg;
+
+/// <summary>The fight under way, whoever made it.</summary>
+internal sealed class BattlePart : IGamePart
+{
+    readonly Run _run;
+    readonly Func<RunState, RunStep> _settle;
+
+    /// <param name="settle">Hands a finished fight back to the part that made it.</param>
+    public BattlePart(Run run, Func<RunState, RunStep> settle) => (_run, _settle) = (run, settle);
+
+    public string Id => "battle";
+
+    public IEnumerable<Page> Pages => new Page[] { new("battle", run => run.Battle is null ? new(null, "There is no battle.") : new(View(run))) };
+
+    public IEnumerable<Command> Commands => new[]
+    {
+        new("battle.act", (run, give) => _run.Act(run, Given.As<BattleCommand>(give)))
+        {
+            Shows = (before, step, give) => BattlePages.Preview(before.Live!, new BattleStep(step.Run.Live!, step.Events), Given.As<BattleCommand>(give)),
+            Gives = step => new BattleReport(step.Events, View(step.Run)),
+        },
+        new Command("battle.leave", (run, _) => run.Battle is null ? RunStep.No(run, "There is no battle.") : _settle(run)),
+    };
+
+    static BattleView View(RunState run) => BattlePages.View(run.Live!, run.Battle!.Fight, run.Taken);
+}

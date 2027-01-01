@@ -32,7 +32,7 @@ public sealed class OneActorTests
     {
         var hero = Build.Of(C, "H", "species.korrin", 3, Pack.Scores(4, 1, 1, 3, 3), Array.Empty<string>(), new[] { Pack.Item("base.hook-axe", 3) });
         var (own, foe) = (Build.Stack(C, species, 3, 3, Side.Warband, hero), Build.Stack(C, species, 3, 3, Side.Enemy));
-        var state = Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new("hero", hero, new(-3, 2)), new("troops", own, new(-3, 1)) }, new Placed[] { new("foe-1", foe, new(2, -1)) },
+        var state = Battle.Start(Pack.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(-3, 2)), new("troops", own, new(-3, 1)) }, new Placed[] { new("foe-1", foe, new(2, -1)) },
             new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
         Assert.Equal((3, 3), (state.Fighters[1].Bodies, state.Fighters[2].Bodies));
         while (state.Outcome == Outcome.None) state = Battle.Apply(state, Greedy.Choose(state)).State;
@@ -60,7 +60,22 @@ public sealed class OneActorTests
         var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v1-battle.json")));
         Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Species, run.Stacks.Single().Species));
         Assert.Equal(4, run.Battle!.Commands.Count);
-        Assert.All(run.Battle.Offer.Foes, f => Assert.StartsWith("species.", f.Species));
+        Assert.All(run.Battle!.Fight.Foes, f => Assert.StartsWith("species.", f.Species));
         Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
+    }
+
+    /// <summary>A contract was the fight itself once; now it leads to one and keeps what it pays.</summary>
+    [Fact]
+    public void A_save_from_before_fights_goes_on_and_its_contract_still_pays()
+    {
+        var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v2-battle.json")));
+        var (fight, taken) = (run.Battle!.Fight, run.Taken!);
+        Assert.Equal((RunState.CurrentVersion, Offer.Maker, 4), (run.Version, fight.From, fight.Radius));
+        Assert.Equal(("Smoke under Gallow Hill", taken.Promised.Id, taken.Fight.Title), (fight.Title, fight.Captain!.Wears!.Id, fight.Title));
+        Assert.NotEmpty(run.Battle.Commands);
+        Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
+        var left = new Run(Pack.Rules).Leave(run).Run;
+        Assert.Equal(("camp", null, 3), (left.Place, left.Taken, left.Offers.Count));
+        Assert.True(left.News!.Xp < taken.Xp);
     }
 }

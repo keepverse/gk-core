@@ -1,0 +1,51 @@
+namespace Keepverse.Rpg;
+
+/// <summary>A number of an actor that gifts may name.</summary>
+/// <param name="Least">It never comes to less.</param>
+/// <param name="Name">What the player reads. Without one the pack's words.json must name it.</param>
+public sealed record ChannelWord(string Id, double Least = 0, string? Name = null);
+
+/// <summary>Words content may use. Every part of the game brings its own, and the loader refuses any other, so a typo
+/// cannot become a gift that silently does nothing.</summary>
+public sealed class Vocabulary
+{
+    public static readonly Vocabulary None = new(Array.Empty<ChannelWord>());
+
+    readonly HashSet<string> _channels;
+
+    /// <param name="tags">What skills and grounds are made of, and what a gift can be limited to.</param>
+    /// <param name="actorTags">What an actor can be.</param>
+    public Vocabulary(IReadOnlyList<ChannelWord> channels, IReadOnlyList<string>? tags = null, IReadOnlyList<string>? actorTags = null)
+    {
+        (Channels, Tags, ActorTags) = (channels, tags ?? Array.Empty<string>(), actorTags ?? Array.Empty<string>());
+        _channels = All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+    }
+
+    public IReadOnlyList<ChannelWord> Channels { get; }
+    public IReadOnlyList<string> Tags { get; }
+    public IReadOnlyList<string> ActorTags { get; }
+
+    /// <summary>Its channels, the same for the troops of whoever carries the gift, and one for every tag a gift can add.</summary>
+    public IEnumerable<ChannelWord> All => Channels
+        .Concat(Channels.Select(c => new ChannelWord(Words.TroopPrefix + c.Id, double.NegativeInfinity)))
+        .Concat(Tags.Select(t => new ChannelWord(Words.GainsPrefix + t)));
+
+    public bool HasChannel(string id) => _channels.Contains(id);
+
+    /// <summary>One vocabulary of several. A word has one owner.</summary>
+    internal static Vocabulary Join(IEnumerable<IActorPart> parts)
+    {
+        var owners = new Dictionary<string, string>(StringComparer.Ordinal);
+        void Own(IActorPart part, string kind, string word)
+        {
+            if (!owners.TryAdd($"{kind} '{word}'", part.Id)) throw new ContentException($"{kind} '{word}' is brought by '{owners[$"{kind} '{word}'"]}' and by '{part.Id}'");
+        }
+        var all = parts.ToArray();
+        foreach (var p in all)
+        {
+            foreach (var c in p.Words.Channels) Own(p, "channel", c.Id);
+            foreach (var t in p.Words.Tags.Concat(p.Words.ActorTags)) Own(p, "tag", t);
+        }
+        return new(all.SelectMany(p => p.Words.Channels).ToArray(), all.SelectMany(p => p.Words.Tags).ToArray(), all.SelectMany(p => p.Words.ActorTags).ToArray());
+    }
+}

@@ -24,10 +24,11 @@ EXIT_FAILED = 1
 ALLOWED_GRAPH: dict[str, tuple[str, ...]] = {
     # The actor platform knows no game, and both games stand on it without knowing each other.
     "Keepverse.Actor": (),
-    "Keepverse.Rpg": ("Keepverse.Actor",),
+    "Keepverse.Kernel": (),
+    "Keepverse.Rpg": ("Keepverse.Actor", "Keepverse.Kernel"),
     "Keepverse.Server": ("Keepverse.Rpg",),
     "FusionRpg.Contracts": (),
-    "FusionRpg.Core": ("FusionRpg.Contracts", "Keepverse.Actor"),
+    "FusionRpg.Core": ("FusionRpg.Contracts", "Keepverse.Actor", "Keepverse.Kernel"),
     "FusionRpg.CheatCore": ("FusionRpg.Contracts",),
     "FusionRpg.Data": ("FusionRpg.Contracts", "FusionRpg.Core", "FusionRpg.CheatCore"),
     "FusionRpg.Server": ("FusionRpg.Contracts", "FusionRpg.Core", "FusionRpg.CheatCore",

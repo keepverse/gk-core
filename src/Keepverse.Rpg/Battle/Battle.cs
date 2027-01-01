@@ -8,14 +8,14 @@ public static class Battle
 {
     public static BattleStep Start(RpgRules rules, BattleSetup setup)
     {
-        var s = new BattleState(rules, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals };
+        var s = new BattleState(rules, setup.Radius, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals };
         s.Waiting = s.Opening?.Hold is not null;
         foreach (var (hex, id) in setup.Ground.OrderBy(g => g.Key.Q).ThenBy(g => g.Key.R))
         {
-            var i = Field.IndexOf(hex);
+            var i = s.Field.IndexOf(hex);
             (s.Grounds[i], s.GroundLeft[i]) = (rules.Content.Grounds[id], rules.Content.Grounds[id].Lasts);
         }
-        foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.All.Count, p.Name, p.Build, Field.IndexOf(p.At), setup.Twists));
+        foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.Field, s.All.Count, p.Name, p.Build, s.Field.IndexOf(p.At), setup.Twists));
         var r = new Resolver(s);
         r.StartRound();
         var from = s.Copy();
@@ -32,8 +32,8 @@ public static class Battle
         var f = r.S.Current!;
         switch (command.Do)
         {
-            case "move": r.Move(f, Paths.Of(r.S, f).To(Field.IndexOf(command.To!.Value))); break;
-            case "skill": r.Use(f, f.Stats.Ability(command.Skill!), Field.IndexOf(command.At!.Value)); break;
+            case "move": r.Move(f, Paths.Of(r.S, f).To(r.S.Field.IndexOf(command.To!.Value))); break;
+            case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
         }
@@ -55,11 +55,11 @@ public static class Battle
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
             case "move":
                 if (s.Moved) return "It has already moved.";
-                return c.To is { } to && Field.Has(to) && Paths.Of(s, f).Reaches(Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
+                return c.To is { } to && s.Field.Has(to) && Paths.Of(s, f).Reaches(s.Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
             case "skill":
                 if (c.Skill is null || !s.Content.Skills.Has(c.Skill) || !s.Content.SkillsOf(f.Build).Contains(c.Skill)) return "It does not know that skill.";
                 if (Unready(s, f, c.Skill) is { } unready) return unready;
-                return c.At is { } at && Field.Has(at) && Aim.Targets(s, f, f.Stats.Ability(c.Skill)).Contains(Field.IndexOf(at)) ? null : WhyNot.Aim(s, f, f.Stats.Ability(c.Skill), c.At);
+                return c.At is { } at && s.Field.Has(at) && Aim.Targets(s, f, f.Stats.Ability(c.Skill)).Contains(s.Field.IndexOf(at)) ? null : WhyNot.Aim(s, f, f.Stats.Ability(c.Skill), c.At);
             default: return $"'{c.Do}' is not a battle command.";
         }
     }
@@ -91,14 +91,14 @@ public static class Battle
         return all;
     }
 
-    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s, f).Reachable.Select(i => Field.Hexes[i]).ToArray();
+    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s, f).Reachable.Select(i => s.Field.Hexes[i]).ToArray();
 
     public static IReadOnlyList<Hex> Targets(BattleState s, string skill) => s.Current is not { } f ? Array.Empty<Hex>()
-        : Aim.Targets(s, f, f.Stats.Ability(skill)).Select(i => Field.Hexes[i]).ToArray();
+        : Aim.Targets(s, f, f.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
 
     /// <summary>The hexes a skill would cover, for the active fighter.</summary>
     public static IReadOnlyList<Hex> Area(BattleState s, string skill, Hex at) =>
-        Aim.Area(s, s.Current!.At, Field.IndexOf(at), s.Current.Stats.Ability(skill)).Select(i => Field.Hexes[i]).ToArray();
+        Aim.Area(s, s.Current!.At, s.Field.IndexOf(at), s.Current.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
 
     public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
 

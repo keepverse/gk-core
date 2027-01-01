@@ -27,12 +27,12 @@ public sealed record BattleReport(IReadOnlyList<BattleEvent> Events, BattleView 
 /// <summary>A battle as screens see it.</summary>
 public static class BattlePages
 {
-    public static BattleView View(BattleState s, Offer? contract) => new(contract?.Title ?? "", s.Round, s.Content.Tuning.Rounds, Field.Radius, Tiles(s, _ => true),
+    public static BattleView View(BattleState s, Fight fight, Offer? contract = null) => new(fight.Title, s.Round, s.Content.Tuning.Rounds, s.Radius, Tiles(s, _ => true),
         s.Fighters.Where(f => f.StartBodies > 0).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
-        s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, m.Hexes.Select(i => Field.Hexes[i]).ToArray())).ToArray(),
-        WordsOf(s), contract is null ? null : new ContractBrief(contract.Level, contract.Kind),
-        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, contract), b.Events) : null);
+        s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, m.Hexes.Select(i => s.Field.Hexes[i]).ToArray())).ToArray(),
+        WordsOf(s), contract is null ? null : new ContractBrief(fight.Level, contract.Kind),
+        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null);
 
     /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
     /// that anyone here, or still to come, is made of.</summary>
@@ -87,7 +87,7 @@ public static class BattlePages
     }
 
     static IReadOnlyList<TileView> Tiles(BattleState s, Func<int, bool> which) =>
-        Enumerable.Range(0, Field.Count).Where(which).Select(i => new TileView(Field.Hexes[i], s.GroundAt(i).Id)).ToArray();
+        Enumerable.Range(0, s.Field.Count).Where(which).Select(i => new TileView(s.Field.Hexes[i], s.GroundAt(i).Id)).ToArray();
 
     static ActorView Actor(BattleState s, Fighter f)
     {

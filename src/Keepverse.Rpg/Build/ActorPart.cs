@@ -1,0 +1,38 @@
+using Keepverse.Actor;
+
+namespace Keepverse.Rpg;
+
+/// <summary>One system that shapes actors: the words it brings, what a point of a score does in it, and what it gives.
+/// It is handed to <see cref="RpgContent.Load"/>; no list names it, except a pack that cannot do without it.</summary>
+public interface IActorPart
+{
+    /// <summary>Also the id of its contributor.</summary>
+    string Id { get; }
+
+    Vocabulary Words => Vocabulary.None;
+
+    IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
+
+    /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
+    IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => null;
+}
+
+/// <summary>The parts every game has.</summary>
+internal static class ActorParts
+{
+    public static readonly IReadOnlyList<IActorPart> Core = new IActorPart[]
+    {
+        new Part((c, _) => new BodyContributor(c), "body") { Words = Words.Core },
+        new Part((_, _) => new AttributeContributor(), "attributes") { Points = c => c.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For))) },
+        new Part((c, _) => new GearContributor(c), "gear"), new Part((c, _) => new TreeContributor(c), "tree"), new Part((c, _) => new SkillContributor(c), "skills"),
+        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"),
+    };
+
+    sealed record Part(Func<RpgContent, Func<Subject, ResolvedActor>, IContributor<Subject>> Make, string Id) : IActorPart
+    {
+        public Vocabulary Words { get; init; } = Vocabulary.None;
+        public Func<RpgContent, IEnumerable<PerPoint>> Points { get; init; } = _ => Array.Empty<PerPoint>();
+        public IEnumerable<PerPoint> PerPoint(RpgContent content) => Points(content);
+        public IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => Make(content, resolve);
+    }
+}

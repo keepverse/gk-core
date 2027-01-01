@@ -8,7 +8,7 @@ namespace Keepverse.Rpg.Tests;
 public sealed class WholeTests
 {
     static string Text(object? o) => JsonSerializer.Serialize(o, Game.Json);
-    static string Board(BattleState s) => Text(BattlePages.View(s, null)) + Text(s.Marks) + Text(s.Arrivals) + Text(s.Fighters.Select(f => new { f.Name, f.Statuses, f.Cooldowns }));
+    static string Board(BattleState s) => Text(BattlePages.View(s, Scene.Any)) + Text(s.Marks) + Text(s.Arrivals) + Text(s.Fighters.Select(f => new { f.Name, f.Statuses, f.Cooldowns }));
 
     static Scene Random(int seed)
     {
@@ -16,7 +16,7 @@ public sealed class WholeTests
         var nodes = Small.Rules.Content.Nodes.All.Select(n => n.Id[5..]).OrderBy(_ => random.Next()).Take(6);
         var twists = Small.Rules.Content.Twists.All.Where(t => t.Late is null).Select(t => t.Id[6..]).OrderBy(_ => random.Next()).Take(1);
         var s = new Scene(Small.Hero(string.Join(" ", nodes), random.Next(2) == 0 ? "club" : "bow", red: 3)).At(-3, 2).Troops(-3, 1);
-        var free = new List<Hex>(Field.Hexes.Where(h => h.Q > -2).OrderBy(_ => random.Next()));
+        var free = new List<Hex>(Grid.Hexagon(4).Hexes.Where(h => h.Q > -2).OrderBy(_ => random.Next()));
         foreach (var u in Small.Rules.Content.Species.All.Where(u => u.Foe is not null && u.Id != "foe.post").OrderBy(_ => random.Next()).Take(4).Select((u, i) => (u, i))) s.Foe(u.u.Id[4..], free[u.i].Q, free[u.i].R, 1 + random.Next(3));
         foreach (var (h, i) in free.Skip(4).Take(20).Select((h, i) => (h, i))) s.Ground(Small.Rules.Content.Grounds.All[1 + i % 5].Id[7..], (h.Q, h.R));
         foreach (var t in twists) s.Twist(t);
@@ -79,7 +79,7 @@ public sealed class WholeTests
     public void The_view_tells_what_happened_before_the_first_choice_and_then_is_gone()
     {
         var s = new Scene().At(-3, 0).Foe("hare", 2, 0).Start();
-        var view = BattlePages.View(s.State, null);
+        var view = BattlePages.View(s.State, Scene.Any);
         Assert.NotNull(view.Before);
         Assert.Null(view.Before!.From.Before);
         Assert.Null(view.Before.From.Choices);
@@ -89,7 +89,7 @@ public sealed class WholeTests
         Assert.Equal(Text(s.Events), Text(view.Before.Events));
         Assert.Contains(view.Before.Events, e => e is Hit { Actor: "hero" });
         Assert.Equal(90, view.Actors[0].Hp.Now);
-        Assert.Null(BattlePages.View(s.Move(-4, 0).State, null).Before);
+        Assert.Null(BattlePages.View(s.Move(-4, 0).State, Scene.Any).Before);
     }
 
     [Fact]

@@ -11,7 +11,7 @@ internal sealed partial class Resolver
         var area = Aim.Area(S, f.At, at, a);
         var target = S.At(at);
         Beat();
-        Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, Field.Hexes[at], area.Select(i => Field.Hexes[i]).ToArray()));
+        Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, S.Field.Hexes[at], area.Select(i => S.Field.Hexes[i]).ToArray()));
         switch (a.Skill.Shape)
         {
             case Shape.Dash:

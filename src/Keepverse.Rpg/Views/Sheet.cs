@@ -104,7 +104,7 @@ public sealed class Sheet
             if (a.Skill.Status is { } own && !_content.Statuses[own].Absorbs || _content.Elements.All.Any(e => e.Status is not null && a.Tags.Has(e.Id)))
                 Of("status", a.StatusFactor * 100, 1, false, "status");
             if (a.Damage > 0) _lines.Add(new($"{who}/{id}/tags", name(say.Say("number.tags", a.Skill.Name)), string.Join(" ", a.Tags.Tags.Where(t => t is not ("Main" or "Quick" or "Strike"))), null, 0, false,
-                Explain(s, a.Tags, Words.ActionTags.Select(t => Words.GainsPrefix + t).ToArray()), who == "troop" ? _troop.Species : id));
+                Explain(s, a.Tags, _content.Vocabulary.Tags.Select(t => Words.GainsPrefix + t).ToArray()), who == "troop" ? _troop.Species : id));
         }
     }
 

@@ -18,13 +18,17 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 /// <summary>Where the warband stands at first.</summary>
 public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Stacks);
 
-public sealed record BoardTuning(string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
+/// <param name="Radius">Of the field of a contract.</param>
+public sealed record BoardTuning(int Radius, string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
     (int Least, int Most) First, (int Least, int Most) Second, int SecondWithin, int Tries);
 
 /// <summary>Every number a balance pass may change, outside the records.</summary>
 public sealed class Tuning
 {
     public IReadOnlyCollection<string> Scores { get; private init; } = Array.Empty<string>();
+    /// <summary>Systems this pack cannot do without.</summary>
+    public IReadOnlyList<string> Needs { get; private init; } = Array.Empty<string>();
+    internal Vocabulary Vocabulary { get; private init; } = Vocabulary.None;
     public IReadOnlyDictionary<string, IReadOnlyList<decimal>> Curves { get; private init; } = new Dictionary<string, IReadOnlyList<decimal>>();
     /// <summary>By the name of a side, or one a species asks for.</summary>
     public IReadOnlyDictionary<string, Growth> Scaling { get; private set; } = null!;
@@ -74,11 +78,11 @@ public sealed class Tuning
         return c[0] + c[1] * k + c[2] * k * k;
     }
 
-    internal static Tuning Read(Node n, IReadOnlyCollection<string> scores)
+    internal static Tuning Read(Node n, IReadOnlyCollection<string> scores, Vocabulary words)
     {
         var t = new Tuning
         {
-            Scores = scores,
+            Scores = scores, Vocabulary = words, Needs = n.Texts("needs"),
             Curves = n.Map("curves", (c, k) => c.Numbers(k) is { Count: 3 } v ? v : throw c.Wrong($"curve '{k}' needs three numbers")).ToDictionary(x => x.Key, x => x.Value),
         };
         t.ReadActors(n);
@@ -98,7 +102,7 @@ public sealed class Tuning
         }).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         foreach (var side in Enum.GetNames<Side>())
             if (!Scaling.ContainsKey(side.ToLowerInvariant())) throw n.Wrong($"scaling: '{side.ToLowerInvariant()}' is missing");
-        Base = n.Map("base", (c, k) => Words.Channels.Contains(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
+        Base = n.Map("base", (c, k) => Vocabulary.HasChannel(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
         Learn = n.Texts("learn");
         var start = n.Child("start");
         (StartArmour, StartStacks, StartBodies) = (start.Text("armour"), start.Texts("stacks"), start.Int("bodies"));
@@ -145,7 +149,7 @@ public sealed class Tuning
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
             d.Map("affixes", (x, k) => x.Int(k)).ToDictionary(x => Enum.Parse<Rarity>(x.Key, ignoreCase: true), x => x.Value), d.Int("tiers"), d.Int("levelsPerTier")));
         var b = n.Child("board");
-        Board = End(b, new BoardTuning(b.Text("stone"), Pair(b, "stones"), b.Int("stoneWithin"), b.Texts("grounds"), Pair(b, "first"), Pair(b, "second"), b.Int("secondWithin"), b.Int("tries")));
+        Board = End(b, new BoardTuning(b.Int("radius"), b.Text("stone"), Pair(b, "stones"), b.Int("stoneWithin"), b.Texts("grounds"), Pair(b, "first"), Pair(b, "second"), b.Int("secondWithin"), b.Int("tries")));
     }
 
     IReadOnlyList<GiftSpec> Gifts(Node n, string id) => n.Children("gifts").Select((g, i) => GiftSpec.Read(g, $"{id}/{i}", this)).ToArray();

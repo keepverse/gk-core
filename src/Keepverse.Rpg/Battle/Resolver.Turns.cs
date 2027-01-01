@@ -88,7 +88,7 @@ internal sealed partial class Resolver
         {
             var a = f.Stats.Ability(m.Skill);
             Beat();
-            Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, Field.Hexes[m.Hexes[0]], m.Hexes.Select(i => Field.Hexes[i]).ToArray()));
+            Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, S.Field.Hexes[m.Hexes[0]], m.Hexes.Select(i => S.Field.Hexes[i]).ToArray()));
             Blow(f, a, m.Hexes, 1, a.Id);
         }
     }
@@ -109,9 +109,9 @@ internal sealed partial class Resolver
 
     void Arrive(Arrival a)
     {
-        var at = Enumerable.Range(0, Field.Count).Where(i => S.At(i) is null && !S.Grounds[i].BlocksMove)
-            .OrderBy(i => Field.Hexes[i].DistanceTo(a.At)).ThenBy(i => i).First();
-        var f = new Fighter(S.Rules, S.All.Count, a.Name, a.Build, at, S.Twists);
+        var at = Enumerable.Range(0, S.Field.Count).Where(i => S.At(i) is null && !S.Grounds[i].BlocksMove)
+            .OrderBy(i => S.Field.Hexes[i].DistanceTo(a.At)).ThenBy(i => i).First();
+        var f = new Fighter(S.Rules, S.Field, S.All.Count, a.Name, a.Build, at, S.Twists);
         S.All.Add(f);
         Beat();
         Emit(S.Twists.First(id => C.Twists[id].Late is not null), new Arrived(f.Name, f.Hex));

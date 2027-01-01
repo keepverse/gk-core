@@ -16,6 +16,9 @@ sealed class Scene
 
     public Scene(Build? hero = null) => _hero = hero ?? Small.Hero();
 
+    /// <summary>For pages, which ask what the fight is called.</summary>
+    public static readonly Fight Any = new("test", "", 1, 4, Array.Empty<Foe>(), null, Array.Empty<string>(), Array.Empty<GroundAt>(), "");
+
     public BattleState State { get; private set; } = null!;
     public IReadOnlyList<BattleEvent> Events { get; private set; } = Array.Empty<BattleEvent>();
     public List<BattleCommand> Commands { get; } = new();
@@ -34,7 +37,7 @@ sealed class Scene
     {
         var troop = Small.Troop(_hero);
         var warband = new List<Placed> { new("hero", _hero, _heroAt), new("troops", _troopAt is null ? troop with { Bodies = 0 } : troop, _troopAt ?? _heroAt) };
-        var step = Battle.Start(Small.Rules, new BattleSetup(warband, _foes, _ground, _twists, _late, _opening));
+        var step = Battle.Start(Small.Rules, new BattleSetup(4, warband, _foes, _ground, _twists, _late, _opening));
         (State, Events) = (step.State, step.Events);
         return this;
     }
@@ -57,6 +60,6 @@ sealed class Scene
     public Fighter Troop => State.Fighters[1];
     /// <summary>The first foe is 1.</summary>
     public Fighter this[int foe] => State.Fighters[foe + 1];
-    public string GroundAt(int q, int r) => State.GroundAt(Field.IndexOf(new(q, r))).Name;
+    public string GroundAt(int q, int r) => State.GroundAt(State.Field.IndexOf(new(q, r))).Name;
     public int Stacks(Fighter f, string status) => f.Statuses.Where(s => s.Id == "status." + status && !s.Immune).Sum(s => s.Stacks);
 }

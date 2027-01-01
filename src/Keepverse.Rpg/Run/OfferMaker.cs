@@ -18,7 +18,7 @@ internal static class OfferMaker
     static Draft Write(RpgContent c, RunState run, OfferRule rule, IReadOnlyList<string> captains)
     {
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
-        var draw = RandomStream.Of(run.Seed, "contract", run.Contract, rule.Id);
+        var draw = run.Draw("contract", rule.Id);
         var elite = level >= t.EliteFrom && (rule.EliteSure || draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         var foes = Roster(c, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, draw);
@@ -43,16 +43,16 @@ internal static class OfferMaker
         IEnumerable<IReadOnlyList<OpeningEntry>> ways = new[] { Array.Empty<OpeningEntry>() };
         foreach (var d in drafts) ways = ways.SelectMany(w => Open(d).Select(o => w.Append(o).ToArray())).ToArray();
         var most = ways.Max(w => w.Distinct().Count());
-        return RandomStream.Of(run.Seed, "opening", run.Contract).Pick(ways.Where(w => w.Distinct().Count() == most).ToArray());
+        return run.Draw("opening").Pick(ways.Where(w => w.Distinct().Count() == most).ToArray());
     }
 
     static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening)
     {
         var (melee, ranged) = (new Queue<Hex>(opening.Melee), new Queue<Hex>(opening.Ranged));
-        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue() };
+        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = f.Elite ? d.Promised : null };
         var foes = d.Foes.Select(At).ToArray();
-        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, d.Level, d.Title, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists,
-            BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), d.Promised, d.Xp, opening.Id);
+        var fight = new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), opening.Id);
+        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, d.Promised, d.Xp);
     }
 
     /// <summary>The species that fill the ranks of a contract of this level.</summary>

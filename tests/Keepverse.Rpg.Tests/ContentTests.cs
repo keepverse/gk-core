@@ -24,7 +24,7 @@ public sealed class ContentTests
 
     static BattleState Duel(Build hero, int level)
     {
-        return Battle.Start(Pack.Rules, new BattleSetup(new Placed[] { new("hero", hero, new(0, 0)) }, new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.spearman", level, 1, Side.Enemy), new(1, 0)) },
+        return Battle.Start(Pack.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(0, 0)) }, new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.spearman", level, 1, Side.Enemy), new(1, 0)) },
             new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
     }
 
@@ -94,13 +94,13 @@ public sealed class ContentTests
             var random = new Random(seed);
             var run = RandomHero(random, (ulong)seed);
             var offer = run.Offers[random.Next(3)];
-            var label = $"battle {seed}: {run.Species[8..]} against {offer.Kind} C{offer.Level}, {offer.Title}";
+            var label = $"battle {seed}: {run.Species[8..]} against {offer.Kind} C{offer.Fight.Level}, {offer.Fight.Title}";
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
-            var step = Battle.Start(Pack.Rules, run.Meet(c, offer));
-            foreach (var g in offer.Ground) Use(g.Ground);
+            var step = Battle.Start(Pack.Rules, run.Meet(c, offer.Fight));
+            foreach (var g in offer.Fight.Ground) Use(g.Ground);
             Use("ground.open");
-            foreach (var t in offer.Twists.Append(offer.Opening)) Use(t);
+            foreach (var t in offer.Fight.Twists.Append(offer.Fight.Opening)) Use(t);
             foreach (var f in step.State.Fighters.Where(f => f.Alive))
             {
                 Use(f.Build.Species);
