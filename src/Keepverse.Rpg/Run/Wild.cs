@@ -1,0 +1,50 @@
+namespace Keepverse.Rpg;
+
+/// <summary>A legion of wild creatures that is somewhere now. It is what is left of it after every fight.</summary>
+/// <param name="Strength">The word that set its count when it was drawn: an id of tuning's offers.</param>
+/// <param name="Met">How often it was fought and lived.</param>
+public sealed record Herd(string Id, string Species, string Strength, int Level, int Bodies, int Met);
+
+/// <summary>The wild legions a run knows of.</summary>
+public sealed record Wild(IReadOnlyList<Herd> Herds, int Drawn)
+{
+    public static readonly Wild Nobody = new(Array.Empty<Herd>(), 0);
+}
+
+/// <summary>Draws wild legions and the fights with them. How many there are comes from the strength of the place, never
+/// from the legion that comes. Until there is a land to stand on, the words of the contract board are the places.</summary>
+internal static class WildMaker
+{
+    /// <summary>One legion for every strength; those who are still out there stay as they are.</summary>
+    public static Wild Filled(RpgContent c, RunState run, Wild wild)
+    {
+        var (herds, drawn) = (wild.Herds.ToList(), wild.Drawn);
+        foreach (var rule in c.Tuning.Offers.Where(o => herds.All(h => h.Strength != o.Id)))
+        {
+            var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
+            var species = draw.Pick(c.Species.All.Where(s => s.Wild is not null).ToArray());
+            var level = Math.Max(1, run.Level(c) + rule.Levels);
+            herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)), 0));
+        }
+        return new(c.Tuning.Offers.Select(o => herds.First(h => h.Strength == o.Id)).ToArray(), drawn);
+    }
+
+    /// <summary>The fight with one of them, on ground like theirs. The same legion is always found on the same ground.</summary>
+    public static Fight Meet(RpgContent c, RunState run, Herd herd)
+    {
+        var (species, rule) = (c.Species[herd.Species], c.Tuning.Offers.First(o => o.Id == herd.Strength));
+        var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"meet/{herd.Id}/{herd.Met}"));
+        var opening = draw.Pick(c.Openings.All.Where(o => o.From <= herd.Level).ToArray());
+        var starts = opening.StartsOf(species);
+        // One count becomes several stacks: the weaker of the two comes from fewer sides.
+        var stacks = Math.Min(Math.Min(rule.Wild.Stacks, herd.Bodies), starts.Count);
+        var foes = Enumerable.Range(0, stacks).Select(i => new Foe(species.Id, herd.Bodies / stacks + (i < herd.Bodies % stacks ? 1 : 0), false, null, starts[i])).ToArray();
+        var title = FormattableString.Invariant($"{species.Name} {draw.Pick(c.Words.TitleSecond)}");
+        return new(CompendiumPart.Name, title, herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), BoardMaker.Draw(c, draw, foes, opening, species.Wild!.Grounds), opening.Id, herd.Id);
+    }
+
+    /// <summary>What the fallen of one species give: each body one unit of every part its last blow did not spoil.</summary>
+    public static IReadOnlyDictionary<string, int> PartsOf(RpgContent c, IEnumerable<Fallen> fallen) => fallen.Where(f => f.Side == Side.Enemy)
+        .SelectMany(f => c.Goods.All.Where(g => g.From == f.Species && !g.Spoils.Any(f.Tags.Contains)))
+        .GroupBy(g => g.Id).OrderBy(g => g.Key, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+}

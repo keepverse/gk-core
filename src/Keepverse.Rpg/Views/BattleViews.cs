@@ -109,14 +109,21 @@ public static class BattlePages
     static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
         : f.Statuses.Where(s => s.Until == 0 && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
 
-    static IReadOnlyList<Fact> Facts(BattleState s, Fighter f)
+    internal static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
     {
-        var (c, say, stats) = (s.Content, s.Content.Words, f.Stats);
+        var say = c.Words;
         var facts = new List<Fact>
         {
             new(say.Say("fact.armour"), GiftText.Plain((double)stats.Armour)), new(say.Say("fact.move"), GiftText.Plain(stats.Move)), new(say.Say("fact.speed"), GiftText.Plain(stats.Speed)),
         };
-        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(f.Bodies))), a.Range)));
+        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(bodies))), a.Range)));
+        return facts;
+    }
+
+    static IReadOnlyList<Fact> Facts(BattleState s, Fighter f)
+    {
+        var (c, say) = (s.Content, s.Content.Words);
+        var facts = Numbers(c, f.Stats, f.Bodies).ToList();
         facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Species)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build));

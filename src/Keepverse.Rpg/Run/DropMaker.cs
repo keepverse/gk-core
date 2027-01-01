@@ -28,7 +28,7 @@ internal static class DropMaker
         if (rarity < least) rarity = least;
 
         var owned = run.Worn.Concat(run.Bag).Select(i => i.Fabled).Concat(alsoOwned).ToHashSet();
-        var bases = c.Bases.All.Where(b => b.Slot == slot && fits?.Invoke(b) != false).ToArray();
+        var bases = c.Bases.All.Where(b => b.Slot == slot && !b.Made && fits?.Invoke(b) != false).ToArray();
         var fabled = c.Fabled.All.Where(f => fits?.Invoke(f) != false && bases.Any(b => b.Id == f.Base) && !owned.Contains(f.Id)).ToArray();
         if (rarity == Rarity.Fabled && fabled.Length == 0) rarity = Rarity.Wrought;
         var named = rarity == Rarity.Fabled ? draw.Pick(fabled) : null;

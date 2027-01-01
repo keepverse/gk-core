@@ -5,7 +5,8 @@ namespace Keepverse.Rpg;
 /// <param name="Title">An elite's own name; none for a plain stack.</param>
 /// <param name="Wears">What an elite wears in the fight.</param>
 /// <param name="Trait">What an elite has and its kind has not.</param>
-public sealed record Foe(string Species, int Bodies, bool Elite, string? Title, Hex At, Item? Wears = null, string? Trait = null);
+/// <param name="Kept">What other parts of the game say about this foe, each under its own id.</param>
+public sealed record Foe(string Species, int Bodies, bool Elite, string? Title, Hex At, Item? Wears = null, string? Trait = null, Kept? Kept = null);
 
 public sealed record LateFoe(int Round, Foe Foe);
 
@@ -16,8 +17,9 @@ public sealed record GroundAt(Hex At, string Ground);
 /// <param name="From">The system that made it, and settles what comes of it.</param>
 /// <param name="Radius">Of the hexagon it is fought on.</param>
 /// <param name="Opening">How the enemy meets you.</param>
+/// <param name="About">What its maker knows it by.</param>
 public sealed record Fight(string From, string Title, int Level, int Radius, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists,
-    IReadOnlyList<GroundAt> Ground, string Opening)
+    IReadOnlyList<GroundAt> Ground, string Opening, string? About = null)
 {
     public Foe? Captain => Foes.FirstOrDefault(f => f.Elite);
 

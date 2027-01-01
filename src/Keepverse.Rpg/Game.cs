@@ -34,7 +34,7 @@ public sealed class Game
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
         var table = new GameTable(Rules, run.Begin);
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle) }.Concat(more.Select(make => make(table))).ToArray();
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
@@ -49,7 +49,15 @@ public sealed class Game
         return known;
     }
 
-    RunStep Settle(RunState run) => (_parts.FirstOrDefault(p => p.Id == run.Battle!.Fight.From) ?? throw new ContentException($"save: nobody here settles a fight of '{run.Battle!.Fight.From}'")).Settle(run);
+    /// <summary>The part that made the fight says what comes of it, then every part hears how it went.</summary>
+    RunStep Settle(RunState run)
+    {
+        var maker = _parts.FirstOrDefault(p => p.Id == run.Battle!.Fight.From) ?? throw new ContentException($"save: nobody here settles a fight of '{run.Battle!.Fight.From}'");
+        var step = maker.Settle(run);
+        if (step.Refusal is not null) return step;
+        var story = FightStory.Of(Rules, run);
+        return step with { Run = _parts.Aggregate(step.Run, (after, part) => part.Ended(run, story, after)) };
+    }
 
     public RpgRules Rules { get; }
 
