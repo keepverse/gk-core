@@ -100,6 +100,9 @@ internal static class Aim
         return path;
     }
 
+    /// <summary>Nothing will come of it: whoever lowered the head was moved away from there.</summary>
+    public static bool Lost(BattleState s, Mark m) => m.From >= 0 && s.All[m.Owner].At != m.From && s.All[m.Owner].Stats.Ability(m.Skill).Skill.Shape == Shape.Charge;
+
     /// <summary>Where a mark will land as the field is now: stone may have fallen into the way of a charge, or out of it.</summary>
     public static IReadOnlyList<int> Covered(BattleState s, Mark m) => s.All[m.Owner].Stats.Ability(m.Skill) is { Skill.Shape: Shape.Charge } a
         ? ChargePath(s, m.From, s.Field.Hexes[m.From].StraightTo(s.Field.Hexes[m.Hexes[0]]), a) : m.Hexes;

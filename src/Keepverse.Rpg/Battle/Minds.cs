@@ -157,7 +157,7 @@ internal static class Minds
 
     /// <summary>What a friend's charge would do to this one where it stands. It can be pushed or called into that line, but never
     /// walks there by itself.</summary>
-    static decimal InTheWay(BattleState s, Fighter me) => s.Marks.Where(m => m.Owner != me.Id && m.From >= 0 && s.All[m.Owner] is { Alive: true } o && o.Side == me.Side
+    static decimal InTheWay(BattleState s, Fighter me) => s.Marks.Where(m => m.Owner != me.Id && m.From >= 0 && !Aim.Lost(s, m) && s.All[m.Owner] is { Alive: true } o && o.Side == me.Side
         && o.Stats.Ability(m.Skill).Skill.Shape == Shape.Charge && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
 
     /// <summary>It has had enough.</summary>
