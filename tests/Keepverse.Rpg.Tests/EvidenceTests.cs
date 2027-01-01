@@ -66,7 +66,7 @@ public sealed class EvidenceTests
 
     static Build Of(GrownHero h) => h.Run(1).HeroBuild(Pack.Rules);
 
-    static decimal Sheet(GrownHero h) => new Sheet(Pack.Rules, Of(h), h.Run(1).March(Pack.Rules, Of(h))[0]).ValueOf("hero/skill.strike/damage")!.Value;
+    static decimal Sheet(GrownHero h) => new Sheet(Pack.Rules, Of(h), h.Run(1).March(Pack.Rules, new[] { Of(h) })[0]).ValueOf("hero/skill.strike/damage")!.Value;
 
     static int Hit(GrownHero h)
     {

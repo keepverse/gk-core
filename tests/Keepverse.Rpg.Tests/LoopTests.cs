@@ -296,7 +296,7 @@ public sealed class LoopTests
                     Assert.True(!o.Fight.Twists.Any(t => c.Twists[t].Mirror) || o.Fight.Foes[0].Elite);
                     if (o.Kind == "Bold" && o.Fight.Level >= 10) Assert.Contains(o.Fight.Twists, t => c.Twists[t].Mirror);
                     if (o.Kind == "Bold") Assert.True(o.Promised.Rarity >= Rarity.Wrought && (o.Fight.Level < 3 || o.Fight.Foes[0].Elite));
-                    Assert.DoesNotContain(o.Fight.Ground, g => g.At == c.Tuning.Starts.Hero || c.Tuning.Starts.Stacks.Contains(g.At) || c.Openings[o.Fight.Opening].Cover != g.Ground && o.Fight.Foes.Any(f => f.At == g.At));
+                    Assert.DoesNotContain(o.Fight.Ground, g => c.Tuning.Starts.Leaders.Contains(g.At) || c.Tuning.Starts.Stacks.Contains(g.At) || c.Openings[o.Fight.Opening].Cover != g.Ground && o.Fight.Foes.Any(f => f.At == g.At));
                 }
             }
     }

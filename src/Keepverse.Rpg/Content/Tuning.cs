@@ -29,7 +29,11 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 public sealed record ControlTuning(int Least, int Late, int Wild, string Leaderless);
 
 /// <summary>Where the warband stands at first.</summary>
-public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Stacks);
+public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Commanders, IReadOnlyList<Hex> Stacks)
+{
+    /// <summary>Where those with a name stand, the hero first.</summary>
+    public IReadOnlyList<Hex> Leaders { get; } = Commanders.Prepend(Hero).ToArray();
+}
 
 /// <param name="Radius">Of the field of a contract.</param>
 public sealed record BoardTuning(int Radius, string Stone, (int Least, int Most) Stones, int StoneWithin, IReadOnlyList<string> Grounds,
@@ -147,7 +151,7 @@ public sealed class Tuning
         var control = n.Child("control");
         Control = End(control, new ControlTuning(control.Int("least"), control.Int("late"), control.Int("wild"), control.Text("leaderless")));
         var s = n.Child("starts");
-        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hexes("stacks")));
+        Starts = End(s, new StartTuning(s.Hex("hero"), s.Hexes("commanders"), s.Hexes("stacks")));
     }
 
     void ReadRun(Node n)

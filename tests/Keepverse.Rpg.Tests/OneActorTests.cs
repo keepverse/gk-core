@@ -82,7 +82,7 @@ public sealed class OneActorTests
             Stats One(Build b) => Pack.Rules.Stats(b);
             Assert.Equal((One(twin).MaxHp, One(twin).Power, One(twin).Armour, One(twin).Speed), (One(elite).MaxHp, One(elite).Power, One(elite).Armour, One(elite).Speed));
             Assert.Contains(elite.Traits.Single(), C.Species[foe.Species].Traits);
-            var field = Battle.Start(Pack.Rules, offer.Fight.Setup(C, hero, Array.Empty<Build>())).State.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
+            var field = Battle.Start(Pack.Rules, offer.Fight.Setup(C, new[] { hero }, Array.Empty<Build>())).State.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
             Assert.All(field.Where(f => !f.Build.Unique), f => Assert.True(f.IsManagedBy(field.Single(x => x.Build.Unique))));
             // What it wears works for it, and no weapon would serve it much better.
             Assert.DoesNotContain(One(elite).Actor.Locked, g => g.Source == offer.Promised.Base || offer.Promised.Affixes.Contains(g.Source));

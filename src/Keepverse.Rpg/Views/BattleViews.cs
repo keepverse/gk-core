@@ -117,7 +117,7 @@ public static class BattlePages
     static ActorView Actor(BattleState s, Fighter f)
     {
         // A page draws someone with a name unlike a crowd; no rule asks.
-        var rank = !f.Build.Unique ? "troop" : f.Side == Side.Warband ? "hero" : "elite";
+        var rank = !f.Build.Unique ? "troop" : f.Side == Side.Enemy ? "elite" : f.Build.Id is null or RunState.HeroId ? "hero" : "commander";
         return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s.Content, f), Facts(s, f),
             s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null)
         { Control = f.Stats.Control, Tug = f.Tug };

@@ -18,7 +18,8 @@ public sealed record Captain(string Species, string Opening);
 /// <summary>Nameless bodies of one species that belong to the player.</summary>
 /// <param name="Id">Its own for as long as it lasts, and never given again.</param>
 /// <param name="Legion">Where it stands: none with the hero, or the id of a legion that was split off.</param>
-public sealed record Stack(string Id, string Species, int Bodies, string? Legion = null);
+/// <param name="Leader">Who leads it: none for the hero.</param>
+public sealed record Stack(string Id, string Species, int Bodies, string? Legion = null, string? Leader = null);
 
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
@@ -90,17 +91,20 @@ public sealed record RunState
     /// <summary>What the stacks that march are worth, in the prices of their species.</summary>
     public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost);
 
-    /// <summary>The stacks that march with <paramref name="hero"/>.</summary>
-    public IReadOnlyList<Build> March(RpgRules rules, Build hero) => Stacks.Where(s => s.Legion is null)
-        .Select(s => Build.Stack(rules.Content, s.Species, hero.Level, s.Bodies, Side.Warband, hero) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
+    /// <summary>Those with a name who march, the hero first.</summary>
+    public IReadOnlyList<Build> Leaders(RpgRules rules) => People.Where(p => p.Legion is null).Select(p => BuildOf(rules, p)).ToArray();
+
+    /// <summary>The stacks that march, each under one of <paramref name="leaders"/>.</summary>
+    public IReadOnlyList<Build> March(RpgRules rules, IReadOnlyList<Build> leaders) => Stacks.Where(s => s.Legion is null)
+        .Select(s => Build.Stack(rules.Content, s.Species, leaders[0].Level, s.Bodies, Side.Warband, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0]) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
 
     Kept Known(RpgRules rules, string who) => rules.Content.Parts.Aggregate(Kept.Nothing, (known, part) => part.Knows(rules, this, who) is { } what ? known.With(part.Id, what) : known);
 
     /// <summary>This warband in that fight.</summary>
     public BattleSetup Meet(RpgRules rules, Fight fight)
     {
-        var hero = BuildOf(rules, Hero);
-        return fight.Setup(rules.Content, hero, March(rules, hero));
+        var leaders = Leaders(rules);
+        return fight.Setup(rules.Content, leaders, March(rules, leaders));
     }
 }
 

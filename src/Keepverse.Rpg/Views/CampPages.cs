@@ -32,7 +32,7 @@ internal sealed class CampPages
 
     public CampView Camp(RunState run)
     {
-        var troops = run.March(_rules, run.HeroBuild(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
+        var troops = run.March(_rules, run.Leaders(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
         return new(Brief(run), troops, Notes(run), run.News);
     }
 

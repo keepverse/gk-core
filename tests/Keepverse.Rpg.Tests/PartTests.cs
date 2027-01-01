@@ -79,7 +79,7 @@ public class PartTests
     {
         var (game, rules) = (NewGame(), new RpgRules(Content));
         var run = SomeRun(game);
-        var (hero, stack) = (run.HeroBuild(rules), run.March(rules, run.HeroBuild(rules)).Single());
+        var (hero, stack) = (run.HeroBuild(rules), run.March(rules, run.Leaders(rules)).Single());
         Assert.Equal((RunState.HeroId, run.Stacks[0].Id), (hero.Id, stack.Id));
         Assert.Equal((6, 300), (rules.Stats(hero).Actor.Number("heat"), rules.Stats(stack).Actor.Number("heat")));
         Assert.Equal(0, rules.StatsWithout(stack, "warmth").Actor.Number("heat"));

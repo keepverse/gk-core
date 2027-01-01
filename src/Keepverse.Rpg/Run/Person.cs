@@ -11,6 +11,10 @@ public sealed record Person(string Id, string Name, string Species)
     public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
     public IReadOnlyList<string> Traits { get; init; } = Array.Empty<string>();
 
+    /// <summary>Where they are: none with the hero, or <see cref="Resting"/>.</summary>
+    public string? Legion { get; init; }
+    public const string Resting = "camp";
+
     /// <summary>What parts of the game keep about them, each under its own id.</summary>
     public Kept Kept { get; init; } = Kept.Nothing;
 
