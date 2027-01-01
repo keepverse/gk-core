@@ -3,6 +3,9 @@ namespace Keepverse.Rpg;
 /// <summary>The run after a command, what the battle did meanwhile, or why the command is refused.</summary>
 public sealed record RunStep(RunState Run, IReadOnlyList<BattleEvent> Events, string? Refusal = null)
 {
+    /// <summary>A page the player should look at next, when it is not simply where the run is.</summary>
+    public string? Goes { get; init; }
+
     internal static RunStep To(RunState run) => new(run, Array.Empty<BattleEvent>());
     internal static RunStep No(RunState? run, string why) => new(run ?? new RunState(), Array.Empty<BattleEvent>(), why);
 }

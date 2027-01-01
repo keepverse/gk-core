@@ -74,6 +74,9 @@ internal static class OfferMaker
         return twists.Select(t => t.Id).ToArray();
     }
 
+    /// <summary>Body points of a fight of this strength.</summary>
+    public static decimal Budget(RpgContent c, OfferRule rule, int level) => c.Tuning.Contract is var t ? t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget : 0) : 0;
+
     static IReadOnlyList<Foe> Roster(RpgContent c, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, RandomStream draw)
     {
         var t = c.Tuning.Contract;
@@ -83,7 +86,7 @@ internal static class OfferMaker
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
-        var budget = t.Budget + t.BudgetPerLevel * (level - 1) + (level >= t.EliteFrom ? rule.Budget : 0);
+        var budget = Budget(c, rule, level);
         string? name = null;
         if (elite)
         {

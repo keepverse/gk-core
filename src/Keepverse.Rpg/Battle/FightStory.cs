@@ -1,0 +1,49 @@
+namespace Keepverse.Rpg;
+
+/// <summary>One body that did not come back, and the last blow it took.</summary>
+/// <param name="Tags">Of that blow; a wall or a body it was thrown against counts as Impact.</param>
+public sealed record Fallen(string Actor, string Species, Side Side, IReadOnlyList<string> Tags);
+
+/// <summary>What is left of somebody when the field is empty.</summary>
+public sealed record Remains(string Actor, string Species, Side Side, bool Unique, int Started, int Bodies, bool Left);
+
+/// <summary>A finished fight told by what came of it. Its blows are not kept: they can be played again from the log.</summary>
+/// <param name="Spared">Health the player's side still has, in percent of what it brought.</param>
+/// <param name="Dodged">Prepared blows that hit nobody.</param>
+/// <param name="Walled">Charges that ended at stone.</param>
+public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Spared, int Dodged, int Walled, IReadOnlyList<Fallen> Fallen, IReadOnlyList<Remains> Remains)
+{
+    public bool Won => Outcome == Outcome.Won;
+
+    /// <summary>Plays the log once more and reads off what matters. The player may have walked away before the end.</summary>
+    public static FightStory Of(RpgRules rules, RunState run)
+    {
+        var (log, content) = (run.Battle!, rules.Content);
+        var step = Battle.Start(rules, run.Meet(content, log.Fight));
+        var events = step.Events.ToList();
+        foreach (var c in log.Commands) events.AddRange((step = Battle.Apply(step.State, c)).Events);
+        var (end, fallen, blow) = (step.State, new List<Fallen>(), new Dictionary<string, IReadOnlyList<string>>());
+        var (dodged, walled) = (0, 0);
+        for (var i = 0; i < events.Count; i++)
+            switch (events[i])
+            {
+                case Hit h: blow[h.Actor] = h.Tags; break;
+                case Impact m: blow[m.Actor] = new[] { "Impact" }; break;
+                case Tick t: blow[t.Actor] = content.Statuses[t.Status].Tag.Tags; break;
+                case BodyFell b:
+                    var who = end.Fighters.First(f => f.Name == b.Actor);
+                    // One blow may take several bodies of a stack at once.
+                    var before = fallen.Count(f => f.Actor == b.Actor);
+                    for (var n = who.StartBodies - before; n > b.Bodies; n--) fallen.Add(new(b.Actor, who.Build.Species, who.Side, blow.GetValueOrDefault(b.Actor) ?? Array.Empty<string>()));
+                    break;
+                case Acted a when content.Skills[a.Skill].Prepared:
+                    var own = events.Skip(i + 1).TakeWhile(e => e is not Turn).ToArray();
+                    if (!own.OfType<Hit>().Any(h => h.By == a.Actor && h.Source == a.Skill)) dodged++;
+                    if (own.OfType<Impact>().Any(m => m.Actor == a.Actor && m.Source == a.Skill)) walled++;
+                    break;
+            }
+        var ours = end.Fighters.Where(f => f.Side == Side.Warband && f.StartBodies > 0).ToArray();
+        return new(log.Fight, end.Outcome == Outcome.None ? Outcome.Lost : end.Outcome, end.Round, Rounding.HalfUp(100m * ours.Sum(f => f.Hp) / Math.Max(1, ours.Sum(f => f.MaxHp))), dodged, walled, fallen,
+            end.Fighters.Where(f => f.StartBodies > 0).Select(f => new Remains(f.Name, f.Build.Species, f.Side, f.Build.Unique, f.StartBodies, f.Fell ? 0 : f.Bodies, f.Left)).ToArray());
+    }
+}

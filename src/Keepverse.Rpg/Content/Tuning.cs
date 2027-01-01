@@ -3,8 +3,13 @@ namespace Keepverse.Rpg;
 /// <summary>The curves a body grows by.</summary>
 public sealed record Growth(string Hp, string Armour, string Power);
 
+/// <summary>Wild creatures of one strength.</summary>
+/// <param name="Stacks">From how many sides they come.</param>
+/// <param name="Worth">Percent of the body points a contract of this strength has.</param>
+public sealed record WildStrength(int Stacks, int Worth);
+
 /// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
-public sealed record OfferRule(string Id, string Name, int Levels, decimal Budget, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
+public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Levels, decimal Budget, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
 
 public sealed record CountFrom(int From, int Count);
 
@@ -145,7 +150,7 @@ public sealed class Tuning
         Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Int("maxBodies"),
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
-        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), o.Int("levels"), o.Number("budget"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
+        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("levels"), o.Number("budget"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
             o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
@@ -165,4 +170,6 @@ public sealed class Tuning
         n.End();
         return value;
     }
+
+    static T End<T>(Node n, Func<Node, T> read) => End(n, read(n));
 }
