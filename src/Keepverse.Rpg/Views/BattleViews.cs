@@ -6,14 +6,16 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
     IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon);
 public sealed record TileView(Hex At, string Ground);
 public sealed record TurnView(string Actor, string Round, string State);
-public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount);
-public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets);
+public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure);
+public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets);
 public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold);
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes);
 public sealed record ContractBrief(int Level, string Offer);
+/// <summary>What happened before the player's first choice, from the field as it was set up.</summary>
+public sealed record Opening(BattleView From, IReadOnlyList<BattleEvent> Events);
 public sealed record BattleView(string Title, int Round, int LastRound, int Radius, IReadOnlyList<TileView> Tiles, IReadOnlyList<ActorView> Actors,
     IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result,
-    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract);
+    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract, Opening? Opening);
 
 public sealed record Change(int Before, int After);
 public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes);
@@ -28,7 +30,8 @@ public static class BattlePages
         s.Fighters.Where(f => f.StartBodies > 0).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
         s.Marks.Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, m.Hexes.Select(i => Field.Hexes[i]).ToArray())).ToArray(),
-        WordsOf(s), contract is null ? null : new ContractBrief(contract.Level, contract.Kind));
+        WordsOf(s), contract is null ? null : new ContractBrief(contract.Level, contract.Kind),
+        s.Opening is { } o ? new Opening(View(o.From, contract), o.Events) : null);
 
     /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
     /// that anyone here, or still to come, is made of.</summary>
@@ -117,20 +120,21 @@ public static class BattlePages
     {
         if (ResultOf(s) is not null) return Array.Empty<TurnView>();
         return s.Order.Select((id, i) => (Fighter: s.Fighters[id], i)).Where(x => x.Fighter.Alive)
-            .Select(x => new TurnView(x.Fighter.Name, "now", x.i < s.Turn ? "done" : x.i == s.Turn ? "active" : "waiting"))
+            .Select(x => new TurnView(x.Fighter.Name, "now", x.i < s.Turn ? "done" : x.i == s.Turn && x.Fighter.Begun ? "active" : "waiting"))
             .Concat(s.NextOrder().Select(id => new TurnView(s.Fighters[id].Name, "next", "waiting"))).ToArray();
     }
 
     static Choices? ChoicesOf(BattleState s)
     {
-        if (s.Current is not { } f) return null;
+        if (s.Current is not { Begun: true } f) return null;
         return new(f.Name, Battle.Moves(s), f.Build.Skills.Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s));
     }
 
     static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)
     {
         var blocked = Battle.Blocked(s, f, skill.Id);
-        return new(skill.Id, skill.Name, skill.Slot.ToString(), CampPages.SkillTags(f.Stats, skill), skill.Text, blocked is null, blocked, f.CooldownOf(skill.Id),
+        return new(skill.Id, skill.Name, skill.Slot.ToString(), CampPages.SkillTags(f.Stats, skill), skill.Text,
+            f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, f.CooldownOf(skill.Id),
             blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>());
     }
 }

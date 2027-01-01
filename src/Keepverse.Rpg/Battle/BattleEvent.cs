@@ -18,6 +18,9 @@ public sealed record RoundStart(int Round) : BattleEvent;
 public sealed record Turn(string Actor) : BattleEvent;
 public sealed record Acted(string Actor, string Skill, IReadOnlyList<string> Tags, Hex At, IReadOnlyList<Hex> Area) : BattleEvent;
 
+/// <summary>A new actor is on the field.</summary>
+public sealed record Arrived(string Actor, Hex At) : BattleEvent;
+
 /// <param name="Path">The hexes entered, in order.</param>
 /// <param name="How">walk, fly, dash, leap or pushed.</param>
 public sealed record Moved(string Actor, IReadOnlyList<Hex> Path, string How) : BattleEvent;

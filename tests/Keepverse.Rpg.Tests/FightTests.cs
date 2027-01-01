@@ -115,9 +115,15 @@ public sealed class FightTests
     {
         var s = new Scene().At(-4, 0).Foe("post", 4, 0).Twist("late").Late(2, "post", 4, 0).End();
         Assert.Equal(1, s[2].Hex.DistanceTo(new(4, 0)));
+        var arrived = Assert.Single(s.Events.OfType<Arrived>());
+        Assert.Equal((s[2].Name, s[2].Hex), (arrived.Actor, arrived.At));
+        Assert.Single(s.Events, e => e.Beat == arrived.Beat);
+        Assert.Equal(arrived, s.Events.First(e => Text(e).Contains(s[2].Name, StringComparison.Ordinal)));
         var shared = new Scene().Twist("share").Foe("post", 1, 0).Foe("post", 4, 0).Foe("post", 4, -1).Use("hit", 1, 0);
         Assert.Equal((94, 98, 98), (shared[1].Hp, shared[2].Hp, shared[3].Hp));
     }
+
+    static string Text(object e) => System.Text.Json.JsonSerializer.Serialize(e, Game.Json);
 
     [Fact]
     public void Flyers_cross_everything_and_land_on_free_hexes()

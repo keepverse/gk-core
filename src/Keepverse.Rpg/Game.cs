@@ -98,7 +98,7 @@ public sealed class Game
                 "battle.act" => new BattleReport(step.Events, BattlePages.View(step.Run.Live!, step.Run.Battle!.Offer)),
                 "gear.wear" or "gear.remove" or "attribute.raise" => _pages.Hero(step.Run),
                 "tree.open" or "tree.reset" => _pages.Tree(step.Run),
-                _ => new Arrived(step.Run.Place),
+                _ => new NowAt(step.Run.Place),
             });
         }
         catch (JsonException e) { return new(run, null, Unreadable(e)); }

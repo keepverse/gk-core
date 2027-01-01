@@ -82,7 +82,7 @@ internal sealed partial class Resolver
         }
     }
 
-    void StartRound()
+    public void StartRound()
     {
         S.Round++;
         S.Turn = 0;
@@ -102,7 +102,8 @@ internal sealed partial class Resolver
             .OrderBy(i => Field.Hexes[i].DistanceTo(a.At)).ThenBy(i => i).First();
         var f = new Fighter(S.Rules, S.All.Count, a.Build, at, S.Twists);
         S.All.Add(f);
-        Emit(S.Twists.First(id => C.Twists[id].Late is not null), new Moved(f.Name, new[] { f.Hex }, "walk"));
+        Beat();
+        Emit(S.Twists.First(id => C.Twists[id].Late is not null), new Arrived(f.Name, f.Hex));
     }
 
     void EndRound()

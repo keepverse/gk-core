@@ -16,7 +16,10 @@ public static class Battle
         }
         foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.All.Count, p.Build, Field.IndexOf(p.At), setup.Twists));
         var r = new Resolver(s);
+        r.StartRound();
+        var from = s.Copy();
         r.Advance();
+        s.Opening = (from, r.Events);
         return new BattleStep(s, r.Events);
     }
 

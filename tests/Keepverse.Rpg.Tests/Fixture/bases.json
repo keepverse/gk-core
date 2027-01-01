@@ -1,7 +1,7 @@
 [
-  {"id": "item.club", "name": "club", "text": "-", "slot": "weapon", "gifts": [{"number": "power", "op": "flat", "amount": 10}, {"number": "range", "op": "flat", "amount": 1, "for": ["Strike"]}, {"tag": "Melee", "for": ["Strike"]}, {"tag": "Iron", "for": ["Strike"]}]},
-  {"id": "item.bow", "name": "bow", "text": "-", "slot": "weapon", "gifts": [{"number": "power", "op": "flat", "amount": 10}, {"number": "range", "op": "flat", "amount": 4, "for": ["Strike"]}, {"tag": "Ranged", "for": ["Strike"]}, {"tag": "Iron", "for": ["Strike"]}]},
-  {"id": "item.rags", "name": "rags", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 0}]},
-  {"id": "item.mail", "name": "mail", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 2, "scale": "double"}]},
-  {"id": "item.coin", "name": "coin", "text": "-", "slot": "charm", "gifts": []}
+  {"id": "item.club", "only": "-", "name": "club", "text": "-", "slot": "weapon", "gifts": [{"number": "power", "op": "flat", "amount": 10}, {"number": "range", "op": "flat", "amount": 1, "for": ["Strike"]}, {"tag": "Melee", "for": ["Strike"]}, {"tag": "Iron", "for": ["Strike"]}]},
+  {"id": "item.bow", "only": "-", "name": "bow", "text": "-", "slot": "weapon", "gifts": [{"number": "power", "op": "flat", "amount": 10}, {"number": "range", "op": "flat", "amount": 4, "for": ["Strike"]}, {"tag": "Ranged", "for": ["Strike"]}, {"tag": "Iron", "for": ["Strike"]}]},
+  {"id": "item.rags", "only": "-", "name": "rags", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 0}]},
+  {"id": "item.mail", "only": "-", "name": "mail", "text": "-", "slot": "armour", "gifts": [{"number": "armour", "op": "flat", "amount": 2, "scale": "double"}]},
+  {"id": "item.coin", "only": "-", "name": "coin", "text": "-", "slot": "charm", "gifts": []}
 ]

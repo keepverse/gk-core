@@ -64,17 +64,17 @@ public sealed class RpgContent
         Attributes = Read("attributes", EntryReader.Attribute);
         Tuning = Tuning.Read(new Node(Root("tuning"), "tuning.json"), Attributes.All.Select(a => a.Id).ToArray());
         var read = new EntryReader(Tuning);
-        Species = Read("species", read.Species);
-        Skills = Read("skills", read.Skill);
-        Statuses = Read("statuses", read.Status);
+        Species = Read("species", read.Species, only: true);
+        Skills = Read("skills", read.Skill, only: true);
+        Statuses = Read("statuses", read.Status, only: true);
         Elements = Read("elements", EntryReader.Element);
-        Grounds = Read("grounds", EntryReader.Ground);
-        Units = Read("units", read.Unit);
-        Bases = Read("bases", read.Base);
-        Affixes = Read("affixes", read.Affix);
-        Fabled = Read("fabled", read.Fabled);
-        Nodes = Read("tree", read.Node);
-        Twists = Read("twists", read.Twist);
+        Grounds = Read("grounds", EntryReader.Ground, only: true);
+        Units = Read("units", read.Unit, only: true);
+        Bases = Read("bases", read.Base, only: true);
+        Affixes = Read("affixes", read.Affix, only: true);
+        Fabled = Read("fabled", read.Fabled, only: true);
+        Nodes = Read("tree", read.Node, only: true);
+        Twists = Read("twists", read.Twist, only: true);
         Presets = Read("presets", read.Preset);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
@@ -115,7 +115,7 @@ public sealed class RpgContent
         catch (JsonException e) { throw new ContentException($"{file}.json: {e.Message}"); }
     }
 
-    Book<T> Read<T>(string file, Func<Node, T> read) where T : Entry
+    Book<T> Read<T>(string file, Func<Node, T> read, bool only = false) where T : Entry
     {
         var root = Root(file);
         if (root.ValueKind != JsonValueKind.Array) throw new ContentException($"{file}.json: expected a list of records");
@@ -124,6 +124,7 @@ public sealed class RpgContent
             var id = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("id", out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : $"record {i + 1}";
             var node = new Node(e, $"{file}.json, {id}");
             var entry = read(node);
+            if (only) entry.Only = node.Text("only");
             node.End();
             return entry;
         }).ToArray());

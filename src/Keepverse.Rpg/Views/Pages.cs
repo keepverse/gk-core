@@ -38,4 +38,5 @@ public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attri
 public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm);
 public sealed record TreeView(int Points, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
 
-public sealed record Arrived(string Place);
+/// <summary>Where the player stands after a command.</summary>
+public sealed record NowAt(string Place);

@@ -1,8 +1,8 @@
 [
-  { "id": "ground.bare", "name": "Bare", "text": "-", "plain": true },
-  { "id": "ground.grass", "name": "Grass", "text": "-", "blocksSight": true, "cover": 50, "coverFrom": 2 },
-  { "id": "ground.coal", "name": "Coal", "text": "-", "grants": "status.burn", "grantShare": 10, "lasts": 3, "spreadsTo": "ground.grass" },
-  { "id": "ground.lake", "name": "Lake", "text": "-", "tag": "Water", "cost": 2, "clears": "status.burn" },
-  { "id": "ground.frost", "name": "Frost", "text": "-", "slides": 1 },
-  { "id": "ground.rock", "name": "Rock", "text": "-", "blocksMove": true, "blocksSight": true, "breaks": true }
+  { "id": "ground.bare", "only": "-", "name": "Bare", "text": "-", "plain": true },
+  { "id": "ground.grass", "only": "-", "name": "Grass", "text": "-", "blocksSight": true, "cover": 50, "coverFrom": 2 },
+  { "id": "ground.coal", "only": "-", "name": "Coal", "text": "-", "grants": "status.burn", "grantShare": 10, "lasts": 3, "spreadsTo": "ground.grass" },
+  { "id": "ground.lake", "only": "-", "name": "Lake", "text": "-", "tag": "Water", "cost": 2, "clears": "status.burn" },
+  { "id": "ground.frost", "only": "-", "name": "Frost", "text": "-", "slides": 1 },
+  { "id": "ground.rock", "only": "-", "name": "Rock", "text": "-", "blocksMove": true, "blocksSight": true, "breaks": true }
 ]

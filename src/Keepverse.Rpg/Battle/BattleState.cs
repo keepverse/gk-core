@@ -28,6 +28,10 @@ public sealed class BattleState
         return c;
     }
 
+    /// <summary>The field before anyone acted, and what happened until the player's first choice. Only the first state
+    /// has it: a copy, and so every state after a command, does not.</summary>
+    internal (BattleState From, IReadOnlyList<BattleEvent> Events)? Opening { get; set; }
+
     public RpgRules Rules { get; }
     public RpgContent Content => Rules.Content;
     public IReadOnlyList<string> Twists { get; }

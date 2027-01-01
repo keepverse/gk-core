@@ -46,27 +46,49 @@ public sealed class WholeTests
     }
 
     [Fact]
-    public void An_intent_before_the_players_next_turn_comes_true()
+    public void A_sure_intent_comes_true_to_the_hex_and_the_number()
     {
+        var seen = 0;
         for (var seed = 0; seed < 15; seed++)
         {
             var (s, random) = (Random(seed), new Random(seed));
             while (s.State.Outcome == Outcome.None)
             {
-                var intents = Forecast.Intents(s.State);
+                var sure = Forecast.Intents(s.State).Where(i => i.Sure).ToArray();
                 s.End();
-                var moved = s.Events.OfType<Turn>().Select(t => t.Actor).Where(a => a.StartsWith("foe", StringComparison.Ordinal)).Distinct();
-                foreach (var foe in moved)
+                // Everyone who acts before the next choice was announced, in order, and nobody else.
+                var turns = s.Events.OfType<Turn>().Select(t => t.Actor).Where(a => a.StartsWith("foe", StringComparison.Ordinal)).Distinct().ToArray();
+                if (!s.Events.OfType<Arrived>().Any() && s.State.Outcome == Outcome.None) Assert.Equal(sure.Select(i => i.Actor), turns);
+                foreach (var i in sure)
                 {
-                    var intent = intents.FirstOrDefault(i => i.Actor == foe);
-                    if (intent?.Skill is null) continue;
-                    Assert.Contains(s.Events.OfType<Acted>(), a => a.Actor == foe && a.Skill == intent.Skill);
+                    var own = s.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor).Skip(1).TakeWhile(e => e is not Turn).ToArray();
+                    Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How is "walk" or "fly" or "dash").SelectMany(m => m.Path));
+                    Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor)?.Skill);
+                    seen++;
                 }
                 if (s.State.Outcome != Outcome.None) break;
                 var legal = Battle.Legal(s.State);
                 s.Do(legal[random.Next(legal.Count)]);
             }
         }
+        Assert.True(seen > 50, $"only {seen}");
+    }
+
+    [Fact]
+    public void The_opening_tells_what_happened_before_the_first_choice_and_then_is_gone()
+    {
+        var s = new Scene().At(-3, 0).Foe("hare", 2, 0).Start();
+        var view = BattlePages.View(s.State, null);
+        Assert.NotNull(view.Opening);
+        Assert.Null(view.Opening!.From.Opening);
+        Assert.Null(view.Opening.From.Choices);
+        Assert.Equal(new Hex(2, 0), view.Opening.From.Actors.Single(a => a.Id == "foe-1").At);
+        Assert.Equal(100, view.Opening.From.Actors[0].Hp.Now);
+        Assert.All(view.Opening.From.Order, t => Assert.Equal("waiting", t.State));
+        Assert.Equal(Text(s.Events), Text(view.Opening.Events));
+        Assert.Contains(view.Opening.Events, e => e is Hit { Actor: "hero" });
+        Assert.Equal(90, view.Actors[0].Hp.Now);
+        Assert.Null(BattlePages.View(s.Move(-4, 0).State, null).Opening);
     }
 
     [Fact]
@@ -83,6 +105,7 @@ public sealed class WholeTests
                 foreach (var e in s.Events)
                     switch (e)
                     {
+                        case Arrived a: was[a.Actor] = (s.State.Fighters.Single(f => f.Name == a.Actor).MaxHp, 0, a.At); break;
                         case Moved m: was[m.Actor] = was.GetValueOrDefault(m.Actor) with { Hex = m.Path[^1] }; break;
                         case Hit h: was[h.Actor] = was[h.Actor] with { Hp = h.Hp, Ward = h.Ward }; break;
                         case Impact i: was[i.Actor] = was[i.Actor] with { Hp = i.Hp, Ward = i.Ward }; break;
@@ -90,7 +113,7 @@ public sealed class WholeTests
                         case Healed h: was[h.Actor] = was[h.Actor] with { Hp = h.Hp }; break;
                         case WardChanged w: was[w.Actor] = was[w.Actor] with { Ward = w.Ward }; break;
                     }
-                foreach (var f in s.State.Fighters.Where(f => was.ContainsKey(f.Name) && f.Id < 6))
+                foreach (var f in s.State.Fighters.Where(f => was.ContainsKey(f.Name)))
                     Assert.Equal((f.Hp, f.Ward, f.Hex), was[f.Name]);
                 Assert.Equal(s.Events.Select(e => e.Beat).OrderBy(b => b), s.Events.Select(e => e.Beat));
             }
