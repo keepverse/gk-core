@@ -43,7 +43,7 @@ public sealed class Run
     {
         Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
         Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
-        Stacks = new[] { new Stack(stack, _content.Tuning.StartBodies) },
+        Stacks = new[] { new Stack(stack, _content.StartBodies(species, stack)) },
     };
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());

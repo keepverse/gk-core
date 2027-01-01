@@ -81,6 +81,9 @@ public sealed class RpgContent
     /// <summary>The base of the weapon among these items.</summary>
     public string? WeaponOf(IEnumerable<Item> worn) => worn.FirstOrDefault(i => Bases[i.Base].Slot == GearSlot.Weapon)?.Base;
 
+    /// <summary>How many of this stack march with a new hero of this species.</summary>
+    public int StartBodies(string hero, string stack) => Math.Max(1, (int)((Tuning.StartWorth - Species[hero].Cost) / Species[stack].Cost));
+
     /// <summary>What an actor may ever do: what it was born with, then what it can learn.</summary>
     public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).ToArray();
 

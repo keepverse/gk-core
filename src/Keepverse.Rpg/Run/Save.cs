@@ -51,7 +51,7 @@ public static class Save
         var save = (JsonObject)JsonNode.Parse(old.ToJsonString().Replace("\"unit.", "\"species.", StringComparison.Ordinal).Replace("\"unit\":", "\"species\":", StringComparison.Ordinal))!;
         var species = save["species"]?.GetValue<string>();
         var stack = c.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? c.Tuning.StartStacks[0];
-        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, c.Tuning.StartBodies) }, Options);
+        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, 3) }, Options); // everyone had three
         save["version"] = 2;
         return save;
     }

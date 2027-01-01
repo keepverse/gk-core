@@ -25,7 +25,7 @@ internal sealed class CampPages
     public CreationView Creation()
     {
         var c = _content;
-        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.One, s.Text, new BlowView(s.Blow.Power, s.Blow.Range, s.Blow.Tags))).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text)).ToArray(), c.Tuning.StartBodies,
+        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.One, s.Text, new BlowView(s.Blow.Power, s.Blow.Range, s.Blow.Tags), c.Tuning.StartStacks.ToDictionary(k => k, k => c.StartBodies(s.Id, k)))).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text)).ToArray(),
             c.Attributes.All.Select(a => Attribute(a, 1)).ToArray(), c.Tuning.CreationPoints, c.Tuning.CreationMax,
             c.Bases.All.Where(b => b.Slot == GearSlot.Weapon).Select(b => Item(Run.Plain(b.Id, b.Id), null)).ToArray(),
             c.Presets.All.Select(p => new PresetView(p.Id, p.Name, p.Text, new HeroDraft("", p.Species, p.Weapon, p.Scores, p.Stack))).ToArray());

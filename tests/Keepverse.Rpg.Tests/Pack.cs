@@ -11,7 +11,11 @@ static class Pack
         new Dictionary<string, int> { ["might"] = might, ["finesse"] = finesse, ["wits"] = wits, ["vigour"] = vigour, ["command"] = command };
 
     /// <summary>The stack a preset of this people brings.</summary>
-    public static IReadOnlyList<Stack> StacksOf(string species) => new[] { new Stack(Content.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? Content.Tuning.StartStacks[0], Content.Tuning.StartBodies) };
+    public static IReadOnlyList<Stack> StacksOf(string species)
+    {
+        var stack = Content.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? Content.Tuning.StartStacks[0];
+        return new[] { new Stack(stack, Content.StartBodies(species, stack)) };
+    }
 
     public static Item Item(string id, int level, params string[] affixes) => new(id + level, id, Rarity.Plain, level, affixes);
 }

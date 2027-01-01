@@ -21,13 +21,14 @@ public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, 
 
 /// <summary>The blow one is born with, for whoever takes no weapon.</summary>
 public sealed record BlowView(decimal Power, int Range, IReadOnlyList<string> Tags);
-public sealed record SpeciesView(string Id, string Name, string Gift, BlowView Blow);
+/// <param name="Bodies">How many of each stack on offer would march with one of this species.</param>
+public sealed record SpeciesView(string Id, string Name, string Gift, BlowView Blow, IReadOnlyDictionary<string, int> Bodies);
 /// <param name="Weapon">None to fight with what the species is born with.</param>
 /// <param name="Stack">The species whose bodies march along; the first on offer when the page does not say.</param>
 public sealed record HeroDraft(string Name, string Species, string? Weapon, IReadOnlyDictionary<string, int> Attributes, string? Stack = null);
 public sealed record PresetView(string Id, string Name, string Text, HeroDraft Draft);
-/// <param name="Stacks">Who may march along, <paramref name="Bodies"/> strong.</param>
-public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<NamedKind> Stacks, int Bodies, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
+/// <param name="Stacks">Who may march along.</param>
+public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<NamedKind> Stacks, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
     IReadOnlyList<ItemView> Weapons, IReadOnlyList<PresetView> Presets);
 
 public sealed record TroopView(string Kind, string Name, int Bodies);

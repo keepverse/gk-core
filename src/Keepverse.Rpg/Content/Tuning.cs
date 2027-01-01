@@ -37,7 +37,8 @@ public sealed class Tuning
     public string StartArmour { get; private set; } = "";
     /// <summary>The species a new warband may bring a stack of.</summary>
     public IReadOnlyList<string> StartStacks { get; private set; } = null!;
-    public int StartBodies { get; private set; }
+    /// <summary>What a new warband is worth in the prices of its species, the hero with it: a cheap hero brings more bodies.</summary>
+    public decimal StartWorth { get; private set; }
     /// <summary>What an elite costs on top of a body of its species.</summary>
     public decimal EliteCost { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
@@ -99,7 +100,7 @@ public sealed class Tuning
         Base = n.Map("base", (c, k) => Vocabulary.HasChannel(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
         Learn = n.Texts("learn");
         var start = n.Child("start");
-        (StartArmour, StartStacks, StartBodies) = (start.Text("armour"), start.Texts("stacks"), start.Int("bodies"));
+        (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();
         var elite = n.Child("elite");
         (EliteCost, EliteNames) = (elite.Number("cost"), elite.Texts("names"));
