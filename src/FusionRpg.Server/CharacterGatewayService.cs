@@ -55,9 +55,6 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         {
             var match = catalog.Presets.FirstOrDefault(p => p.Kind == "pc" && p.StartingLevel == targetLevel && p.Default)
                 ?? catalog.Presets.FirstOrDefault(p => p.Kind == "pc" && p.StartingLevel == targetLevel);
-            if (match is null && targetLevel == 1)
-                match = catalog.Presets.FirstOrDefault(p => p.Kind == "pc" && p.Default)
-                    ?? catalog.Presets.FirstOrDefault(p => p.Kind == "pc");
             if (match is null)
                 return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                     Refuse("unknown_preset", $"no canonical pc preset for level {targetLevel}")));

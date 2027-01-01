@@ -140,6 +140,12 @@ public sealed class StoryToolGateway : StoryToolGatewayPort
                 }
                 else
                     return RefusedTool("chat_session_required", "create_character requires a chat session context");
+                if (!string.IsNullOrWhiteSpace(context.ChatId) && session.ChatRef.ChatId != context.ChatId)
+                    return RefusedTool("scope_mismatch",
+                        $"context chatId \"{context.ChatId}\" does not match chat session chatId \"{session.ChatRef.ChatId}\" (fail closed)");
+                if (!string.IsNullOrWhiteSpace(context.CampaignId) && session.CampaignId != context.CampaignId)
+                    return RefusedTool("scope_mismatch",
+                        $"context campaignId \"{context.CampaignId}\" does not match chat session campaignId \"{session.CampaignId}\" (fail closed)");
                 if (_forge is null)
                     return RefusedTool("domain_port_unavailable", "create_character needs the content engine (forge not composed)");
                 var displayName = charArgs.Name?.Trim() is { Length: > 0 } n ? n

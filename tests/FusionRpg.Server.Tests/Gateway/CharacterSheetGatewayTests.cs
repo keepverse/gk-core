@@ -217,6 +217,16 @@ public class CharacterSheetGatewayTests : IDisposable
         Assert.Equal("scope_mismatch", queryMismatch.Refusal!.Code);
 
         var actsBefore = _store.ListUniqueActors(_playerId).Items.Count;
+        var wrongChatCreate = await _tools.ExecuteAsync(
+            new StoryToolCall("create_character", new CreateCharacterToolArgs(Name: "BadChat")),
+            new ToolExecutionContext("scope-5a", OperationSource.Tool, "chat-2", "sess-1", "camp-1"));
+        Assert.Equal("scope_mismatch", Assert.IsType<StoryToolCallResult.Refused>(wrongChatCreate).Refusal.Code);
+        Assert.Equal(actsBefore, _store.ListUniqueActors(_playerId).Items.Count);
+        var wrongCampaignCreate = await _tools.ExecuteAsync(
+            new StoryToolCall("create_character", new CreateCharacterToolArgs(Name: "BadCamp")),
+            new ToolExecutionContext("scope-5b", OperationSource.Tool, "chat-1", "sess-1", "camp-2"));
+        Assert.Equal("scope_mismatch", Assert.IsType<StoryToolCallResult.Refused>(wrongCampaignCreate).Refusal.Code);
+        Assert.Equal(actsBefore, _store.ListUniqueActors(_playerId).Items.Count);
         var noSession = await _tools.ExecuteAsync(
             new StoryToolCall("create_character", new CreateCharacterToolArgs(Name: "NoSess")),
             new ToolExecutionContext("scope-5", OperationSource.Tool, ChatId: null, ChatSessionId: null, CampaignId: "camp-1"));

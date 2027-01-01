@@ -87,7 +87,14 @@ public class CharacterCreationGatewayTests : IDisposable
         Assert.Equal(expectedUnspent, attrs.UnspentPoints);
         Assert.Equal(_rules.MaxHp(_rules.BaseScore + 1), attrs.HpMax);
 
+        // Partial catalog (only level-2 pc preset): level 1 must refuse rather than silently creating level 2.
         var before = _store.ListUniqueActors(_playerId).Items.Count;
+        var wrongLevel = await _service.CreateCharacterAsync(
+            preset with { Level = 1 },
+            new OperationContext("create-canonical-level1", OperationSource.Tool, ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.False(wrongLevel.Ok);
+        Assert.Equal("unknown_preset", wrongLevel.Refusal!.Code);
+        Assert.Equal(before, _store.ListUniqueActors(_playerId).Items.Count);
         var capped = await _service.CreateCharacterAsync(
             preset with { Level = _rules.NewbieLevelCap + 1 },
             new OperationContext("create-canonical-2", OperationSource.Tool, ChatId: "chat-1", CampaignId: "camp-1"));
