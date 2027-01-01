@@ -17,7 +17,7 @@ public sealed class LoopTests
         public RunState? Run;
         public string Log = "";
 
-        static JsonElement J(object? o) => JsonSerializer.SerializeToElement(o, Game.Json);
+        public static JsonElement J(object? o) => JsonSerializer.SerializeToElement(o, Game.Json);
 
         public JsonElement Read(string page)
         {
@@ -66,6 +66,7 @@ public sealed class LoopTests
             Spend(p);
             var board = p.Read("contracts").EnumerateArray().ToArray();
             Assert.Equal(3, board.Length);
+            Announced(p, board);
             p.Send("contract.take", new { contract = board[i % 2].GetProperty("id").GetString() });
             while (p.Run!.Live!.Outcome == Outcome.None)
             {
@@ -93,6 +94,20 @@ public sealed class LoopTests
             if (reload) Reload(p);
         }
         return p;
+    }
+
+    /// <summary>The board says what the promised item would change, names its grounds, and tells late stacks apart.</summary>
+    static void Announced(Player p, JsonElement[] board)
+    {
+        foreach (var (offer, view) in p.Run!.Offers.Zip(board))
+        {
+            Assert.Equal(view.GetProperty("grounds").EnumerateArray().Select(g => g.GetString()), view.GetProperty("words").EnumerateObject().Select(w => w.Name));
+            var late = view.GetProperty("foes").EnumerateArray().Where(f => f.GetProperty("late").ValueKind == JsonValueKind.Number).ToArray();
+            Assert.Equal(offer.Late is null ? 0 : 1, late.Length);
+            // Won now and worn, the promised item changes exactly what the board said.
+            var won = p.Game.Preview(p.Run with { Offers = Array.Empty<Offer>(), Spoils = new Spoils(new[] { offer.Promised }) }, "drop.take", Player.J(new { item = offer.Promised.Id }));
+            Assert.Equal(Player.J(won.Value).GetRawText(), view.GetProperty("changes").GetRawText());
+        }
     }
 
     /// <summary>A screen finds words for every source and boost, and a preview holds what giving the command returned
@@ -178,6 +193,29 @@ public sealed class LoopTests
         Assert.Contains("Needs Wits 4", p.Refused("battle.act", new { @do = "skill", skill = "skill.rime-lance", at = new { q = 0, r = 0 } }));
         Assert.Equal("camp", p.Send("battle.leave", null).GetProperty("place").GetString());
         Assert.Equal(2, p.Run.Contract);
+        var news = p.Read("camp").GetProperty("news");
+        Assert.False(news.GetProperty("won").GetBoolean());
+        Assert.Equal(p.Run.Xp, news.GetProperty("xp").GetInt32());
+    }
+
+    [Fact]
+    public void A_fabled_item_speaks_in_one_sentence_and_skills_list_their_needs()
+    {
+        var p = new Player();
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        p.Run = p.Run! with { Bag = new[] { new Item("f", "base.drum", Rarity.Fabled, 1, new[] { "affix.stout" }, "unique.the-empty-banner") } };
+        var hero = p.Read("hero");
+        var item = hero.GetProperty("bag")[0];
+        Assert.Equal("unique.the-empty-banner", item.GetProperty("fabled").GetString());
+        Assert.Equal(new[] { "unique.the-empty-banner", "affix.stout" }, item.GetProperty("gifts").EnumerateArray().Select(g => g.GetProperty("from").GetString()));
+        Assert.Equal(Pack.Content.Fabled["unique.the-empty-banner"].Text, item.GetProperty("gifts")[0].GetProperty("text").GetString());
+
+        string Needs(JsonElement skills) => skills.EnumerateArray().Single(s => s.GetProperty("id").GetString() == "skill.cinder-sweep").GetProperty("missing").GetRawText();
+        const string Sweep = """[{"score":"might","minimum":3,"met":true},{"score":"wits","minimum":3,"met":false}]""";
+        Assert.Equal(Sweep, Needs(hero.GetProperty("skills")));
+        p.Send("contract.take", new { contract = p.Run.Offers[0].Id });
+        while (p.Run!.Live!.Current!.Id != 0) p.Send("battle.act", new { @do = "end" });
+        Assert.Equal(Sweep, Needs(p.Read("battle").GetProperty("choices").GetProperty("skills")));
     }
 
     [Fact]

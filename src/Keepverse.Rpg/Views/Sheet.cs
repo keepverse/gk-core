@@ -6,7 +6,8 @@ namespace Keepverse.Rpg;
 public sealed record NumberView(string Id, string Name, string Value, IReadOnlyList<GiftView> Gifts);
 
 /// <summary>What a choice changes. Better is null when more is neither good nor bad.</summary>
-public sealed record ChangeView(string Name, string Before, string After, bool? Better);
+/// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
+public sealed record ChangeView(string Name, string Before, string After, bool? Better, string? Of);
 
 /// <summary>Every number, tag and rule a hero brings to battle, read from the same <see cref="Stats"/> the battle
 /// reads. A comparison is two sheets side by side; there is no second formula.</summary>
@@ -14,17 +15,17 @@ public sealed class Sheet
 {
     /// <param name="Amount">Null for text, such as tags or a rule.</param>
     /// <param name="MoreIs">1 when more is better, -1 when less is.</param>
-    sealed record Line(string Id, string Name, string Text, decimal? Amount, int MoreIs, bool Shown, IReadOnlyList<Contribution> From);
+    sealed record Line(string Id, string Name, string Text, decimal? Amount, int MoreIs, bool Shown, IReadOnlyList<Contribution> From, string? Of = null);
 
     readonly RpgContent _content;
-    readonly Build _hero;
+    readonly Build _hero, _troop;
     readonly List<Line> _lines = new();
 
     public Sheet(RpgRules rules, Build hero)
     {
-        (_content, _hero) = (rules.Content, hero);
+        (_content, _hero, _troop) = (rules.Content, hero, Build.Troop(rules.Content, hero));
         Hero = rules.Stats(hero);
-        Troop = rules.Stats(Build.Troop(_content, hero));
+        Troop = rules.Stats(_troop);
         var say = _content.Words;
         Actor(Hero, "hero", n => n);
         Skills(Hero, "hero", n => n);
@@ -62,7 +63,7 @@ public sealed class Sheet
             if (was?.Text == now?.Text) continue;
             var line = (now ?? was)!;
             bool? better = line.MoreIs == 0 ? null : ((now?.Amount ?? 0) - (was?.Amount ?? 0)) * line.MoreIs > 0;
-            changes.Add(new ChangeView(line.Name, was?.Text ?? none, now?.Text ?? none, better));
+            changes.Add(new ChangeView(line.Name, was?.Text ?? none, now?.Text ?? none, better, line.Of));
         }
         return changes;
     }
@@ -84,7 +85,7 @@ public sealed class Sheet
             var a = s.Ability(id);
             void Of(string what, decimal amount, int moreIs, bool shown, params string[] channels)
             {
-                if (amount != 0) _lines.Add(new($"{who}/{id}/{what}", name(say.Say("number." + what, a.Skill.Name)), Plain(amount), amount, moreIs, shown, Explain(s, a.Tags, channels)));
+                if (amount != 0) _lines.Add(new($"{who}/{id}/{what}", name(say.Say("number." + what, a.Skill.Name)), Plain(amount), amount, moreIs, shown, Explain(s, a.Tags, channels), who == "troop" ? _troop.Body : id));
             }
             Of("damage", a.Damage, 1, true, "power", "damage", "brawn");
             Of("range", a.Range, 1, false, "range");
@@ -98,7 +99,7 @@ public sealed class Sheet
             if (a.Skill.Status is { } own && !_content.Statuses[own].Absorbs || _content.Elements.All.Any(e => e.Status is not null && a.Tags.Has(e.Id)))
                 Of("status", a.StatusFactor * 100, 1, false, "status");
             if (a.Damage > 0) _lines.Add(new($"{who}/{id}/tags", name(say.Say("number.tags", a.Skill.Name)), string.Join(" ", a.Tags.Tags.Where(t => t is not ("Main" or "Quick" or "Strike"))), null, 0, false,
-                Explain(s, a.Tags, Words.ActionTags.Select(t => Words.GainsPrefix + t).ToArray())));
+                Explain(s, a.Tags, Words.ActionTags.Select(t => Words.GainsPrefix + t).ToArray()), who == "troop" ? _troop.Body : id));
         }
     }
 
@@ -111,7 +112,7 @@ public sealed class Sheet
         foreach (var id in _hero.Skills)
         {
             var open = s.Actor.Actions.Contains(id);
-            _lines.Add(new("skill/" + id, _content.Skills[id].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>()));
+            _lines.Add(new("skill/" + id, _content.Skills[id].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), id));
         }
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" })
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Body))
@@ -119,7 +120,7 @@ public sealed class Sheet
     }
 
     void Number(string id, string name, decimal amount, int moreIs, Stats s, bool shown, params string[] channels) =>
-        _lines.Add(new(id, name, Plain(amount), amount, moreIs, shown, Explain(s, TagSet.Any, channels)));
+        _lines.Add(new(id, name, Plain(amount), amount, moreIs, shown, Explain(s, TagSet.Any, channels), s == Troop ? _troop.Body : null));
 
     static decimal Pincer(Stats s) => s.Strike is { } id ? s.Ability(id).Pincer : 0;
 

@@ -3,7 +3,7 @@ namespace Keepverse.Rpg;
 // The pages of the client, field for field. The client's port is the contract; names here follow it.
 
 public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, string? Weapon);
-public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts);
+public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
 public sealed record NamedKind(string Kind, string Name);
 
@@ -17,17 +17,21 @@ public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyL
     IReadOnlyList<ItemView> Weapons, IReadOnlyList<PresetView> Presets);
 
 public sealed record TroopView(string Kind, string Name, int Bodies);
-public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes);
+/// <param name="News">How the last contract ended, until the next one is taken.</param>
+public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes, News? News);
 
-public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite);
+/// <param name="Late">The round it enters; none when it is there from the start.</param>
+public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late);
 public sealed record TwistView(string Id, string Name, string Text);
+/// <param name="Words">For its grounds.</param>
+/// <param name="Changes">What wearing the promised item would change on this hero now.</param>
 public sealed record ContractView(string Id, string Offer, int Level, string Title, IReadOnlyList<FoeView> Foes, IReadOnlyList<string> Grounds,
-    IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp);
+    IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<ChangeView> Changes);
 
 public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
 public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled);
 
-public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs);
+public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing);
 public sealed record WornView(
     [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] ItemView? Weapon,
     [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] ItemView? Armour,

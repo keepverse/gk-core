@@ -7,7 +7,8 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
 public sealed record TileView(Hex At, string Ground);
 public sealed record TurnView(string Actor, string Round, string State);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure);
-public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets);
+public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets,
+    IReadOnlyList<NeedView> Missing);
 public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold);
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes);
 public sealed record ContractBrief(int Level, string Offer);
@@ -135,6 +136,8 @@ public static class BattlePages
         var blocked = Battle.Blocked(s, f, skill.Id);
         return new(skill.Id, skill.Name, skill.Slot.ToString(), CampPages.SkillTags(f.Stats, skill), skill.Text,
             f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, f.CooldownOf(skill.Id),
-            blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>());
+            blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>(),
+            // Troops are trained for what they do; only someone with attributes has needs to meet.
+            f.Build.Scores.Count == 0 ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores));
     }
 }

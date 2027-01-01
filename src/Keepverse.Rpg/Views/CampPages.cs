@@ -28,7 +28,7 @@ internal sealed class CampPages
     public CampView Camp(RunState run)
     {
         var troop = Build.Troop(_content, run.Hero(_content));
-        return new(Brief(run), new(troop.Body, troop.Name, _rules.Stats(troop).StartBodies), Notes(run));
+        return new(Brief(run), new(troop.Body, troop.Name, _rules.Stats(troop).StartBodies), Notes(run), run.News);
     }
 
     IReadOnlyList<string> Notes(RunState run)
@@ -46,17 +46,28 @@ internal sealed class CampPages
         return notes;
     }
 
-    public IReadOnlyList<ContractView> Contracts(RunState run) => run.Offers.Select(o => new ContractView(o.Id, o.Kind, o.Level, o.Title,
-        o.Foes.Select(f => Foe(f)).Concat(o.Late is { } l ? new[] { Foe(l.Foe) with { Name = _content.Words.Say("late.name", _content.Units[l.Foe.Unit].Name, l.Round) } } : Array.Empty<FoeView>()).ToArray(),
-        o.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray(),
-        o.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp)).ToArray();
+    public IReadOnlyList<ContractView> Contracts(RunState run)
+    {
+        var now = Sheet(run);
+        return run.Offers.Select(o => Contract(run, now, o)).ToArray();
+    }
 
-    FoeView Foe(Foe f) => new(f.Unit, f.Title ?? _content.Units[f.Unit].Name, f.Bodies, f.Elite);
+    ContractView Contract(RunState run, Sheet now, Offer o)
+    {
+        var grounds = o.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
+        return new(o.Id, o.Kind, o.Level, o.Title, o.Foes.Select(f => Foe(f, null)).Concat(o.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
+            o.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
+            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised));
+    }
+
+    FoeView Foe(Foe f, int? late) => new(f.Unit, f.Title ?? _content.Units[f.Unit].Name, f.Bodies, f.Elite, late);
+
+    IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
 
     public DropView Drop(RunState run)
     {
         var now = Sheet(run);
-        return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Scores), now.To(Sheet(run with { Worn = _run.WornWith(run, i) })))).ToArray(),
+        return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Scores), Wearing(run, now, i))).ToArray(),
             run.News?.Xp ?? 0, run.News?.Levelled ?? false);
     }
 
@@ -66,7 +77,7 @@ internal sealed class CampPages
         ItemView? Worn(GearSlot slot) => run.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, run.Scores) : null;
         return new(Brief(run), _content.Attributes.All.Select(a => Attribute(a, run.Scores[a.Id])).ToArray(), sheet.Numbers,
             run.Hero(_content).Skills.Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
-                sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need))).ToArray(),
+                sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, run.Scores))).ToArray(),
             new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, run.Scores)).ToArray(), sheet.Locked);
     }
 
@@ -88,8 +99,17 @@ internal sealed class CampPages
     {
         var item = _content.Bases[i.Base];
         var name = i.Fabled is { } f ? _content.Fabled[f].Name : string.Join(" ", i.Affixes.Select(a => _content.Affixes[a].Name).Take(1).Append(item.Name));
-        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, _gear.Of(i).Select(g => GiftText.Of(_content, g, scores))
-            .GroupBy(g => (g.Source, g.Text)).Select(g => g.First()).ToArray());
+        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, Gifts(i, scores), i.Fabled);
+    }
+
+    /// <summary>A fabled item's rule is one sentence. Its separate gifts, and a base gift they cancel, would only blur it.</summary>
+    IReadOnlyList<GiftView> Gifts(Item i, IReadOnlyDictionary<string, int>? scores)
+    {
+        var all = _gear.Of(i).ToArray();
+        var cancelled = all.Where(g => g.Source == i.Fabled).Select(g => g.Gives).OfType<Gift.Number>().Where(n => n.Op == Op.More && n.Amount <= -100).ToArray();
+        return all.Where(g => g.Source != i.Base || g.Gives is not Gift.Number n || !cancelled.Any(x => x.Channel == n.Channel && x.For.Covers(n.For)))
+            .Select(g => g.Source == i.Fabled ? new GiftView(g.Source, _content.NameOf(g.Source), _content.TextOf(g.Source), "tag", Array.Empty<string>(), Array.Empty<NeedView>()) : GiftText.Of(_content, g, scores))
+            .GroupBy(g => (g.From, g.Text)).Select(g => g.First()).ToArray();
     }
 
     AttributeView Attribute(AttributeEntry a, int score) => new(a.Id, a.Name, score,

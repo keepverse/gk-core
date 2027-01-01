@@ -78,8 +78,16 @@ public sealed class SheetTests
             Assert.NotEqual(OnSheet(before, line), OnSheet(after, line));
         }
         var club = new Sheet(Small.Rules, after).To(new Sheet(Small.Rules, after with { Gear = new[] { Small.Item("bow") } }));
-        Assert.Contains(club, c => c.Name == "Hit range" && c.Before == "1" && c.After == "4" && c.Better == true);
+        Assert.Contains(club, c => c.Name == "Hit range" && c.Before == "1" && c.After == "4" && c.Better == true && c.Of == "skill.hit");
         Assert.Contains(club, c => c.Name == "Hit damage" && c.Before == "20" && c.After == "10" && c.Better == false);
+    }
+
+    [Fact]
+    public void A_change_says_whom_it_is_about()
+    {
+        var before = new Sheet(Small.Rules, Small.Hero());
+        Assert.All(before.To(new Sheet(Small.Rules, Small.Hero("troop"))), c => Assert.Equal("foe.post", c.Of));
+        Assert.Null(before.To(new Sheet(Small.Rules, Small.Hero("move"))).Single().Of);
     }
 
     [Theory]

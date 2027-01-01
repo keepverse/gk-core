@@ -51,6 +51,6 @@ public sealed class Lexicon
         "change.none", "change.locked", "change.open",
         "fact.strike", "fact.strike.value", "fact.special", "fact.carries", "fact.nodes", "fact.about", "fact.speed", "fact.armour", "fact.move",
         "note.impact", "note.frozen",
-        "camp.points", "camp.nodes", "camp.won", "camp.lost", "camp.level", "camp.fabled", "camp.board", "late.name", "tree.centre", "attribute.each",
+        "camp.points", "camp.nodes", "camp.won", "camp.lost", "camp.level", "camp.fabled", "camp.board", "tree.centre", "attribute.each",
     };
 }

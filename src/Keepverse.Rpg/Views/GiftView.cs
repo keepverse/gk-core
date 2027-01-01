@@ -6,10 +6,15 @@ namespace Keepverse.Rpg;
 public sealed record NeedView(string Score, int Minimum, bool Met);
 
 /// <summary>One gift in words: who gives it, what it does, what it needs.</summary>
-public sealed record GiftView(string Source, string Text, string Op, IReadOnlyList<string> Tags, IReadOnlyList<NeedView> Needs);
+/// <param name="From">The id of the record that gives it.</param>
+public sealed record GiftView(string From, string Source, string Text, string Op, IReadOnlyList<string> Tags, IReadOnlyList<NeedView> Needs);
 
 internal static class GiftText
 {
+    /// <summary>A need with attribute ids, for a screen that draws it.</summary>
+    public static IReadOnlyList<NeedView> Needs(RpgContent c, Need need, IReadOnlyDictionary<string, int> scores) => c.Attributes.All.Where(a => need.Scores.ContainsKey(a.Id))
+        .Select(a => new NeedView(a.Id, (int)need.Scores[a.Id], scores.GetValueOrDefault(a.Id) >= need.Scores[a.Id])).ToArray();
+
     public static GiftView Of(RpgContent c, Contribution gift, IReadOnlyDictionary<string, int>? scores = null)
     {
         var (op, tags) = gift.Gives switch
@@ -22,7 +27,7 @@ internal static class GiftText
         };
         var needs = c.Attributes.All.Where(a => gift.Needs.Scores.ContainsKey(a.Id))
             .Select(a => new NeedView(a.Name, (int)gift.Needs.Scores[a.Id], (scores?.GetValueOrDefault(a.Id) ?? 0) >= gift.Needs.Scores[a.Id])).ToArray();
-        return new GiftView(c.NameOf(gift.Source), TextOf(c, gift), op, tags, needs);
+        return new GiftView(gift.Source, c.NameOf(gift.Source), TextOf(c, gift), op, tags, needs);
     }
 
     /// <summary>A number says itself; anything else is what its record says it does.</summary>
