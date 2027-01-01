@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using FusionRpg.Core.Characters;
 using Microsoft.Data.Sqlite;
 
@@ -175,5 +176,59 @@ public sealed partial class RpgStore
         cmd.Parameters.AddWithValue("$revision", state.Revision);
         cmd.Parameters.AddWithValue("$utc", FusionRpg.Core.Time.ServerClock.UtcNowDateTime.ToString("o"));
         cmd.ExecuteNonQuery();
+    }
+
+    /// <summary>W11 T11.5c canonical sheet CAS mutation using structured changes.</summary>
+    public CharacterSheetMutationResult ApplyUniqueActorSheetChanges(
+        string instanceId, JsonArray changes, int? expectedRevision, CharacterAttributeRules rules)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId))
+            return CharacterSheetMutationResult.Refuse("not_found", "actor not found");
+        ArgumentNullException.ThrowIfNull(rules);
+        var id = instanceId.Trim();
+        lock (_gate)
+        {
+            using var db = OpenUnlocked();
+            var actor = ReadUniqueActorUnlocked(db, id);
+            if (actor is null) return CharacterSheetMutationResult.Refuse("not_found", "actor not found");
+            var current = ReadUniqueActorAttributesUnlocked(db, id)
+                ?? SeedUniqueActorAttributesUnlocked(db, id, (int)Math.Max(1, actor.Level), rules);
+            var result = CharacterSheetMutationCore.ApplyChanges(current, changes, expectedRevision, rules);
+            if (!result.Accepted || result.State is null) return result;
+            if (!ReferenceEquals(result.State, current)) WriteUniqueActorAttributesUnlocked(db, result.State);
+            return result;
+        }
+    }
+
+    public CharacterSheetBatchMutationResult ApplyUniqueActorSheetMutationBatch(
+        IReadOnlyList<(string CharacterId, int? ExpectedRevision, JsonArray Changes)> batches,
+        CharacterAttributeRules rules)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        if (batches is null) return CharacterSheetBatchMutationResult.Refuse("invalid_request", "batches required");
+        lock (_gate)
+        {
+            using var db = OpenUnlocked();
+            using var tx = db.BeginTransaction();
+            var states = new List<CharacterAttributeState>();
+            foreach (var batch in batches)
+            {
+                var id = (batch.CharacterId ?? "").Trim();
+                if (id.Length == 0) return CharacterSheetBatchMutationResult.Refuse("invalid_payload", "characterId is required");
+                var actor = ReadUniqueActorUnlocked(db, id, tx);
+                if (actor is null) return CharacterSheetBatchMutationResult.Refuse("character_not_found", $"character \"{id}\" not found");
+                var current = ReadUniqueActorAttributesUnlocked(db, id, tx)
+                    ?? SeedUniqueActorAttributesUnlocked(db, id, (int)Math.Max(1, actor.Level), rules, tx);
+                var result = CharacterSheetMutationCore.ApplyChanges(current, batch.Changes, batch.ExpectedRevision, rules);
+                if (!result.Accepted || result.State is null)
+                    return CharacterSheetBatchMutationResult.Refuse(result.Code, result.Message);
+                states.Add(result.State);
+            }
+            for (var i = 0; i < batches.Count; i++)
+                WriteUniqueActorAttributesUnlocked(db, states[i], tx);
+            tx.Commit();
+            return CharacterSheetBatchMutationResult.Accept(
+                batches.Select(b => b.CharacterId.Trim()).ToArray(), states);
+        }
     }
 }

@@ -82,3 +82,15 @@ public interface LootTablePort
 {
     Task<ReadResult<LootResolution>> ResolveLootAsync(LootResolutionRequest request);
 }
+/// <summary>W11 T11.5c canonical reward sheet/inventory mutation result.</summary>
+public sealed record RewardSheetMutationResult(
+    IReadOnlyList<string> AppliedCharacterIds,
+    IReadOnlyDictionary<string, int> CharacterRevisions,
+    IReadOnlyDictionary<string, int> InventoryRevisions);
+
+public interface RewardSheetMutationPort
+{
+    Task<Refusal?> PreflightAsync(RewardApplyRequest request, OperationContext context);
+    Task<MutationResult<RewardSheetMutationResult>> ApplyStoredAsync(
+        string encounterId, string rewardDigest, OperationContext context);
+}

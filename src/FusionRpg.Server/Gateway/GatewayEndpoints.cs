@@ -308,6 +308,18 @@ public static class GatewayRegistration
         services.AddSingleton(forge);
         services.AddSingleton<CombatResultApplyPort>(combatResultApply);
         services.AddSingleton<RewardApplyPort>(rewardApply);
+        services.AddSingleton<FusionRpg.Contracts.CombatResultSheetMutationPort>(sp =>
+            new FusionRpg.Data.Kernel.CombatResultSheetMutationAdapter(
+                sp.GetRequiredService<DataKernel>(),
+                sp.GetRequiredService<FusionRpg.Data.RpgStore>()));
+        services.AddSingleton(sp => new FusionRpg.Data.Kernel.CharacterCarriedInventoryStore(
+            sp.GetRequiredService<DataKernel>()));
+        services.AddSingleton<FusionRpg.Contracts.RewardSheetMutationPort>(sp =>
+            new FusionRpg.Data.Kernel.RewardSheetMutationAdapter(
+                sp.GetRequiredService<DataKernel>(),
+                sp.GetRequiredService<FusionRpg.Data.RpgStore>(),
+                sp.GetRequiredService<GameFlowStore>(),
+                sp.GetRequiredService<FusionRpg.Data.Kernel.CharacterCarriedInventoryStore>()));
         services.AddSingleton<FusionRpg.Contracts.CharacterProvenanceStorePort>(
             sp => new FusionRpg.Data.Kernel.CharacterProvenanceStore(sp.GetRequiredService<DataKernel>()));
         services.AddSingleton(sp => new CharacterGatewayService(
@@ -330,7 +342,9 @@ public static class GatewayRegistration
             sp.GetRequiredService<FusionRpg.Contracts.CharacterSheetCommandPort>(),
             sp.GetService<FusionRpg.Contracts.MapOutcomePort>(),
             sp.GetService<FusionRpg.Contracts.WorldPatchApplyPort>(),
-            sp.GetService<FusionRpg.Contracts.MapDefeatOutcomePort>()));
+            sp.GetService<FusionRpg.Contracts.MapDefeatOutcomePort>(),
+            sp.GetRequiredService<FusionRpg.Contracts.CombatResultSheetMutationPort>(),
+            sp.GetRequiredService<FusionRpg.Contracts.RewardSheetMutationPort>()));
         services.AddSingleton<ActionGatewayPort>(sp => sp.GetRequiredService<ActionGateway>());
         services.AddSingleton(sp => new StoryToolGateway(
             sp.GetRequiredService<ActionGateway>(),

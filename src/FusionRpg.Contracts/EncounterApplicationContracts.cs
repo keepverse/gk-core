@@ -45,3 +45,14 @@ public interface RewardApplyPort
     Task<MutationResult<RewardApplyResult>> ApplyRewardsAsync(
         RewardApplyRequest request, OperationContext context);
 }
+/// <summary>W11 T11.5c canonical combat-result sheet mutation result.</summary>
+public sealed record CombatResultSheetMutationResult(
+    IReadOnlyList<string> AppliedCharacterIds,
+    IReadOnlyDictionary<string, int> CharacterRevisions);
+
+public interface CombatResultSheetMutationPort
+{
+    Task<Refusal?> PreflightAsync(CombatResultApplyRequest request, OperationContext context);
+    Task<MutationResult<CombatResultSheetMutationResult>> ApplyStoredAsync(
+        string encounterId, OperationContext context);
+}

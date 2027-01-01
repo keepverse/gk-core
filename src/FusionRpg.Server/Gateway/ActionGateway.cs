@@ -24,6 +24,8 @@ public sealed class ActionGateway : ActionGatewayPort
     readonly MapOutcomePort? _mapOutcome;
     readonly WorldPatchApplyPort? _worldPatch;
     readonly MapDefeatOutcomePort? _mapDefeat;
+    readonly CombatResultSheetMutationPort? _combatSheetMutation;
+    readonly RewardSheetMutationPort? _rewardSheetMutation;
 
     public ActionGateway(
         GameFlowStore flow,
@@ -34,7 +36,9 @@ public sealed class ActionGateway : ActionGatewayPort
         CharacterSheetCommandPort? characterSheet = null,
         MapOutcomePort? mapOutcome = null,
         WorldPatchApplyPort? worldPatch = null,
-        MapDefeatOutcomePort? mapDefeat = null)
+        MapDefeatOutcomePort? mapDefeat = null,
+        CombatResultSheetMutationPort? combatSheetMutation = null,
+        RewardSheetMutationPort? rewardSheetMutation = null)
     {
         _flow = flow ?? throw new ArgumentNullException(nameof(flow));
         _forge = forge ?? WorldForgeContentEngine.Create();
@@ -45,6 +49,8 @@ public sealed class ActionGateway : ActionGatewayPort
         _mapOutcome = mapOutcome;
         _worldPatch = worldPatch;
         _mapDefeat = mapDefeat;
+        _combatSheetMutation = combatSheetMutation;
+        _rewardSheetMutation = rewardSheetMutation;
     }
 
     public Task<MutationResult<TResult>> ExecuteAsync<TArgs, TResult>(
@@ -448,9 +454,22 @@ public sealed class ActionGateway : ActionGatewayPort
             return ScopeMismatch<TResult>("encounterId", context.EncounterId ?? "(missing)", request.EncounterId);
         if (context.CampaignId != request.CampaignId)
             return ScopeMismatch<TResult>("campaignId", context.CampaignId ?? "(missing)", request.CampaignId);
+        var opContext = context.ToOperationContext(proposal.Source);
+        if (_combatSheetMutation is not null)
+        {
+            var preflight = _combatSheetMutation.PreflightAsync(request, opContext).GetAwaiter().GetResult();
+            if (preflight is not null)
+                return MutationResult<TResult>.Refused(preflight);
+        }
         var result = _combatResultApply.ApplyCombatResultAsync(
-            request, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+            request, opContext).GetAwaiter().GetResult();
         if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
+        if (_combatSheetMutation is not null)
+        {
+            var sheet = _combatSheetMutation.ApplyStoredAsync(request.EncounterId, opContext).GetAwaiter().GetResult();
+            if (!sheet.Ok)
+                return MutationResult<TResult>.Refused(sheet.Refusal!, result.Receipt);
+        }
         var value = (TResult)(object)result.Value!;
         return result.Status == MutationStatus.Replayed
             ? MutationResult<TResult>.Replayed(value, result.Receipt!)
@@ -470,9 +489,23 @@ public sealed class ActionGateway : ActionGatewayPort
         // to equal the payload encounterId; a missing context ref is a mismatch.
         if (context.EncounterId != request.EncounterId)
             return ScopeMismatch<TResult>("encounterId", context.EncounterId ?? "(missing)", request.EncounterId);
+        var opContext = context.ToOperationContext(proposal.Source);
+        if (_rewardSheetMutation is not null)
+        {
+            var preflight = _rewardSheetMutation.PreflightAsync(request, opContext).GetAwaiter().GetResult();
+            if (preflight is not null)
+                return MutationResult<TResult>.Refused(preflight);
+        }
         var result = _rewardApply.ApplyRewardsAsync(
-            request, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+            request, opContext).GetAwaiter().GetResult();
         if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
+        if (_rewardSheetMutation is not null)
+        {
+            var sheet = _rewardSheetMutation.ApplyStoredAsync(
+                request.EncounterId, request.Resolution.RewardDigest, opContext).GetAwaiter().GetResult();
+            if (!sheet.Ok)
+                return MutationResult<TResult>.Refused(sheet.Refusal!, result.Receipt);
+        }
         var value = (TResult)(object)result.Value!;
         return result.Status == MutationStatus.Replayed
             ? MutationResult<TResult>.Replayed(value, result.Receipt!)

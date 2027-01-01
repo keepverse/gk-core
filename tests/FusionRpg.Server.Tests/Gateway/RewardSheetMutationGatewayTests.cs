@@ -1,0 +1,204 @@
+using System.Text.Json.Nodes;
+using FusionRpg.Contracts;
+using FusionRpg.Core.Characters;
+using FusionRpg.Core.Content;
+using FusionRpg.Core.GameFlow;
+using FusionRpg.Core.Workspace;
+using FusionRpg.Data;
+using FusionRpg.Data.Kernel;
+using FusionRpg.Data.Tests;
+using FusionRpg.Server.Gateway;
+using Xunit;
+
+namespace FusionRpg.Server.Tests.Gateway;
+
+/// <summary>
+/// W11 T11.5c: reward application grants apply XP on the canonical actor and
+/// currency/items to canonical carried inventory; replay is idempotent and a
+/// preflight refusal writes no application record or grant.
+/// </summary>
+public class RewardSheetMutationGatewayTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), "gk-reward-sheet-" + Guid.NewGuid().ToString("N"));
+    readonly DataTestStore _testStore;
+    readonly RpgStore _store;
+    readonly DataKernel _kernel;
+    readonly GameFlowStore _flow;
+    readonly WorldForgeContentEngine _forge = WorldForgeContentEngine.Create();
+    readonly CombatResultApplicationStore _combatApply;
+    readonly RewardApplicationStore _rewardApply;
+    readonly CombatResultSheetMutationAdapter _combatSheet;
+    readonly CharacterCarriedInventoryStore _inventory;
+    readonly RewardSheetMutationAdapter _rewardSheet;
+    readonly ActionGateway _gateway;
+    readonly CharacterAttributeRules _rules;
+    readonly long _playerId;
+
+    static string TuningDir() => Path.Combine(KeepverseRoots.Core(), "data", "tuning");
+
+    public RewardSheetMutationGatewayTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _testStore = DataTestStore.Create();
+        _store = _testStore.Store;
+        _playerId = _store.GetCurrentPlayerId();
+        _rules = CharacterAttributeRulesLoader.Parse(
+            File.ReadAllText(Path.Combine(TuningDir(), "character-attributes.v1.json")));
+        CharacterAttributeRulesHub.Configure(_rules);
+        CharacterXpTuningHub.Configure(CharacterXpTuningLoader.Parse(
+            File.ReadAllText(Path.Combine(TuningDir(), "character-xp.v1.json"))));
+        var catalog = CharacterPresetLoader.Parse(
+            """{"schemaVersion":1,"profileId":"keepverse","version":1,"presets":[{"presetId":"pc-test","default":true,"displayName":"Fighter","kind":"pc","speciesId":null,"startingLevel":1,"startingXp":0,"attributeAllocation":{},"startingEquipment":[],"startingActions":[]}]}""",
+            _rules);
+        CharacterPresetHub.Configure(catalog);
+        _kernel = new DataKernel(new DataKernelOptions { Path = Path.Combine(_dir, "gateway.db") });
+        _flow = new GameFlowStore(_kernel);
+        _combatApply = new CombatResultApplicationStore(_flow, _kernel);
+        _rewardApply = new RewardApplicationStore(_flow, _kernel);
+        _combatSheet = new CombatResultSheetMutationAdapter(_kernel, _store);
+        _inventory = new CharacterCarriedInventoryStore(_kernel);
+        _rewardSheet = new RewardSheetMutationAdapter(_kernel, _store, _flow, _inventory);
+        _gateway = new ActionGateway(_flow, _forge, _combatApply, _rewardApply,
+            combatSheetMutation: _combatSheet, rewardSheetMutation: _rewardSheet);
+        _flow.ApplyCommands(new GameFlowCommand[]
+        {
+            new GameFlowCommand.CreateCampaign("camp-1"),
+            new GameFlowCommand.ActivateCampaign("camp-1"),
+            new GameFlowCommand.CreateChatSession("sess-1", "camp-1", new ChatRef("chat-1")),
+        }, new GameFlowCommitOptions { RequestId = "setup" });
+    }
+
+    public void Dispose()
+    {
+        _kernel.Dispose();
+        _testStore.Dispose();
+        CharacterAttributeRulesHub.ResetForTests();
+        CharacterPresetHub.ResetForTests();
+        CharacterXpTuningHub.ResetForTests();
+        try { Directory.Delete(_dir, recursive: true); }
+        catch (IOException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
+        catch (UnauthorizedAccessException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
+    }
+
+    string CreateActor(string name, string requestId)
+    {
+        var preset = new ResolvedCharacterPreset(
+            name, 1, Array.Empty<ContentRef>(), "sha256:c",
+            Array.Empty<AutoFilledField>(),
+            new ContentRef("characterPreset", "characterPreset:test", "1", "sha256:p"),
+            null, null, null);
+        var service = new CharacterGatewayService(_store, _flow, _playerId);
+        var result = service.CreateCharacterAsync(preset, new OperationContext(requestId, OperationSource.Tool)).GetAwaiter().GetResult();
+        Assert.True(result.Ok, result.Refusal?.Message);
+        return result.Value!.CharacterId;
+    }
+
+    void AttachPartyAndEncounter(string a, string b, string encounterId, string requestId)
+    {
+        _flow.ApplyCommands(new GameFlowCommand[]
+        {
+            new GameFlowCommand.AttachCharacterToSession("sess-1", a),
+            new GameFlowCommand.AttachCharacterToSession("sess-1", b),
+            new GameFlowCommand.CreateParty("party-1", "camp-1", "sess-1", a),
+            new GameFlowCommand.InviteMember("party-1", b),
+            new GameFlowCommand.RequestEncounter(
+                encounterId, "camp-1", EncounterSourceKind.ChatSession,
+                ChatSessionId: "sess-1", SourceRef: "sess-1",
+                SpecDigest: "sha256:" + new string('1', 64)),
+        }, new GameFlowCommitOptions { RequestId = requestId });
+    }
+
+    static string NameOf(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
+    static double NumOf(JsonNode? node)
+    {
+        if (node is not JsonValue v) return 0;
+        if (v.TryGetValue<double>(out var d)) return d;
+        if (v.TryGetValue<long>(out var l)) return l;
+        if (v.TryGetValue<int>(out var i)) return i;
+        return 0;
+    }
+
+    static ActionGatewayContext Ctx(string requestId, string encounterId) =>
+        new(requestId, ChatId: "chat-1", ChatSessionId: "sess-1", CampaignId: "camp-1", EncounterId: encounterId);
+
+    [Fact]
+    public async Task Apply_rewards_mutates_xp_inventory_and_replays_idempotently()
+    {
+        var a = CreateActor("Reward Hero", "create-a");
+        var b = CreateActor("Reward Ally", "create-b");
+        AttachPartyAndEncounter(a, b, "enc-rew-1", "setup-party");
+        var endReq = new CombatResultApplyRequest(
+            "enc-rew-1", "camp-1", "ended", "sha256:" + new string('1', 64),
+            new[]
+            {
+                new CombatantResultChange(a, _store.GetUniqueActorAttributes(a)!.Revision, Array.Empty<JsonObject>()),
+                new CombatantResultChange(b, _store.GetUniqueActorAttributes(b)!.Revision, Array.Empty<JsonObject>()),
+            });
+        var ended = await _gateway.ExecuteAsync(
+            new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
+            { ProposalId = "end-1", Payload = endReq, Source = OperationSource.GmMachine },
+            Ctx("gw-end-1", "enc-rew-1"));
+        Assert.True(ended.Ok, ended.Refusal?.Message);
+
+        var grantRefs = new[]
+        {
+            new RewardGrant("xp", "party", Amount: 25),
+            new RewardGrant("currency", "party", Amount: 7, CurrencyRef: new ContentRef("currency", "gold", "1", "sha256:curr")),
+            new RewardGrant("item", "party", ItemRef: new ContentRef("item", "sword", "1", "sha256:item"), Quantity: 2),
+            new RewardGrant("flag", "campaign", Key: "won", Value: JsonValue.Create(true)),
+        };
+        var resolution = new RewardResolution("victory", grantRefs, Array.Empty<RollRecord>(), "sha256:rew", Array.Empty<AutoFilledField>());
+        var rewardReq = new RewardApplyRequest("enc-rew-1", "victory", resolution);
+        var proposal = new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+        { ProposalId = "rew-1", Payload = rewardReq, Source = OperationSource.GmMachine };
+        var applied = await _gateway.ExecuteAsync(proposal, Ctx("gw-rew-1", "enc-rew-1"));
+        Assert.True(applied.Ok, applied.Refusal?.Message);
+        Assert.Equal(MutationStatus.Committed, applied.Status);
+        foreach (var id in new[] { a, b })
+        {
+            var actor = _store.GetUniqueActor(id)!;
+            Assert.Equal(25, actor.Xp);
+            var stacks = _inventory.ReadStacks(id)!;
+            Assert.Equal(2, stacks.Count);
+            Assert.Contains(stacks.OfType<JsonObject>(), s => NameOf(s["name"]) == "gold" && NumOf(s["quantity"]) == 7);
+            Assert.Contains(stacks.OfType<JsonObject>(), s => NameOf(s["name"]) == "sword" && NumOf(s["quantity"]) == 2);
+        }
+        Assert.NotNull(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-1:sha256:rew"));
+
+        var replay = await _gateway.ExecuteAsync(proposal, Ctx("gw-rew-1", "enc-rew-1"));
+        Assert.True(replay.Ok, replay.Refusal?.Message);
+        Assert.Equal(MutationStatus.Replayed, replay.Status);
+        foreach (var id in new[] { a, b })
+        {
+            Assert.Equal(25, _store.GetUniqueActor(id)!.Xp);
+            Assert.Equal(2, _inventory.ReadStacks(id)!.Count);
+        }
+    }
+
+    [Fact]
+    public async Task Reward_preflight_refusal_writes_no_application_or_grant()
+    {
+        var a = CreateActor("Reward Hero 2", "create-a2");
+        var b = CreateActor("Reward Ally 2", "create-b2");
+        AttachPartyAndEncounter(a, b, "enc-rew-bad", "setup-party-2");
+        var resolution = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("xp", "character", Amount: 10, TargetId: "ghost"),
+                new RewardGrant("item", "party", ItemRef: new ContentRef("item", "sword", "1", "sha256:item"), Quantity: 1),
+            }, Array.Empty<RollRecord>(), "sha256:rewbad", Array.Empty<AutoFilledField>());
+        var bad = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-bad",
+                Payload = new RewardApplyRequest("enc-rew-bad", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-bad", "enc-rew-bad"));
+        Assert.False(bad.Ok);
+        Assert.Equal("character_not_found", bad.Refusal!.Code);
+        Assert.Null(_kernel.GetRecord(RewardApplicationStore.KindName, "enc-rew-bad:sha256:rewbad"));
+        Assert.Null(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-bad:sha256:rewbad"));
+        Assert.Equal(0, _store.GetUniqueActor(a)!.Xp);
+        Assert.Empty(_inventory.ReadStacks(a)!);
+    }
+}
