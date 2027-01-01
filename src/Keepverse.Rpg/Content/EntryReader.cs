@@ -68,9 +68,9 @@ internal sealed class EntryReader
 
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 
-    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), GiftSpec.Tags(n, "spoils", Known));
+    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"));
 
-    public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), n.Map("needs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+    public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), n.Map("needs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("after"));
 
     public AffixEntry Affix(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Texts("slots").Select(s =>
         Enum.TryParse<GearSlot>(s, ignoreCase: true, out var slot) ? slot : throw n.Wrong($"unknown slot '{s}'")).ToArray(), Gifts(n));

@@ -52,10 +52,15 @@ public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slo
 
 /// <summary>Something that can be carried. One unit is what one fallen body gives.</summary>
 /// <param name="From">The species it comes from, and from nobody else.</param>
-/// <param name="Spoils">Tags of a last blow that leaves nothing of it.</param>
-public sealed record GoodEntry(string Id, string Name, string Text, string? From, IReadOnlyList<string> Spoils) : Entry(Id, Name, Text);
+/// <param name="Asks">How one has to fall to leave it, in tags of the last blow and statuses it had then: one of them will do. None: any way does.</param>
+/// <param name="Spoils">The same, for what leaves nothing of it.</param>
+public sealed record GoodEntry(string Id, string Name, string Text, string? From, IReadOnlyList<string> Asks, IReadOnlyList<string> Spoils) : Entry(Id, Name, Text)
+{
+    public bool LeftBy(Fallen f) => From == f.Species && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains);
+}
 
-public sealed record RecipeEntry(string Id, string Name, string Text, string Makes, IReadOnlyDictionary<string, int> Needs) : Entry(Id, Name, Text);
+/// <param name="After">The recipe whose work it goes on with: what that made is used up in it.</param>
+public sealed record RecipeEntry(string Id, string Name, string Text, string Makes, IReadOnlyDictionary<string, int> Needs, string? After) : Entry(Id, Name, Text);
 
 public sealed record AffixEntry(string Id, string Name, string Text, IReadOnlyList<GearSlot> Slots, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 

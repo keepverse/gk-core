@@ -73,6 +73,34 @@ public class WildTests
         Assert.Equal((false, 1, left), (tale.Won, tale.Fell, tale.Escaped));
     }
 
+    [Fact]
+    public void A_recipe_goes_on_with_what_an_earlier_one_made_and_takes_its_place()
+    {
+        string Shown(RunState r) => Assert.Single(Assert.Single(Book(r).Creatures).Recipes).Id;
+        var run = Start() with { Goods = new Dictionary<string, int> { ["good.tusk"] = 4, ["good.shard"] = 9 } };
+        Assert.Equal(("recipe.ram", "It is made of a ram. Make that first."), (Shown(run), G.Send(run, "good.make", Give(new { recipe = "recipe.gore" })).Refusal));
+        run = Do(run, "good.make", new { recipe = "recipe.ram" });
+        run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
+        Assert.Equal(("recipe.gore", "ram"), (Shown(run), Book(run).Creatures[0].Recipes[0].From));
+        run = Do(run, "good.make", new { recipe = "recipe.gore" });
+        Assert.Equal((0, 1, 8), (run.Bag.Count, run.Worn.Count(i => i.Base == "item.gore"), run.Goods["good.shard"]));
+        Assert.Equal(("recipe.gore", "You have one already, or something better made of it."), (Shown(run), G.Send(run, "good.make", Give(new { recipe = "recipe.ram" })).Refusal));
+        // This one has a number that grows with the hands that make it.
+        Assert.Equal("Yours is as good as you can make it.", G.Send(run, "good.make", Give(new { recipe = "recipe.gore" })).Refusal);
+        run = Do(run with { Xp = 100000 }, "good.make", new { recipe = "recipe.gore" });
+        Assert.Equal((run.Level(C), 7), (run.Worn.Single(i => i.Base == "item.gore").Level, run.Goods["good.shard"]));
+    }
+
+    [Theory]
+    [InlineData(new[] { "Iron" }, 1, 0)]
+    [InlineData(new[] { "Impact" }, 0, 1)]
+    public void A_part_may_ask_for_one_way_to_fall(string[] tags, int tusks, int shards)
+    {
+        var fell = new Fallen("foe-1", "foe.boar", Side.Enemy, tags);
+        int Gives(string good) => C.Goods[good].LeftBy(fell) ? 1 : 0;
+        Assert.Equal((1, tusks, shards), (Gives("good.hide"), Gives("good.tusk"), Gives("good.shard")));
+    }
+
     [Theory]
     [InlineData("skill.fire", 0, 1)]
     [InlineData("skill.storm", 1, 1)]
@@ -92,10 +120,6 @@ public class WildTests
         Assert.Equal("Needs 1 more tusk.", G.Send(run, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
         run = Do(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 3 } }, "good.make", new { recipe = "recipe.ram" });
         Assert.Equal((1, "item.ram"), (run.Goods["good.tusk"], run.Bag.Single().Base));
-        // It is made at the hero's level, and made anew when the hero has grown.
-        Assert.StartsWith("Yours is as good", G.Send(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 9 } }, "good.make", Give(new { recipe = "recipe.ram" })).Refusal);
-        var grown = Do(run with { Xp = 100000, Goods = new Dictionary<string, int> { ["good.tusk"] = 9 } }, "good.make", new { recipe = "recipe.ram" });
-        Assert.Equal((1, grown.Level(C)), (grown.Bag.Count, grown.Bag[0].Level));
         run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
         Assert.Contains("skill.charge", C.SkillsOf(run.Hero(C)));
         Assert.Contains("skill.charge", Small.Rules.Stats(run.Hero(C)).Actor.Actions);
