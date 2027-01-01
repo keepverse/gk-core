@@ -5,11 +5,10 @@ using FusionRpg.Core.Hashing;
 namespace FusionRpg.Core.Content;
 
 /// <summary>
-/// W11 T11.2r pure scene-ledger writer adaptation projection and mechanical
-/// checks: renderAdaptationInput budget/priority selection, dialogue issue
-/// classification, label/secret leak scanning, invented cost/outcome/action/
-/// POV semantic warnings and required-fact omission warnings. Structured input
-/// only; D11 no model prose parsing beyond declared mechanical leak patterns.
+/// W11 T11.2r pure scene-ledger writer adaptation projection and structured
+/// checks: renderAdaptationInput budget/priority selection and structured
+/// dialogue-line comparison/merge over host-supplied findings. D11: no model
+/// prose/tag parsing or leak regex scanning in the deterministic core.
 /// </summary>
 public static partial class SceneLedgerCore
 {
@@ -29,14 +28,6 @@ public static partial class SceneLedgerCore
         public JsonArray Omitted { get; init; } = new();
         public long Total { get; init; }
     }
-    sealed class LabelMatch
-    {
-        public int Index { get; init; }
-        public int Length { get; init; }
-        public string Text { get; init; } = "";
-        public int PatternIndex { get; init; }
-    }
-
     static bool ContainsExcluded(JsonNode? value, List<string> excludedLower)
     {
         if (excludedLower.Count == 0) return false;

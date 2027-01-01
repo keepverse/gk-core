@@ -22,7 +22,6 @@ public static partial class SceneLedgerCore
     public const double N3DefaultMaxChars = 4000;
     public const double N3MaxCharsMin = 1000;
     public const double N3MaxCharsMax = 12000;
-    static readonly Regex QuoteRegex = new(@"“[^”]+”|«[^»]+»|""[^""]+""|「[^」]+」|『[^』]+』", RegexOptions.CultureInvariant);
     static readonly Regex PovRegex = new(@"^[a-z0-9:_.-]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static void Check(bool condition, string message) { if (!condition) throw new SceneLedgerValidationException(message); }
     static string? Str(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : null;
@@ -89,13 +88,6 @@ public static partial class SceneLedgerCore
             && obj["events"] is JsonArray && obj["dialogue"] is JsonArray;
     }
 
-    public static List<string> Quotes(string? text)
-    {
-        var output = new List<string>();
-        if (string.IsNullOrEmpty(text)) return output;
-        foreach (System.Text.RegularExpressions.Match match in QuoteRegex.Matches(text)) output.Add(match.Value);
-        return output;
-    }
 
     static JsonObject? ResolveExtensionMap(JsonNode? input)
     {
@@ -198,51 +190,6 @@ public static partial class SceneLedgerCore
     {
         if (issues is not JsonArray arr) return false;
         return arr.OfType<JsonObject>().Any(issue => Str(issue.ContainsKey("severity") ? issue["severity"] : null) == "error");
-    }
-
-    public static string RestoreDialogue(string prose, JsonArray lines)
-    {
-        var list = lines.Select(n => Str(n) ?? "").ToList();
-        return RestoreDialogue(prose, list);
-    }
-
-    public static string RestoreDialogue(string prose, IReadOnlyList<string> lines)
-    {
-        var offset = 0;
-        for (var i = 0; i < lines.Count; i++)
-        {
-            var line = lines[i];
-            var words = line.Length >= 2 ? line[1..^1] : "";
-            var rest = prose[offset..];
-            var marker = "{{line" + (i + 1) + "}}";
-            var candidates = new List<string> { marker };
-            candidates.AddRange(Quotes(rest).Where(q =>
-            {
-                var inner = q.Length >= 2 ? q[1..^1] : "";
-                return inner == words || inner == marker;
-            }));
-            var found = candidates
-                .Select(value => (Value: value, At: rest.IndexOf(value, StringComparison.Ordinal)))
-                .Where(x => x.At >= 0)
-                .OrderBy(x => x.At)
-                .FirstOrDefault();
-            if (found.Value is null) break;
-            var at = offset + found.At;
-            prose = prose[..at] + line + prose[(at + found.Value.Length)..];
-            offset = at + line.Length;
-        }
-        return prose;
-    }
-
-    public static void CheckDialogue(JsonObject source, string prose)
-    {
-        var expected = new List<string>();
-        if (source.ContainsKey("beats") && source["beats"] is JsonArray beats)
-            foreach (var beat in beats.OfType<JsonObject>())
-                expected.AddRange(Quotes(Str(beat.ContainsKey("text") ? beat["text"] : null)));
-        var actual = Quotes(prose);
-        Check(expected.All(actual.Contains), "Đoạn văn còn thiếu lời thoại đã chọn. Giữ nguyên lời thoại khi sửa.");
-        Check(actual.Count == expected.Count && actual.Select((line, i) => line == expected[i]).All(x => x), "Có câu thoại không thuộc phần đã chọn.");
     }
 
     readonly struct Opt

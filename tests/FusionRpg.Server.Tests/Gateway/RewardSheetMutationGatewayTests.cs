@@ -108,6 +108,31 @@ public class RewardSheetMutationGatewayTests : IDisposable
         }, new GameFlowCommitOptions { RequestId = requestId });
     }
 
+    void AttachEncounterOnly(string a, string b, string encounterId, string requestId)
+    {
+        _flow.ApplyCommands(new GameFlowCommand[]
+        {
+            new GameFlowCommand.AttachCharacterToSession("sess-1", a),
+            new GameFlowCommand.AttachCharacterToSession("sess-1", b),
+            new GameFlowCommand.RequestEncounter(
+                encounterId, "camp-1", EncounterSourceKind.ChatSession,
+                ChatSessionId: "sess-1", SourceRef: "sess-1",
+                SpecDigest: "sha256:" + new string('1', 64)),
+        }, new GameFlowCommitOptions { RequestId = requestId });
+    }
+
+    async Task EndEncounterAsync(string encounterId, string requestId, params string[] ids)
+    {
+        var req = new CombatResultApplyRequest(
+            encounterId, "camp-1", "ended", "sha256:" + new string('1', 64),
+            ids.Select(id => new CombatantResultChange(id, _store.GetUniqueActorAttributes(id)!.Revision, Array.Empty<JsonObject>())).ToArray());
+        var ended = await _gateway.ExecuteAsync(
+            new ActionProposal<CombatResultApplyRequest, CombatResultApplyResult>(ActionName.ApplyCombatResult)
+            { ProposalId = requestId, Payload = req, Source = OperationSource.GmMachine },
+            Ctx(requestId, encounterId));
+        Assert.True(ended.Ok, ended.Refusal?.Message);
+    }
+
     static string NameOf(JsonNode? node) => node is JsonValue v && v.TryGetValue<string>(out var s) ? s : "";
     static double NumOf(JsonNode? node)
     {
@@ -169,7 +194,9 @@ public class RewardSheetMutationGatewayTests : IDisposable
             new CharacterProjectionQuery(a), new OperationContext("inv-read", OperationSource.Tool)).GetAwaiter().GetResult();
         Assert.True(invView.Ok, invView.Refusal?.Message);
         Assert.Contains(invView.Value!.Items, i => i.Name == "sword" && i.Quantity == 2 && i.ItemRef?.Id == "sword");
-        Assert.Equal(true, _rewardSheet.ReadFlag("campaign", "", "won")!.GetValue<bool>());
+        var scopeKey = RewardSheetMutationAdapter.ScopeKeyOf("camp-1", "sess-1", "enc-rew-1");
+        Assert.Equal(true, _rewardSheet.ReadFlag(scopeKey, "campaign", "camp-1", "won")!.GetValue<bool>());
+        Assert.Null(_rewardSheet.ReadFlag(RewardSheetMutationAdapter.ScopeKeyOf("camp-other", "sess-other", "enc-other"), "campaign", "camp-1", "won"));
         var proj = _inventory.ReadProjection(a);
         Assert.Contains(proj["stacks"] is JsonArray ps ? ps.OfType<JsonObject>() : Enumerable.Empty<JsonObject>(),
             st => st["itemRef"] is JsonObject rf && rf["id"]!.GetValue<string>() == "gold");
@@ -260,4 +287,151 @@ public class RewardSheetMutationGatewayTests : IDisposable
         Assert.Equal(0, _store.GetUniqueActor(outsider)!.Xp);
         Assert.Empty(_inventory.ReadStacks(outsider)!);
     }
+    [Fact]
+    public async Task Duplicate_flags_dedupe_conflicting_flags_refuse_without_partial_grants_and_flags_are_scoped()
+    {
+        var a = CreateActor("Reward Hero 5", "create-a5");
+        var b = CreateActor("Reward Ally 5", "create-b5");
+        AttachPartyAndEncounter(a, b, "enc-rew-flags", "setup-party-5");
+        await EndEncounterAsync("enc-rew-flags", "gw-end-flags", a, b);
+        var resolution = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("xp", "party", Amount: 10),
+                new RewardGrant("flag", "campaign", Key: "won", Value: JsonValue.Create(true)),
+                new RewardGrant("flag", "campaign", Key: "won", Value: JsonValue.Create(true)),
+                new RewardGrant("flag", "party", Key: "saved", Value: JsonValue.Create(1)),
+                new RewardGrant("flag", "character", TargetId: a, Key: "mvp", Value: JsonValue.Create("yes")),
+            }, Array.Empty<RollRecord>(), "sha256:rewdup", Array.Empty<AutoFilledField>());
+        var applied = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-dup", Payload = new RewardApplyRequest("enc-rew-flags", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-flags", "enc-rew-flags"));
+        Assert.True(applied.Ok, applied.Refusal?.Message);
+        Assert.Equal(10, _store.GetUniqueActor(a)!.Xp);
+        var scope = RewardSheetMutationAdapter.ScopeKeyOf("camp-1", "sess-1", "enc-rew-flags");
+        Assert.Equal(true, _rewardSheet.ReadFlag(scope, "campaign", "camp-1", "won")!.GetValue<bool>());
+        Assert.Equal(1, _rewardSheet.ReadFlag(scope, "party", "sess-1", "saved")!.GetValue<int>());
+        Assert.Equal("yes", _rewardSheet.ReadFlag(scope, "character", a, "mvp")!.GetValue<string>());
+        Assert.Null(_rewardSheet.ReadFlag(RewardSheetMutationAdapter.ScopeKeyOf("camp-1", "sess-1", "enc-other"), "campaign", "camp-1", "won"));
+        Assert.Equal(3, _kernel.ListRecords(new ListRecordsOptions { Kind = RewardSheetMutationAdapter.FlagKind }).Count);
+
+        // Conflicting duplicate flag + out-of-scope flag target refuse before any writes.
+        var c = CreateActor("Reward Hero 6", "create-a6");
+        var d = CreateActor("Reward Ally 6", "create-d6");
+        AttachEncounterOnly(c, d, "enc-rew-conflict", "setup-party-6");
+        var conflict = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("xp", "party", Amount: 9),
+                new RewardGrant("flag", "campaign", Key: "won", Value: JsonValue.Create(true)),
+                new RewardGrant("flag", "campaign", Key: "won", Value: JsonValue.Create(false)),
+            }, Array.Empty<RollRecord>(), "sha256:rewconflict", Array.Empty<AutoFilledField>());
+        var conflictResult = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-conflict", Payload = new RewardApplyRequest("enc-rew-conflict", "victory", conflict),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-conflict", "enc-rew-conflict"));
+        Assert.False(conflictResult.Ok);
+        Assert.Equal("invalid_payload", conflictResult.Refusal!.Code);
+        Assert.Equal(0, _store.GetUniqueActor(c)!.Xp);
+        Assert.Empty(_inventory.ReadStacks(c)!);
+        Assert.Null(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-conflict:sha256:rewconflict"));
+
+        var outsider = CreateActor("Flag Outsider", "create-outsider-flag");
+        var outScope = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("flag", "character", TargetId: outsider, Key: "x", Value: JsonValue.Create(1)),
+            }, Array.Empty<RollRecord>(), "sha256:rewflagscope", Array.Empty<AutoFilledField>());
+        var outScopeResult = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-flagscope", Payload = new RewardApplyRequest("enc-rew-conflict", "victory", outScope),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-flagscope", "enc-rew-conflict"));
+        Assert.False(outScopeResult.Ok);
+        Assert.Equal("scope_mismatch", outScopeResult.Refusal!.Code);
+    }
+
+    [Fact]
+    public async Task Retired_actor_refuses_before_application_marker_or_any_grant()
+    {
+        var a = CreateActor("Reward Retired", "create-retired");
+        var rb = CreateActor("Reward Retired Ally", "create-retired-b");
+        AttachPartyAndEncounter(a, rb, "enc-rew-retired", "setup-party-retired");
+        Assert.True(_store.TryRetireUniqueActor(a).Ok);
+        var resolution = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("xp", "party", Amount: 15),
+                new RewardGrant("item", "party", ItemRef: new ContentRef("item", "sword", "1", "sha256:item"), Quantity: 1),
+            }, Array.Empty<RollRecord>(), "sha256:rewretired", Array.Empty<AutoFilledField>());
+        var bad = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-retired", Payload = new RewardApplyRequest("enc-rew-retired", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-retired", "enc-rew-retired"));
+        Assert.False(bad.Ok);
+        Assert.Equal("phase.retired", bad.Refusal!.Code);
+        Assert.Equal(0, _store.GetUniqueActor(a)!.Xp);
+        Assert.Empty(_inventory.ReadStacks(a)!);
+        Assert.Null(_kernel.GetRecord(RewardSheetMutationAdapter.MarkerKind, "enc-rew-retired:sha256:rewretired"));
+        Assert.Null(_kernel.GetRecord(RewardApplicationStore.KindName, "enc-rew-retired:sha256:rewretired"));
+    }
+
+    [Fact]
+    public async Task Concurrent_duplicate_reward_requests_award_exactly_once()
+    {
+        var a = CreateActor("Reward Hero 7", "create-a7");
+        var b = CreateActor("Reward Ally 7", "create-b7");
+        AttachPartyAndEncounter(a, b, "enc-rew-concurrent", "setup-party-7");
+        await EndEncounterAsync("enc-rew-concurrent", "gw-end-concurrent", a, b);
+        var resolution = new RewardResolution("victory",
+            new[]
+            {
+                new RewardGrant("xp", "party", Amount: 20),
+                new RewardGrant("currency", "party", Amount: 3, CurrencyRef: new ContentRef("currency", "gold", "1", "sha256:c")),
+                new RewardGrant("item", "party", ItemRef: new ContentRef("item", "sword", "1", "sha256:s"), Quantity: 2),
+                new RewardGrant("flag", "campaign", Key: "race", Value: JsonValue.Create(true)),
+            }, Array.Empty<RollRecord>(), "sha256:rewrace", Array.Empty<AutoFilledField>());
+        var t1 = Task.Run(() => _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-race-1", Payload = new RewardApplyRequest("enc-rew-concurrent", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-race-1", "enc-rew-concurrent")));
+        var t2 = Task.Run(() => _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-race-2", Payload = new RewardApplyRequest("enc-rew-concurrent", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-race-2", "enc-rew-concurrent")));
+        var both = await Task.WhenAll(t1, t2);
+        Assert.True(both[0].Ok, both[0].Refusal?.Message);
+        Assert.True(both[1].Ok, both[1].Refusal?.Message);
+        foreach (var id in new[] { a, b })
+        {
+            Assert.Equal(20, _store.GetUniqueActor(id)!.Xp);
+            var stacks = _inventory.ReadStacks(id)!;
+            Assert.Equal(2, stacks.Count);
+        }
+        var replay = await _gateway.ExecuteAsync(
+            new ActionProposal<RewardApplyRequest, RewardApplyResult>(ActionName.ApplyRewards)
+            {
+                ProposalId = "rew-race-3", Payload = new RewardApplyRequest("enc-rew-concurrent", "victory", resolution),
+                Source = OperationSource.GmMachine,
+            }, Ctx("gw-rew-race-3", "enc-rew-concurrent"));
+        Assert.True(replay.Ok, replay.Refusal?.Message);
+        foreach (var id in new[] { a, b })
+        {
+            Assert.Equal(20, _store.GetUniqueActor(id)!.Xp);
+            Assert.Equal(2, _inventory.ReadStacks(id)!.Count);
+        }
+    }
+
 }

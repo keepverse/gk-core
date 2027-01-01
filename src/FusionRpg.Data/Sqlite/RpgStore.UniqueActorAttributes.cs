@@ -39,6 +39,14 @@ public sealed partial class RpgStore
               request_id     TEXT,
               PRIMARY KEY (instance_id, revision)
             );
+            CREATE TABLE IF NOT EXISTS rpg_reward_sheet_xp_apply (
+              operation_key     TEXT    NOT NULL,
+              actor_id          TEXT    NOT NULL,
+              amount            INTEGER NOT NULL,
+              attribute_revision INTEGER NOT NULL,
+              request_id        TEXT,
+              PRIMARY KEY (operation_key, actor_id)
+            );
             """);
     }
 

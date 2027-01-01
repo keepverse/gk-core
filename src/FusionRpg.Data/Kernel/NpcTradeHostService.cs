@@ -57,6 +57,8 @@ public sealed class NpcTradeHostService
         var issues = new List<string>();
         if (o["requestId"] is not JsonValue rv || !rv.TryGetValue<string>(out var r) || string.IsNullOrWhiteSpace(r))
             issues.Add("requestId is required");
+        if (o["requestHash"] is not JsonValue hv2 || !hv2.TryGetValue<string>(out var hash) || string.IsNullOrWhiteSpace(hash))
+            issues.Add("requestHash is required");
         if (o["outcome"] is not JsonObject) issues.Add("outcome must be an object");
         return issues.Count == 0 ? null : issues;
     }
@@ -67,6 +69,15 @@ public sealed class NpcTradeHostService
         if (string.IsNullOrWhiteSpace(campaignId) || string.IsNullOrWhiteSpace(npcId))
             return MutationResult<JsonObject>.Refused(new Refusal("invalid_request", "campaignId and npcId are required"));
         if (data is null) return MutationResult<JsonObject>.Refused(new Refusal("invalid_payload", "data is required"));
+        if (string.IsNullOrWhiteSpace(context.CampaignId) || context.CampaignId.Trim() != campaignId.Trim())
+            return MutationResult<JsonObject>.Refused(new Refusal("scope_mismatch", "context campaignId does not match NPC trade campaignId (fail closed)"));
+        if (string.IsNullOrWhiteSpace(context.ChatSessionId))
+            return MutationResult<JsonObject>.Refused(new Refusal("scope_mismatch", "context chatSessionId header is required for NPC state writes (fail closed)"));
+        var putSession = _flow.GetChatSession(context.ChatSessionId!.Trim());
+        if (putSession is null)
+            return MutationResult<JsonObject>.Refused(new Refusal("scope_mismatch", "context chat session not found (fail closed)"));
+        if (putSession.CampaignId != campaignId.Trim())
+            return MutationResult<JsonObject>.Refused(new Refusal("scope_mismatch", "chat session campaign does not match NPC trade campaign (fail closed)"));
         var id = $"{campaignId.Trim()}:{npcId.Trim()}";
         var existing = _kernel.GetRecord(NpcKind, id);
         var current = existing?.Revision ?? 0;
@@ -93,18 +104,29 @@ public sealed class NpcTradeHostService
         };
     }
 
-    public JsonObject? ReadNpc(string campaignId, string npcId)
+    public ReadResult<JsonObject> ReadNpc(string campaignId, string npcId, OperationContext context)
     {
-        if (string.IsNullOrWhiteSpace(campaignId) || string.IsNullOrWhiteSpace(npcId)) return null;
+        if (string.IsNullOrWhiteSpace(campaignId) || string.IsNullOrWhiteSpace(npcId))
+            return ReadResult<JsonObject>.Refused(new Refusal("invalid_payload", "campaignId and npcId are required"));
+        if (string.IsNullOrWhiteSpace(context.ChatSessionId))
+            return ReadResult<JsonObject>.Refused(new Refusal("scope_mismatch", "context chatSessionId header is required for NPC state reads (fail closed)"));
+        if (string.IsNullOrWhiteSpace(context.CampaignId) || context.CampaignId.Trim() != campaignId.Trim())
+            return ReadResult<JsonObject>.Refused(new Refusal("scope_mismatch", "context campaignId does not match NPC trade campaignId (fail closed)"));
+        var session = _flow.GetChatSession(context.ChatSessionId!.Trim());
+        if (session is null) return ReadResult<JsonObject>.Refused(new Refusal("scope_mismatch", "context chat session not found (fail closed)"));
+        if (session.CampaignId != campaignId.Trim())
+            return ReadResult<JsonObject>.Refused(new Refusal("scope_mismatch", "chat session campaign does not match NPC trade campaign (fail closed)"));
         var rec = _kernel.GetRecord(NpcKind, $"{campaignId.Trim()}:{npcId.Trim()}");
-        if (rec?.Data is not JsonObject payload) return null;
-        return new JsonObject
+        if (rec is null) return ReadResult<JsonObject>.Refused(new Refusal("not_found", $"NPC trade state \"{campaignId}:{npcId}\" not found"));
+        if (rec.Data is not JsonObject payload)
+            return ReadResult<JsonObject>.Refused(new Refusal("invalid_payload", "NPC trade state is malformed"));
+        return ReadResult<JsonObject>.Success(new JsonObject
         {
             ["revision"] = rec.Revision,
             ["campaignId"] = JsonNode.Parse(payload["campaignId"]!.ToJsonString()),
             ["npcId"] = JsonNode.Parse(payload["npcId"]!.ToJsonString()),
             ["data"] = JsonNode.Parse(payload["data"]!.ToJsonString()),
-        };
+        });
     }
 
     static JsonObject Refuse(string code, string message) =>
@@ -137,7 +159,12 @@ public sealed class NpcTradeHostService
         if (_store.GetUniqueActor(characterId) is null)
             return Refuse("character_not_found", $"Character \"{characterId}\" not found");
         var receiptId = $"{campaignId}:{npcId}:{requestId}";
+        var tradeHash = CanonicalJson.ComputeIntentHash(request);
         if (_kernel.GetRecord(ReceiptKind, receiptId)?.Data is JsonObject prior)
+        {
+            if (prior["requestHash"] is not JsonValue priorHash || !priorHash.TryGetValue<string>(out var storedHash)
+                || storedHash != tradeHash)
+                return Refuse("idempotency_conflict", "trade requestId was reused with a different payload (fail closed)");
             return new JsonObject
             {
                 ["ok"] = true, ["status"] = "replayed",
@@ -146,6 +173,7 @@ public sealed class NpcTradeHostService
                 ["characterRevision"] = JsonNode.Parse(prior["characterRevision"]!.ToJsonString()),
                 ["npcRevision"] = JsonNode.Parse(prior["npcRevision"]!.ToJsonString()),
             };
+        }
         var carriedRecord = _kernel.GetRecord(CharacterCarriedInventoryStore.KindName, characterId);
         if (carriedRecord is null) return Refuse("character_not_found", "Character carried inventory state not found");
         var characterRecord = _inventory.ReadStateForTrade(characterId);
@@ -179,7 +207,7 @@ public sealed class NpcTradeHostService
         var receiptPayload = new JsonObject
         {
             ["campaignId"] = campaignId, ["npcId"] = npcId, ["characterId"] = characterId,
-            ["requestId"] = requestId, ["kind"] = kind,
+            ["requestId"] = requestId, ["kind"] = kind, ["requestHash"] = tradeHash,
             ["outcome"] = JsonNode.Parse(outcome.ToJsonString()),
             ["characterRevision"] = newCharacterRev,
             ["npcRevision"] = newNpcRev,

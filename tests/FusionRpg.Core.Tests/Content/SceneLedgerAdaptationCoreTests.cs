@@ -28,66 +28,20 @@ public class SceneLedgerAdaptationCoreTests
         Same(expected, actual);
     }
 
-    static JsonArray QuotesOf(string text)
-    {
-        var arr = new JsonArray();
-        foreach (var q in SceneLedgerCore.Quotes(text)) arr.Add(q);
-        return arr;
-    }
-    static JsonArray ExpectedLines(JsonObject? source, JsonObject? ledger)
-    {
-        var expected = new JsonArray();
-        void AddRange(IEnumerable<string> lines) { foreach (var l in lines) expected.Add(l); }
-        if (source is not null && source["beats"] is JsonArray beats)
-        {
-            foreach (var b in beats.OfType<JsonObject>())
-                if (b["text"] is JsonValue tv && tv.TryGetValue<string>(out var t))
-                    AddRange(SceneLedgerCore.Quotes(t));
-        }
-        else if (source is not null && source["dialogue"] is JsonArray sd)
-        {
-            foreach (var item in sd)
-            {
-                if (item is JsonValue sv && sv.TryGetValue<string>(out var s))
-                {
-                    var q = SceneLedgerCore.Quotes(s);
-                    if (q.Count > 0) AddRange(q); else expected.Add(s);
-                }
-                else if (item is JsonObject obj && obj["text"] is JsonValue tv && tv.TryGetValue<string>(out var t))
-                    AddRange(SceneLedgerCore.Quotes(t));
-            }
-        }
-        else if (ledger is not null && ledger["dialogue"] is JsonArray ld)
-        {
-            foreach (var entry in ld.OfType<JsonObject>())
-                if (entry["text"] is JsonValue tv && tv.TryGetValue<string>(out var t)) expected.Add(t);
-        }
-        return expected;
-    }
-
     [Fact]
     public void DialogueAndAdaptationChecksMatchNodeGolden()
     {
-        var fixture = Fixture();
-        var outputs = (JsonObject)fixture["outputs"]!;
-        var dialogueInputs = (JsonArray)fixture["inputs"]!["dialogueCases"]!;
-        var dialogueExpected = (JsonArray)outputs["dialogueIssues"]!;
-        var dialogueActual = new JsonArray();
-        foreach (var raw in dialogueInputs)
-        {
-            var item = (JsonObject)raw!;
-            var proseNode = item["prose"];
-            var prose = proseNode is JsonValue pv && pv.TryGetValue<string>(out var ps) ? ps : "";
-            var expected = ExpectedLines(item["source"] as JsonObject, item["ledger"] as JsonObject);
-            var actual = QuotesOf(prose);
-            dialogueActual.Add(SceneLedgerCore.CompareDialogueLines(expected, actual));
-        }
-        Same(dialogueExpected, dialogueActual);
-
-        // Structured-only adaptation merge + severity classification (prose QA lives at host boundary D11).
-        var adaptExpected = (JsonArray)outputs["adaptIssues"]!;
-        var errorExpected = (JsonArray)outputs["adaptHasErrors"]!;
+        // Structured dialogue comparison only (D11: raw prose/tag checks live at host boundary).
+        Assert.Empty((JsonArray)SceneLedgerCore.CompareDialogueLines(
+            (JsonArray)N("""["a","b"]"""), (JsonArray)N("""["a","b"]""")));
+        Same((JsonArray)N("""[{"code":"dialogue_changed","quote":"c","severity":"error"}]"""),
+            SceneLedgerCore.CompareDialogueLines((JsonArray)N("""["a","b"]"""), (JsonArray)N("""["a","c"]""")));
+        Same((JsonArray)N("""[{"code":"dialogue_missing","quote":"b","severity":"error"}]"""),
+            SceneLedgerCore.CompareDialogueLines((JsonArray)N("""["a","b"]"""), (JsonArray)N("""["a"]""")));
+        var errorExpected = (JsonArray)Fixture()["outputs"]!["adaptHasErrors"]!;
         var errorActual = new JsonArray();
+        var adaptExpected = (JsonArray)Fixture()["outputs"]!["adaptIssues"]!;
+        // Structured-only adaptation merge + severity classification (prose QA lives at host boundary D11).
         for (var i = 0; i < adaptExpected.Count; i++)
             errorActual.Add(SceneLedgerCore.HasAdaptationErrors(adaptExpected[i]));
         Same(errorExpected, errorActual);

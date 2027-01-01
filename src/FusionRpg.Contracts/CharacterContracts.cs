@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace FusionRpg.Contracts;
 
 /// <summary>
@@ -5,7 +7,11 @@ namespace FusionRpg.Contracts;
 /// <c>action-gateway.ts</c>): create_character action payload wrapper
 /// <c>{ preset: ResolvedCharacterPreset }</c>, created view and projection.
 /// </summary>
-public sealed record CreateCharacterArgs(ResolvedCharacterPreset Preset);
+public sealed record CreateCharacterArgs(
+    ResolvedCharacterPreset Preset,
+    JsonObject? RulesetDefinition = null,
+    JsonObject? ItemBookCatalog = null,
+    JsonObject? StartingGear = null);
 
 public sealed record CreatedCharacterView(
     string CharacterId,
@@ -15,7 +21,10 @@ public sealed record CreatedCharacterView(
     ContentRef? ContentRef = null,
     string? ContentDigest = null,
     IReadOnlyList<AutoFilledField>? AutoFilled = null,
-    IReadOnlyList<ContentRef>? SelectedContentRefs = null);
+    IReadOnlyList<ContentRef>? SelectedContentRefs = null,
+    JsonObject? SheetEnvelope = null,
+    JsonObject? StartingGear = null,
+    JsonObject? ItemBook = null);
 
 public sealed record CharacterSheetSummary(
     int Revision,

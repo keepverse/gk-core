@@ -1,4 +1,6 @@
+using System.Text.Json.Nodes;
 using FusionRpg.Contracts;
+using FusionRpg.Core.Content;
 using FusionRpg.Core.Characters;
 using FusionRpg.Core.GameFlow;
 using FusionRpg.Core.Workspace;
@@ -102,4 +104,57 @@ public class CharacterCreationGatewayTests : IDisposable
         Assert.Equal("invalid_level", capped.Refusal!.Code);
         Assert.Equal(before, _store.ListUniqueActors(_playerId).Items.Count);
     }
+    [Fact]
+    public async Task Create_character_host_action_consumes_ruleset_envelope_item_book_and_grants_starting_gear()
+    {
+        var inventory = new CharacterCarriedInventoryStore(_kernel);
+        var service = new CharacterGatewayService(_store, _flow, _playerId, inventory: inventory);
+        var gateway = new ActionGateway(_flow, WorldForgeContentEngine.Create(), characterCreation: service);
+        var preset = new ResolvedCharacterPreset(
+            "Gear Hero", 2, Array.Empty<ContentRef>(), "sha256:content", Array.Empty<AutoFilledField>(),
+            new ContentRef("characterPreset", "characterPreset:test", "1", "sha256:p"),
+            null, null, null);
+        var definition = (JsonObject)JsonNode.Parse("""
+        {
+          "id":"ruleset:test","schemaVersion":1,"version":1,"name":"Test Rules",
+          "coverage":{},"resolution":{},"sheet":{"version":1,"abilities":[],"skills":[]},"gm":{},
+          "items":{
+            "currencies":[{"id":"family:coin","units":[{"id":"gp","label":"Gold"}]}],
+            "startingGear":[{"id":"kit","label":"Starter Kit","lines":[{"coins":"gp","count":3}],"choices":[]}]
+          }
+        }
+        """)!;
+        var args = new CreateCharacterArgs(preset, definition, null,
+            (JsonObject)JsonNode.Parse("""{"gear":"kit","choices":[],"picks":{}}""")!);
+        var result = await gateway.ExecuteAsync(
+            new ActionProposal<CreateCharacterArgs, CreatedCharacterView>(ActionName.CreateCharacter)
+            {
+                ProposalId = "create-gear", Payload = args, Source = OperationSource.Tool,
+            }, new ActionGatewayContext("create-gear-req", ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.True(result.Ok, result.Refusal?.Message);
+        var view = result.Value!;
+        Assert.NotNull(view.SheetEnvelope);
+        Assert.Equal(1, view.SheetEnvelope!["v"]!.GetValue<int>());
+        Assert.NotNull(view.StartingGear);
+        Assert.True(view.StartingGear!["ok"]!.GetValue<bool>());
+        Assert.NotNull(view.ItemBook);
+        var stacks = inventory.ReadProjection(view.CharacterId)["stacks"] as JsonArray;
+        Assert.NotNull(stacks);
+        Assert.Contains(stacks!.OfType<JsonObject>(), st => st["quantity"]!.GetValue<double>() == 3);
+
+        // Invalid definition refuses before the actor is created.
+        var before = _store.ListUniqueActors(_playerId).Items.Count;
+        var badDef = (JsonObject)definition.DeepClone();
+        badDef["schemaVersion"] = 2;
+        var bad = await gateway.ExecuteAsync(
+            new ActionProposal<CreateCharacterArgs, CreatedCharacterView>(ActionName.CreateCharacter)
+            {
+                ProposalId = "create-bad-def", Payload = new CreateCharacterArgs(preset, badDef),
+                Source = OperationSource.Tool,
+            }, new ActionGatewayContext("create-bad-def-req", ChatId: "chat-1", CampaignId: "camp-1"));
+        Assert.False(bad.Ok);
+        Assert.Equal("invalid_payload", bad.Refusal!.Code);
+        Assert.Equal(before, _store.ListUniqueActors(_playerId).Items.Count);
+    }
+
 }

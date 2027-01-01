@@ -112,7 +112,7 @@ public sealed class CharacterCarriedInventoryStore
         var payload = payloadData is null ? new JsonObject() : (JsonObject)JsonNode.Parse(payloadData.ToJsonString())!;
         payload["actorId"] = id;
         payload["stacks"] = payload["stacks"] is JsonArray st ? st : new JsonArray();
-        payload["revision"] = existing?.Revision ?? 0;
+        payload["revision"] = (existing?.Revision ?? 0) + 1;
         payload["coins"] = nextCoins;
         var commit = _kernel.Commit(new CommitRequest(Owner, context.RequestId,
             CanonicalJson.ComputeIntentHash(payload),
@@ -196,11 +196,77 @@ public sealed class CharacterCarriedInventoryStore
         var projection = new JsonObject
         {
             ["actorId"] = actorId?.Trim() ?? "",
-            ["revision"] = IntOf(data?["revision"]),
+            ["revision"] = (int)(record?.Revision ?? IntOf(data?["revision"])),
             ["stacks"] = outStacks,
         };
         if (data?["coins"] is JsonObject c) projection["coins"] = FusionRpg.Core.Trade.TradeInventoryCore.NormalizeCoins(c);
         return projection;
+    }
+
+    /// <summary>
+    /// Builds the next carried-inventory payload for one actor with all item/currency
+    /// adds merged deterministically (name-key normalization, refs preserved, coins kept).
+    /// Used by canonical multi-effect transactions (reward pending commit) so inventory
+    /// changes commit atomically with marker/flags instead of per-grant commits.
+    /// </summary>
+    public (JsonObject Payload, int ExpectedRevision) BuildAddItemsPayload(
+        string actorId, IReadOnlyList<(string ItemId, int Quantity, ContentRef? ItemRef)> adds)
+    {
+        var id = actorId.Trim();
+        var existing = _kernel.GetRecord(KindName, id);
+        var payloadData = existing?.Data as JsonObject;
+        var stacks = payloadData?["stacks"] is JsonArray sa
+            ? InventoryCore.NormalizeGameInventoryStacks(sa)
+            : new JsonArray();
+        var refs = payloadData?["itemRefs"] is JsonObject existingRefs
+            ? (JsonObject)JsonNode.Parse(existingRefs.ToJsonString())!
+            : new JsonObject();
+        foreach (var (itemId, quantity, itemRef) in adds)
+        {
+            if (quantity <= 0 || string.IsNullOrWhiteSpace(itemId)) continue;
+            if (itemRef is not null)
+            {
+                var refObj = new JsonObject { ["kind"] = itemRef.Kind, ["id"] = itemRef.Id, ["version"] = itemRef.Version };
+                if (itemRef.Digest is not null) refObj["digest"] = itemRef.Digest;
+                refs[itemId] = refObj;
+            }
+            var key = InventoryCore.GameInventoryNameKey(itemId);
+            JsonObject? match = null;
+            foreach (var node in stacks)
+                if (node is JsonObject stack && InventoryCore.GameInventoryNameKey(
+                        stack["name"] is JsonValue nv && nv.TryGetValue<string>(out var ns) ? ns : "") == key)
+                { match = stack; break; }
+            if (match is not null)
+            {
+                var q = match["quantity"] is JsonValue qv && qv.TryGetValue<double>(out var qd) ? qd : 1;
+                match["quantity"] = Math.Min(InventoryCore.GameInventoryMaxQuantity, q + quantity);
+            }
+            else
+            {
+                var display = itemId.Trim();
+                if (display.Length > InventoryCore.GameInventoryNameMaxLength)
+                    display = display[..InventoryCore.GameInventoryNameMaxLength];
+                var nextStacks = new JsonArray();
+                foreach (var node in stacks) nextStacks.Add(node is null ? null : JsonNode.Parse(node.ToJsonString()));
+                nextStacks.Add(new JsonObject
+                {
+                    ["name"] = display,
+                    ["quantity"] = Math.Min(InventoryCore.GameInventoryMaxQuantity, quantity),
+                });
+                stacks = InventoryCore.NormalizeGameInventoryStacks(nextStacks);
+            }
+        }
+        var existingRevision = existing?.Revision ?? 0;
+        var expectedRevision = (int)existingRevision;
+        var payload = new JsonObject
+        {
+            ["actorId"] = id,
+            ["stacks"] = (JsonArray)JsonNode.Parse(stacks.ToJsonString())!,
+            ["revision"] = existingRevision + 1,
+            ["itemRefs"] = refs,
+        };
+        if (payloadData?["coins"] is JsonObject existingCoins) payload["coins"] = JsonNode.Parse(existingCoins.ToJsonString());
+        return (payload, expectedRevision);
     }
 
     public MutationResult<int> AddItem(string actorId, string itemId, int quantity, ContentRef? itemRef = null)

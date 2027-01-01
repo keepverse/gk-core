@@ -49,4 +49,62 @@ public class ProgressionFoldCoreTests
         Assert.Equal(6, result["meta"]!["progress"]!["job1"]!.GetValue<double>());
         Assert.Equal(true, result["meta"]!["dirty"]!.GetValue<bool>());
     }
+    [Fact]
+    public void Requirements_cover_all_normalized_kinds_and_career_tiers_gate_one_stage_per_fold()
+    {
+        var config = O("""
+        {"practice":[{"trackId":"job1","source":"check","amount":1}],
+         "achievements":[
+           {"id":"a-all","when":{"kind":"event","ref":"e1"},
+            "requires":{
+              "minProgress":3,"trackId":"job1",
+              "facts":[{"id":"f1","source":"story","holderId":"pc"}],
+              "obligations":[{"id":"o1","kind":"quest","status":"open","partyInvolved":true}],
+              "reputation":[{"npcId":"npc:smith","min":2,"max":5}],
+              "presence":["npc:smith"],
+              "contracts":[{"kind":"delivery","status":"active","count":2}],
+              "body":[{"figureId":"fig1","partId":"arm","statuses":["wounded","bandaged"]}],
+              "items":[{"ref":"item:x","count":2}],
+              "achievements":["pre"],
+              "events":["e1"]
+            }},
+           {"id":"a-missing","when":{"kind":"event","ref":"e1"},"requires":{"minProgress":99,"trackId":"job1"}},
+           {"id":"a-min","when":{"kind":"event","ref":"e1"},"requires":{"minProgress":3,"trackId":"job1"}},
+           {"id":"a-fact","when":{"kind":"event","ref":"e1"},"requires":{"facts":[{"id":"f1","source":"story","holderId":"pc"}]}},
+           {"id":"a-obligation","when":{"kind":"event","ref":"e1"},"requires":{"obligations":[{"id":"o1","kind":"quest","status":"open","partyInvolved":true}]}},
+           {"id":"a-reputation","when":{"kind":"event","ref":"e1"},"requires":{"reputation":[{"npcId":"npc:smith","min":2,"max":5}]}},
+           {"id":"a-presence","when":{"kind":"event","ref":"e1"},"requires":{"presence":["npc:smith"]}},
+           {"id":"a-contracts","when":{"kind":"event","ref":"e1"},"requires":{"contracts":[{"kind":"delivery","status":"active","count":2}]}},
+           {"id":"a-body","when":{"kind":"event","ref":"e1"},"requires":{"body":[{"figureId":"fig1","partId":"arm","statuses":["wounded","bandaged"]}]}},
+           {"id":"a-items","when":{"kind":"event","ref":"e1"},"requires":{"items":[{"ref":"item:x","count":2}]}},
+           {"id":"a-achievements","when":{"kind":"event","ref":"e1"},"requires":{"achievements":["pre"]}},
+           {"id":"a-events","when":{"kind":"event","ref":"e1"},"requires":{"events":["e1"]}}
+         ],
+         "careers":[{"id":"c1","skillId":"job1","tiers":[
+           {"id":"t1","skillId":"job1","requires":{"events":["e1"]}},
+           {"id":"t2","skillId":"job1","requires":{"minProgress":3,"trackId":"job1"}}
+         ]}]}
+        """);
+        var events = A("""[{"eventId":"e1","trackId":"job1","source":"check","amount":3,"atMinute":10,"turnRef":"t1","outcome":"success"}]""");
+        var context = O("""
+        {"attainments":[],"achievements":["pre"],
+         "facts":[{"id":"f1","source":"story","holderId":"pc"}],
+         "obligations":[{"id":"o1","kind":"quest","status":"open","fromId":"pc","toId":"npc:smith"}],
+         "reputation":[{"npcId":"npc:smith","value":3}],
+         "presence":["smith"],
+         "contracts":[{"kind":"delivery","status":"active"},{"kind":"delivery","status":"active"}],
+         "body":[{"figureId":"fig1","partId":"arm","statuses":["wounded","bandaged"]}],
+         "items":[{"item":"item:x","quantity":1},{"name":"item:x","quantity":1},{"item":"item:y","quantity":5,"holder":"warehouse:1"}]}
+        """);
+        var first = ProgressionFoldCore.Fold(config, events, O("{}"), O("{}"), A("""["e1"]"""), context, "t1", 10);
+        var unlockedSet = first["unlocked"]!.AsArray().Select(n => n!.GetValue<string>()).ToList();
+        Assert.True(unlockedSet.Contains("a-all"), string.Join(",", unlockedSet));
+        Assert.DoesNotContain("a-missing", first["unlocked"]!.AsArray().Select(n => n!.GetValue<string>()));
+        Assert.Equal("[\"c1:t1\"]", first["careerUnlocks"]!.ToJsonString());
+
+        // Second fold unlocks only the next career tier (no same-fold chaining), with persisted meta progress.
+        var second = ProgressionFoldCore.Fold(config, A("""[]"""), first["meta"] as JsonObject, O("{}"), A("""[]"""), context, "t2", 20);
+        Assert.Equal("[\"c1:t2\"]", second["careerUnlocks"]!.ToJsonString());
+    }
+
 }

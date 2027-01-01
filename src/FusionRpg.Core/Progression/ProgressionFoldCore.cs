@@ -218,26 +218,214 @@ public static class ProgressionFoldCore
         foreach (var id in applied) if (Str(id) is string s) contextEvents.Add(s);
         if (context?["events"] is JsonArray ce)
             foreach (var n in ce) if (Str(n) is string s) contextEvents.Add(s);
-        bool RequirementsMet(JsonNode? req)
+        var snapshotAchievements = new HashSet<string>(StringComparer.Ordinal);
+        if (context?["attainments"] is JsonArray ctxAtts)
+            foreach (var n in ctxAtts) if (Str(n) is string sid) snapshotAchievements.Add(sid);
+        if (context?["achievements"] is JsonArray ctxAch)
+            foreach (var n in ctxAch) if (Str(n) is string sid) snapshotAchievements.Add(sid);
+
+        List<string> RequirementKindsMissing(JsonNode? req, JsonObject progressSource, HashSet<string> achievementSource)
         {
-            if (req is not JsonObject r) return true;
-            if (r["events"] is JsonArray evs)
-                foreach (var n in evs) if (Str(n) is string id && !contextEvents.Contains(id)) return false;
+            var missing = new List<string>();
+            if (req is not JsonObject r) return missing;
+            var ctxFacts = context?["facts"] as JsonArray;
             if (r["facts"] is JsonArray facts)
-            {
-                var present = new HashSet<string>(StringComparer.Ordinal);
-                if (context?["facts"] is JsonArray cf)
-                    foreach (var f in cf)
+                foreach (var factNode in facts)
+                {
+                    if (factNode is not JsonObject freq) continue;
+                    var id = Str(freq["id"]) ?? "";
+                    var source = Str(freq["source"]);
+                    var holder = Str(freq["holderId"]);
+                    var found = false;
+                    if (ctxFacts is not null)
+                        foreach (var f in ctxFacts)
+                        {
+                            if (f is JsonValue fv && fv.TryGetValue<string>(out var fs) && Key(fs) == Key(id)) { found = true; break; }
+                            if (f is not JsonObject fo) continue;
+                            if (Key(Str(fo["id"]) ?? "") != Key(id)) continue;
+                            if (!string.IsNullOrEmpty(source) && Str(fo["source"]) != source) continue;
+                            if (!string.IsNullOrEmpty(holder) && Str(fo["holderId"]) is { } fh && Key(fh) != Key(holder)) continue;
+                            found = true; break;
+                        }
+                    if (!found) missing.Add($"fact:{id}");
+                }
+            if (r["obligations"] is JsonArray obligations)
+                foreach (var oNode in obligations.OfType<JsonObject>())
+                {
+                    var oid = Str(oNode["id"]); var okind = Str(oNode["kind"]); var ostatus = Str(oNode["status"]);
+                    var partyInvolved = oNode["partyInvolved"] is JsonValue pv && pv.TryGetValue<bool>(out var pb) && pb;
+                    var found = false;
+                    if (context?["obligations"] is JsonArray ctxObs)
+                        foreach (var cNode in ctxObs.OfType<JsonObject>())
+                        {
+                            if (!string.IsNullOrEmpty(oid) && Str(cNode["id"]) != oid) continue;
+                            if (!string.IsNullOrEmpty(okind) && Key(Str(cNode["kind"]) ?? "") != Key(okind)) continue;
+                            if (!string.IsNullOrEmpty(ostatus) && Str(cNode["status"]) != ostatus) continue;
+                            if (partyInvolved)
+                            {
+                                var sides = new HashSet<string>(StringComparer.Ordinal)
+                                {
+                                    Key(Str(cNode["fromId"]) ?? ""), Key(Str(cNode["toId"]) ?? "")
+                                };
+                                if (!sides.Contains("pc") && !sides.Contains("party") && !sides.Any(side => side.StartsWith("pc:", StringComparison.Ordinal)))
+                                    continue;
+                            }
+                            found = true; break;
+                        }
+                    if (!found) missing.Add($"obligation:{oid ?? okind ?? ostatus ?? "any"}");
+                }
+            if (r["reputation"] is JsonArray reputation)
+                foreach (var repNode in reputation.OfType<JsonObject>())
+                {
+                    var npcId = Str(repNode["npcId"]) ?? "";
+                    var min = Num(repNode["min"]); var max = Num(repNode["max"]);
+                    static string StripNpcPrefix(string value)
                     {
-                        if (Str(f) is string fs) present.Add(fs);
-                        else if (f is JsonObject fo && Str(fo["id"]) is string fid) present.Add(fid);
+                        var trimmed = value.Trim();
+                        return trimmed.StartsWith("npc:", StringComparison.OrdinalIgnoreCase) ? trimmed[4..] : trimmed;
                     }
-                foreach (var f in facts)
-                    if (f is JsonObject fo && Str(fo["id"]) is string fid && !present.Contains(fid)) return false;
+                    var found = false;
+                    if (context?["reputation"] is JsonArray ctxRep)
+                        foreach (var cNode in ctxRep.OfType<JsonObject>())
+                        {
+                            var entryNpc = Str(cNode["npcId"]) ?? "";
+                            if (npcId.Length > 0 && Key(StripNpcPrefix(entryNpc)) != Key(StripNpcPrefix(npcId))) continue;
+                            var value = Num(cNode["value"]);
+                            if (!value.HasValue) continue;
+                            if (min.HasValue && value.Value < min.Value) continue;
+                            if (max.HasValue && value.Value > max.Value) continue;
+                            found = true; break;
+                        }
+                    if (!found) missing.Add($"reputation:{(npcId.Length > 0 ? npcId : "any")}");
+                }
+            if (r["presence"] is JsonArray presence)
+                foreach (var pNode in presence)
+                {
+                    var required = Str(pNode) ?? "";
+                    if (required.Length == 0) continue;
+                    static string StripNpcPrefix2(string value)
+                    {
+                        var trimmed = value.Trim();
+                        return trimmed.StartsWith("npc:", StringComparison.OrdinalIgnoreCase) ? trimmed[4..] : trimmed;
+                    }
+                    var found = false;
+                    if (context?["presence"] is JsonArray ctxPresence)
+                        foreach (var entry in ctxPresence)
+                        {
+                            var present = Str(entry);
+                            if (present is null) continue;
+                            if (Key(present) == Key(required)
+                                || Key(StripNpcPrefix2(present)) == Key(StripNpcPrefix2(required))) { found = true; break; }
+                        }
+                    if (!found) missing.Add($"presence:{required}");
+                }
+            if (r["contracts"] is JsonArray contracts)
+                foreach (var cNode in contracts.OfType<JsonObject>())
+                {
+                    var kind = Str(cNode["kind"]); var status = Str(cNode["status"]);
+                    var count = Num(cNode["count"]) ?? 1;
+                    var matching = 0;
+                    if (context?["contracts"] is JsonArray ctxContracts)
+                        foreach (var entry in ctxContracts.OfType<JsonObject>())
+                        {
+                            if (!string.IsNullOrEmpty(kind) && Key(Str(entry["kind"]) ?? "") != Key(kind)) continue;
+                            if (!string.IsNullOrEmpty(status) && Key(Str(entry["status"]) ?? "") != Key(status)) continue;
+                            matching++;
+                        }
+                    if (matching < Math.Max(1, (int)count)) missing.Add($"contract:{kind ?? "*"}:{status ?? "*"}");
+                }
+            if (r["body"] is JsonArray body)
+                foreach (var bNode in body.OfType<JsonObject>())
+                {
+                    var figureId = Str(bNode["figureId"]); var partId = Str(bNode["partId"]);
+                    var requiredStatuses = (bNode["statuses"] as JsonArray)?.Select(Str).Where(v => v is not null).Cast<string>().ToList();
+                    var found = false;
+                    if (context?["body"] is JsonArray ctxBody)
+                        foreach (var entry in ctxBody.OfType<JsonObject>())
+                        {
+                            if (!string.IsNullOrEmpty(figureId) && Key(Str(entry["figureId"]) ?? "") != Key(figureId)) continue;
+                            if (!string.IsNullOrEmpty(partId) && Key(Str(entry["partId"]) ?? "") != Key(partId)) continue;
+                            if (requiredStatuses is { Count: > 0 })
+                            {
+                                var statuses = new HashSet<string>(StringComparer.Ordinal);
+                                if (entry["statuses"] is JsonArray sa)
+                                    foreach (var sn in sa) if (Str(sn) is string sv) statuses.Add(Key(sv));
+                                if (entry["status"] is JsonValue sv2 && sv2.TryGetValue<string>(out var s2)) statuses.Add(Key(s2));
+                                if (!requiredStatuses.All(status => statuses.Contains(Key(status)))) continue;
+                            }
+                            found = true; break;
+                        }
+                    if (!found) missing.Add($"body:{(partId ?? figureId ?? "any")}");
+                }
+            if (r["items"] is JsonArray items)
+                foreach (var iNode in items.OfType<JsonObject>())
+                {
+                    var reference = Str(iNode["ref"]) ?? "";
+                    var requiredCount = Num(iNode["count"]) ?? 1;
+                    var have = 0d;
+                    if (context?["items"] is JsonArray ctxItems)
+                        foreach (var stack in ctxItems.OfType<JsonObject>())
+                        {
+                            var quantity = Num(stack["quantity"]) ?? 0;
+                            if (quantity <= 0) continue;
+                            var holder = Str(stack["holder"]) ?? "";
+                            if (holder.StartsWith("warehouse:", StringComparison.OrdinalIgnoreCase)) continue;
+                            var stackItem = Str(stack["item"]) ?? "";
+                            var stackName = Str(stack["name"]) ?? "";
+                            if (stackItem == reference || Key(stackName) == Key(reference) || Key(stackItem) == Key(reference))
+                                have += quantity;
+                        }
+                    if (have < requiredCount) missing.Add($"item:{reference}");
+                }
+            if (r["achievements"] is JsonArray achievements)
+                foreach (var aNode in achievements)
+                {
+                    var id = Str(aNode) ?? "";
+                    if (id.Length > 0 && !achievementSource.Contains(id)) missing.Add($"achievement:{id}");
+                }
+            if (r["events"] is JsonArray evReqs)
+                foreach (var eNode in evReqs)
+                {
+                    var reference = Str(eNode) ?? "";
+                    if (reference.Length == 0) continue;
+                    var found = contextEvents.Contains(reference) || confirmedIds.Contains(reference);
+                    if (!found && context?["events"] is JsonArray eventObjects)
+                        foreach (var ceNode in eventObjects)
+                        {
+                            if (ceNode is JsonValue evv && evv.TryGetValue<string>(out var evs))
+                            {
+                                if (evs == reference) { found = true; break; }
+                            }
+                            else if (ceNode is JsonObject ceObj)
+                            {
+                                var ceId = Str(ceObj["id"]) ?? Str(ceObj["eventId"]) ?? "";
+                                var kind = Str(ceObj["kind"]) ?? "";
+                                if (ceId == reference || (reference.EndsWith(".*", StringComparison.Ordinal)
+                                    && kind.StartsWith(reference[..^1], StringComparison.Ordinal)))
+                                { found = true; break; }
+                            }
+                        }
+                    if (!found) missing.Add($"event:{reference}");
+                }
+            if (r.ContainsKey("minProgress") && Num(r["minProgress"]) is double minProgress)
+            {
+                var track = Str(r["trackId"]);
+                double value;
+                if (!string.IsNullOrEmpty(track))
+                    value = Num(progressSource.ContainsKey(track) ? progressSource[track] : null)
+                        ?? Num(progressSource.ContainsKey(Skill(track)) ? progressSource[Skill(track)] : null) ?? 0;
+                else
+                    value = progressSource.Count == 0 ? 0 : progressSource.Max(pair => Num(pair.Value) ?? 0);
+                if (value < minProgress) missing.Add($"progress:{(string.IsNullOrEmpty(track) ? "any" : track)}:{minProgress}");
             }
-            if (r["attainments"] is JsonArray attrs)
-                foreach (var n in attrs) if (Str(n) is string id && !contextAttainments.Contains(id)) return false;
-            return true;
+            return missing;
+        }
+        bool RequirementsMet(JsonNode? req, JsonObject? progressOverride = null, HashSet<string>? achievementOverride = null)
+        {
+            if (req is null) return true;
+            var prog = progressOverride ?? progress;
+            var ach = achievementOverride ?? snapshotAchievements;
+            return RequirementKindsMissing(req, prog, ach).Count == 0;
         }
         bool AchievementWhen(JsonNode? when, string trackId)
         {
@@ -246,7 +434,7 @@ public static class ProgressionFoldCore
             var reference = Str(w["ref"]) ?? "";
             var value = Str(w["value"]);
             if (kind == "event") return contextEvents.Contains(reference);
-            if (kind == "attainment") return contextAttainments.Contains(reference);
+            if (kind == "attainment") return snapshotAchievements.Contains(reference);
             if (kind == "skill")
             {
                 var current = Num(progress.ContainsKey(reference) ? progress[reference] : null) ?? (Num(progress.ContainsKey(Skill(reference)) ? progress[Skill(reference)] : null) ?? 0);
@@ -281,25 +469,41 @@ public static class ProgressionFoldCore
             {
                 var id = Str(careerNode["id"]) ?? "";
                 if (id.Length == 0) continue;
-                var skillId = Str(careerNode["skillId"]) ?? Str(careerNode["jobId"]) ?? id;
-                if (careerNode["requires"] is JsonObject) {
-                    var unlockKey = $"career:{id}";
-                    if (unlocked.ContainsKey(unlockKey) || !RequirementsMet(careerNode["requires"])) continue;
-                    unlocked[unlockKey] = new JsonObject { ["atMinute"] = lastAt, ["eventId"] = triggerEventId };
-                    careerUnlocks.Add(id);
-                    changed = true;
-                    Emit("career.unlocked", $"career:{id}:{triggerEventId}", lastAt,
-                        new JsonObject { ["id"] = id, ["careerId"] = id, ["skillId"] = skillId });
+                var tiers = (careerNode["tiers"] as JsonArray)?.OfType<JsonObject>().ToList() ?? new List<JsonObject>();
+                if (tiers.Count > 0)
+                {
+                    var previousUnlocked = true;
+                    foreach (var tier in tiers)
+                    {
+                        var tierId = Str(tier["id"]) ?? "";
+                        var unlockKey = $"career:{id}:{tierId}";
+                        if (unlocked.ContainsKey(unlockKey)) { previousUnlocked = true; continue; }
+                        if (!previousUnlocked) break;
+                        var hasRequirements = careerNode["requires"] is JsonObject || tier["requires"] is JsonObject;
+                        if (!hasRequirements && !reachedCareerIds.Contains(Key(id))) break;
+                        if (!RequirementsMet(careerNode["requires"], progress, snapshotAchievements)
+                            || !RequirementsMet(tier["requires"], progress, snapshotAchievements)) break;
+                        unlocked[unlockKey] = new JsonObject { ["atMinute"] = lastAt, ["eventId"] = triggerEventId };
+                        changed = true;
+                        var skillId = Str(tier["skillId"]) ?? Str(careerNode["skillId"]) ?? Str(tier["jobId"]) ?? Str(careerNode["jobId"]) ?? id;
+                        careerUnlocks.Add($"{id}:{tierId}");
+                        Emit("career.unlocked", $"career:{id}:{tierId}:{triggerEventId}", lastAt,
+                            new JsonObject { ["id"] = id, ["careerId"] = id, ["tier"] = tierId, ["skillId"] = skillId });
+                        break;
+                    }
                     continue;
                 }
-                if (!reachedCareerIds.Contains(Key(id))) continue;
-                var key = $"career:{id}";
-                if (unlocked.ContainsKey(key)) continue;
-                unlocked[key] = new JsonObject { ["atMinute"] = lastAt, ["eventId"] = triggerEventId };
+                var singleKey = $"career:{id}";
+                if (unlocked.ContainsKey(singleKey)) continue;
+                var activated = careerNode["requires"] is JsonObject || reachedCareerIds.Contains(Key(id));
+                if (!activated) continue;
+                if (!RequirementsMet(careerNode["requires"], progress, snapshotAchievements)) continue;
+                unlocked[singleKey] = new JsonObject { ["atMinute"] = lastAt, ["eventId"] = triggerEventId };
                 careerUnlocks.Add(id);
                 changed = true;
+                var singleSkillId = Str(careerNode["skillId"]) ?? Str(careerNode["jobId"]) ?? id;
                 Emit("career.unlocked", $"career:{id}:{triggerEventId}", lastAt,
-                    new JsonObject { ["id"] = id, ["careerId"] = id, ["skillId"] = skillId });
+                    new JsonObject { ["id"] = id, ["careerId"] = id, ["skillId"] = singleSkillId });
             }
         var dailyFinal = new JsonObject();
         foreach (var p in daily.OrderBy(p => p.Key, StringComparer.Ordinal).TakeLast(DailyMaxKeys))

@@ -104,8 +104,9 @@ public sealed class ActionGateway : ActionGatewayPort
                 ("action", ActionNames.Of(ActionName.CreateCharacter)), ("port", "characterCreation"));
         if (args.Preset is null || string.IsNullOrWhiteSpace(args.Preset.DisplayName))
             return Refused<TResult>("invalid_payload", "create_character requires a resolved preset with displayName");
-        var result = _characterCreation.CreateCharacterAsync(
-            args.Preset, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
+        var result = _characterCreation is CharacterGatewayService concrete
+            ? concrete.CreateCharacterAsync(args, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult()
+            : _characterCreation.CreateCharacterAsync(args.Preset, context.ToOperationContext(proposal.Source)).GetAwaiter().GetResult();
         if (!result.Ok) return MutationResult<TResult>.Refused(result.Refusal!, result.Receipt);
         var value = (TResult)(object)result.Value!;
         return result.Status == MutationStatus.Replayed

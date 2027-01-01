@@ -195,7 +195,8 @@ public static partial class SceneLedgerCore
                 var block = item.Block;
                 var speakerName = Str(GetOpt(block, "speaker").Value)?.Trim() ?? "";
                 if (speakerName.Length == 0) continue;
-                var blockQuotes = Quotes(Str(GetOpt(block, "text").Value));
+                if (block["dialogue"] is not JsonArray dialogueLines) continue;
+                var blockQuotes = dialogueLines.Select(n => Str(n)).Where(v => !string.IsNullOrEmpty(v)).Cast<string>().ToList();
                 if (blockQuotes.Count == 0) continue;
                 var ctx = MakeCtx(item.Source, turnNumber);
                 var speakerId = resolveActor(speakerName);

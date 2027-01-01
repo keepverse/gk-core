@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Characters;
+using FusionRpg.Core.Content;
 using FusionRpg.Core.GameFlow;
 using FusionRpg.Data;
 using FusionRpg.Data.Kernel;
@@ -36,8 +37,22 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
     static Refusal Refuse(string code, string message) => new(code, message);
 
     public Task<MutationResult<CreatedCharacterView>> CreateCharacterAsync(
-        ResolvedCharacterPreset preset, OperationContext context)
+        ResolvedCharacterPreset preset, OperationContext context) =>
+        CreateCharacterCoreAsync(new CreateCharacterArgs(preset), context);
+
+    public Task<MutationResult<CreatedCharacterView>> CreateCharacterAsync(
+        CreateCharacterArgs args, OperationContext context)
     {
+        if (args is null)
+            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                Refuse("invalid_request", "create_character requires args")));
+        return CreateCharacterCoreAsync(args, context);
+    }
+
+    Task<MutationResult<CreatedCharacterView>> CreateCharacterCoreAsync(
+        CreateCharacterArgs args, OperationContext context)
+    {
+        var preset = args.Preset;
         if (preset is null)
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                 Refuse("invalid_request", "create_character requires a resolved preset")));
@@ -48,6 +63,40 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         if (displayName.Length > 80)
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                 Refuse("invalid_name", "displayName must be at most 80 characters")));
+        JsonObject? startingGearResolution = null;
+        JsonObject? sheetEnvelope = null;
+        JsonObject? itemBook = null;
+        if (args.RulesetDefinition is JsonObject definition)
+        {
+            var definitionIssues = RulesetContentCore.ValidateDefinition(definition);
+            if (definitionIssues.Count > 0)
+                return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                    Refuse("invalid_payload", "ruleset definition invalid: " + definitionIssues.ToJsonString())));
+            itemBook = args.ItemBookCatalog is null
+                ? RulesetContentCore.BuildItemBook(definition["items"])
+                : RulesetContentCore.BuildItemBook(args.ItemBookCatalog);
+            sheetEnvelope = RulesetContentCore.CreateSheetEnvelope(definition, null);
+            if (sheetEnvelope is null || RulesetContentCore.ReadSheetEnvelope(definition, sheetEnvelope) is null)
+                return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                    Refuse("invalid_payload", "ruleset sheet envelope cannot be created")));
+            if (args.StartingGear is not null)
+            {
+                if (_inventory is null)
+                    return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                        Refuse("domain_port_unavailable", "carried inventory store is required to grant starting gear")));
+                var resolved = RulesetContentCore.ResolveStartingGear(definition, itemBook, args.StartingGear);
+                if (!(resolved["ok"] is JsonValue okv && okv.TryGetValue<bool>(out var gearOk) && gearOk))
+                {
+                    var reason = resolved["reason"] is JsonValue rv && rv.TryGetValue<string>(out var rs) ? rs : "invalid_payload";
+                    var detail = resolved["detail"] is JsonValue dv && dv.TryGetValue<string>(out var ds) ? ds : "starting gear refused";
+                    return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(Refuse(reason, detail)));
+                }
+                startingGearResolution = resolved;
+            }
+        }
+        else if (args.StartingGear is not null)
+            return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                Refuse("invalid_payload", "startingGear requires rulesetDefinition")));
         if (!CharacterAttributeRulesHub.IsConfigured)
             return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                 Refuse("rules_unconfigured", "character attribute rules are not configured")));
@@ -102,6 +151,19 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
                 return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
                     saved.Refusal ?? Refuse("provenance_failed", "character provenance could not be persisted")));
         }
+        if (startingGearResolution?["adds"] is JsonArray gearAdds)
+            foreach (var addNode in gearAdds.OfType<JsonObject>())
+            {
+                var itemId = addNode["item"] is JsonValue iv && iv.TryGetValue<string>(out var iid) ? iid
+                    : (addNode["name"] is JsonValue nv && nv.TryGetValue<string>(out var nm) ? nm : "");
+                var count = addNode["count"] is JsonValue qv && qv.TryGetValue<double>(out var qd) ? (int)Math.Max(1, qd) : 1;
+                if (itemId.Length == 0 || addNode.ContainsKey("rolled")) continue;
+                var added = _inventory!.AddItem(actor.InstanceId, itemId, count,
+                    new ContentRef("item", itemId, "1", null));
+                if (!added.Ok)
+                    return Task.FromResult(MutationResult<CreatedCharacterView>.Refused(
+                        added.Refusal ?? Refuse("invalid_request", "starting gear grant refused")));
+            }
         var view = new CreatedCharacterView(
             CharacterId: actor.InstanceId,
             DisplayName: outcome.Replayed && !string.IsNullOrWhiteSpace(actor.DisplayName) ? actor.DisplayName : displayName,
@@ -110,7 +172,10 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             ContentRef: preset.PresetRef,
             ContentDigest: preset.ContentDigest,
             AutoFilled: preset.AutoFilled,
-            SelectedContentRefs: preset.SelectedContentRefs);
+            SelectedContentRefs: preset.SelectedContentRefs,
+            SheetEnvelope: sheetEnvelope,
+            StartingGear: startingGearResolution,
+            ItemBook: itemBook);
         var receipt = new ReceiptRef(
             $"rc:create_character:{actor.InstanceId}:{context.RequestId}",
             context.RequestId,

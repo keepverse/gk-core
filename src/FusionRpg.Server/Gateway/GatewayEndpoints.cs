@@ -13,7 +13,10 @@ namespace FusionRpg.Server.Gateway;
 /// <summary>
 /// Minimal HTTP surface for the W4 gateway (T4.5): scope (requestId, campaign,
 /// chat session) comes from headers/context — never from model payloads.
-/// Writes exist only on these routes and only through the Action Gateway.
+/// Action-Gateway commands go through the single ActionGateway executor; host
+/// residue routes (party experience/progression/class-tree/NPC trade, W11 T11.5e)
+/// require session+campaign headers and enforce scope at both endpoint and
+/// canonical host-service layers (GameFlow membership, fail closed).
 /// </summary>
 public static class GatewayEndpoints
 {
@@ -173,41 +176,99 @@ public static class GatewayEndpoints
         });
 
         g.MapGet("/party-experience/{sessionId}", async (
-            string sessionId, [FromServices] FusionRpg.Data.Kernel.PartyExperienceStore store) =>
+            string sessionId, [FromServices] FusionRpg.Data.Kernel.PartyExperienceStore store, HttpContext http) =>
         {
-            var state = store.Read(sessionId);
-            return state is null ? Results.NotFound() : Results.Ok(new { result = state });
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
+            var state = store.Read(sessionId, scoped.Context!.ToOperationContext(OperationSource.Tool));
+            return state.Ok ? Results.Ok(new { result = state.Value }) : RefusalResult(state.Refusal!);
         });
 
         g.MapPost("/party-experience", async (
             [FromBody] JsonElement body, [FromServices] FusionRpg.Data.Kernel.PartyExperienceStore store, HttpContext http) =>
         {
             if (body.ValueKind != JsonValueKind.Object) return RefusalResult(new Refusal("invalid_payload", "state object is required"));
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
             var root = JsonNode.Parse(body.GetRawText()) as JsonObject;
             var state = root?["state"] as JsonObject ?? root;
             int? expected = root?["expectedRevision"] is JsonValue ev && ev.TryGetValue<int>(out var er) ? er : null;
             if (state is null) return RefusalResult(new Refusal("invalid_payload", "state object is required"));
-            var ctx = ContextOf(http);
-            var saved = store.Save(state, expected, ctx.ToOperationContext(OperationSource.Tool));
+            var saved = store.Save(state, expected, scoped.Context!.ToOperationContext(OperationSource.Tool));
             return ResultOf(saved);
         });
 
-        g.MapGet("/npc-trade/{campaignId}/{npcId}", async (
-            string campaignId, string npcId, [FromServices] FusionRpg.Data.Kernel.NpcTradeHostService host) =>
+        g.MapPost("/party-experience/class-tree", async (
+            [FromBody] JsonElement body, [FromServices] FusionRpg.Data.Kernel.PartyExperienceStore store, HttpContext http) =>
         {
-            var npc = host.ReadNpc(campaignId, npcId);
-            return npc is null ? Results.NotFound() : Results.Ok(new { result = npc });
+            if (body.ValueKind != JsonValueKind.Object) return RefusalResult(new Refusal("invalid_payload", "class tree request object is required"));
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
+            var root = JsonNode.Parse(body.GetRawText()) as JsonObject;
+            var sessionId = root?["sessionId"] is JsonValue sv && sv.TryGetValue<string>(out var sid) ? sid : null;
+            var characterId = root?["characterId"] is JsonValue cv && cv.TryGetValue<string>(out var cid) ? cid : null;
+            var input = root?["input"] as JsonObject;
+            var catalog = root?["classCatalog"] as JsonObject;
+            int? expected = root?["expectedRevision"] is JsonValue ev && ev.TryGetValue<int>(out var er) ? er : null;
+            if (sessionId is null || characterId is null || input is null || catalog is null)
+                return RefusalResult(new Refusal("invalid_payload", "sessionId, characterId, input and classCatalog are required"));
+            var saved = store.ApplyClassTreeChange(sessionId, characterId, input, catalog, expected,
+                scoped.Context!.ToOperationContext(OperationSource.Tool));
+            return ResultOf(saved);
+        });
+
+        g.MapPost("/progression-fold", async (
+            [FromBody] JsonElement body, [FromServices] FusionRpg.Data.Kernel.ProgressionHostService progression, HttpContext http) =>
+        {
+            if (body.ValueKind != JsonValueKind.Object) return RefusalResult(new Refusal("invalid_payload", "progression fold request object is required"));
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
+            var root = JsonNode.Parse(body.GetRawText()) as JsonObject;
+            var sessionId = root?["sessionId"] is JsonValue sv && sv.TryGetValue<string>(out var sid) ? sid : null;
+            var characterId = root?["characterId"] is JsonValue cv && cv.TryGetValue<string>(out var cid) ? cid : null;
+            var input = root?["input"] as JsonObject;
+            int? expected = root?["expectedRevision"] is JsonValue ev && ev.TryGetValue<int>(out var er) ? er : null;
+            if (sessionId is null || characterId is null || input is null)
+                return RefusalResult(new Refusal("invalid_payload", "sessionId, characterId and input are required"));
+            var folded = progression.Fold(sessionId, characterId, input, expected,
+                scoped.Context!.ToOperationContext(OperationSource.Tool));
+            return ResultOf(folded);
+        });
+
+        g.MapGet("/progression/{sessionId}/{characterId}", async (
+            string sessionId, string characterId,
+            [FromServices] FusionRpg.Data.Kernel.ProgressionHostService progression, HttpContext http) =>
+        {
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
+            var state = progression.Read(sessionId, characterId, scoped.Context!.ToOperationContext(OperationSource.Tool));
+            return state.Ok ? Results.Ok(new { result = state.Value }) : RefusalResult(state.Refusal!);
+        });
+
+        g.MapGet("/npc-trade/{campaignId}/{npcId}", async (
+            string campaignId, string npcId, [FromServices] FusionRpg.Data.Kernel.NpcTradeHostService host, HttpContext http) =>
+        {
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
+            var npc = host.ReadNpc(campaignId, npcId, scoped.Context!.ToOperationContext(OperationSource.Tool));
+            return npc.Ok ? Results.Ok(new { result = npc.Value }) : RefusalResult(npc.Refusal!);
         });
 
         g.MapPost("/npc-trade", async (
             [FromBody] JsonElement body, [FromServices] FusionRpg.Data.Kernel.NpcTradeHostService host, HttpContext http) =>
         {
             if (body.ValueKind != JsonValueKind.Object) return RefusalResult(new Refusal("invalid_payload", "trade request object is required"));
+            var scoped = ScopedContextOf(http);
+            if (scoped.Refusal is not null) return RefusalResult(scoped.Refusal);
             var request = JsonNode.Parse(body.GetRawText()) as JsonObject;
             if (request is null) return RefusalResult(new Refusal("invalid_payload", "trade request object is required"));
-            var ctx = ContextOf(http);
-            var result = host.ExecuteTrade(request, ctx.ToOperationContext(OperationSource.Tool));
-            return Results.Ok(new { result });
+            var result = host.ExecuteTrade(request, scoped.Context!.ToOperationContext(OperationSource.Tool));
+            if (result["ok"] is JsonValue okv && okv.TryGetValue<bool>(out var ok) && ok)
+                return Results.Ok(new { result });
+            var refusal = result["refusal"] as JsonObject;
+            return RefusalResult(new Refusal(
+                refusal?["code"] is JsonValue cv && cv.TryGetValue<string>(out var code) ? code : "invalid_request",
+                refusal?["message"] is JsonValue mv && mv.TryGetValue<string>(out var message) ? message : "trade refused"));
         });
 
         g.MapPost("/apply-map-outcome", async (
@@ -297,6 +358,16 @@ public static class GatewayEndpoints
         MapInstanceId: Header(http, "X-Map-Instance-Id"),
         EncounterId: Header(http, "X-Encounter-Id"));
 
+    static (ActionGatewayContext? Context, Refusal? Refusal) ScopedContextOf(HttpContext http)
+    {
+        var ctx = ContextOf(http);
+        if (string.IsNullOrWhiteSpace(ctx.ChatSessionId))
+            return (null, new Refusal("scope_mismatch", "X-Chat-Session-Id header is required (fail closed)"));
+        if (string.IsNullOrWhiteSpace(ctx.CampaignId))
+            return (null, new Refusal("scope_mismatch", "X-Campaign-Id header is required (fail closed)"));
+        return (ctx, null);
+    }
+
     static ToolExecutionContext ToolContextOf(HttpContext http, ToolCallBody body)
     {
         // Scope comes from headers ONLY (M1 residual): payload campaign/session
@@ -381,7 +452,11 @@ public static class GatewayRegistration
         services.AddSingleton(sp => new FusionRpg.Data.Kernel.CharacterCarriedInventoryStore(
             sp.GetRequiredService<DataKernel>()));
         services.AddSingleton(sp => new FusionRpg.Data.Kernel.PartyExperienceStore(
-            sp.GetRequiredService<DataKernel>()));
+            sp.GetRequiredService<DataKernel>(),
+            sp.GetRequiredService<GameFlowStore>()));
+        services.AddSingleton(sp => new FusionRpg.Data.Kernel.ProgressionHostService(
+            sp.GetRequiredService<DataKernel>(),
+            sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton(sp => new FusionRpg.Data.Kernel.NpcTradeHostService(
             sp.GetRequiredService<DataKernel>(),
             sp.GetRequiredService<FusionRpg.Data.Kernel.CharacterCarriedInventoryStore>(),
