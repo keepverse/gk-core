@@ -27,9 +27,18 @@ public class WorldDeterminismGuardTests
     [InlineData("Delve/Events")]
     [InlineData("Delve/Loot")]
     [InlineData("Creatures/Materialise")]
-    public void Replayed_code_reads_no_clock_and_rolls_no_unowned_dice(string folder)
+    public void Replayed_code_reads_no_clock_and_rolls_no_unowned_dice(string folder) =>
+        ReadsNoClock(CodeLines(Path.Combine("FusionRpg.Core", folder)));
+
+    /// <summary>Every project of the new game is replayed from its commands; only the server stands outside time.</summary>
+    [Fact]
+    public void The_new_game_reads_no_clock_and_rolls_no_unowned_dice() =>
+        ReadsNoClock(Directory.GetDirectories(Sources, "Keepverse.*").Select(Path.GetFileName)
+            .Where(project => project != "Keepverse.Server").SelectMany(project => CodeLines(project!)));
+
+    static void ReadsNoClock(IEnumerable<(string Where, string Code)> lines)
     {
-        var violations = CodeLines(folder)
+        var violations = lines
             .Where(l => l.Code.Trim() != SystemEffectClockException)
             .SelectMany(l => BannedSymbols.Where(l.Code.Contains).Select(b => $"{l.Where} -> {b}"))
             .ToList();
@@ -44,17 +53,19 @@ public class WorldDeterminismGuardTests
     [InlineData("Delve/Loot", "ElapsedDays")]
     [InlineData("Creatures/Materialise", "Guid.NewGuid")]
     public void A_derived_result_has_no_other_impure_input(string folder, string banned) =>
-        Assert.DoesNotContain(CodeLines(folder), l => l.Code.Contains(banned, StringComparison.Ordinal));
+        Assert.DoesNotContain(CodeLines(Path.Combine("FusionRpg.Core", folder)), l => l.Code.Contains(banned, StringComparison.Ordinal));
 
     [Fact]
     public void Nothing_under_World_Ai_may_read_the_world_itself() =>
-        Assert.DoesNotContain(CodeLines("World/Ai"), l => l.Code.Contains("WorldState", StringComparison.Ordinal));
+        Assert.DoesNotContain(CodeLines("FusionRpg.Core/World/Ai"), l => l.Code.Contains("WorldState", StringComparison.Ordinal));
 
-    /// <summary>Every line below a Core folder, without its <c>//</c> comment: prose may name the rule.</summary>
+    static string Sources => Path.Combine(KeepverseRoots.Core(), "src");
+
+    /// <summary>Every written line below a source folder, without its <c>//</c> comment: prose may name the rule.</summary>
     static List<(string Where, string Code)> CodeLines(string folder)
     {
-        var root = Path.Combine(KeepverseRoots.Core(), "src", "FusionRpg.Core", folder);
-        var lines = Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories)
+        var lines = Directory.EnumerateFiles(Path.Combine(Sources, folder), "*.cs", SearchOption.AllDirectories)
+            .Where(file => !file.Split(Path.DirectorySeparatorChar).Contains("obj"))
             .SelectMany(file => File.ReadAllLines(file)
                 .Select((line, i) => ($"{Path.GetFileName(file)}:{i + 1}", line.Split("//", 2)[0])))
             .ToList();
