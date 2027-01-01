@@ -108,6 +108,9 @@ def check_g2(root: Path, g2_allowlist: list[str]) -> list[str]:
     findings: list[str] = []
     allow = set(g2_allowlist)
     for path in sorted(src.rglob("*.cs")):
+        # Core/Power is the older engine's scale. Keepverse.* reads its own from tuning.json.
+        if path.relative_to(src).parts[0].startswith("Keepverse."):
+            continue
         parts = set(path.parts)
         if parts & set(BUILD_OUTPUT):
             continue
