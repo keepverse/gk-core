@@ -33,7 +33,7 @@ internal static class OfferMaker
             late = new LateFoe(bell.Round, new Foe(species.Id, (int)(bell.Budget / species.Cost), false, null, default));
         }
         var title = draw.Pick(c.Words.TitleFirst) + " " + draw.Pick(c.Words.TitleSecond);
-        var wearer = foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, level, twists.Any(id => c.Twists[id].Mirror), run.Hero(c)) : null;
+        var wearer = foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, level, twists.Any(id => c.Twists[id].Mirror), run.Hero(rules)) : null;
         var promised = DropMaker.Make(c, run, draw.Pick(Enum.GetValues<GearSlot>()), level, rule.Least, $"i{run.Contract}-{rule.Id}", draw, Array.Empty<string>(), wearer is null ? null : Suits(rules, wearer, level));
         var xp = (t.Xp + t.XpPerLevel * level) * (100 + t.XpPerTwist * twists.Count) / 100;
         return new Draft(rule, level, title, foes, late, twists, promised, xp);

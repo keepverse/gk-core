@@ -23,8 +23,12 @@ public class PartTests
         sealed class Giver : IContributor<Subject>
         {
             public string Id => "warmth";
-            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Grounded"), Need.None) }, "-");
+            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Grounded"), Need.None) }
+                .Concat(s.Build.Known.Of<Coals>("warmth") is { } c ? new[] { new Contribution("blanket", new Gift.Number("heat", Op.Flat, c.Left * 100, TagSet.Any), Need.None) } : Array.Empty<Contribution>()), "-");
         }
+
+        /// <summary>Only stacks get blankets, as many as there are coals when they are asked.</summary>
+        public object? Knows(RpgRules rules, RunState run, string who) => who == RunState.HeroId ? null : Of(run);
 
         static Coals Of(RunState run) => run.Kept.Of<Coals>("warmth") ?? new(3);
         public IEnumerable<Page> Pages => new[] { new Page("warmth", run => new(Of(run))) };
@@ -42,7 +46,7 @@ public class PartTests
     static Game NewGame() => new(Content, () => 1, t => new Warmth(t));
     static RunState SomeRun(Game g) => new()
     {
-        Seed = 1, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("foe.post", 2) },
+        Seed = 1, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("stack-1", "foe.post", 2) },
     };
 
     [Fact]
@@ -68,6 +72,22 @@ public class PartTests
         Assert.Equal(new Warmth.Coals(2), game.Read(game.Load(without.Save(without.Load(game.Save(run)))), "warmth").Value);
         Assert.Equal("There is no page 'warmth'.", without.Read(run, "warmth").Refusal);
         Assert.Equal("There is no command 'warmth.burn'.", without.Send(run, "warmth.burn", Nothing).Refusal);
+    }
+
+    /// <summary>A system says once what it knows of each of the player's people; its contributor reads that, in the fight and out.</summary>
+    [Fact]
+    public void What_it_knows_of_someone_reaches_their_numbers_and_stays_for_the_fight()
+    {
+        var (game, rules) = (NewGame(), new RpgRules(Content));
+        var run = SomeRun(game);
+        var (hero, stack) = (run.Hero(rules), run.March(rules, run.Hero(rules)).Single());
+        Assert.Equal((RunState.HeroId, run.Stacks[0].Id), (hero.Id, stack.Id));
+        Assert.Equal((6, 300), (rules.Stats(hero).Actor.Number("heat"), rules.Stats(stack).Actor.Number("heat")));
+        Assert.Equal(0, rules.StatsWithout(stack, "warmth").Actor.Number("heat"));
+        Assert.Throws<ActorRuleException>(() => rules.StatsWithout(stack, "nobody"));
+        run = game.Send(run, "warmth.fight", Nothing).Run!;
+        run = game.Load(game.Save(run));
+        Assert.Equal(300, run.Live!.Fighters[1].Stats.Actor.Number("heat"));
     }
 
     [Fact]

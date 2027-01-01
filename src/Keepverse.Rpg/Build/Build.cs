@@ -9,9 +9,13 @@ public sealed record Item(string Id, string Base, Rarity Rarity, int Level, IRea
 /// <param name="Learns">Skills it can earn with its scores, beyond those it was born with.</param>
 /// <param name="Traits">What it alone has, and its kind has not.</param>
 /// <param name="Manager">Whose gifts for troops reach this actor.</param>
+/// <param name="Id">Who of the player's people this is; none for anyone else.</param>
 public sealed record Build(string Species, string Name, int Level, Side Side, int Bodies, IReadOnlyDictionary<string, int> Scores,
-    IReadOnlyList<string> Nodes, IReadOnlyList<Item> Gear, IReadOnlyList<string> Learns, IReadOnlyList<string> Traits, Build? Manager = null)
+    IReadOnlyList<string> Nodes, IReadOnlyList<Item> Gear, IReadOnlyList<string> Learns, IReadOnlyList<string> Traits, Build? Manager = null, string? Id = null)
 {
+    /// <summary>What systems know of this actor beyond the build, each under its own id.</summary>
+    public Kept Known { get; init; } = Kept.Nothing;
+
     static readonly IReadOnlyDictionary<string, int> NoScores = new Dictionary<string, int>();
 
     /// <summary>It has a name and a growth of its own. Pages ask this to draw it; no rule does.</summary>

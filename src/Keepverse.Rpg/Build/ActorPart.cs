@@ -15,6 +15,11 @@ public interface IActorPart
 
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
     IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => null;
+
+    /// <summary>What this system knows of one of the player's people. It is asked once when they set out or are looked at, and its
+    /// contributor reads the answer from <see cref="Build.Known"/>, so a fight goes on with what was true at its start.</summary>
+    /// <param name="who"><see cref="RunState.HeroId"/> or the id of a stack.</param>
+    object? Knows(RpgRules rules, RunState run, string who) => null;
 }
 
 /// <summary>The parts every game has.</summary>

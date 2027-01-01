@@ -14,8 +14,8 @@ internal sealed class CampPages
 
     public Sheet Sheet(RunState run)
     {
-        var hero = run.Hero(_content);
-        return new(_rules, hero, run.March(_content, hero)[0]);
+        var hero = run.Hero(_rules);
+        return new(_rules, hero, run.March(_rules, hero)[0]);
     }
 
     public IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => Sheet(before).To(Sheet(after));
@@ -33,7 +33,7 @@ internal sealed class CampPages
 
     public CampView Camp(RunState run)
     {
-        var troop = run.March(_content, run.Hero(_content))[0];
+        var troop = run.March(_rules, run.Hero(_rules))[0];
         return new(Brief(run), new(troop.Species, troop.Name, _rules.Stats(troop).StartBodies), Notes(run), run.News);
     }
 
@@ -62,7 +62,7 @@ internal sealed class CampPages
     {
         var f = o.Fight;
         FoeView Foe(Foe x, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, x.Bodies, x.Elite, late,
-            x.Elite ? BattlePages.Known(_content, f.Elite(_content, x, run.Hero(_content))).ToArray() : Array.Empty<Fact>());
+            x.Elite ? BattlePages.Known(_content, f.Elite(_content, x, run.Hero(_rules))).ToArray() : Array.Empty<Fact>());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select(x => Foe(x, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
             f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
@@ -85,7 +85,7 @@ internal sealed class CampPages
         var sheet = Sheet(run);
         ItemView? Worn(GearSlot slot) => run.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, run.Scores) : null;
         return new(Brief(run), _content.Attributes.All.Select(a => Attribute(a, run.Scores[a.Id])).ToArray(), sheet.Numbers,
-            _content.SkillsOf(run.Hero(_content)).Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
+            _content.SkillsOf(run.Hero(_rules)).Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
                 sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, run.Scores))).ToArray(),
             new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, run.Scores)).ToArray(), sheet.Locked);
     }

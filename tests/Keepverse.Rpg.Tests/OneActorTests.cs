@@ -74,7 +74,7 @@ public sealed class OneActorTests
     [Fact]
     public void An_elite_is_someone_the_player_could_be()
     {
-        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).Hero(C));
+        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).Hero(Pack.Rules));
         foreach (var (offer, foe) in Enumerable.Range(1, 60).SelectMany(seed => player.Run((ulong)seed).Offers).Where(o => o.Fight.Captain is not null).Select(o => (o, o.Fight.Captain!)))
         {
             var elite = offer.Fight.Elite(C, foe, hero);
@@ -82,6 +82,8 @@ public sealed class OneActorTests
             Stats One(Build b) => Pack.Rules.Stats(b);
             Assert.Equal((One(twin).MaxHp, One(twin).Power, One(twin).Armour, One(twin).Speed), (One(elite).MaxHp, One(elite).Power, One(elite).Armour, One(elite).Speed));
             Assert.Contains(elite.Traits.Single(), C.Species[foe.Species].Traits);
+            var field = Battle.Start(Pack.Rules, offer.Fight.Setup(C, hero, Array.Empty<Build>())).State.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
+            Assert.All(field.Where(f => !f.Build.Unique), f => Assert.True(f.IsManagedBy(field.Single(x => x.Build.Unique))));
             // What it wears works for it, and its weapon is the one it strikes hardest with.
             Assert.DoesNotContain(One(elite).Actor.Locked, g => g.Source == offer.Promised.Base || offer.Promised.Affixes.Contains(g.Source));
             decimal Strike(string weapon) => One(elite with { Gear = new[] { Pack.Item(weapon, 1) } }) is var s ? s.Ability(s.Strike!).Damage : 0;
@@ -99,6 +101,16 @@ public sealed class OneActorTests
         Assert.NotEmpty(Battle.Legal(run.Live));
         Assert.All(run.Battle!.Fight.Foes, f => Assert.StartsWith("species.", f.Species));
         Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
+    }
+
+    [Fact]
+    public void Stacks_of_an_old_save_get_ids_that_are_never_given_again()
+    {
+        var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v2-battle.json")));
+        Assert.Equal((1, RunState.StackId(1)), (run.Born, run.Stacks.Single().Id));
+        var two = run.WithStack("species.bowman", 2);
+        var three = (two with { Stacks = two.Stacks.Take(1).ToArray() }).WithStack("species.bowman", 2);
+        Assert.Equal(new[] { RunState.StackId(1), RunState.StackId(3) }, three.Stacks.Select(s => s.Id));
     }
 
     /// <summary>A contract was the fight itself once; now it leads to one and keeps what it pays.</summary>

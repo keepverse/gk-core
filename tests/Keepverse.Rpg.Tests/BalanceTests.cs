@@ -64,7 +64,7 @@ public sealed class BalanceTests
     {
         var run = hero.Run(seed);
         var contract = run.Offers.Single(o => o.Kind == offer);
-        var start = Battle.Start(Pack.Rules, run.Meet(Pack.Content, contract.Fight));
+        var start = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, contract.Fight));
         var (state, mine, all) = (start.State, 0m, 0m);
         while (state.Outcome == Outcome.None)
         {

@@ -27,10 +27,10 @@ public sealed class EvidenceTests
     /// <summary>Plays the contract and prints it. Gives back which skills the hero used how often.</summary>
     string Tell(GrownHero hero, Offer offer)
     {
-        var build = hero.Run(Seed).Hero(Pack.Content);
+        var build = hero.Run(Seed).Hero(Pack.Rules);
         _out.WriteLine("");
         _out.WriteLine($"=== {hero.Name}: {Pack.Content.NameOf(hero.Species)}, {string.Join(" ", hero.Scores.Select(s => $"{s.Key} {s.Value}"))}; {string.Join(", ", hero.Gear.Select(g => string.Join(" ", g.Affixes.Append(g.Base).Select(Pack.Content.NameOf))))}; {string.Join(", ", build.Nodes.Select(Pack.Content.NameOf))}");
-        var step = Battle.Start(Pack.Rules, hero.Run(Seed).Meet(Pack.Content, offer.Fight));
+        var step = Battle.Start(Pack.Rules, hero.Run(Seed).Meet(Pack.Rules, offer.Fight));
         var diary = new Diary(step.State);
         diary.Read(step);
         var used = new SortedDictionary<string, int>(StringComparer.Ordinal);
@@ -64,9 +64,9 @@ public sealed class EvidenceTests
         _out.WriteLine("The hit is the sheet's number, rounded half up once.");
     }
 
-    static Build Of(GrownHero h) => h.Run(1).Hero(Pack.Content);
+    static Build Of(GrownHero h) => h.Run(1).Hero(Pack.Rules);
 
-    static decimal Sheet(GrownHero h) => new Sheet(Pack.Rules, Of(h), h.Run(1).March(Pack.Content, Of(h))[0]).ValueOf("hero/skill.strike/damage")!.Value;
+    static decimal Sheet(GrownHero h) => new Sheet(Pack.Rules, Of(h), h.Run(1).March(Pack.Rules, Of(h))[0]).ValueOf("hero/skill.strike/damage")!.Value;
 
     static int Hit(GrownHero h)
     {
