@@ -83,3 +83,23 @@ public interface CharacterSheetCommandPort
     Task<MutationResult<CharacterSheetView>> AllocateAttributeAsync(
         AllocateCharacterAttributeArgs args, OperationContext context);
 }
+/// <summary>W11 T11.5e canonical sheet revision history host contract.</summary>
+public sealed record CharacterSheetHistoryEntry(
+    int Revision,
+    IReadOnlyDictionary<string, int> Scores,
+    int UnspentPoints,
+    int HpCurrent,
+    int HpMax,
+    string? RequestId);
+
+public sealed record CharacterSheetHistoryView(
+    string CharacterId,
+    IReadOnlyList<CharacterSheetHistoryEntry> Entries);
+
+public sealed record CharacterSheetHistoryQuery(string? CharacterId = null, string? ChatId = null);
+
+public interface CharacterSheetHistoryReadPort
+{
+    Task<ReadResult<CharacterSheetHistoryView>> ReadHistoryAsync(
+        CharacterSheetHistoryQuery query, OperationContext context);
+}

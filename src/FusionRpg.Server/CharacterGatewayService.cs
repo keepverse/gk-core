@@ -13,7 +13,7 @@ namespace FusionRpg.Server;
 /// (idempotent by requestId), reads a bounded character projection, and applies
 /// canonical absolute-attribute sheet allocation through the store CAS.
 /// </summary>
-public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort, CharacterSheetCommandPort
+public sealed class CharacterGatewayService : CharacterCreationCommandPort, CharacterProjectionReadPort, CharacterSheetCommandPort, CharacterSheetHistoryReadPort
 {
     readonly RpgStore _store;
     readonly GameFlowStore? _flow;
@@ -238,7 +238,8 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
         if (!CharacterAttributeRulesHub.IsConfigured)
             return Task.FromResult(MutationResult<CharacterSheetView>.Refused(Refuse("rules_unconfigured", "character attribute rules are not configured")));
         var result = _store.AllocateUniqueActorAttribute(
-            actorId, args.AttributeId, args.Points, args.ExpectedRevision, CharacterAttributeRulesHub.Rules);
+            actorId, args.AttributeId, args.Points, args.ExpectedRevision, CharacterAttributeRulesHub.Rules,
+            context.RequestId);
         if (!result.Accepted || result.State is null)
             return Task.FromResult(MutationResult<CharacterSheetView>.Refused(
                 Refuse(result.Code, result.Message), ReceiptFor(result.State, actorId, context)));
@@ -248,6 +249,27 @@ public sealed class CharacterGatewayService : CharacterCreationCommandPort, Char
             state.UnspentPoints, state.HpCurrent, state.HpMax);
         return Task.FromResult(MutationResult<CharacterSheetView>.Committed(
             view, ReceiptFor(state, actorId, context)!));
+    }
+
+    public Task<ReadResult<CharacterSheetHistoryView>> ReadHistoryAsync(
+        CharacterSheetHistoryQuery query, OperationContext context)
+    {
+        var (actorId, scopeRefusal) = ResolveActorId(query?.CharacterId, context, query?.ChatId);
+        if (scopeRefusal is not null)
+            return Task.FromResult(ReadResult<CharacterSheetHistoryView>.Refused(scopeRefusal));
+        if (string.IsNullOrEmpty(actorId))
+            return Task.FromResult(ReadResult<CharacterSheetHistoryView>.Refused(
+                Refuse("character_not_found", "No character id or chat party member available for history")));
+        if (_store.GetUniqueActor(actorId) is null)
+            return Task.FromResult(ReadResult<CharacterSheetHistoryView>.Refused(
+                Refuse("character_not_found", $"Character \"{actorId}\" not found")));
+        var rows = _store.ListUniqueActorAttributeHistory(actorId)
+            .Select(r => new CharacterSheetHistoryEntry(
+                r.Revision, new Dictionary<string, int>(r.Scores, StringComparer.Ordinal),
+                r.UnspentPoints, r.HpCurrent, r.HpMax, r.RequestId))
+            .ToList();
+        return Task.FromResult(ReadResult<CharacterSheetHistoryView>.Success(
+            new CharacterSheetHistoryView(actorId, rows)));
     }
 
     static ReceiptRef? ReceiptFor(CharacterAttributeState? state, string actorId, OperationContext context)

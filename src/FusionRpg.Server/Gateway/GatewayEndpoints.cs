@@ -145,6 +145,20 @@ public static class GatewayEndpoints
             return ResultOf(result);
         });
 
+        g.MapGet("/character-sheet-history", async (
+            string? characterId, string? chatId,
+            CharacterSheetHistoryReadPort history, HttpContext http) =>
+        {
+            var ctx = ContextOf(http);
+            var result = await history.ReadHistoryAsync(
+                new CharacterSheetHistoryQuery(characterId, chatId),
+                new ActionGatewayContext(ctx.RequestId, ctx.ChatId, ctx.ChatSessionId, ctx.CampaignId, ctx.EncounterId)
+                    .ToOperationContext(OperationSource.Tool));
+            return result.Ok
+                ? Results.Ok(new { result = result.Value })
+                : RefusalResult(result.Refusal!);
+        });
+
         g.MapPost("/apply-map-outcome", async (
             [FromBody] MapOutcome args,
             ActionGateway gateway, HttpContext http) =>
@@ -330,6 +344,7 @@ public static class GatewayRegistration
         services.AddSingleton<FusionRpg.Contracts.CharacterCreationCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterProjectionReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton<FusionRpg.Contracts.CharacterSheetCommandPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
+        services.AddSingleton<FusionRpg.Contracts.CharacterSheetHistoryReadPort>(sp => sp.GetRequiredService<CharacterGatewayService>());
         services.AddSingleton(sp => new MapLifecycleService(sp.GetRequiredService<GameFlowStore>()));
         services.AddSingleton(sp => new MapGatewayService(
             sp.GetRequiredService<MapLifecycleService>(), sp.GetService<FusionRpg.Contracts.HeroRespawnPort>()));

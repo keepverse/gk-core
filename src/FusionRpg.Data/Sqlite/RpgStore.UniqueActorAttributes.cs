@@ -5,6 +5,10 @@ using Microsoft.Data.Sqlite;
 
 namespace FusionRpg.Data;
 
+public sealed record CharacterSheetHistoryRow(
+    int Revision, IReadOnlyDictionary<string, int> Scores,
+    int UnspentPoints, int HpCurrent, int HpMax, string? RequestId);
+
 public sealed partial class RpgStore
 {
     /// <summary>
@@ -23,6 +27,17 @@ public sealed partial class RpgStore
               hp_max         INTEGER NOT NULL,
               revision       INTEGER NOT NULL,
               updated_utc    TEXT    NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS rpg_unique_actor_attribute_history (
+              instance_id    TEXT    NOT NULL,
+              revision       INTEGER NOT NULL,
+              scores_json    TEXT    NOT NULL,
+              unspent_points INTEGER NOT NULL,
+              hp_current     INTEGER NOT NULL,
+              hp_max         INTEGER NOT NULL,
+              updated_utc    TEXT    NOT NULL,
+              request_id     TEXT,
+              PRIMARY KEY (instance_id, revision)
             );
             """);
     }
@@ -63,7 +78,7 @@ public sealed partial class RpgStore
         }
     }
 
-    public void SaveUniqueActorAttributes(CharacterAttributeState state)
+    public void SaveUniqueActorAttributes(CharacterAttributeState state, string? requestId = null)
     {
         ArgumentNullException.ThrowIfNull(state);
         if (string.IsNullOrWhiteSpace(state.InstanceId))
@@ -71,7 +86,7 @@ public sealed partial class RpgStore
         lock (_gate)
         {
             using var db = OpenUnlocked();
-            WriteUniqueActorAttributesUnlocked(db, state);
+            WriteUniqueActorAttributesUnlocked(db, state, requestId: requestId);
         }
     }
 
@@ -81,7 +96,8 @@ public sealed partial class RpgStore
         string attributeId,
         int points,
         int? expectedRevision,
-        CharacterAttributeRules rules)
+        CharacterAttributeRules rules,
+        string? requestId = null)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
             return CharacterAttributeAllocationResult.Refuse("not_found", "actor not found");
@@ -98,7 +114,7 @@ public sealed partial class RpgStore
             var result = CharacterAttributeSheetEngine.Allocate(
                 current, attributeId, points, expectedRevision, rules);
             if (!result.Accepted || result.State is null) return result;
-            WriteUniqueActorAttributesUnlocked(db, result.State);
+            WriteUniqueActorAttributesUnlocked(db, result.State, requestId: requestId);
             return result;
         }
     }
@@ -152,8 +168,11 @@ public sealed partial class RpgStore
     }
 
     void WriteUniqueActorAttributesUnlocked(
-        SqliteConnection db, CharacterAttributeState state, SqliteTransaction? tx = null)
+        SqliteConnection db, CharacterAttributeState state, SqliteTransaction? tx = null,
+        string? requestId = null)
     {
+        var now = FusionRpg.Core.Time.ServerClock.UtcNowDateTime.ToString("o");
+        var scoresJson = JsonSerializer.Serialize(state.Scores, Json);
         using var cmd = db.CreateCommand();
         if (tx is not null) cmd.Transaction = tx;
         cmd.CommandText = """
@@ -169,18 +188,68 @@ public sealed partial class RpgStore
               updated_utc = excluded.updated_utc;
             """;
         cmd.Parameters.AddWithValue("$id", state.InstanceId);
-        cmd.Parameters.AddWithValue("$scores", JsonSerializer.Serialize(state.Scores, Json));
+        cmd.Parameters.AddWithValue("$scores", scoresJson);
         cmd.Parameters.AddWithValue("$unspent", state.UnspentPoints);
         cmd.Parameters.AddWithValue("$hp_cur", state.HpCurrent);
         cmd.Parameters.AddWithValue("$hp_max", state.HpMax);
         cmd.Parameters.AddWithValue("$revision", state.Revision);
-        cmd.Parameters.AddWithValue("$utc", FusionRpg.Core.Time.ServerClock.UtcNowDateTime.ToString("o"));
+        cmd.Parameters.AddWithValue("$utc", now);
         cmd.ExecuteNonQuery();
+        using var history = db.CreateCommand();
+        if (tx is not null) history.Transaction = tx;
+        history.CommandText = """
+            INSERT INTO rpg_unique_actor_attribute_history (
+              instance_id, revision, scores_json, unspent_points, hp_current, hp_max, updated_utc, request_id)
+            VALUES ($id, $revision, $scores, $unspent, $hp_cur, $hp_max, $utc, $request)
+            ON CONFLICT(instance_id, revision) DO UPDATE SET
+              scores_json = excluded.scores_json, unspent_points = excluded.unspent_points,
+              hp_current = excluded.hp_current, hp_max = excluded.hp_max,
+              updated_utc = excluded.updated_utc, request_id = excluded.request_id;
+            """;
+        history.Parameters.AddWithValue("$id", state.InstanceId);
+        history.Parameters.AddWithValue("$revision", state.Revision);
+        history.Parameters.AddWithValue("$scores", scoresJson);
+        history.Parameters.AddWithValue("$unspent", state.UnspentPoints);
+        history.Parameters.AddWithValue("$hp_cur", state.HpCurrent);
+        history.Parameters.AddWithValue("$hp_max", state.HpMax);
+        history.Parameters.AddWithValue("$utc", now);
+        history.Parameters.AddWithValue("$request", (object?)requestId ?? DBNull.Value);
+        history.ExecuteNonQuery();
+    }
+
+    public IReadOnlyList<CharacterSheetHistoryRow> ListUniqueActorAttributeHistory(string instanceId)
+    {
+        if (string.IsNullOrWhiteSpace(instanceId)) return Array.Empty<CharacterSheetHistoryRow>();
+        lock (_gate)
+        {
+            using var db = OpenUnlocked();
+            using var cmd = db.CreateCommand();
+            cmd.CommandText = """
+                SELECT revision, scores_json, unspent_points, hp_current, hp_max, request_id
+                FROM rpg_unique_actor_attribute_history
+                WHERE instance_id = $id ORDER BY revision ASC;
+                """;
+            cmd.Parameters.AddWithValue("$id", instanceId.Trim());
+            var list = new List<CharacterSheetHistoryRow>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                var scores = JsonSerializer.Deserialize<Dictionary<string, int>>(reader.GetString(1), Json)
+                    ?? new Dictionary<string, int>(StringComparer.Ordinal);
+                list.Add(new CharacterSheetHistoryRow(
+                    reader.GetInt32(0),
+                    new Dictionary<string, int>(scores, StringComparer.Ordinal),
+                    reader.GetInt32(2), reader.GetInt32(3), reader.GetInt32(4),
+                    reader.IsDBNull(5) ? null : reader.GetString(5)));
+            }
+            return list;
+        }
     }
 
     /// <summary>W11 T11.5c canonical sheet CAS mutation using structured changes.</summary>
     public CharacterSheetMutationResult ApplyUniqueActorSheetChanges(
-        string instanceId, JsonArray changes, int? expectedRevision, CharacterAttributeRules rules)
+        string instanceId, JsonArray changes, int? expectedRevision, CharacterAttributeRules rules,
+        string? requestId = null)
     {
         if (string.IsNullOrWhiteSpace(instanceId))
             return CharacterSheetMutationResult.Refuse("not_found", "actor not found");
@@ -195,14 +264,15 @@ public sealed partial class RpgStore
                 ?? SeedUniqueActorAttributesUnlocked(db, id, (int)Math.Max(1, actor.Level), rules);
             var result = CharacterSheetMutationCore.ApplyChanges(current, changes, expectedRevision, rules);
             if (!result.Accepted || result.State is null) return result;
-            if (!ReferenceEquals(result.State, current)) WriteUniqueActorAttributesUnlocked(db, result.State);
+            if (!ReferenceEquals(result.State, current)) WriteUniqueActorAttributesUnlocked(db, result.State, requestId: requestId);
             return result;
         }
     }
 
     public CharacterSheetBatchMutationResult ApplyUniqueActorSheetMutationBatch(
         IReadOnlyList<(string CharacterId, int? ExpectedRevision, JsonArray Changes)> batches,
-        CharacterAttributeRules rules)
+        CharacterAttributeRules rules,
+        string? requestId = null)
     {
         ArgumentNullException.ThrowIfNull(rules);
         if (batches is null) return CharacterSheetBatchMutationResult.Refuse("invalid_request", "batches required");
@@ -225,7 +295,7 @@ public sealed partial class RpgStore
                 states.Add(result.State);
             }
             for (var i = 0; i < batches.Count; i++)
-                WriteUniqueActorAttributesUnlocked(db, states[i], tx);
+                WriteUniqueActorAttributesUnlocked(db, states[i], tx, requestId);
             tx.Commit();
             return CharacterSheetBatchMutationResult.Accept(
                 batches.Select(b => b.CharacterId.Trim()).ToArray(), states);

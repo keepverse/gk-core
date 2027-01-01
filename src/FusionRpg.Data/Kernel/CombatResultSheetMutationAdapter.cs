@@ -128,7 +128,7 @@ public sealed class CombatResultSheetMutationAdapter : CombatResultSheetMutation
         if (parseRefusal is not null)
             return Task.FromResult(MutationResult<CombatResultSheetMutationResult>.Refused(parseRefusal));
         var batchResult = _store.ApplyUniqueActorSheetMutationBatch(
-            batches, CharacterAttributeRulesHub.Rules);
+            batches, CharacterAttributeRulesHub.Rules, context.RequestId);
         if (!batchResult.Accepted)
             return Task.FromResult(MutationResult<CombatResultSheetMutationResult>.Refused(
                 new Refusal(batchResult.Code, batchResult.Message)));

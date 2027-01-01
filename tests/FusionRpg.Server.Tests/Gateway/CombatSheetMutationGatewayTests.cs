@@ -131,6 +131,16 @@ public class CombatSheetMutationGatewayTests : IDisposable
         Assert.Equal(5, after.HpCurrent);
         Assert.Equal(before.Revision + 1, after.Revision);
         Assert.NotNull(_kernel.GetRecord(CombatResultSheetMutationAdapter.MarkerKind, "enc-sheet-1"));
+        var history = _store.ListUniqueActorAttributeHistory(actorId);
+        Assert.Contains(history, row => row.Revision == before.Revision);
+        Assert.Equal(after.Revision, history[^1].Revision);
+        Assert.Equal("gw-sheet-1", history[^1].RequestId);
+        var charService = new CharacterGatewayService(_store, _flow, _playerId);
+        var historyView = await charService.ReadHistoryAsync(
+            new CharacterSheetHistoryQuery(actorId), new OperationContext("hist-read", OperationSource.Tool));
+        Assert.True(historyView.Ok, historyView.Refusal?.Message);
+        Assert.Equal(after.Revision, historyView.Value!.Entries[^1].Revision);
+        Assert.Equal("gw-sheet-1", historyView.Value.Entries[^1].RequestId);
 
         var replay = await _gateway.ExecuteAsync(proposal, Ctx("gw-sheet-1", "enc-sheet-1"));
         Assert.True(replay.Ok, replay.Refusal?.Message);
