@@ -13,7 +13,7 @@ internal sealed partial class Resolver
         Beat();
         foreach (var hex in area)
         {
-            var target = S.At(hex) is { } o && Hostile(by, o) ? o : null;
+            var target = S.At(hex) is { } o && Hostile(by, o) ? InPlaceOf(o) : null;
             if (target is not null)
             {
                 hit.Add(target);
@@ -28,6 +28,7 @@ internal sealed partial class Resolver
                 .OrderBy(o => o.Hex.DistanceTo(from)).ThenBy(o => o.Hp).ThenBy(o => o.Id).FirstOrDefault();
             if (next is null) break;
             Beat();
+            next = InPlaceOf(next);
             hit.Add(next);
             Land(by, a, next, scale, source, then);
             React(by, a, next.At, next, scale, source, then);
@@ -35,6 +36,21 @@ internal sealed partial class Resolver
         if (!noPush)
             foreach (var target in hit.Where(t => t.Alive)) Push(by, a, target, scale, source, then);
         foreach (var h in then) Fire(h);
+    }
+
+    /// <summary>What one body's damage comes to from this stack, through that armour.</summary>
+    public static int Lands(Fighter by, Fighter target, decimal damage)
+    {
+        var through = Math.Max(damage * by.LeastShare, damage - target.Stats.Armour);
+        return Math.Max(1, Rounding.HalfUp(through * Stats.Headcount(by.Bodies)));
+    }
+
+    /// <summary>Who takes a hit meant for this one: it, or whoever stands in for it.</summary>
+    Fighter InPlaceOf(Fighter meant)
+    {
+        var (who, why) = S.InPlaceOf(meant);
+        if (why is not null) Emit(why, new Triggered(who.Name, C.NameOf(why)));
+        return who;
     }
 
     /// <summary>Damage and statuses of one hit.</summary>
@@ -68,8 +84,7 @@ internal sealed partial class Resolver
         if (ground.Cover > 0 && a.Ranged && distance >= ground.CoverFrom) damage *= 1 - ground.Cover / 100;
 
         if (target.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) boosts.Add(reeling.Source);
-        var through = Math.Max(damage * T.LeastShare, damage - target.Stats.Armour);
-        var total = Math.Max(1, Rounding.HalfUp(through * Stats.Headcount(by.Bodies)));
+        var total = Lands(by, target, damage);
         var dealt = Harm(target, total, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, boosts));
 
         if (target.Alive)
@@ -109,6 +124,7 @@ internal sealed partial class Resolver
             {
                 Emit(source, new ActorFell(target.Name));
                 S.Marks = S.Marks.Where(m => m.Owner != target.Id).ToArray();
+                EndGiven(target);
             }
             if (by is not null && Hostile(by, target))
                 then.Add(new(Moment.BodyFell, by, target, tags, target.At, by.Hex.DistanceTo(target.Hex), lost, had));

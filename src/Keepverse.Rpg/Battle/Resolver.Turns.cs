@@ -63,12 +63,13 @@ internal sealed partial class Resolver
     bool Begin(Fighter f)
     {
         S.Used.RemoveAll(u => !u.Round);
-        (S.Moved, S.Mains, S.Quicks, S.Travelled) = (false, f.Stats.Mains, 1, 0);
+        (S.Moved, S.Mains, S.Quicks, S.Travelled, S.Followed) = (false, f.Stats.Mains, 1, 0, false);
         Beat();
         Emit(RuleSource.Turn, new Turn(f.Name));
         if (!f.Begun)
         {
             f.Begun = true;
+            EndGiven(f);
             LandMarks(f);
             if (Living(f)) Wash(f);
             if (Living(f)) TickAll(f, e => e.StartTick > 0);

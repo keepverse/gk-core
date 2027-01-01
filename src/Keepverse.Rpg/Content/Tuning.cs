@@ -58,6 +58,8 @@ public sealed class Tuning
     public decimal MindAlone { get; private set; }
     /// <summary>What a mind counts a blow for that lands only if nobody steps aside.</summary>
     public decimal MindPrepared { get; private set; }
+    /// <summary>What the other side could do next counts for this much of what is done now, when a Quick is weighed.</summary>
+    public decimal MindOutlook { get; private set; }
     public int LevelCap { get; private set; }
     public int LevelXp { get; private set; }
     public int LevelXpStep { get; private set; }
@@ -122,7 +124,7 @@ public sealed class Tuning
         cooldown.End();
         (Rounds, ChainReach) = (n.Int("rounds"), n.Int("chainReach"));
         var mind = n.Child("mind");
-        (MindOwnLoss, MindDistance, MindAlone, MindPrepared) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"));
+        (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();
         var s = n.Child("starts");
         Starts = End(s, new StartTuning(s.Hex("hero"), s.Hexes("stacks")));

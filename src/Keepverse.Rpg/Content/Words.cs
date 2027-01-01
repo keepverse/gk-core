@@ -54,7 +54,15 @@ public enum Limit { Activation, Round, None }
 
 public enum Slot { Main, Quick }
 
-public enum Shape { Single, Arc, Line, Dash, Leap, Friend, Order, Burst, Charge }
+/// <summary>What a skill is aimed at, and how it gets there.</summary>
+public enum Shape
+{
+    Single, Arc, Line, Dash, Leap, Friend, Order, Burst, Charge,
+    Foe,    // an enemy, without a blow
+    Anyone, // whoever else stands in range, friend or enemy
+    Walk,   // a hex it can walk to beside its Move
+    Ground, // a hex, whoever stands there
+}
 
 public enum Stacking { Separate, Stronger, Count }
 

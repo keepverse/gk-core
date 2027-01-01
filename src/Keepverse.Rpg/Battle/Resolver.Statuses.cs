@@ -76,7 +76,7 @@ internal sealed partial class Resolver
     internal static StatusView View(IReadOnlyList<Status> all, string id)
     {
         var mine = all.Where(s => s.Id == id && !s.Immune).ToArray();
-        return new StatusView(id, mine.Sum(s => s.Stacks), mine.Length == 0 ? null : mine.Max(s => s.Turns));
+        return new StatusView(id, mine.Sum(s => s.Stacks), mine.Select(s => s.Turns).DefaultIfEmpty(0).Max() is var turns and > 0 ? turns : null);
     }
 
     /// <summary>Lands a tick. A bearer that turns this damage around is healed by it.</summary>
@@ -101,7 +101,7 @@ internal sealed partial class Resolver
         foreach (var h in then) Fire(h);
     }
 
-    bool Frozen(Fighter f) => f.Statuses.Any(s => C.Statuses[s.Id].FreezeAt is var at and > 0 && s.Stacks >= at && !s.Fresh);
+    public bool Frozen(Fighter f) => f.Statuses.Any(s => C.Statuses[s.Id].FreezeAt is var at and > 0 && s.Stacks >= at && !s.Fresh);
 
     /// <summary>The end of its activation: one turn less of everything it did not gain just now.</summary>
     void AgeStatuses(Fighter f)
@@ -111,6 +111,7 @@ internal sealed partial class Resolver
         {
             var e = C.Statuses[s.Id];
             if (s.Until > 0) left.Add(s);
+            else if (e.UntilTurn) left.Add(s with { Fresh = false });
             else if (s.Fresh) left.Add(s with { Fresh = false });
             else if (e.FreezeAt > 0 && s.Stacks >= e.FreezeAt) left.Add(s with { Stacks = 0, Turns = 1, Immune = true });
             else if (e.Stacking == Stacking.Count && !s.Immune) { if (s.Stacks > 1) left.Add(s with { Stacks = s.Stacks - 1 }); }
@@ -124,6 +125,13 @@ internal sealed partial class Resolver
             if (now.Stacks == 0) Emit(id, new StatusChanged(f.Name, before, true));
             else if (now != before) Emit(id, new StatusChanged(f.Name, now, false));
         }
+    }
+
+    /// <summary>Whatever lasts until this one acts again.</summary>
+    void EndGiven(Fighter giver)
+    {
+        foreach (var f in S.Living.ToArray())
+            foreach (var s in f.Statuses.Where(s => s.By == giver.Id && C.Statuses[s.Id].UntilTurn).ToArray()) Lose(f, s.Id, s.Id);
     }
 
     void EndRoundStatuses()

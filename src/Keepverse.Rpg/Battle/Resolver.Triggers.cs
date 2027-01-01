@@ -84,7 +84,8 @@ internal sealed partial class Resolver
                 if (owner == S.Current && Once()) S.Mains++;
                 break;
             case Effect.DelayedHit:
-                foreach (var f in on)
+                // One mark of a kind: who has already named a place lets it stand.
+                foreach (var f in on.Where(_ => S.Marks.All(m => m.Owner != owner.Id || m.Skill != r.What)))
                     if (Once())
                     {
                         var skill = owner.Stats.Ability(r.What!);

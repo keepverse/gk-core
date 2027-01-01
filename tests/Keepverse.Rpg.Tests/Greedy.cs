@@ -24,7 +24,8 @@ static class Greedy
     static bool Worth(BattleState s, BattleCommand c, bool leaps) => s.Content.Skills[c.Skill!].Shape switch
     {
         Shape.Arc or Shape.Line => s.At(s.Field.IndexOf(c.At!.Value)) is { } f && f.Side == Side.Enemy,
-        Shape.Leap => leaps,
+        Shape.Leap or Shape.Walk => leaps,
+        Shape.Ground => leaps && s.Living.Any(f => f.Side == Side.Enemy && f.Hex.DistanceTo(c.At!.Value) <= 1),
         _ => true,
     };
 
@@ -45,6 +46,13 @@ static class Greedy
                 worth -= f.Side == Side.Enemy ? harm : harm * 100 / f.MaxHp * 2;
             }
             value += f.Side == Side.Enemy ? -worth : worth;
+            if (f.Side == Side.Warband)
+            {
+                // What waits for the enemy is worth the enemies it can wait for.
+                var coming = foes.Count(o => o.Hex.DistanceTo(f.Hex) is > 1 and var d && d <= o.Stats.Move + 1 && o.Stats.Ability(o.Stats.Strike!).Range == 1);
+                foreach (var e in f.Statuses.Select(x => s.Content.Statuses[x.Id]).Where(e => e.UntilTurn)) value += e.Redirects ? f.Lone && coming > 0 ? 12 : 0 : 12 * coming;
+                value += 15 * s.Marks.Where(m => m.Owner == f.Id).Sum(m => foes.Count(o => m.Hexes.Contains(o.At)));
+            }
             if (f.Side == Side.Warband && foes.Length > 0)
             {
                 var reach = f.Stats.Strike is { } id ? f.Stats.Ability(id).Range : 1;

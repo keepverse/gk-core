@@ -17,15 +17,20 @@ internal static class WhyNot
     {
         if (to is not { } hex || s.Field.IndexOf(hex) is not (>= 0 and var at)) return "That is off the field.";
         var (there, shape, distance) = (s.At(at), a.Skill.Shape, f.Hex.DistanceTo(hex));
-        if (shape is Shape.Single or Shape.Dash or Shape.Charge or Shape.Order && there?.Side != Other(f.Side)) return "It needs an enemy.";
+        if (shape is Shape.Single or Shape.Foe or Shape.Dash or Shape.Charge or Shape.Order && there?.Side != Other(f.Side)) return "It needs an enemy.";
         if (shape == Shape.Friend && there?.Side != f.Side) return "It needs a friend.";
+        if (shape == Shape.Friend && there == f && distance <= a.Range) return "It needs someone else.";
+        if (shape == Shape.Anyone && (there is null || there == f)) return "It needs someone beside you.";
+        if (shape == Shape.Anyone && distance <= a.Range) return there!.Stats.Is("Rooted") ? "Nothing moves them." : "Nothing moves you.";
         if (shape == Shape.Order) return Rpg.Aim.Followers(s, f).Any() ? "Your troops cannot reach it." : "You have no troops.";
-        if (shape == Shape.Leap && Standing(s, at) is { } taken) return taken;
-        if (shape is Shape.Arc or Shape.Line && there is null && s.Grounds[at].BlocksMove) return $"{s.Grounds[at].Name} is in the way.";
+        if (shape is Shape.Leap or Shape.Walk && Standing(s, at) is { } taken) return taken;
+        if (shape == Shape.Walk) return $"Too far: this is {a.Range} steps at most.";
+        if (shape is Shape.Arc or Shape.Line or Shape.Ground && there is null && s.Grounds[at].BlocksMove) return $"{s.Grounds[at].Name} is in the way.";
         if (shape is Shape.Line or Shape.Dash or Shape.Charge && f.Hex.StraightTo(hex) < 0) return "Not in a straight line.";
         if (distance > a.Range) return $"Too far: reaches {a.Range}, this is {distance} away.";
         if (shape is Shape.Dash or Shape.Charge) return "Something stands in the way.";
         if (a.Ranged && Hides(s, f.At, at) is { } ground) return $"{ground.Name} blocks the view.";
+        if (shape == Shape.Ground && s.Grounds[at].Id == a.Skill.Makes) return $"There is {s.Grounds[at].Name} already.";
         return "That skill cannot be aimed there.";
     }
 

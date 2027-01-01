@@ -12,9 +12,15 @@ public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? T
     public IReadOnlyList<Hex> Marks { get; init; } = Array.Empty<Hex>();
     /// <summary>It will go over the rim.</summary>
     public bool Leaves { get; init; }
+    /// <summary>The Quick it adds to this turn.</summary>
+    public QuickIntent? Quick { get; init; }
 }
+/// <param name="Hexes">Where it takes its owner, step by step, or else what it covers.</param>
+/// <param name="First">It comes before the Main.</param>
+public sealed record QuickIntent(string Skill, string? Target, IReadOnlyList<Hex> Hexes, bool First);
+/// <param name="Reach">How many hexes away it can be aimed now; 0 for one that is used on oneself.</param>
 public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets,
-    IReadOnlyList<NeedView> Missing);
+    IReadOnlyList<NeedView> Missing, int Reach);
 public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack);
 /// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From);
@@ -117,6 +123,7 @@ public static class BattlePages
         };
         if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(f.Bodies))), a.Range)));
         facts.Add(new(say.Say("fact.special"), c.TextOf(f.Build.Species)));
+        facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build));
         return facts;
@@ -156,6 +163,6 @@ public static class BattlePages
             f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, f.CooldownOf(skill.Id),
             blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>(),
             // What one is born with needs nothing.
-            !f.Build.Learns.Contains(skill.Id) ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores));
+            !f.Build.Learns.Contains(skill.Id) ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores), f.Stats.Ability(skill.Id).Range);
     }
 }

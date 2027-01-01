@@ -82,13 +82,15 @@ public static class Battle
         Unready(s, f, skill) ?? (Aim.Targets(s, f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
 
     /// <summary>The same, whatever it might be aimed at.</summary>
-    static string? Unready(BattleState s, Fighter f, string skill)
+    internal static string? Unready(BattleState s, Fighter f, string skill)
     {
         if (!f.Stats.Actor.Actions.Contains(skill))
             return "Needs " + NeedText.Of(s.Content, s.Content.Skills[skill].Need) + ".";
         var a = f.Stats.Ability(skill);
         if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
-        return (a.Slot == Slot.Main ? s.Mains : s.Quicks) > 0 ? null : $"No {a.Slot} action left.";
+        if ((a.Slot == Slot.Main ? s.Mains : s.Quicks) <= 0) return $"No {a.Slot} action left.";
+        if (a.Skill.Stands && s.Moved) return "Too late: this takes the place of moving.";
+        return a.Skill.Follows && !s.Followed ? "Only after a Main skill." : null;
     }
 
     /// <summary>Every legal command, in a fixed order.</summary>
