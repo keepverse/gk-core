@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Stats.Derived;
@@ -18,20 +19,19 @@ public class ResourcePoolTests
     static ActorDerivedSnapshot SnapshotWith(string resourceId, double max, double regenPerTick)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
         var mods = new[]
         {
             new DerivedModifier(DerivedStatChannels.ResourceMax(resourceId), DerivedModifierOp.Flat, max, SourceId: "test"),
             new DerivedModifier(DerivedStatChannels.ResourceRegen(resourceId), DerivedModifierOp.Flat, regenPerTick, SourceId: "test"),
         };
-        return composer.Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 
     [Fact]
     public void SixIdsResolveAndNothingElseDoes()
     {
         var derived = DerivedStatRegistry.CreateDefault() is var registry
-            ? new DerivedComposer(registry).Compose()
+            ? TestActors.Snapshot()
             : throw new InvalidOperationException();
         var pools = ActorResourcePools.CreateFull(derived, atTick: 0);
 

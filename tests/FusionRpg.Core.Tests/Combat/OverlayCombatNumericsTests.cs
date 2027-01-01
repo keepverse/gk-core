@@ -1,3 +1,6 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
+using FusionRpg.Core.Stats.Derived.Subsystems;
 using System.Linq;
 using System.Text.RegularExpressions;
 using FusionRpg.Core.Combat;
@@ -107,13 +110,7 @@ public class OverlayCombatNumericsTests
         // once through the Unity-field bridge EntityStatWriter consumes. Reinforces (does not replace)
         // AptitudeMatrixTests.Progression_bonus_is_the_only_edge_family_that_can_reach_a_pvz_unity_field
         // with a minimal, direct repro that does not depend on the shipped aptitude corpus.
-        // Fully qualified: this test's own namespace (FusionRpg.Core.Tests.Combat) sits under
-        // FusionRpg.Core.Tests, which also contains a sibling namespace literally named "ActorHub"
-        // (tests/FusionRpg.Core.Tests/ActorHub/**) -- that enclosing-namespace lookup wins over the
-        // `using FusionRpg.Core.Stats.Derived;` class import, so the bare name resolves to the
-        // namespace, not the class ("'ActorHub' is a namespace but is used like a type").
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new CombatChannelOnlySubsystem());
+        var hub = new TestLawnBoard { Granted = _ => new[] { new BoundDerivedAtom(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 999_999, "test") } }.Host();
 
         var result = hub.Resolve(new StatContext { Side = StatSide.Plant, TypeId = 1, EntityKey = "0xTEST-D1" });
 
@@ -122,14 +119,6 @@ public class OverlayCombatNumericsTests
         Assert.Equal(result.RuntimePrimary.Hp, result.AppliedCombat.Hp);
         Assert.Equal(result.RuntimePrimary.DefenseFlat, result.AppliedCombat.DefenseFlat);
         Assert.Same(result.RuntimePrimary, result.AppliedCombat); // no bridge channel present -> same instance
-    }
-
-    sealed class CombatChannelOnlySubsystem : IActorStatSubsystem
-    {
-        public string SubsystemId => "test.combatChannelOnly";
-        public int Order => 999;
-        public void ContributeDerived(StatContext ctx, System.Collections.Generic.ICollection<DerivedModifier> mods) =>
-            mods.Add(new DerivedModifier(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 999_999, SourceId: "test"));
     }
 
     static string ReadCoreFile(params string[] relativeUnderCore)

@@ -11,6 +11,5 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\FusionRpg.Core\FusionRpg.Core.csproj" />
     <ProjectReference Include="..\..\tools\CombatSim\CombatSim.csproj" />
-    <ProjectReference Include="..\..\tools\ProveAptitude\ProveAptitude.csproj" />
   </ItemGroup>
 </Project>

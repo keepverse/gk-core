@@ -146,7 +146,7 @@ public class StatusStatPayloadTests
     // ---- derived-channel parse refusal (mechanism-wiring E2) --------------------------------------
 
     /// <summary>
-    /// The earlier, stricter half of the rule <c>StatusDerivedSubsystem.TryParseOp</c> already enforces
+    /// The earlier, stricter half of the rule <c>LawnActorHost.TryParseOp</c> already enforces
     /// at resolve time (skip, never coerce). Here the same content error is caught at PARSE, before a
     /// `more` mod against a derived channel is ever created, stored, or withdrawn on expiry — never a
     /// silently-dropped mod that "just doesn't show up".

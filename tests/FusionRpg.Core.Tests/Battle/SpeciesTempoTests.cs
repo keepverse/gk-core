@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Creatures;
@@ -98,17 +100,17 @@ public class SpeciesTempoTests
 
     /// <summary>
     /// End-to-end: `WaveCatalog` carries a species' interval onto `BattleActorSetup`, and
-    /// `BattleHubCompose.Compose` projects it into `turn.speed` -- the production path, not a
+    /// `ActorHost` projects it into `turn.speed` -- the production path, not a
     /// synthetic channel mod (the gap `B39` could only prove around).
     /// </summary>
     [Fact]
     public void AFasterSpeciesActsFirstOnTheProductionPathProvenByContrastBothDirections()
     {
-        var setupA = new BattleActorSetup { Key = "a", MaxHp = 100, AttackIntervalMs = Flurry };  // fast
-        var setupB = new BattleActorSetup { Key = "b", MaxHp = 100, AttackIntervalMs = Ponderous }; // slow
+        var setupA = TestActors.Fighter("a", "", new ActorDefinition { Hp = 100, AttackIntervalMs = Flurry });  // fast
+        var setupB = TestActors.Fighter("b", "", new ActorDefinition { Hp = 100, AttackIntervalMs = Ponderous }); // slow
 
-        var derivedA = BattleHubCompose.Compose(setupA);
-        var derivedB = BattleHubCompose.Compose(setupB);
+        var derivedA = setupA.Actor.Derived;
+        var derivedB = setupB.Actor.Derived;
 
         var speedA = derivedA.Get(DerivedTurnChannels.Speed);
         var speedB = derivedB.Get(DerivedTurnChannels.Speed);
@@ -116,10 +118,10 @@ public class SpeciesTempoTests
 
         // Contrast in the OTHER direction -- swap which setup is fast, confirm the relationship flips,
         // so an initiative roll cannot be passing this by luck.
-        var setupC = new BattleActorSetup { Key = "c", MaxHp = 100, AttackIntervalMs = Ponderous };
-        var setupD = new BattleActorSetup { Key = "d", MaxHp = 100, AttackIntervalMs = Flurry };
-        var speedC = BattleHubCompose.Compose(setupC).Get(DerivedTurnChannels.Speed);
-        var speedD = BattleHubCompose.Compose(setupD).Get(DerivedTurnChannels.Speed);
+        var setupC = TestActors.Fighter("c", "", new ActorDefinition { Hp = 100, AttackIntervalMs = Ponderous });
+        var setupD = TestActors.Fighter("d", "", new ActorDefinition { Hp = 100, AttackIntervalMs = Flurry });
+        var speedC = setupC.Actor.Derived.Get(DerivedTurnChannels.Speed);
+        var speedD = setupD.Actor.Derived.Get(DerivedTurnChannels.Speed);
         Assert.True(speedD > speedC);
     }
 }

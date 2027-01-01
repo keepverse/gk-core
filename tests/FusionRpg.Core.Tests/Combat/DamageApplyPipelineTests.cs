@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Element;
@@ -105,8 +106,7 @@ public class DamageApplyPipelineTests
     public void HitCount_forwards_into_breaker_math()
     {
         // pen 10 vs shield 1000: coalesced 5×20 → damageToShield = 100 + 5×10 = 150.
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldPenOmni, DerivedModifierOp.Flat, 10.0)
         });

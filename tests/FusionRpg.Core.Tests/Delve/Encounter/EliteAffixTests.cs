@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Delve.Encounter;
 using FusionRpg.Core.Effects.Atoms;
@@ -43,7 +45,7 @@ public class EliteAffixTests
         new ContainerPoolRow("atom.enemy-power.ice.t1", 10),
     };
 
-    static BattleActorSetup Elite() => new() { Key = "wave:0", Side = "wave", SpeciesId = "x", Level = 100 };
+    static BattleActorSetup Elite() => TestActors.Fighter("wave:0", "wave", new ActorDefinition { SpeciesId = "x", Level = 100 });
 
     // ---- the real, named external dependency: an empty pool degrades, never fakes an affix ----
 

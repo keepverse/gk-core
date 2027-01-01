@@ -141,7 +141,7 @@ public static class TreeChannelModel
     {
         var baseSetup = SquadMatch.ToActorSetup(key, side, allocation, theta);
         var treeMods = ChannelModsFor(allocation, theta, fmaxMilli, wMilli, b, includeOwnershipCost, rule, treeTuning, powerTuning);
-        return treeMods.Count == 0 ? baseSetup : baseSetup with { ChannelMods = baseSetup.ChannelMods.Concat(treeMods).ToList() };
+        return treeMods.Count == 0 ? baseSetup : baseSetup.WithLines(treeMods);
     }
 
     // ---- trial resolution, mirroring SquadMatch.Measure exactly except for the actor-setup builder ---
@@ -230,7 +230,7 @@ public static class TreeChannelModel
     {
         var baseSetup = SquadMatch.ToActorSetup(key, side, allocation, theta);
         var soulMods = SoulChannelModsFor(allocation, theta, fmaxMilli, wMilli, b, includeOwnershipCost, rule, thetaPerSoulLevelMilli, treeTuning, powerTuning);
-        return soulMods.Count == 0 ? baseSetup : baseSetup with { ChannelMods = baseSetup.ChannelMods.Concat(soulMods).ToList() };
+        return soulMods.Count == 0 ? baseSetup : baseSetup.WithLines(soulMods);
     }
 
     /// <summary>One (attacker, defender) cell under the soul-aware channel model -- the soul-track

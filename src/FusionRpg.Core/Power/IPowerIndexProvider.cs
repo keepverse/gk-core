@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Power;
 /// Produces Θ — the single integer every other system reads instead of a raw level
 /// (spec-power-index.md §2.2). Structurally replaces the old <c>IProgressionPowerProvider</c>
 /// (deleted, T1.4 — zero <c>SetLevel</c> callers). Its one real consumer,
-/// <see cref="FusionRpg.Core.Stats.Derived.Subsystems.RpgProgressionSubsystem"/>, is not rewired onto
+/// <c>LevelGiver</c>, is not rewired onto
 /// this interface yet — that semantic migration (Θ into the ProgressionPower channel) is
 /// power-plan.md T3.2, deliberately gated behind Checkpoint 2.
 /// </summary>

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -9,16 +11,16 @@ public class BattleShieldTests
 {
     static BattleActorSetup Actor(string key, string side, int level = 5,
         ElementTypeId? elem = null, BattleInnateShield? shield = null,
-        IReadOnlyList<string>? traits = null, int? maxHp = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "spec", TypeId = 1, Level = level,
-        ElementPrimary = elem,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level),
-        InnateShield = shield,
-        TraitIds = traits ?? Array.Empty<string>()
-    };
+        IReadOnlyList<string>? traits = null, int? maxHp = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "spec",
+            TypeId = 1,
+            Level = level,
+            ElementPrimary = elem,
+            Hp = maxHp ?? BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+            TraitIds = traits ?? Array.Empty<string>(),
+        }) with { InnateShield = shield };
 
     static BattleReport Run(BattleActorSetup squad, BattleActorSetup wave, ulong seed = 5) =>
         BattleEngine.Resolve(new BattleSetup
@@ -98,10 +100,7 @@ public class BattleShieldTests
         // what makes the poisoned figure attributable.
         BattleActorSetup Tank(bool poisoned)
         {
-            var a = Actor("wave:0", "wave", maxHp: 1_000_000, shield: new BattleInnateShield(1_000_000)) with
-            {
-                ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.CombatDodgeOmni, 100_000) }
-            };
+            var a = Actor("wave:0", "wave", maxHp: 1_000_000, shield: new BattleInnateShield(1_000_000)).Authored(d => d with { Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.CombatDodgeOmni, 100_000) }) });
             // "wither", NOT "poison": poison is registered StatusKind.UnityCc (the vanilla game
             // owns its damage), so StatusRuntime.Tick — which pulses only OverTime/Contagion —
             // never ticks it, and IsCcLocked treats it as a turn lock instead. "wither" is the
@@ -176,7 +175,7 @@ public class BattleShieldTests
     {
         var report = Run(Actor("squad:0", "squad"), Actor("wave:0", "wave"));
         // battle-hub-fuse (2026-09-13): RulesetVersion 4 -> 5.
-        Assert.Equal(6, report.RulesetVersion);
+        Assert.Equal(7, report.RulesetVersion);
         Assert.Equal(BattleEnvironment.Stamp, report.EnvironmentStamp);
         Assert.False(string.IsNullOrWhiteSpace(report.EnvironmentStamp));
     }

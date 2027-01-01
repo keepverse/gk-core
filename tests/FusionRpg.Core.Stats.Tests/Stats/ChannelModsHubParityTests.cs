@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Ai;
 using FusionRpg.Core.Delve.Encounter;
@@ -195,7 +197,7 @@ public class ChannelModsHubParityTests
     public void DraughtTwin_maps_manifest_one_to_one_with_attributed_source_ids()
     {
         // battle-hub-fuse T6: the BattleChannelMod Apply is deleted; the twin's 1:1 mapping is
-        // pinned literally (per-member fan-out lives in DraughtSubsystem, pinned separately).
+        // pinned literally (per-member fan-out lives in BattleGiver, pinned separately).
         var manifest = new[]
         {
             new DraughtMod("draught:ember-flask", DerivedStatChannels.CombatPowerOmni, 25),
@@ -234,17 +236,11 @@ public class ChannelModsHubParityTests
     [Fact]
     public void DraughtSubsystem_contributes_through_hub_with_attributed_source_ids()
     {
-        var manifest = new[]
-        {
-            new DraughtMod("draught:ember-flask", DerivedStatChannels.CombatPowerOmni, 25),
-        };
-        var hub = ActorHubBootstrap.CreateDefault(draughts: _ => manifest);
-        var (snapshot, bag) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant("squad:0", new EntityBaseline { Atk = 400 }));
+        var actor = TestActors.Fighter("squad:0", "squad", new ActorDefinition { Level = 1, Hp = 10, Atk = 400 }).Actor
+            .At(new BattleMoment { Draughts = new[] { new DraughtMod("draught:ember-flask", DerivedStatChannels.CombatPowerOmni, 25) } });
 
-        Assert.Equal(25.0, snapshot.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
-        var sources = bag.ContributionsFor(DerivedStatChannels.CombatPowerOmni).Select(c => c.SourceId).ToList();
-        Assert.Contains("grant:draught:draught:ember-flask", sources);
+        var line = Assert.Single(DerivedContributionBag.From(actor.Resolved).ContributionsFor(DerivedStatChannels.CombatPowerOmni));
+        Assert.Equal(("grant:draught:draught:ember-flask", 25.0), (line.SourceId, line.Value));
     }
 
     [Fact]
@@ -252,14 +248,11 @@ public class ChannelModsHubParityTests
     {
         const long atk = 400;
         var divisor = ExpeditionTuningHub.Tuning.EventRoll.InjuryPowerDivisor;
-        var injuries = new Dictionary<string, int>(StringComparer.Ordinal) { ["squad:0"] = 2 };
+        var actor = TestActors.Fighter("squad:0", "squad", new ActorDefinition { SpeciesId = "melon-pult", Level = 1, Hp = 10, Atk = atk }).Actor
+            .At(new BattleMoment { Injuries = 2 });
 
-        var hub = ActorHubBootstrap.CreateDefault(expeditionInjuries: _ => injuries);
-        var (snapshot, bag) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant("squad:0", new EntityBaseline { Atk = atk }));
-
-        Assert.Equal(2 * -Math.Max(1, atk / divisor), snapshot.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
-        var sources = bag.ContributionsFor(DerivedStatChannels.CombatPowerOmni).Select(c => c.SourceId).ToList();
-        Assert.Contains("grant:injury:squad:0", sources);
+        Assert.Equal(2 * -Math.Max(1, atk / divisor), actor.Derived.Get(DerivedStatChannels.CombatPowerOmni), 6);
+        Assert.All(DerivedContributionBag.From(actor.Resolved).ContributionsFor(DerivedStatChannels.CombatPowerOmni),
+            c => Assert.Equal("grant:injury:melon-pult", c.SourceId));
     }
 }

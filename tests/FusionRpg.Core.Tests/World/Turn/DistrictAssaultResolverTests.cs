@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -89,7 +91,7 @@ public class DistrictAssaultResolverTests
     public void Resolver_is_constructible_from_statics_only()
     {
         // The whole point of `Instance` -- no constructor parameter, no live service.
-        var resolver = new DistrictAssaultResolver();
+        var resolver = DistrictAssaultResolver.Instance;
         Assert.NotNull(resolver);
         Assert.NotNull(DistrictAssaultResolver.Instance);
     }
@@ -389,54 +391,30 @@ public class DistrictAssaultResolverTests
         },
     };
 
-    /// <summary>
-    /// spec test 3, the consumer-side half of SP1.2 (`layer-source-selector`): a member carrying an
-    /// `InstanceId` reaches its setup with the inputs its builder resolved, and **none of them is a
-    /// `CreatureType`-scope term** — the empire species fallback that used to leak onto a unique in a
-    /// siege. The provider's own half is asserted where the provider lives
-    /// (`FusionRpg.Data.Tests/WorldTurnHubInputsForTests`); this pins the resolver's end of the same
-    /// contract, which is the end a siege consumer reads.
-    /// </summary>
+    /// <summary>A member with a saved identity fights as that hero, whatever its level in the world says; the
+    /// rest fight as their species. A wound is a share of the whole for both.</summary>
     [Fact]
-    public void A_commander_members_setup_carries_its_hub_inputs_and_no_creature_type_points()
+    public void A_commander_fights_as_its_saved_self_and_a_trooper_as_its_species()
     {
-        var commander = new WorldEntityMember
-        {
-            InstanceId = "unique:legion-commander", SpeciesId = AnySpecies, Level = 9, Hp = 900,
-            Role = WorldEntityMemberRole.Commander,
-        };
+        var hero = TestActors.Hero("unique:legion-commander", 9) with { Items = new[] { TestActors.Item("maxHp", 45, kind: "stat.modify") } };
         var attacker = new WorldEntity
         {
             EntityId = "e-a", Kind = WorldEntityKind.Warband, OwnerFactionId = "player", AtSectorId = "s1",
             Members = new WorldEntityMember[]
             {
-                new() { SpeciesId = AnySpecies, Level = 1, Hp = 100 }, commander,
+                new() { SpeciesId = AnySpecies, Level = 1, Hp = 100, Wounds = 25 },
+                new() { InstanceId = hero.Id, SpeciesId = AnySpecies, Level = 9, Hp = 900, Wounds = 450, Role = WorldEntityMemberRole.Commander },
             },
         };
-        // The shape the real provider builds: the owner's commander pool + the specimen's OWN
-        // allocation, and no species/CreatureType term at all (ruling R16, SP1.2).
-        var inputs = new BattleHubInputs
-        {
-            Aptitude = AptitudeAllocation.Single(AllocationScope.Commander, AnyAptitude, 3)
-                + AptitudeAllocation.Single(AllocationScope.UniqueCreature, AnyAptitude, 7),
-        };
 
-        var keys = new List<string>();
-        var setups = new DistrictAssaultResolver { HubInputsFor = m => m.InstanceId is null ? null : inputs }
-            .BuildAnimateSetups(attacker, "squad", keys);
+        var setups = new DistrictAssaultResolver(new ActorHost(new RecordedActors(new[] { hero }))).BuildAnimateSetups(attacker, "squad", new List<string>());
 
-        Assert.Equal(2, setups.Count);
-        var commanderSetup = setups.Single(s => s.SpecimenId == "unique:legion-commander");
-        Assert.Same(inputs, commanderSetup.HubInputs);
-        Assert.NotNull(commanderSetup.HubInputs!.Aptitude);
-        Assert.Equal(0, commanderSetup.HubInputs.Aptitude!.TotalForScope(AllocationScope.CreatureType));
-        Assert.Equal(
-            new[] { AllocationScope.Commander, AllocationScope.UniqueCreature },
-            commanderSetup.HubInputs.Aptitude.Entries.Select(e => e.Scope).Distinct().OrderBy(s => s).ToArray());
-
-        // A general member still reaches its setup with no inputs at all — the pre-seam behaviour the
-        // existing siege goldens rest on.
-        Assert.Null(setups.Single(s => s.SpecimenId is null).HubInputs);
+        var alone = TestActors.Saved("x", "squad", hero).Actor;
+        var (trooper, commander) = (setups[0], setups[1]);
+        Assert.Equal((100L, 75L), (trooper.MaxHp, trooper.CurrentHp!.Value));
+        Assert.Equal(alone.Derived.Channels, commander.Actor.Derived.Channels);
+        Assert.Contains(commander.Actor.Resolved.Applied, c => c.Source == "equip:weapon:test-item");
+        Assert.Equal(alone.MaxHp / 2, commander.CurrentHp);
     }
 
     /// <summary>
@@ -454,13 +432,13 @@ public class DistrictAssaultResolverTests
         var withoutProvider = DistrictAssaultResolver.Instance
             .Resolve(request, new[] { attacker, defender }, seed: 123);
         // `_ => true` is the most aggressive possible away answer; a Fighter must be fielded anyway.
-        var withAwayAnsweringAlways = new DistrictAssaultResolver { MemberAway = _ => true }
+        var withAwayAnsweringAlways = new DistrictAssaultResolver(ActorHost.WithoutSaves()) { MemberAway = _ => true }
             .Resolve(request, new[] { attacker, defender }, seed: 123);
 
         Assert.Equal(JsonSerializer.Serialize(withoutProvider), JsonSerializer.Serialize(withAwayAnsweringAlways));
 
         var keys = new List<string>();
-        var setups = new DistrictAssaultResolver { MemberAway = _ => true }
+        var setups = new DistrictAssaultResolver(ActorHost.WithoutSaves()) { MemberAway = _ => true }
             .BuildAnimateSetups(attacker, "squad", keys);
         Assert.Single(setups);
         Assert.Equal(new[] { "e-a:0" }, keys);
@@ -477,7 +455,7 @@ public class DistrictAssaultResolverTests
     {
         var attacker = CommanderLegion("e-a", "player", "s1");
         var request = DistrictRequest("b1", attacker.EntityId, null, Board());
-        var resolver = new DistrictAssaultResolver
+        var resolver = new DistrictAssaultResolver(ActorHost.WithoutSaves())
         {
             MemberAway = m => m.InstanceId == "unique:away-commander",
         };
@@ -520,7 +498,7 @@ public class DistrictAssaultResolverTests
             Entities = new[] { attacker },
         };
         var request = DistrictRequest("b1", attacker.EntityId, null, Board());
-        var resolver = new DistrictAssaultResolver { MemberAway = m => m.InstanceId == "unique:away-commander" };
+        var resolver = new DistrictAssaultResolver(ActorHost.WithoutSaves()) { MemberAway = m => m.InstanceId == "unique:away-commander" };
         var report = new TurnReport();
 
         var next = BattleReporting.Fight(world, request, resolver, report, "assaults", seed: 1);

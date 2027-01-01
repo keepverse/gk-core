@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Stats.Derived;
@@ -18,8 +19,7 @@ public class RunPoolBoundaryTests
     static ActorDerivedSnapshot Snapshot(string resourceId, double max, double regen)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.ResourceMax(resourceId), DerivedModifierOp.Flat, max, SourceId: "test"),
             new DerivedModifier(DerivedStatChannels.ResourceRegen(resourceId), DerivedModifierOp.Flat, regen, SourceId: "test"),

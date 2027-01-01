@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Ai;
 using FusionRpg.Core.Delve.Encounter;
@@ -25,6 +27,8 @@ public class BossBuildTests
     // e.g. ZombossPatternTests.cs, Balance/*Tests.cs) -- reading it here would race those. BossBuild
     // itself takes AptitudeTuning as a plain parameter, never the hub, so this test loads the real
     // file directly instead, the same way RealAnchorCorpusFixture.cs already does for its own needs.
+    static BossBuildTests() => AptitudeTuningHub.Configure(AptitudeTuning);
+
     static string RepoRoot()
     {
         // Resolver contract (tasks/keepverse-split-plan.md "Resolver contract"; gk-core/tests/Shared/KeepverseRoots.cs):
@@ -42,16 +46,13 @@ public class BossBuildTests
     static readonly RaidModeTuning Quad = DungeonTuningHub.Tuning.RaidModes["quad"];
     static readonly DifficultyRungTuning Hard = DungeonTuningHub.Tuning.Rungs["hard"];
 
-    // ---- ResolveKitAllocation + Resolve (battle-hub-fuse T6: the BattleChannelMod ResolveKit
-    // producer is deleted; the kit reaches battle as this allocation through the Hub twin) ----
+    // ---- The kit: its commander pattern shapes the boss through the actor host ----
 
-    static IReadOnlyList<DerivedModifier> ResolveKitMods(string patternId, int thetaBoss) =>
-        AptitudeResolver.Resolve(
-            BossBuild.ResolveKitAllocation(patternId, thetaBoss, AptitudeTuning),
-            AptitudeTuning,
-            new PowerLadder(PowerTuning),
-            thetaBoss,
-            DerivedStatRegistry.CreateDefault());
+    static IReadOnlyList<(string, double)> ResolveKitMods(string patternId, int thetaBoss) => DerivedContributionsOf(
+        new ActorDefinition { SpeciesId = "boss", Level = thetaBoss, Hp = 1, LedBy = new CommanderPattern(patternId, thetaBoss) });
+
+    static IReadOnlyList<(string, double)> DerivedContributionsOf(ActorDefinition who) => TestActors.Fighter("wave:0", "wave", who).Actor.Resolved.Applied
+        .Where(c => c.Source.StartsWith("aptitude.", StringComparison.Ordinal)).Select(c => c.Gives).OfType<Keepverse.Actor.Gift.Number>().Select(n => (n.Channel, n.Amount)).ToList();
 
     [Fact]
     public void ResolveKit_returns_a_nonempty_ChannelMods_list_for_a_real_pattern()
@@ -80,7 +81,7 @@ public class BossBuildTests
     [Fact]
     public void ResolveKit_rejects_an_unknown_pattern_id()
     {
-        Assert.Throws<ArgumentException>(() => BossBuild.ResolveKitAllocation("not-a-real-pattern", 100, AptitudeTuning));
+        Assert.Throws<ArgumentException>(() => ResolveKitMods("not-a-real-pattern", 100));
     }
 
     // battle-hub-fuse T6 deleted BossBuild.ResolveKit itself (proven zero production callers) along
@@ -88,32 +89,6 @@ public class BossBuildTests
     // (ResolveKit_rejects_an_unknown_pattern_id already calls it, not the deleted method).
 
     // ---- ApplyKit ----
-
-    [Fact]
-    public void ApplyKit_sets_a_single_equipped_action_touching_nothing_else()
-    {
-        var boss = new BattleActorSetup { Key = "wave:0", Side = "wave", SpeciesId = "x", Level = 127, MaxHp = 5000 };
-
-        var kitted = BossBuild.ApplyKit(boss, "act.boss-signature");
-
-        Assert.Equal(new[] { "act.boss-signature" }, kitted.EquippedActionIds);
-        // "touching nothing else" -- checked field by field, not via record equality: BattleActorSetup
-        // carries array/list-typed properties, and record-generated equality falls back to REFERENCE
-        // equality for those (a real gotcha, caught by this test's own first run), so two
-        // separately-built "equal-looking" instances are never Equal() to each other regardless of content.
-        Assert.Equal(boss.Key, kitted.Key);
-        Assert.Equal(boss.SpeciesId, kitted.SpeciesId);
-        Assert.Equal(boss.Level, kitted.Level);
-        Assert.Equal(boss.MaxHp, kitted.MaxHp);
-    }
-
-    [Fact]
-    public void ApplyKit_rejects_empty_arguments()
-    {
-        var boss = new BattleActorSetup { Key = "wave:0" };
-        Assert.Throws<ArgumentNullException>(() => BossBuild.ApplyKit(null!, "a"));
-        Assert.Throws<ArgumentException>(() => BossBuild.ApplyKit(boss, ""));
-    }
 
     // ---- PhaseThresholdsMilli ----
 
@@ -229,13 +204,13 @@ public class BossBuildTests
     public void Encounter_Build_applies_the_kit_to_the_boss_setup_when_BossKit_is_set()
     {
         var half = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, seed: 42,
-            BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
+            BossCorpus, Tuning, ThreatTuning);
 
         var boss = half.Enemies[0];
         Assert.Equal("boss-x", boss.SpeciesId);
         // battle-hub-fuse T6: the kit's allocation reaches battle as a Hub input, not ChannelMods.
-        Assert.NotNull(boss.HubInputs?.Aptitude);
-        Assert.NotEqual(FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation.Empty, boss.HubInputs!.Aptitude);
+        Assert.Equal("force-pure", boss.Actor.Who.Definition!.LedBy!.PatternId);
+        Assert.NotEmpty(DerivedContributionsOf(boss.Actor.Who.Definition));
         Assert.Equal(new[] { "act.boss-signature" }, boss.EquippedActionIds);
         Assert.Equal(Tuning.FormationBossRankSpan, boss.RankSpan);
     }
@@ -244,7 +219,7 @@ public class BossBuildTests
     public void Encounter_Build_draws_a_retinue_after_the_boss_when_BossKit_names_a_retinue_slot()
     {
         var half = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, seed: 42,
-            BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
+            BossCorpus, Tuning, ThreatTuning);
 
         Assert.True(half.Enemies.Count >= 3); // 1 boss + at least 2 retinue ("few" band)
         Assert.All(half.Enemies.Skip(1), e => Assert.StartsWith("ret-", e.SpeciesId));
@@ -254,19 +229,12 @@ public class BossBuildTests
     [Fact]
     public void Encounter_Build_retinue_count_scales_with_the_raid_mode_parties()
     {
-        var solo = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, seed: 42, BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
-        var quad = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Quad, Hard, seed: 42, BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
+        var solo = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, seed: 42, BossCorpus, Tuning, ThreatTuning);
+        var quad = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Quad, Hard, seed: 42, BossCorpus, Tuning, ThreatTuning);
 
         // Quad has more parties than solo; a non-negative bossRetinuePerPartyDelta (the real
         // hard-rung value) means quad's retinue is never smaller than solo's.
         Assert.True(quad.Enemies.Count - 1 >= solo.Enemies.Count - 1);
-    }
-
-    [Fact]
-    public void Encounter_Build_with_BossKit_set_but_no_tuning_supplied_throws()
-    {
-        Assert.Throws<ArgumentException>(() =>
-            Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, 42, BossCorpus, Tuning, ThreatTuning));
     }
 
     [Fact]
@@ -278,7 +246,7 @@ public class BossBuildTests
         var half = Build(plainBoss, 100, null, Solo, Hard, seed: 1, BossCorpus, Tuning, ThreatTuning);
 
         var boss = Assert.Single(half.Enemies);
-        Assert.Empty(boss.ChannelMods);
+        Assert.Null(boss.Actor.Who.Definition!.LedBy);
         Assert.Null(boss.EquippedActionIds);
     }
 
@@ -297,7 +265,7 @@ public class BossBuildTests
         // retinue slot's own element filter out of THIS test's way -- this fixture's retinue corpus
         // is entirely Fire, so a Mono spread under Ice would correctly refuse as unfillable (that
         // interaction is its own, already-covered concern, not what "per climate" is testing here).
-        var half = Build(KittedBossAnchorRainbow(), 100, climate, Solo, Hard, seed: 42, BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
+        var half = Build(KittedBossAnchorRainbow(), 100, climate, Solo, Hard, seed: 42, BossCorpus, Tuning, ThreatTuning);
 
         var boss = half.Enemies[0];
         Assert.Equal("boss-x", boss.SpeciesId);
@@ -305,8 +273,8 @@ public class BossBuildTests
         // battle-hub-fuse T6: the kit's allocation reaches battle as a Hub input, not pre-folded
         // ChannelMods (ApplyKit no longer sets ChannelMods at all -- see the plain-boss test above,
         // still Empty by construction either way).
-        Assert.NotNull(boss.HubInputs?.Aptitude);
-        Assert.NotEqual(FusionRpg.Core.Stats.Aptitudes.AptitudeAllocation.Empty, boss.HubInputs!.Aptitude);
+        Assert.Equal("force-pure", boss.Actor.Who.Definition!.LedBy!.PatternId);
+        Assert.NotEmpty(DerivedContributionsOf(boss.Actor.Who.Definition));
         Assert.Equal(new[] { "act.boss-signature" }, boss.EquippedActionIds);
         Assert.True(half.Enemies.Count >= 3); // boss + retinue, under every climate tested
     }
@@ -321,7 +289,7 @@ public class BossBuildTests
         // (spec §1) on the PROFILE, never the wire. Proven directly against the real setups this
         // module actually emits, not just asserted from reading the type.
         var half = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, seed: 42,
-            BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
+            BossCorpus, Tuning, ThreatTuning);
 
         foreach (var enemy in half.Enemies)
         {
@@ -336,7 +304,7 @@ public class BossBuildTests
     public void EncounterHalf_itself_is_the_only_place_W_lives()
     {
         var half = Build(KittedBossAnchor(), 100, ElementTypeId.Fire, Solo, Hard, seed: 42,
-            BossCorpus, Tuning, ThreatTuning, AptitudeTuning, PowerTuning);
+            BossCorpus, Tuning, ThreatTuning);
         Assert.Equal(checked(Solo.BossW + Hard.BossWDelta), half.W);
     }
 }

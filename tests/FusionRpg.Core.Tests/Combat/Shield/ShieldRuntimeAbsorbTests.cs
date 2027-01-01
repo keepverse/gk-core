@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Combat.Element;
 using FusionRpg.Core.Combat.Shield;
 using FusionRpg.Core.Stats.Derived;
@@ -63,8 +64,7 @@ public class ShieldRuntimeAbsorbTests
     public void Per_layer_flat_pen_charges_fresh_but_capped()
     {
         // pen +50 vs three 100-HP untyped shields, hit 30: per layer d = min(30+50, 3×input).
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldPenOmni, DerivedModifierOp.Flat, 50.0)
         });
@@ -83,8 +83,7 @@ public class ShieldRuntimeAbsorbTests
     [Fact]
     public void Toughness_reduces_shield_burn()
     {
-        var composer = new DerivedComposer();
-        var owner = composer.Compose(new[]
+        var owner = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldToughnessOmni, DerivedModifierOp.Flat, 40.0)
         });
@@ -113,8 +112,7 @@ public class ShieldRuntimeTickTests
 
     static ActorDerivedSnapshot RegenSnap(double perSecond)
     {
-        var composer = new DerivedComposer();
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldRegenOmni, DerivedModifierOp.Flat, perSecond)
         });

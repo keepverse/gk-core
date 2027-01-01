@@ -230,7 +230,7 @@ public static class AptitudeEndpoints
         catch { /* best-effort */ }
     }
 
-    public static string ScopeKey(long playerId) => $"player:{playerId}";
+    public static string ScopeKey(long playerId) => RpgStore.CommanderScopeKey(playerId);
 
     static object ProjectUniqueState(RpgStore store, IPowerIndexProvider powerIndex, UniqueActorDto actor)
     {
@@ -245,7 +245,7 @@ public static class AptitudeEndpoints
         var leftover = check.Budget - check.Spent;
         if (leftover < 0) leftover = 0;
 
-        // unique-theta-wire (T17): the index the specimen's own sheet Hub composes with — UniqueActorHubCompose resolves
+        // unique-theta-wire (T17): the index the specimen's own sheet Hub composes with — RpgStore.Actors resolves
         // it through this provider with the owner's player id. Omitted when the owner has no player row to read it from;
         // never the specimen level.
         long? theta = store.PlayerExists(actor.PlayerId)

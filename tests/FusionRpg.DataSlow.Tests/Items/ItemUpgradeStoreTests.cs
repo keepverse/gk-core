@@ -115,7 +115,7 @@ public class ItemUpgradeStoreTests : IDisposable
 
     const string ProjectedFamily = "atom.up-proj";
 
-    /// <summary>A host whose atom PROJECTS (a `stat.derived` channel, the shape `EquipAtomSource`
+    /// <summary>A host whose atom PROJECTS (a `stat.derived` channel, the shape `WornContent`
     /// composes), assigned to a specimen, so the reconcile has a binding to reap.</summary>
     (string instanceId, string specimenId) SeedBoundHost()
     {

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Effects.Atoms;
@@ -27,16 +29,11 @@ namespace FusionRpg.Data.Tests.Actions;
 /// </summary>
 public sealed class BattleHolderWiringTests
 {
-    static BattleActorSetup Squad(string key, string? specimenId = null) => new()
-    {
-        Key = key, Side = "squad", SpeciesId = "wiring.sub", Level = 5, MaxHp = 100, Atk = 10,
-        SpecimenId = specimenId,
-    };
+    static BattleActorSetup Squad(string key, string? savedId = null) => savedId is not null
+        ? TestActors.Saved(key, "squad", TestActors.Hero(savedId, 5))
+        : TestActors.Fighter(key, "squad", new ActorDefinition { SpeciesId = "wiring.sub", Level = 5, Hp = 100, Atk = 10 });
 
-    static BattleActorSetup Wave(string key) => new()
-    {
-        Key = key, Side = "wave", SpeciesId = "wiring.host", Level = 5, MaxHp = 100, Atk = 10,
-    };
+    static BattleActorSetup Wave(string key) => TestActors.Fighter(key, "wave", new ActorDefinition { SpeciesId = "wiring.host", Level = 5, Hp = 100, Atk = 10 });
 
     [Fact]
     public void EachSquadKeyResolvesToItsOwnSpecimensStateNeverItsNeighbours()
@@ -84,7 +81,7 @@ public sealed class BattleHolderWiringTests
         var setup = new BattleSetup
         {
             WaveId = "wiring",
-            Squad = new[] { Squad("squad:0", "spec.a"), Squad("squad:1") /* no SpecimenId */ },
+            Squad = new[] { Squad("squad:0", "spec.a"), Squad("squad:1") /* nobody's saved actor */ },
             Wave = new[] { Wave("wave:0") },
         };
         var unlockStateFor = store.UnlockStateFor(setup);
@@ -112,8 +109,8 @@ public sealed class BattleHolderWiringTests
         Assert.Equal(0, store.UnlockStateOf("spec.never.seen").EarnCount);
     }
 
-    /// <summary>Acceptance: the production web-match producer passes the pair. Both the two replay
-    /// resolves and the fresh resolve every real match takes — a replay that priced differently from
+    /// <summary>Acceptance: the production web-match producer passes the pair. A fresh match and both
+    /// replays go through its one resolve — a replay that priced differently from
     /// the fight it replays would not be a replay.</summary>
     [Fact]
     public void EveryWebMatchResolveSitePassesTheUnlockPair()
@@ -121,7 +118,7 @@ public sealed class BattleHolderWiringTests
         var source = File.ReadAllText(Path.Combine(RepoRoot(), "src", "FusionRpg.Server", "WebMatchService.cs"));
 
         var resolveSites = CountOccurrences(source, "BattleEngine.Resolve(");
-        Assert.Equal(3, resolveSites);
+        Assert.Equal(1, resolveSites);
         Assert.Equal(resolveSites, CountOccurrences(source, "unlockStateFor: _store.UnlockStateFor("));
         Assert.Equal(resolveSites, CountOccurrences(source, "unlockTuning: UnlockTuningPolicy.Tuning,"));
     }

@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Ai;
 using FusionRpg.Core.Actions.Cost;
@@ -218,54 +219,24 @@ public static partial class BattleEngine
                 ? m
                 : TurnMachines[actorKey] = new Timeline.ActorTurnMachine(actorKey);
 
-        /// <summary>A18e (spec-battle-live-stat-modifiers.md §1): one instance per battle, same
-        /// lifetime as Cooldowns/Shields above.</summary>
-        public readonly BattleStatModifierLedger Ledger = new();
+        readonly Dictionary<string, List<LiveLine>> _live = new(StringComparer.Ordinal);
 
-        /// <summary>
-        /// Live derived contributions are registered here, then resolved by the battle's existing
-        /// ActorHub composition path. The ledger owns no arithmetic and no alternative fold.
-        /// </summary>
-        public readonly BattleDerivedModifierLedger DerivedLedger = new();
-
-        /// <summary>Copies the current one-Hub output into the stable snapshot object consumers hold.</summary>
-        public void RecomposeDerived(string actorKey)
+        /// <summary>A status or an effect changes an actor: the line joins the moment and the host resolves the
+        /// actor again. Nothing here adds up a number. An effect that fires again renews its line.</summary>
+        public void Change(string actorKey, IReadOnlyList<LiveLine> lines)
         {
-            var actor = ByKey[actorKey];
-            DerivedLedger.Recompose(actorKey, actor.BaseDerived, actor.Derived);
+            if (lines.Count == 0 || !ByKey.TryGetValue(actorKey, out var actor)) return;
+            if (!_live.TryGetValue(actorKey, out var live)) _live[actorKey] = live = new List<LiveLine>();
+            live.RemoveAll(old => lines.Any(l => (l.Source, l.Channel, l.Op) == (old.Source, old.Channel, old.Op)));
+            live.AddRange(lines);
+            actor.Actor = actor.Actor.At(actor.Setup.Actor.Moment with { Live = live.ToArray() });
         }
 
-        /// <summary>Per-round refresh for live status, aura, defense, and host contributions.</summary>
-        public void RecomposeDerivedForAllActors()
+        public void Undo(string actorKey, string source)
         {
-            if (DerivedLedger.IsEmpty) return;
-            foreach (var a in Actors)
-                RecomposeDerived(a.Setup.Key);
-        }
-
-        ActorDerivedSnapshot ResolveLiveDerivedThroughHub(string actorKey)
-        {
+            if (!_live.TryGetValue(actorKey, out var live) || live.RemoveAll(l => l.Source == source) == 0) return;
             var actor = ByKey[actorKey];
-            var liveAtoms = DerivedLedger.BoundAtomsFor(actorKey);
-            var inputs = actor.Setup.HubInputs;
-            if (liveAtoms.Count > 0)
-            {
-                var originalAtoms = inputs?.BoundAtoms ?? Array.Empty<BoundDerivedAtom>();
-                inputs = (inputs ?? new BattleHubInputs()) with
-                {
-                    BoundAtoms = originalAtoms.Concat(liveAtoms).ToArray(),
-                };
-            }
-
-            var resolved = BattleHubCompose.Resolve(actor.Setup with { HubInputs = inputs });
-            var bonusDefense = resolved.AppliedCombat.DefenseFlat - resolved.RuntimePrimary.DefenseFlat;
-            if (bonusDefense != 0)
-            {
-                resolved.Derived.Set(
-                    DerivedStatChannels.CombatDefenseOmni,
-                    resolved.Derived.Get(DerivedStatChannels.CombatDefenseOmni) + bonusDefense);
-            }
-            return resolved.Derived;
+            actor.Actor = actor.Actor.At(actor.Setup.Actor.Moment with { Live = live.ToArray() });
         }
 
         readonly List<ShieldEventRec> _shieldEventScratch = new();
@@ -323,7 +294,6 @@ public static partial class BattleEngine
             Func<string, UnlockState>? unlockStateFor = null, UnlockTuning? unlockTuning = null,
             IReadOnlyList<RunnerBinding>? runnerBindings = null,
             IReadOnlySet<string>? containersWithRunnerCoverage = null,
-            Func<string, IReadOnlyList<string>>? equipEffectIdsFor = null,
             AiTuning? aiTuning = null, IStockLedger? stockLedger = null, Func<long, int>? roundOf = null,
             IStanceCheck? stance = null)
         {
@@ -365,7 +335,6 @@ public static partial class BattleEngine
             ByKey = new Dictionary<string, ActorState>(StringComparer.Ordinal);
             foreach (var a in Actors)
                 ByKey[a.Setup.Key] = a;
-            DerivedLedger.UseHubResolver(ResolveLiveDerivedThroughHub);
 
             // Battle-local effect stack: funnel → FA10 sink over engine state; statuses over the
             // composed derived profiles; the clock is the synthetic round clock.
@@ -386,62 +355,10 @@ public static partial class BattleEngine
                     ? ActorDerivedSnapshot.AttackerLess()
                     : a.Derived);
 
-            // status-rail B2: project status-instance StatMods into the battle ledger (lawn does this
-            // in EffectRuntime.OnApplied). Distinct from FA1 EffectActions.ModifyStat.
-            Status.OnApplied = inst =>
-            {
-                if (inst.StatMods.Count == 0) return;
-                var sourceId = StatusStatPayload.SourceIdOf(inst);
-                var touchesDefense = false;
-                foreach (var mod in StatusStatPayload.ToModifiers(inst))
-                {
-                    // W6 (battle-derived-wire T5, the W4 decision): `combat.*` channels are FlatSum in
-                    // the registry, and `BattleDerivedModifierLedger` is battle's per-round writer for
-                    // them -- routing them to the PRIMARY phased ledger left them stored and never
-                    // read. This is the production invoker of the `Host.AddDerivedContribution` seam.
-                    // Only `Flat` contributes, matching `DerivedComposer.ComposeChannel`'s own FlatSum
-                    // rule (`more` is already refused at parse for a derived channel).
-                    if (DerivedStatChannels.IsCombatChannel(mod.Channel))
-                    {
-                        if (mod.Op == Stats.ModifierOp.Flat)
-                            Host.AddDerivedContribution?.Invoke(inst.HostPtr, mod.Channel, sourceId, mod.Value);
-                        continue;
-                    }
-
-                    Ledger.Add(inst.HostPtr, mod.Channel, sourceId, mod);
-                    if (string.Equals(mod.Channel, BattleStatModifierLedger.DefenseChannel, StringComparison.Ordinal))
-                        touchesDefense = true;
-                }
-                // W11 (battle-derived-wire T6): a status's own `defense` mod was stored here and never
-                // read -- only the stat.modify executor pushed it into `Derived`, and its absolute
-                // write was itself overwritten by the per-round `DerivedLedger.Recompose`. Push
-                // through the SAME writer, so there is exactly one gate on `combat.defense.omni`.
-                if (touchesDefense && ByKey.TryGetValue(inst.HostPtr, out var owner))
-                    BattleStatModifierLedger.PushDefenseToDerived(
-                        inst.HostPtr, Ledger, DerivedLedger, owner);
-            };
-            Status.OnEnded = inst =>
-            {
-                if (inst.StatMods.Count == 0) return;
-                var sourceId = StatusStatPayload.SourceIdOf(inst);
-                var touchesDefense = false;
-                foreach (var mod in StatusStatPayload.ToModifiers(inst))
-                {
-                    if (DerivedStatChannels.IsCombatChannel(mod.Channel)) continue;
-                    if (string.Equals(mod.Channel, BattleStatModifierLedger.DefenseChannel, StringComparison.Ordinal))
-                        touchesDefense = true;
-                }
-                Ledger.RemoveBySource(inst.HostPtr, sourceId);
-                // W6: a `combat.*` contribution must not outlive its status -- withdraw from the
-                // derived ledger too (the emptied channel is still visited once more by Recompose, so
-                // the live value falls back to the frozen base).
-                DerivedLedger.RemoveBySource(inst.HostPtr, sourceId);
-                // Withdraw through the same gate: the removed source's contribution falls back to the
-                // base (or to whatever other sources remain) on the very next read.
-                if (touchesDefense && ByKey.TryGetValue(inst.HostPtr, out var owner))
-                    BattleStatModifierLedger.PushDefenseToDerived(
-                        inst.HostPtr, Ledger, DerivedLedger, owner);
-            };
+            // A status's own stat lines hold exactly as long as the status does.
+            Status.OnApplied = inst => Change(inst.HostPtr, StatusStatPayload.ToModifiers(inst)
+                .Select(m => new LiveLine(m.SourceId, m.Channel, m.Op, m.Value)).ToList());
+            Status.OnEnded = inst => Undo(inst.HostPtr, StatusStatPayload.SourceIdOf(inst));
 
             // Shield stack (battle-adoption): battle-local runtime + gate; every HP delta goes
             // through the shared pipeline so the one-key discipline holds (single FA10 slot per
@@ -529,21 +446,7 @@ public static partial class BattleEngine
             Host.Status = Status;
             Host.StatusRng = StatusRng;
 
-            // A18e (spec-battle-live-stat-modifiers.md §3): the same forwarding shape, one more
-            // property. ActorState already implements IBattleStatTarget (its own Derived/BaselineDefense
-            // are already public), so the SAME lambda shape resolveActor (below) already uses works
-            // here too -- just returning the wider interface.
-            Host.Ledger = Ledger;
-            // W11 (battle-derived-wire T6): the `combat.*` ledger, forwarded so `ExecModifyStat`'s
-            // `defense` branch can push through the SAME single writer the status handlers below use.
-            Host.DerivedLedger = DerivedLedger;
-            Host.ResolveStatTarget = key => ByKey.TryGetValue(key, out var a) ? a : null;
-
-            // G2 (spec-mechanism-wiring.md §4.2): forwards straight to DerivedLedger.Add, the one
-            // write this ledger has — a live mid-battle trigger (T13's still-unbuilt aura toggle, or a
-            // test simulating one) calls this through `onEffectHostReady` the same way every other
-            // Battle-adoption trigger reaches this host's own collaborators.
-            Host.AddDerivedContribution = DerivedLedger.Add;
+            Host.ChangeActor = Change;
             onEffectHostReady?.Invoke(Host);
 
             // passive-tree G1 (spec-gate-counters.md §7 P1, R9): the pulse site — every status
@@ -688,7 +591,6 @@ public static partial class BattleEngine
 
                 _heldActions[a.Setup.Key] = held;
                 BindContainers(a, held, containerResolver, containersWithRunnerCoverage);
-                BindEquip(a, equipEffectIdsFor);
 
                 // A19 (T56.1): collect real cost rows for every action actually reachable in THIS
                 // battle -- ActionCatalog exposes no "all actions" enumerator (only Get(id)/Count),
@@ -865,37 +767,6 @@ public static partial class BattleEngine
                         Priority = 0,
                     });
                 }
-            }
-        }
-
-        /// <summary>
-        /// spec-equip-runtime.md's Battle-half amendment (2026-09-07): the SAME grant pattern
-        /// <see cref="BindContainers"/> uses for a held action's container, applied to a specimen's
-        /// equipped `stat.modify` atoms instead — <see cref="ActionContainerEffectResolverFactory.BuildEquip"/>
-        /// already compiled them (Data layer, where `RpgStore.ResolveBindings` lives) and registered
-        /// the resulting defs via the caller's own `onEffectHostReady`; this method's whole job is the
-        /// per-actor grant, mirroring `BindContainers` line for line except the source of `effectIds`.
-        /// A no-op when the actor carries no `SpecimenId` (every wave/enemy actor, every synthetic SIM
-        /// actor) or no resolver was supplied (every caller that hasn't wired equip yet) — exactly as
-        /// inert as `containerResolver` being null already is for an actor with no held actions.
-        /// </summary>
-        void BindEquip(ActorState a, Func<string, IReadOnlyList<string>>? equipEffectIdsFor)
-        {
-            if (equipEffectIdsFor is null) return;
-            if (string.IsNullOrWhiteSpace(a.Setup.SpecimenId)) return;
-
-            var effectIds = equipEffectIdsFor(a.Setup.SpecimenId!);
-            foreach (var effectId in effectIds)
-            {
-                Host.Bag.Grant(new Contracts.EffectGrantDto
-                {
-                    GrantId = $"battle:{a.Setup.Key}:equip:{effectId}",
-                    EffectId = effectId,
-                    OwnerKind = "entity",
-                    OwnerKey = Contracts.EffectOwnerKeys.Entity(a.Setup.Key),
-                    PluginId = "battle",
-                    Priority = 0,
-                });
             }
         }
 
@@ -1205,7 +1076,7 @@ public static partial class BattleEngine
             // Stack body (register row 21): a heal restores the top unit only — bounded
             // to living-units × UnitHp so it can never resurrect. Identity without a count.
             if (amount > 0)
-                amount = StackBody.BoundHeal(owner.Hp, owner.Setup.UnitCount, owner.Setup.UnitHp, amount);
+                amount = StackBody.BoundHeal(owner.Hp, owner.Actor, amount);
 
             var result = DamageApplyPipeline.Apply(
                 owner.Setup.Key, amount, hitCount,
@@ -1431,14 +1302,14 @@ public static partial class BattleEngine
 
         /// <summary>
         /// status-rail C1: drop host statuses without <c>OnEnded</c> (VFX death contract) but withdraw
-        /// status-instance StatMods from the battle ledger so death/retreat cannot orphan them.
+        /// what the statuses changed, so death or retreat cannot orphan it.
         /// </summary>
         public void WithdrawStatusHost(string actorKey)
         {
             foreach (var inst in Status.TakeHostInstances(actorKey))
             {
                 if (inst.StatMods.Count == 0) continue;
-                Ledger.RemoveBySource(inst.HostPtr, StatusStatPayload.SourceIdOf(inst));
+                Undo(inst.HostPtr, StatusStatPayload.SourceIdOf(inst));
             }
         }
 
@@ -1536,9 +1407,9 @@ public static partial class BattleEngine
             // Stack body (register row 21): the one outgoing scale — a stack's hit is
             // the per-unit hit × living units, and the shield sees that many hits.
             // Identity (×1) for every actor without a count.
-            var livingUnits = StackBody.LivingUnits(attacker.Hp, attacker.Setup.UnitCount, attacker.Setup.UnitHp);
+            var livingUnits = StackBody.LivingUnits(attacker.Hp, attacker.Actor);
             var damage = checked(-StackBody.ScaleOutgoing(
-                attacker.Hp, attacker.Setup.UnitCount, attacker.Setup.UnitHp, signedDelta));
+                attacker.Hp, attacker.Actor, signedDelta));
 
             // Berserker ramp: battle mechanic on resolver OUTPUT, never inside the formula.
             if (attacker.Has("berserker"))
@@ -1702,7 +1573,7 @@ public static partial class BattleEngine
         var state = new BattleRunState(setup, seed, trace: null, onEffectHostReady: host =>
         {
             if (auraContribution != 0)
-                host.AddDerivedContribution!(actorKey, DerivedStatChannels.CombatDefenseOmni, "aura:probe", auraContribution);
+                host.ChangeActor!(actorKey, new[] { new LiveLine("aura:probe", DerivedStatChannels.CombatDefenseOmni, Stats.ModifierOp.Flat, auraContribution) });
 
             if (statModifyDefenseFlat != 0)
             {
@@ -1719,7 +1590,7 @@ public static partial class BattleEngine
                             Action = Contracts.EffectActions.ModifyStat,
                             Params = new Dictionary<string, object?>
                             {
-                                ["channel"] = BattleStatModifierLedger.DefenseChannel,
+                                ["channel"] = Stats.StatChannels.Defense,
                                 ["flat"] = statModifyDefenseFlat,
                             },
                         },
@@ -1741,12 +1612,9 @@ public static partial class BattleEngine
             state.Status.Apply(new StatusApplyInput(
                 "expose", HostPtr: actorKey, AttackerPtr: "wave:0", GrantId: "g-defense-probe",
                 BaseMagnitude: 1, BaseDuration: 5000, DurationMs: 5000,
-                StatMods: new[] { new StatusStatMod(BattleStatModifierLedger.DefenseChannel, "flat", statusDefenseFlat) }),
+                StatMods: new[] { new StatusStatMod(Stats.StatChannels.Defense, "flat", statusDefenseFlat) }),
                 new FixedStatusRng(0.0), state.Host.Clock.UtcNow);
 
-        // Two rounds' worth of the per-round recompose -- idempotence is the property under test.
-        state.RecomposeDerivedForAllActors();
-        state.RecomposeDerivedForAllActors();
         return state.ByKey[actorKey].Derived.Get(DerivedStatChannels.CombatDefenseOmni);
     }
 
@@ -1768,13 +1636,8 @@ public static partial class BattleEngine
             StatMods: new[] { new StatusStatMod(statusChannel, op, value) }),
             new FixedStatusRng(0.0), state.Host.Clock.UtcNow);
 
-        state.RecomposeDerivedForAllActors();
-        state.RecomposeDerivedForAllActors();
         if (withdraw)
-        {
             state.Status.ClearGrant("g-derived-probe");
-            state.RecomposeDerivedForAllActors();
-        }
         return state.ByKey[actorKey].Derived.Get(channel);
     }
 

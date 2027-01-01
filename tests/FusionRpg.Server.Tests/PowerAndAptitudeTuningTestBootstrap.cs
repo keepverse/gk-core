@@ -115,7 +115,7 @@ internal static class PowerAndAptitudeTuningTestBootstrap
         FusionRpg.Core.Actions.ActionBaseTuningHub.Configure(
             FusionRpg.Core.Actions.ActionBaseTuningLoader.Parse(
                 File.ReadAllText(Path.Combine(tuningDir, "action-base.v2.json"))));
-        // Same reason: BattleStatComposer.Compose unconditionally reads BattleRuleset.ResourceTuning
+        // Same reason: ActorHost unconditionally reads BattleRuleset.ResourceTuning
         // for every actor. Transcribed from the real, shipped gk-core/data/tuning/battle-resources.v1.json,
         // matching Core.Tests' own DefaultBattleResources exactly.
         BattleRuleset.ConfigureResources(DefaultBattleResources);

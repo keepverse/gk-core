@@ -82,4 +82,19 @@ public sealed class ActorHubTests
         Assert.Throws<ActorRuleException>(() => new Contribution(" ", new Tag("x"), Need.None));
         Assert.Throws<ActorRuleException>(() => Hub().Resolve(ship, count: 0));
     }
+
+    [Fact]
+    public void A_channel_family_covers_its_longer_names_and_a_refused_gift_stays_visible()
+    {
+        var rules = new ActorRules(new[] { "x" }, new Channel[] { new("ward.*", Base: 2, Max: 9), new("ward.fire") }, Array.Empty<string>(), Array.Empty<PerPoint>());
+        var actor = new ActorHub<Ship>(rules, new[] { new From("x", _ => new Contribution[]
+        {
+            new("a", new Number("ward.acid", Op.Flat, 20, TagSet.Any), Need.None),
+            new("b", new Refused("ward.sound", "ships hear nothing"), Need.None),
+        }) }).Resolve(new Ship("dart"));
+
+        Assert.Equal(new[] { 9.0, 2, 0 }, new[] { "ward.acid", "ward.sound", "ward.fire" }.Select(actor.Number));
+        Assert.Equal("ships hear nothing", Assert.IsType<Refused>(actor.Applied[1].Gives).Because);
+        Assert.Throws<ActorRuleException>(() => rules.Channel("wards"));
+    }
 }

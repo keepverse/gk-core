@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -108,8 +109,7 @@ public class StatusDerivedModReaderTests
         // End-to-end: the same shape StatusDerivedMods.For (injector) drives in production, minus the
         // Unity-specific field poke -- a real ActorHub composing a real StatusRuntime's live instances.
         CoreStatus.StatusRuntime? runtimeRef = null;
-        var hub = ActorHubBootstrap.CreateDefault(
-            statusDerivedMods: ctx => CoreStatus.StatusDerivedModReader.Read(runtimeRef, ctx));
+        var hub = new TestLawnBoard { Status = ctx => CoreStatus.StatusDerivedModReader.Read(runtimeRef, ctx) }.Host();
         var runtime = new CoreStatus.StatusRuntime(
             CoreStatus.StatusCatalogBootstrap.CreateDefault(),
             (_, _) => ActorDerivedSnapshot.AttackerLess());

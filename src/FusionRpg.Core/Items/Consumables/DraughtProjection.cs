@@ -27,8 +27,8 @@ public readonly record struct DraughtMod(string ContainerId, string Channel, lon
 /// <para>The scopes are seven and <b>there is no <c>actor:{instanceId}</c></b> (definitions §6), so a
 /// per-specimen draught cannot be a binding. It does not need to be: it reaches the actor as an
 /// attributed Hub contribution instead (<see cref="ToDerivedModifiers"/> via
-/// <see cref="Subsystems.DraughtSubsystem"/>), the same road <c>ExpeditionResolver.ApplyInjuries</c>
-/// already drives for injuries — setting <c>BattleHubInputs.Injuries</c> on each victim before the
+/// <c>BattleGiver</c>), the same road <c>ExpeditionResolver.ApplyInjuries</c>
+/// already drives for injuries — setting <c>BattleMoment.Injuries</c> on each victim before the
 /// battles resolve, since battle-hub-fuse (T6) retired the pre-folded <c>ChannelMods</c> form both
 /// used to take.</para>
 ///
@@ -45,7 +45,7 @@ public static class DraughtProjection
     /// contributions (one per draught, source <c>grant:draught:{ContainerId}</c> through
     /// <see cref="ContributionSourceIds.Grant"/> — GG-49 has no draught family, and the plan's
     /// Ask-first default reuses families already in use).
-    /// <see cref="Subsystems.DraughtSubsystem"/> contributes these on the Hub path — battle-hub-fuse
+    /// <c>BattleGiver</c> contributes these on the Hub path — battle-hub-fuse
     /// T6 deleted the old <c>BattleChannelMod</c> adapter this replaced (zero production callers).
     /// </summary>
     public static IReadOnlyList<DerivedModifier> ToDerivedModifiers(IReadOnlyList<DraughtMod> draughts)

@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
@@ -9,7 +10,7 @@ namespace FusionRpg.Core.Tests.ClassSystem;
 
 /// <summary>class-system-todo.md P1.10 — hydrating Θ into an `ActorHub` makes `progression.power`
 /// non-zero end to end. Tests the mechanism `CheatState.ActorHub` (Injector, no dedicated test project)
-/// delegates to — `ActorHubBootstrap.CreateDefault` + a hydrated `IPowerIndexProvider` — since that IS
+/// delegates to — `ActorHost` + a hydrated `IPowerIndexProvider` — since that IS
 /// the fix (CheatState.cs:32 was the wiring gap; the resolve-path logic under test here is identical
 /// regardless of which host constructs the hub).</summary>
 public class PowerIndexHydrationTests
@@ -24,8 +25,7 @@ public class PowerIndexHydrationTests
     {
         var stats = StatSystemBootstrap.CreateDefault();
         var provider = new HydratedPowerIndexProvider(MinimalTuning());
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new RpgProgressionSubsystem(powerIndex: provider));
+        var hub = new TestLawnBoard { Index = provider.ActorIndex }.Host(stats);
 
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         provider.Hydrate(ctx, new ActorLadderSnapshot(DaveLevel: 20, RealmsAdvanced: 0, PvzRuns: 0));
@@ -44,8 +44,7 @@ public class PowerIndexHydrationTests
         // StubPowerIndexProvider default.
         var stats = StatSystemBootstrap.CreateDefault();
         var provider = new HydratedPowerIndexProvider(MinimalTuning());
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new RpgProgressionSubsystem(powerIndex: provider));
+        var hub = new TestLawnBoard { Index = provider.ActorIndex }.Host(stats);
 
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var result = hub.Resolve(ctx);
@@ -70,8 +69,7 @@ public class PowerIndexHydrationTests
         // Two actors with genuinely different levels both read the SAME magnitude at Theta=0 --
         // the defect this task exists to make detectable rather than silently wrong.
         var stats = StatSystemBootstrap.CreateDefault();
-        var stubHub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        stubHub.Register(new RpgProgressionSubsystem()); // default StubPowerIndexProvider, Theta=0 always
+        var stubHub = new TestLawnBoard().Host(stats); // default StubPowerIndexProvider, Theta=0 always
 
         var lowLevelCtx = stats.Contexts.ForPlant("Low", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var highLevelCtx = stats.Contexts.ForPlant("High", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });

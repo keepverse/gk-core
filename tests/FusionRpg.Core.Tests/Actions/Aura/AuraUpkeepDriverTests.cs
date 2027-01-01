@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Aura;
 using FusionRpg.Core.Actions.Cost;
@@ -19,7 +20,6 @@ public class AuraUpkeepDriverTests
     static ActorDerivedSnapshot Snapshot(params (string resourceId, double max, double regen)[] resources)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
         var mods = new List<DerivedModifier>
         {
             new(DerivedStatChannels.ProgressionPower, DerivedModifierOp.Flat, 0, SourceId: "test"),
@@ -30,7 +30,7 @@ public class AuraUpkeepDriverTests
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, max, SourceId: "test"));
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, regen, SourceId: "test"));
         }
-        return composer.Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 
     static CostLedger MakeLedger(

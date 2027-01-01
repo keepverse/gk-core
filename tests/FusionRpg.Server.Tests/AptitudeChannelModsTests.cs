@@ -12,7 +12,7 @@ namespace FusionRpg.Server.Tests;
 
 /// <summary>class-system-todo.md P2.5/P9.1 — the Hub aptitude path for the squad's commander scope.
 /// battle-hub-fuse T6: the `WebMatchService.AptitudeChannelMods` BattleChannelMod adapter is deleted;
-/// these tests prove the same seam through `AptitudeResolver.Resolve` (the Hub twin BattleHubCompose
+/// these tests prove the same seam through `AptitudeResolver.Resolve` (the Hub twin ActorHost
 /// reads). Now reads the real commander-scope allocation via `RpgStore.LoadAllocation`
 /// (spec-aptitude-allocation-surface.md, 2026-08-27) instead of hardcoding `AptitudeAllocation.Empty` —
 /// these tests prove BOTH directions: an unset player still resolves inert (the wiring didn't regress

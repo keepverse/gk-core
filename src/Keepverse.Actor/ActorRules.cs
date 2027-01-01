@@ -1,6 +1,7 @@
 namespace Keepverse.Actor;
 
 /// <summary>A number every actor has. Gifts may only name declared channels.</summary>
+/// <param name="Id">A name, or a family ending in <c>.*</c> that covers every longer name.</param>
 /// <param name="Base">The value with no gifts.</param>
 public sealed record Channel(string Id, double Base = 0, double Min = double.NegativeInfinity, double Max = double.PositiveInfinity);
 
@@ -37,5 +38,11 @@ public sealed class ActorRules
 
     public bool IsScore(string channel) => _scores.Contains(channel);
 
-    public Channel Channel(string id) => _channels.TryGetValue(id, out var c) ? c : throw new ActorRuleException($"no channel '{id}' is declared");
+    public Channel Channel(string id)
+    {
+        if (_channels.TryGetValue(id, out var channel)) return channel;
+        for (var dot = id.LastIndexOf('.'); dot > 0; dot = id.LastIndexOf('.', dot - 1))
+            if (_channels.TryGetValue(id[..dot] + ".*", out var family)) return family with { Id = id };
+        throw new ActorRuleException($"no channel '{id}' is declared");
+    }
 }

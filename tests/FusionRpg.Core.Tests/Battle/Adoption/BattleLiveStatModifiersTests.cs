@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
@@ -15,11 +17,14 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 /// </summary>
 public class BattleLiveStatModifiersTests
 {
-    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "t54-species", TypeId = 10_008, Level = 6,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(6), Atk = atk ?? BattleRuleset.BaseAtk(6), Defense = BattleRuleset.BaseDefense(6),
-    };
+    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "t54-species",
+        TypeId = 10_008,
+        Level = 6,
+        Hp = maxHp ?? BattleRuleset.BaseHp(6),
+        Atk = atk ?? BattleRuleset.BaseAtk(6),
+        Defense = BattleRuleset.BaseDefense(6),
+    });
 
     static BattleSetup Setup() => new()
     {
@@ -53,14 +58,10 @@ public class BattleLiveStatModifiersTests
         });
 
         Assert.True(captured!.Bag.HasAnyGrant());
-        // Same seed -> identical hit/miss/crit sequence. action-enrich AE1.4 (`spec-action-base.md`
-        // section "What leaves"): the hit's base is the ACTION's, so a `stat.modify` on `atk` no
-        // longer changes damage. The grant/applied half is what this test still owns (the Passive
-        // fires inside `Bag.Grant`, asserted above); asserting the retired read here means a
-        // re-introduced atk -> damage path fails this test rather than passing silently.
+        // The base of a hit is the action's; attack adds to the power a hit carries.
         var boosted = with.Actors.Single(a => a.Key == "squad:0").DamageDealt;
         var unboosted = without.Actors.Single(a => a.Key == "squad:0").DamageDealt;
-        Assert.Equal(unboosted, boosted);
+        Assert.True(boosted > unboosted, $"{boosted} against {unboosted}");
     }
 
     [Fact]
@@ -96,16 +97,11 @@ public class BattleLiveStatModifiersTests
         });
 
         Assert.True(report.Rounds > 1, "the wave HP budget is sized to force a multi-round battle");
-        // action-enrich AE1.4 (`spec-action-base.md` section "What leaves"): the hit's base is the
-        // ACTION's, so a `stat.modify` on `atk` no longer moves damage — the same retirement this
-        // file's sibling test above asserts. The probe's own application is still exercised (it is
-        // registered and granted here, and the validation tests in this file cover the atom), and the
-        // assertion below is the one that fails if an atk -> damage read is ever reintroduced.
         var boosted = report.Actors.Single(a => a.Key == "squad:0").DamageDealt;
         var baselineReport = BattleEngine.Resolve(Setup(), seed: 3);
         var unboosted = baselineReport.Actors.Single(a => a.Key == "squad:0").DamageDealt;
 
-        Assert.Equal(unboosted, boosted);
+        Assert.True(boosted > unboosted, $"{boosted} against {unboosted}");
     }
 
     static AtomRow StatModifyAtom(string op, string? trigger = null) => new()

@@ -102,10 +102,7 @@ public sealed record TreeResolveReport(
                 continue;
             }
 
-            // A report is the projection of the live tree-derived read, not merely ownership.
-            // Keep this predicate shared with TreeAtomSource: a binder-emitted stat.modify or
-            // mechanism/status atom is still owned, but it contributes nothing until its owning
-            // route exists and must not be reported as a derived contribution here.
+            // Owning a node whose effect has no reader is not a contribution.
             if (!TreeAtomSource.HasReadableAtom(node)) continue;
 
             contributing.Add(node.NodeId);

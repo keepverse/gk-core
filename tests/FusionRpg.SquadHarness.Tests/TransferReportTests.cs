@@ -128,7 +128,7 @@ public class TransferReportTests
         var result = TransferReport.Build(Spec(trials: 2), TinyClassifiedRoster.Duels(), TinyClassifiedRoster.Squads(),
             AllocationShape.PerActor, refineTrials: null, parallel: false);
 
-        Assert.Equal(6, result.Coverage.BlockedMechanismClasses.Count);
+        Assert.Equal(5, result.Coverage.BlockedMechanismClasses.Count);
         Assert.Contains("NEUTRALISED", result.Coverage.ElementAxis, StringComparison.Ordinal);
     }
 

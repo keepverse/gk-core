@@ -33,16 +33,11 @@ void CheckThrows(string name, Action action)
     catch (Exception ex) { Console.WriteLine($"FAIL  {name} (wrong exception: {ex.GetType().Name})"); failures++; }
 }
 
-ActorDerivedSnapshot PoiseSnapshot(double max, double regenPerTick)
+ActorDerivedSnapshot PoiseSnapshot(double max, double regenPerTick) => ActorDerivedSnapshot.FromValues(new Dictionary<string, double>
 {
-    var registry = DerivedStatRegistry.CreateDefault();
-    var composer = new DerivedComposer(registry);
-    return composer.Compose(new[]
-    {
-        new DerivedModifier(DerivedStatChannels.ResourceMax("poise"), DerivedModifierOp.Flat, max, SourceId: "probe"),
-        new DerivedModifier(DerivedStatChannels.ResourceRegen("poise"), DerivedModifierOp.Flat, regenPerTick, SourceId: "probe"),
-    });
-}
+    [DerivedStatChannels.ResourceMax("poise")] = max,
+    [DerivedStatChannels.ResourceRegen("poise")] = regenPerTick,
+});
 
 // -- TryCommitSpendsTheFlatAmountOnce --
 {

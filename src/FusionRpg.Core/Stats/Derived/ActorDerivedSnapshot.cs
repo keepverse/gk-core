@@ -1,3 +1,7 @@
+using FusionRpg.Core.Actors;
+using FusionRpg.Core.Diagnostics;
+using Keepverse.Actor;
+
 namespace FusionRpg.Core.Stats.Derived;
 
 /// <summary>Resolved derived channel bag for one actor at Apply time.</summary>
@@ -14,6 +18,22 @@ public sealed class ActorDerivedSnapshot
             s._channels[k] = v;
         return s;
     }
+
+    /// <summary>Every number of a resolved actor, folded once for the per-hit readers.</summary>
+    public static ActorDerivedSnapshot Read(ResolvedActor actor, DerivedStatRegistry registry)
+    {
+        using var _perf = PerfProbe.Measure(PerfSection.HubResolveDerived);
+        var s = new ActorDerivedSnapshot();
+        foreach (var channel in actor.Applied.Select(c => c.Gives).OfType<Gift.Number>().Select(n => n.Channel).Distinct(StringComparer.Ordinal))
+            if (registry.TryResolveChannel(channel, out _)) s._channels[channel] = actor.Number(channel);
+        foreach (var def in registry.AllRegistered) s._channels.TryAdd(def.ChannelId, ActorChannels.Bare(def));
+        // The host-seeding signals: a zero power index or regeneration means a source is not wired.
+        foreach (var channel in Probed) PerfProbe.RecordValue(channel, s.Get(channel));
+        return s;
+    }
+
+    static readonly string[] Probed =
+        { DerivedStatChannels.ProgressionPower, DerivedStatChannels.ResourceRegen("stamina"), DerivedStatChannels.ResourceRegen("poise") };
 
     public static ActorDerivedSnapshot StubNeutral() =>
         FromValues(new[]

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Battle;
@@ -13,7 +15,7 @@ namespace FusionRpg.Server.Tests;
 
 /// <summary>Q2 / AE-2B.3: active aura delivery is the one ActorHub bound-atom path — source
 /// <c>aura:{id}</c>, same value on sheet and battle, side-wide Ally propagation for teammates in a
-/// squad — with the old ActiveCommanderAura/BattleDerivedModifierLedger aura loop retired.</summary>
+/// squad — with the old ActiveCommanderAura/BattleGiver aura loop retired.</summary>
 public class WebMatchAuraDeliveryTests : IDisposable
 {
     readonly DataTestStore _testStore;
@@ -34,7 +36,7 @@ public class WebMatchAuraDeliveryTests : IDisposable
     public void Actor_with_no_active_aura_has_no_aura_atoms()
     {
         var actorId = CreateActor();
-        Assert.Empty(ActorAuraContributions.BoundAtomsFor(_store, actorId));
+        Assert.Equal("no aura reaches it", _store.Actors.Resolve(ActorRef.Saved(actorId)).Resolved.Nothing["auras"]);
     }
 
     [Fact]
@@ -52,13 +54,6 @@ public class WebMatchAuraDeliveryTests : IDisposable
         var expected = AuraMagnitude.ComputeForAura(row, (int)actor.Level, attributes, AuraTuningHub.Tuning);
         Assert.True(expected > 0);
 
-        var atoms = ActorAuraContributions.BoundAtomsFor(_store, actorId);
-        var atom = Assert.Single(atoms);
-        Assert.Equal(DerivedStatChannels.CombatPowerOmni, atom.Channel);
-        Assert.Equal(ContributionSourceIds.Aura("Might"), atom.SourceId);
-        Assert.Equal("aura:Might", atom.SourceId);
-        Assert.Equal(expected, atom.Amount);
-
         var after = ActorSheetProjection.ProjectSheet(_store, actor);
         var afterOmni = after.Derived.Single(c => c.ChannelId == DerivedStatChannels.CombatPowerOmni);
         var contrib = Assert.Single(afterOmni.Contributions, c => c.SourceId == "aura:Might");
@@ -68,22 +63,8 @@ public class WebMatchAuraDeliveryTests : IDisposable
         Assert.True(after.Standing.Offense > beforeOffense);
 
         // Same bound atoms in the battle compose change the battle number by the same value.
-        var bareSetup = new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", SpeciesId = "aura-test", TypeId = 1, Level = (int)actor.Level,
-            MaxHp = 100, Atk = 20, Defense = 5,
-        };
-        var buffedSetup = bareSetup with
-        {
-            HubInputs = new BattleHubInputs
-            {
-                BoundAtoms = EquippedBoundAtoms.DerivedFromStore(_store, actorId),
-            },
-        };
-        var bare = BattleHubCompose.Compose(bareSetup);
-        var buffed = BattleHubCompose.Compose(buffedSetup);
-        Assert.Equal(bare.Get(DerivedStatChannels.CombatPowerOmni, 0) + expected,
-            buffed.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
+        var fighter = Assert.Single(_store.Actors.ResolveSide(new[] { ActorRef.Saved(actorId) }));
+        Assert.Equal(afterOmni.Value, fighter.Derived.Get(DerivedStatChannels.CombatPowerOmni));
     }
 
     [Fact]
@@ -95,15 +76,11 @@ public class WebMatchAuraDeliveryTests : IDisposable
         Assert.True(_store.SaveUniqueActorAuraState(b, new[] { "Fortitude" }).Ok);
 
         // B (teammate) gets A's Ally aura; A gets B's; own aura arrives through DerivedFromStore.
-        var allyForB = ActorAuraContributions.SideWideAllyAtomsFor(_store, b, new[] { a, b });
-        Assert.Contains(allyForB, x => x.SourceId == "aura:Might");
-        Assert.DoesNotContain(allyForB, x => x.SourceId == "aura:Fortitude");
+        string[] Auras(params string[] side) => _store.Actors.ResolveSide(side.Select(ActorRef.Saved).ToList())[0].Resolved.Applied
+            .Select(g => g.Source).Where(g => g.StartsWith("aura:", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal).ToArray();
 
-        var allyForA = ActorAuraContributions.SideWideAllyAtomsFor(_store, a, new[] { a, b });
-        Assert.Contains(allyForA, x => x.SourceId == "aura:Fortitude");
-        Assert.DoesNotContain(allyForA, x => x.SourceId == "aura:Might");
-
-        // Outside the same-side squad list, no propagation.
-        Assert.Empty(ActorAuraContributions.SideWideAllyAtomsFor(_store, a, new[] { a }));
+        Assert.Equal(new[] { "aura:Fortitude", "aura:Might" }, Auras(a, b));
+        Assert.Equal(new[] { "aura:Fortitude", "aura:Might" }, Auras(b, a));
+        Assert.Equal(new[] { "aura:Might" }, Auras(a));
     }
 }

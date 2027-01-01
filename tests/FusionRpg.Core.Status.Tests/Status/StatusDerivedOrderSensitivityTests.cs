@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Derived;
@@ -32,8 +33,7 @@ public class StatusDerivedOrderSensitivityTests
     static CoreStatus.StatusRuntime BuildWiredRuntime()
     {
         CoreStatus.StatusRuntime? runtimeRef = null;
-        var hub = ActorHubBootstrap.CreateDefault(
-            statusDerivedMods: ctx => CoreStatus.StatusDerivedModReader.Read(runtimeRef, ctx));
+        var hub = new TestLawnBoard { Status = ctx => CoreStatus.StatusDerivedModReader.Read(runtimeRef, ctx) }.Host();
 
         CoreStatus.ActorDerivedResolve resolve = (ptr, attackerLess) =>
             attackerLess || string.IsNullOrWhiteSpace(ptr)

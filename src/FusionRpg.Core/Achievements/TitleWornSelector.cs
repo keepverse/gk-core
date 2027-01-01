@@ -2,9 +2,7 @@ namespace FusionRpg.Core.Achievements;
 // Actor title slots + worn selection (spec-actor-titles.md). Pure: no I/O.
 // Title equip reuses the existing equip path end to end — effect_binding rows
 // (owner unique-actor:{instanceId}, slot title-{1,2,3}) resolve through
-// EquippedBoundAtoms.DerivedFromStore → EquipAtomSource → AtomDerivedSubsystem
-// with equip:title-{slot}:{instance} SourceIds. No parallel composer, no new
-// subsystem: a second fold would be the BattleStatComposer defect class.
+// the same worn content as any item, with equip:title-{slot}:{instance} sources.
 // Worn display is derived (highest tier wins + container-id tiebreak), never stored.
 public sealed record WornCandidate(string ContainerId, string InstanceId, int MaxTier);
 

@@ -280,7 +280,7 @@ public sealed class ResistanceEvaluator
                          + attacker.Get($"status.power.{category}")
                          + attacker.Get(DerivedStatChannels.StatusPower(statusId));
 
-        // Not re-clamped here: DerivedComposer already capped this value at compose time, against
+        // Not re-clamped here: ActorHub already capped this value at compose time, against
         // DerivedStatPolicy.CategoryResistCap (cap-consolidation, T1) — one enforcement point. A second
         // clamp here against the SAME tunable made raising it a silent no-op, since compose ran first.
         var categoryResist = defender.Get($"status.resist.{category}");

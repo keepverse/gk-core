@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.IO;
 using System.Runtime.CompilerServices;
 using FusionRpg.Core.Actions;
@@ -120,8 +122,8 @@ public class IntentRouterTests
         {
             Squad = new[]
             {
-                new FusionRpg.Core.Battle.BattleActorSetup { Key = "squad:p0", Side = "squad", PartyIndex = 0 },
-                new FusionRpg.Core.Battle.BattleActorSetup { Key = "squad:p1", Side = "squad", PartyIndex = 1 },
+                TestActors.Fighter("squad:p0", "squad", new ActorDefinition { }) with { PartyIndex = 0 },
+                TestActors.Fighter("squad:p1", "squad", new ActorDefinition { }) with { PartyIndex = 1 },
             },
         };
 

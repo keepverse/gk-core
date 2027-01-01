@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Battle;
@@ -38,12 +40,15 @@ public class ZombossAuraTests
         [7] = 5359, [8] = 7090, [9] = 9379, [10] = 12407,
     }, MaxActiveAuras: 1);
 
-    static BattleActorSetup Actor(string key, string side, int level, IReadOnlyList<BoundDerivedAtom>? atoms = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "zomboss-aura-species", TypeId = 30_001, Level = level,
-        MaxHp = BattleRuleset.BaseHp(level), Atk = BattleRuleset.BaseAtk(level), Defense = BattleRuleset.BaseDefense(level),
-        HubInputs = atoms is null ? null : new BattleHubInputs { BoundAtoms = atoms },
-    };
+    static BattleActorSetup Actor(string key, string side, int level, IReadOnlyList<BoundDerivedAtom>? atoms = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "zomboss-aura-species",
+        TypeId = 30_001,
+        Level = level,
+        Hp = BattleRuleset.BaseHp(level),
+        Atk = BattleRuleset.BaseAtk(level),
+        Defense = BattleRuleset.BaseDefense(level),
+        Lines = atoms ?? Array.Empty<BoundDerivedAtom>(),
+    });
 
     [Fact]
     public void Opposed_aura_atoms_on_wave_and_squad_apply_through_the_one_bound_atom_path()

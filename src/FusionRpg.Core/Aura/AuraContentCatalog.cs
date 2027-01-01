@@ -70,6 +70,9 @@ public static class AuraContentCatalog
     public static bool IsKnown(string? auraId) =>
         !string.IsNullOrWhiteSpace(auraId) && Data.Auras.Any(a => string.Equals(a.AuraId, auraId, StringComparison.Ordinal));
 
+    /// <summary>True when the aura's content says it reaches the rest of its side.</summary>
+    public static bool ReachesAllies(string auraId) => IsKnown(auraId) && Resolve(auraId).Scope.IsAlly;
+
     public static AuraContentRow Resolve(string auraId) =>
         Data.Auras.FirstOrDefault(a => string.Equals(a.AuraId, auraId, StringComparison.Ordinal))
         ?? throw new KeyNotFoundException($"No aura content row for '{auraId}'.");

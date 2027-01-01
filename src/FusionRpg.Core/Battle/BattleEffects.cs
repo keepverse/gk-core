@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle.Board;
@@ -15,27 +16,6 @@ public interface IBattleHpTarget
 {
     long Hp { get; set; }
     long MaxHp { get; }
-}
-
-/// <summary>
-/// A18e (spec-battle-live-stat-modifiers.md §4): the narrow surface `BattleEffectSink`'s `ModifyStat`
-/// branch needs — `ActorState` is private to `BattleEngine` (a different, unrelated top-level class
-/// from this file), the same reason `IBattleHpTarget` above exists rather than naming `ActorState`
-/// directly. `Derived` is already mutable (`ActorDerivedSnapshot.Set` is `internal`, reachable
-/// anywhere in this assembly) — this interface only needs to expose the reference and the baseline
-/// this module recomposes against.
-/// </summary>
-public interface IBattleStatTarget
-{
-    ActorDerivedSnapshot Derived { get; }
-    long BaselineDefense { get; }
-
-    /// <summary>
-    /// Frozen initial Hub output used only by the ledger's isolated compatibility tests. Production
-    /// live recomposition calls <c>BattleHubCompose.Resolve</c> with the original setup plus the
-    /// current sourced bound atoms, then copies that complete Hub output.
-    /// </summary>
-    ActorDerivedSnapshot BaseDerived { get; }
 }
 
 /// <summary>One FA10 window result: the clamped delta actually applied to an actor.</summary>
@@ -158,20 +138,12 @@ public sealed class BattleEffectHost : IDeclaresExecution
     /// <summary>A18d: see <see cref="Status"/> above — the same shape, one property over.</summary>
     public IStatusRng? StatusRng { set => _sink.StatusRng = value; }
 
-    /// <summary>A18e: the same forwarding shape, one more property — see <see cref="Status"/>'s own
-    /// doc comment for why this cannot be a constructor parameter.</summary>
-    public BattleStatModifierLedger? Ledger { set => _sink.Ledger = value; }
-
-    /// <summary>W11 (battle-derived-wire T6): the <c>combat.*</c> contribution ledger, forwarded so
-    /// <c>ExecModifyStat</c>'s <c>defense</c> branch can push through the SAME single writer a
-    /// status's own <c>defense</c> StatMod uses — <see cref="BattleStatModifierLedger.PushDefenseToDerived"/>.
-    /// Set-only, like <see cref="Ledger"/> above: only the private sink's own executor reads it back.</summary>
-    public BattleDerivedModifierLedger? DerivedLedger { set => _sink.DerivedLedger = value; }
-
-    /// <summary>A18e: <see cref="IBattleStatTarget"/>'s own resolver — `resolveActor` (the ctor
-    /// parameter) is insufficient here, since `owner.Derived`/baseline Defense are not on
-    /// <see cref="IBattleHpTarget"/>.</summary>
-    public Func<string, IBattleStatTarget?>? ResolveStatTarget { set => _sink.ResolveStatTarget = value; }
+    /// <summary>How an effect changes an actor while the fight runs.</summary>
+    internal Action<string, IReadOnlyList<LiveLine>>? ChangeActor
+    {
+        get => _sink.ChangeActor;
+        set => _sink.ChangeActor = value;
+    }
 
     /// <summary>
     /// base-defense `siege-construction` (decision 27, 2026-09-06): wired post-construction, the same
@@ -194,17 +166,6 @@ public sealed class BattleEffectHost : IDeclaresExecution
         get => _sink.ConstructionBoard;
         set => _sink.ConstructionBoard = value;
     }
-
-    /// <summary>passive-tree G2 (spec-mechanism-wiring.md §4.2): the one forward this host needs so a
-    /// live mid-battle trigger can add a contribution, matching `BattleDerivedModifierLedger.Add`'s own
-    /// signature exactly (actorKey, channel, sourceId, value) — every other trigger this class forwards
-    /// (Status/StatusRng/Ledger above) is a full object handed to the private sink; this one is
-    /// narrower (a single method, not the whole ledger) because nothing inside `BattleEffectHost` needs
-    /// to CONSULT the ledger the way `BattleEffectSink` consults `Ledger` for `stat.modify` — only to
-    /// ADD to it, exactly the one operation aura-skill T13's still-unbuilt live toggle will need to
-    /// call. Get-set (unlike the set-only forwards above) because a caller needs to INVOKE it, not just
-    /// hand it to a private sink.</summary>
-    public Action<string, string, string, double>? AddDerivedContribution { get; set; }
 
     /// <summary>
     /// base-defense `siege-ai` R3 (2026-09-07): which board edge the attacker entered from, for
@@ -315,13 +276,7 @@ public sealed class BattleEffectHost : IDeclaresExecution
         public StatusRuntime? Status { get; set; }
         public IStatusRng? StatusRng { get; set; }
 
-        /// <summary>A18e: wired post-construction via <see cref="BattleEffectHost.Ledger"/>/
-        /// <see cref="BattleEffectHost.ResolveStatTarget"/> — same shape.</summary>
-        public BattleStatModifierLedger? Ledger { get; set; }
-
-        /// <summary>W11 (battle-derived-wire T6): see <see cref="BattleEffectHost.DerivedLedger"/>.</summary>
-        public BattleDerivedModifierLedger? DerivedLedger { get; set; }
-        public Func<string, IBattleStatTarget?>? ResolveStatTarget { get; set; }
+        public Action<string, IReadOnlyList<LiveLine>>? ChangeActor { get; set; }
 
         /// <summary>base-defense `siege-construction`: wired post-construction via
         /// <see cref="BattleEffectHost.ConstructionBoard"/> — same shape.</summary>
@@ -399,51 +354,17 @@ public sealed class BattleEffectHost : IDeclaresExecution
 
         bool ExecModifyStat(EffectExecuteContext ctx, EffectActionPlanItem item)
         {
-            if (Ledger is null || ResolveStatTarget is null) return true; // not wired -- refuse quietly, same posture as Status/StatusRng above
-
-            var channel = item.Params.TryGetValue("channel", out var c) ? c as string : null;
-            if (string.IsNullOrWhiteSpace(channel)) return true; // malformed content, refused upstream at bind
-
-            // Found against real shipped content (fx.passive_atk_flat), not the atom kind's own
-            // authoring-time schema: EffectOverlayMerge's own ModifyStat allowlist ("channel", "flat",
-            // "increased", "more", ...) uses THREE SEPARATE, independently-optional keys, never a
-            // combined "op"+"amount" pair. A first draft assumed op+amount (matching the ATOM
-            // schema's own authoring-time param names, AtomKindRegistry.cs) and silently no-oped on
-            // every real grant -- AtomCompiler translates op+amount into whichever of these three keys
-            // at compile time; by the time a plan item reaches this sink, it is already in this shape.
-            // One action may carry more than one key at once (e.g. a flat AND an increased together).
+            if (ChangeActor is null) return true; // no fight behind this host
+            if (!item.Params.TryGetValue("channel", out var c) || c is not string channel || string.IsNullOrWhiteSpace(channel)) return true; // refused upstream at bind
             var ownerKey = ctx.Grant.OwnerKey.StartsWith("entity:", StringComparison.Ordinal)
                 ? ctx.Grant.OwnerKey["entity:".Length..] : ctx.Grant.OwnerKey;
-            var owner = ResolveStatTarget(ownerKey);
-            if (owner is null) return true; // no live actor under this key (e.g. already dead)
 
-            var pluginId = item.Tags.GetValueOrDefault("plugin", "battle");
-            var any = false;
-            void AddIfPresent(string key, Stats.ModifierOp op)
-            {
-                if (!item.Params.TryGetValue(key, out var raw) || raw is null) return;
-                Ledger!.Add(ownerKey, channel!, item.GrantId, new Stats.StatModifier
-                {
-                    Channel = channel!, Op = op, Value = Convert.ToDouble(raw), SourceId = item.GrantId, PluginId = pluginId,
-                });
-                any = true;
-            }
-            // "override" is refused at bind (AtomKindRegistry.Validate) -- no case for it here.
-            AddIfPresent("flat", Stats.ModifierOp.Flat);
-            AddIfPresent("increased", Stats.ModifierOp.Increased);
-            AddIfPresent("more", Stats.ModifierOp.More);
-            if (!any) return true; // malformed content: channel present, no recognised op key at all
-
-            // "atk" needs no push here -- ActorState.LiveAtk recomposes on every read (A18e §2).
-            // W11 (battle-derived-wire T6): defense goes through the ONE writer
-            // (`BattleStatModifierLedger.PushDefenseToDerived`), the same one a status's own
-            // `defense` StatMod uses, so there is one gate on `combat.defense.omni` -- and so the
-            // value survives the per-round `BattleDerivedModifierLedger.Recompose` instead of being
-            // overwritten by it.
-            if (string.Equals(channel, BattleStatModifierLedger.DefenseChannel, StringComparison.Ordinal)
-                && DerivedLedger is not null)
-                BattleStatModifierLedger.PushDefenseToDerived(ownerKey, Ledger!, DerivedLedger, owner);
-
+            // The compiler turns op + amount into one key per operation, and one action may carry several.
+            var lines = new List<LiveLine>();
+            foreach (var (key, op) in new[] { ("flat", Stats.ModifierOp.Flat), ("increased", Stats.ModifierOp.Increased), ("more", Stats.ModifierOp.More) })
+                if (item.Params.TryGetValue(key, out var raw) && raw is not null)
+                    lines.Add(new LiveLine(item.GrantId, channel, op, Convert.ToDouble(raw)));
+            ChangeActor(ownerKey, lines);
             return true;
         }
 

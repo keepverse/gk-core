@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
@@ -34,20 +36,16 @@ public class BattleEffectMathTests
     static BattleActorSetup Actor(string key, string side, int level,
         ElementTypeId? element = null,
         IReadOnlyList<BattleChannelMod>? mods = null,
-        IReadOnlyList<BattleStatusSpec>? statuses = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        ElementPrimary = element,
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level),
-        ChannelMods = mods ?? Array.Empty<BattleChannelMod>(),
-        InitialStatuses = statuses ?? Array.Empty<BattleStatusSpec>()
-    };
+        IReadOnlyList<BattleStatusSpec>? statuses = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            ElementPrimary = element,
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+            Lines = TestActors.Lines(mods ?? Array.Empty<BattleChannelMod>()),
+        }) with { InitialStatuses = statuses ?? Array.Empty<BattleStatusSpec>() };
 
     /// <summary>A squad attacker that can barely hit and barely scratch, so only the DoT moves HP.</summary>
     static readonly BattleChannelMod[] Untouchable =
@@ -239,7 +237,7 @@ public class BattleEffectMathTests
     public void Damage_observers_receive_sink_retained_overkill_not_the_requested_amount()
     {
         var attacker = Actor("squad:0", "squad", 5);
-        var target = Actor("wave:0", "wave", 5) with { MaxHp = 100, CurrentHp = 5 };
+        var target = Actor("wave:0", "wave", 5).Authored(d => d with { Hp = 100 }) with { CurrentHp = 5 };
 
         var observation = BattleEngine.DamageObservationForTest(
             new BattleSetup

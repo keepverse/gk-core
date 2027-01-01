@@ -50,7 +50,7 @@ public sealed class AptitudeAllocation
 
     /// <summary>
     /// JSON round-trip for web-match log setupJson re-resolve: a logged match carries the squad's
-    /// <c>BattleHubInputs</c>, and the boot sweep deserializes them back. Without this, any row
+    /// <c>ActorDefinition</c>, and the boot sweep deserializes them back. Without this, any row
     /// with a non-null aptitude crashed the sweep with <c>NotSupportedException</c> instead of
     /// healing. Validation matches <see cref="Single"/>; a missing/empty entry list reads as
     /// <see cref="Empty"/> so rows written before this existed (serialized as <c>{}</c>) still read.

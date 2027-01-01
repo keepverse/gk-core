@@ -82,13 +82,16 @@ public static class PvzStatsSheetComposer
     public static PvzStatsSheetResult Build(IEnumerable<StatModifier> mods)
     {
         var list = mods.Where(m => m != null).ToList();
-        var strategy = new PhasedComposeStrategy();
+        // An entity that starts from nothing shows exactly what the bonuses are worth.
+        var system = new StatSystem();
+        system.Upsert(list);
+        var entity = new LawnActorHost(system, BareLawnBoard.Instance).Resolve(new StatContext()).Actor;
         var channels = new List<PvzStatsChannelResult>();
         foreach (var ch in Channels)
         {
             var channelMods = list.Where(m => m.Channel == ch).ToList();
             if (channelMods.Count == 0) continue;
-            var final = strategy.ComposeChannel(0, channelMods);
+            var final = entity.Number(ch == StatChannels.Defense ? LawnActorHost.DefenseFlat : ch);
             channels.Add(new PvzStatsChannelResult
             {
                 Channel = ch,

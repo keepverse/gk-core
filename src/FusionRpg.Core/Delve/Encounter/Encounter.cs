@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Creatures.Generation;
 using FusionRpg.Core.Dungeon.Tuning;
@@ -83,16 +84,10 @@ public static class Encounter
     static readonly IReadOnlySet<ElementTypeId> AllElements = Enum.GetValues<ElementTypeId>().ToHashSet();
     const string StreamRoot = "dungeon:encounter";
 
-    /// <param name="aptitudeTuning">D2.4 — required only when <paramref name="anchor"/>'s
-    /// <see cref="EncounterAnchor.BossKit"/> is set (a boss whose kit should actually be resolved);
-    /// optional and unread otherwise, so every D2.1-D2.3 caller/test keeps compiling and behaving
-    /// identically without ever naming it.</param>
-    /// <param name="powerTuning">Same conditional-requirement as <paramref name="aptitudeTuning"/>.</param>
     public static EncounterHalf Build(
         EncounterAnchor anchor, int roomTheta, ElementTypeId? climate, RaidModeTuning raid,
         DifficultyRungTuning rung, ulong seed, IReadOnlyList<ConcreteAnchor> corpus,
-        EncounterTuning tuning, CreatureThreatTuning threatTuning,
-        AptitudeTuning? aptitudeTuning = null, PowerTuning? powerTuning = null)
+        EncounterTuning tuning, CreatureThreatTuning threatTuning)
     {
         if (anchor is null) throw new ArgumentNullException(nameof(anchor));
         if (raid is null) throw new ArgumentNullException(nameof(raid));
@@ -100,9 +95,6 @@ public static class Encounter
         if (corpus is null) throw new ArgumentNullException(nameof(corpus));
         if (tuning is null) throw new ArgumentNullException(nameof(tuning));
         if (threatTuning is null) throw new ArgumentNullException(nameof(threatTuning));
-        if (anchor.Formation == Formation.Boss && anchor.BossKit is not null && (aptitudeTuning is null || powerTuning is null))
-            throw new ArgumentException(
-                "anchor.BossKit is set, so resolving this boss's kit needs both aptitudeTuning and powerTuning.");
 
         var (spreadSet, offClimateMilli) = ResolveSpread(anchor.ElementSpread, climate, tuning, seed, $"{StreamRoot}:spread");
         var warnings = new List<string>();
@@ -115,11 +107,20 @@ public static class Encounter
         var emittedFrom = new List<ConcreteAnchor>(); // parallel to `enemies` -- the source row behind each emitted setup, for Cell's posture multiset below
         var n = 0;
 
-        void EmitAndTrack(ConcreteAnchor a, int? rankSpan = null)
+        var host = ActorHost.WithoutSaves();
+
+        void EmitAndTrack(ConcreteAnchor a, int? rankSpan = null, BossKit? kit = null)
         {
-            var setup = Emit(a, roomTheta, threatTuning, n++);
-            if (rankSpan is { } span) setup = RankOrder.WithRankSpan(setup, span);
-            enemies.Add(setup);
+            var theta = checked(roomTheta + threatTuning.OffsetFor(a.ThreatBand));
+            var who = new ActorDefinition
+            {
+                SpeciesId = a.SpeciesId, TypeId = a.CreatureTypeId, TraitIds = a.TraitPool, AttackIntervalMs = a.AttackIntervalMs,
+                ElementPrimary = a.ElementPrimary, ElementSecondary = a.ElementSecondary,
+                LedBy = kit is null ? null : new CommanderPattern(kit.PatternId, theta),
+                ActionIds = kit is null ? Array.Empty<string>() : new[] { kit.SignatureAction },
+            }.At(theta);
+            var setup = new BattleActorSetup($"wave:{n++}", "wave", host.Resolve(ActorRef.Authored(who)));
+            enemies.Add(rankSpan is { } span ? RankOrder.WithRankSpan(setup, span) : setup);
             emittedFrom.Add(a);
         }
 
@@ -128,21 +129,7 @@ public static class Encounter
             var boss = ResolveBoss(anchor, corpus, tuning, threatTuning);
             // §4: "Written only for the boss role, from formation.boss.rankSpan" -- every other
             // emitted setup below keeps RankSpan null (span 1), matching D2.3's own scope exactly.
-            EmitAndTrack(boss, rankSpan: tuning.FormationBossRankSpan);
-
-            if (anchor.BossKit is { } kit)
-            {
-                // D2.4: pattern -> allocation -> Hub inputs, plus the one signature action from
-                // round 1. battle-hub-fuse T6: the kit reaches battle as inputs only — ApplyKit no
-                // longer takes a ChannelMods parameter at all. Re-writes the just-emitted boss setup
-                // in place (it is always index 0, EmitAndTrack having just added it above).
-                var allocation = BossBuild.ResolveKitAllocation(kit.PatternId, enemies[0].Level, aptitudeTuning!);
-                enemies[0] = BossBuild.ApplyKit(enemies[0], kit.SignatureAction)
-                    with
-                    {
-                        HubInputs = (enemies[0].HubInputs ?? new BattleHubInputs()) with { Aptitude = allocation }
-                    };
-            }
+            EmitAndTrack(boss, tuning.FormationBossRankSpan, anchor.BossKit);
 
             // §5 "Retinue... is one more §2 slot" -- count-only, stats at Θ_room like every other
             // slot; the retinue slot itself is `anchor.Slots` in rankOrder, same as pack/party, and
@@ -195,21 +182,6 @@ public static class Encounter
         var postures = emittedFrom.Select(a => SlotFilter.PostureOf(a.AptitudePrimary)).ToList();
         var cell = new EncounterCell(postures, spreadSet, anchor.Formation);
         return new EncounterHalf(enemies, w, warnings, cell);
-    }
-
-    /// <summary>θ_enemy = Θ_room + thetaOffset(species) — the sum nothing computes today
-    /// (spec §3). Every other field is a plain pass-through, matching `WaveCatalog.Enemies`'s own
-    /// established shape exactly.</summary>
-    static BattleActorSetup Emit(ConcreteAnchor a, int roomTheta, CreatureThreatTuning threatTuning, int n)
-    {
-        var theta = checked(roomTheta + threatTuning.OffsetFor(a.ThreatBand));
-        return new BattleActorSetup
-        {
-            Key = $"wave:{n}", Side = "wave", SpeciesId = a.SpeciesId, TypeId = a.CreatureTypeId, Level = theta,
-            ElementPrimary = a.ElementPrimary, ElementSecondary = a.ElementSecondary, TraitIds = a.TraitPool,
-            MaxHp = BattleRuleset.BaseHp(theta), Atk = BattleRuleset.BaseAtk(theta),
-            Defense = BattleRuleset.BaseDefense(theta), AttackIntervalMs = a.AttackIntervalMs,
-        };
     }
 
     static ConcreteAnchor ResolveBoss(EncounterAnchor anchor, IReadOnlyList<ConcreteAnchor> corpus, EncounterTuning tuning, CreatureThreatTuning threatTuning)

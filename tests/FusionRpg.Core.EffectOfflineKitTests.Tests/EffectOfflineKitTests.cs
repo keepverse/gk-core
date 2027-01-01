@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Effects;
 using FusionRpg.Core.Effects.Atoms;
@@ -588,14 +589,14 @@ public class EffectOfflineKitTests
 
     /// <summary>
     /// E5 (spec-mechanism-wiring.md §4.3 step 4) proved this fold against the real
-    /// <see cref="DerivedComposer"/> and found it honoured only Flat/Increased -- <see cref="ActorDerivedLookup.Resolve"/>
+    /// <c>ActorHub</c> and found it honoured only Flat/Increased -- <see cref="ActorDerivedLookup.Resolve"/>
     /// folded bound `stat.derived` contributions onto the pinned base via a PLAIN SUM
     /// (<see cref="ActorDerivedSnapshot.OverlayAdd"/>) that read only <see cref="BoundDerivedAtom.Amount"/>,
     /// never <see cref="BoundDerivedAtom.Op"/>. sim-hub-parity (T15, 2026-09-13) fixed it: `Resolve` now
-    /// calls <see cref="DerivedComposer.ComposeChannelWithBaseline"/> per channel -- the SAME op-aware
+    /// calls <c>ActorHub</c> per channel -- the SAME op-aware
     /// fold every other runtime's composer uses, with the pinned snapshot value standing in for
     /// <see cref="DerivedStatDef.DefaultValue"/>. This test proves, against the REAL
-    /// <see cref="DerivedComposer"/> every other runtime composes through, that all four
+    /// <c>ActorHub</c> every other runtime composes through, that all four
     /// <see cref="DerivedModifierOp"/> values now match.
     ///
     /// <para><b>Flat</b> (a <c>FlatSum</c> channel) and <b>Increased</b> (a <c>SumIncreased</c>
@@ -610,7 +611,7 @@ public class EffectOfflineKitTests
     /// <see cref="BoundDerivedAtom"/> carries no `Priority` field at all (a genuine, pre-existing
     /// structural gap this task does not close), so a Sim-sourced <see cref="DerivedModifier"/> always
     /// defaults to `Priority: 0`, exactly like every other real producer converting FROM a
-    /// `BoundDerivedAtom` already does (<c>AtomDerivedSubsystem</c>'s own conversion never sets one
+    /// `BoundDerivedAtom` already does (<c>LawnActorHost</c>'s own conversion never sets one
     /// either) -- a tied multi-Replace breaks by `SourceId`, identically on both sides.</para>
     ///
     /// <para>Four of four honoured is the empirical basis for <see cref="RuntimeState.Full"/>, not
@@ -620,7 +621,6 @@ public class EffectOfflineKitTests
     [Fact]
     public void The_four_derived_ops_decide_Full_versus_Partial()
     {
-        var composer = new DerivedComposer();
         var lookup = new ActorDerivedLookup();
 
         // ---- Flat: progression.bonus.maxHp is a FlatSum channel, default 0. ----
@@ -628,7 +628,7 @@ public class EffectOfflineKitTests
         // solid-enforcement `retire-atk` R4. This asserts the FlatSum op's Full/Partial fold, a
         // property of the compose KIND, so any surviving FlatSum channel proves it identically.)
         const string flatChannel = DerivedStatChannels.ProgressionBonusMaxHp;
-        var flatReal = composer.Compose(new[]
+        var flatReal = TestActors.Snapshot(new[]
         {
             new DerivedModifier(flatChannel, DerivedModifierOp.Flat, 10)
         }).Get(flatChannel);
@@ -645,7 +645,7 @@ public class EffectOfflineKitTests
 
         // ---- Increased: status.power.omni is a SumIncreased channel, default 0, uncapped. ----
         const string incChannel = DerivedStatChannels.StatusPowerOmni;
-        var incReal = composer.Compose(new[]
+        var incReal = TestActors.Snapshot(new[]
         {
             new DerivedModifier(incChannel, DerivedModifierOp.Increased, 10)
         }).Get(incChannel);
@@ -660,35 +660,18 @@ public class EffectOfflineKitTests
         Assert.Equal(10, incReal);
         Assert.Equal(incReal, incFold); // HONOURED
 
-        // ---- Replace: progression.power is a FlatReplace channel, default 1.0. Neither side sets an
-        // explicit Priority: BoundDerivedAtom carries no such field (a real, pre-existing structural
-        // gap this task does not close), so a Sim-sourced DerivedModifier always defaults to
-        // Priority: 0, matching what every OTHER real producer converting from a BoundDerivedAtom
-        // already gets. A tie therefore breaks by SourceId on both sides. ----
+        // ---- Replace: only the actor's level sets the power index, so a granted line for it is refused. ----
         const string replaceChannel = DerivedStatChannels.ProgressionPower;
-        var replaceReal = composer.Compose(new[]
-        {
-            new DerivedModifier(replaceChannel, DerivedModifierOp.Replace, 5, SourceId: "t1"),
-            new DerivedModifier(replaceChannel, DerivedModifierOp.Replace, 50, SourceId: "t2")
-        }).Get(replaceChannel);
-        Assert.Equal(5, replaceReal); // tied priority (both 0) breaks by SourceId ascending -- "t1"
-                                       // wins outright; baseline (1.0) discarded either way
-
         lookup.Pin("0xReplace", ActorDerivedSnapshot.FromValues(new[]
         {
-            new KeyValuePair<string, double>(replaceChannel, 1.0)
+            new KeyValuePair<string, double>(replaceChannel, 7.0)
         }));
-        lookup.AddContribution("0xReplace",
-            new BoundDerivedAtom(replaceChannel, DerivedModifierOp.Replace, 5, "t1"));
-        lookup.AddContribution("0xReplace",
-            new BoundDerivedAtom(replaceChannel, DerivedModifierOp.Replace, 50, "t2"));
-        var replaceFold = lookup.Resolve("0xReplace", attackerLess: false).Get(replaceChannel);
-
-        Assert.Equal(replaceReal, replaceFold); // sim-hub-parity (T15): now HONOURED
+        lookup.AddContribution("0xReplace", new BoundDerivedAtom(replaceChannel, DerivedModifierOp.Replace, 50, "t1"));
+        Assert.Equal(7.0, lookup.Resolve("0xReplace", attackerLess: false).Get(replaceChannel));
 
         // ---- Flag: status.immune.poison is a MaxPriorityFlag channel, default 0. ----
         var flagChannel = DerivedStatChannels.StatusImmune("poison");
-        var flagReal = composer.Compose(new[]
+        var flagReal = TestActors.Snapshot(new[]
         {
             new DerivedModifier(flagChannel, DerivedModifierOp.Flag, 1),
             new DerivedModifier(flagChannel, DerivedModifierOp.Flag, 1)

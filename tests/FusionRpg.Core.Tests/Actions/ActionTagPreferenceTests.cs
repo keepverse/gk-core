@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -90,16 +92,18 @@ public class ActionTagPreferenceTests
             WaveId = "t67",
             Squad = new[]
             {
-                new BattleActorSetup
-                {
-                    Key = "squad:0", Side = "squad", SpeciesId = "t67", TypeId = 40_001, Level = 5,
-                    MaxHp = 1000, Atk = 10,
-                    EquippedActionIds = new[] { "atk.basic_strike", "atk.zzz_combo" },
-                },
+                TestActors.Fighter("squad:0", "squad", new ActorDefinition {
+                    SpeciesId = "t67",
+                    TypeId = 40_001,
+                    Level = 5,
+                    Hp = 1000,
+                    Atk = 10,
+                    ActionIds = new[] { "atk.basic_strike", "atk.zzz_combo" },
+                }),
             },
             Wave = new[]
             {
-                new BattleActorSetup { Key = "wave:0", Side = "wave", SpeciesId = "t67w", TypeId = 40_002, Level = 5, MaxHp = 1000, Atk = 10 },
+                TestActors.Fighter("wave:0", "wave", new ActorDefinition { SpeciesId = "t67w", TypeId = 40_002, Level = 5, Hp = 1000, Atk = 10 }),
             },
         };
 

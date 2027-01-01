@@ -50,11 +50,11 @@ public class WorldTurnCasualtyTests : IDisposable
     /// <summary>
     /// `first-light` with Dave's legion standing INSIDE a Zomboss-HELD district, facing a force that
     /// outclasses it, plus one `Commander` member carrying <paramref name="instanceId"/> at
-    /// <paramref name="commanderHp"/> of its full HP. A near-invulnerable Fighter rides along so the
+    /// <paramref name="commanderWounds"/> percent of its health gone. A near-invulnerable fighter rides along so the
     /// LEGION outlives the fight either way: "the member died" and "the entity left the map" must not
     /// be able to look alike.
     /// </summary>
-    static WorldState SiegeScenario(string worldId, string instanceId, long commanderHp)
+    static WorldState SiegeScenario(string worldId, string instanceId, int commanderWounds, bool loyalRider)
     {
         var built = WorldTemplateCatalog.Build(WorldTemplateCatalog.FirstLightId, seed: 99, worldId: worldId);
         var legion = built.Entities.Single(e => e.EntityId == LegionId);
@@ -77,12 +77,12 @@ public class WorldTurnCasualtyTests : IDisposable
                         {
                             new WorldEntityMember
                             {
-                                SpeciesId = legion.Members[0].SpeciesId, Level = 50, Hp = UnkillableHp,
+                                SpeciesId = loyalRider ? legion.Members[0].SpeciesId : "normalzombie", Level = 50, Hp = UnkillableHp,
                             },
                             new WorldEntityMember
                             {
                                 InstanceId = instanceId, SpeciesId = legion.Members[0].SpeciesId, Level = 3,
-                                Hp = commanderHp, Role = WorldEntityMemberRole.Commander,
+                                Hp = 100, Wounds = commanderWounds, Role = WorldEntityMemberRole.Commander,
                             },
                         },
                     }
@@ -153,7 +153,7 @@ public class WorldTurnCasualtyTests : IDisposable
     {
         var actor = _store.CreateUniqueActor(PlayerId, "plant", 3);
         const string worldId = "w-siege-casualty";
-        var (ok, reason, _) = _store.CreateWorld(PlayerId, SiegeScenario(worldId, actor.InstanceId, commanderHp: 1));
+        var (ok, reason, _) = _store.CreateWorld(PlayerId, SiegeScenario(worldId, actor.InstanceId, commanderWounds: 80, loyalRider: false));
         Assert.True(ok, reason);
 
         _store.SubmitWorldCommands(worldId, Order(WorldCommandKinds.Assault, LegionId, HostileSector));
@@ -172,7 +172,7 @@ public class WorldTurnCasualtyTests : IDisposable
 
     /// <summary>
     /// The negative control for the test above, and the reason it can be trusted: the SAME siege, the
-    /// same orders, a commander that survives it changes nothing. Without this, "Recovering" could be
+    /// same orders, and beside the commander a loyal creature that takes the blows for it. Without this, "Recovering" could be
     /// something every committed turn writes.
     /// </summary>
     [Fact]
@@ -180,7 +180,7 @@ public class WorldTurnCasualtyTests : IDisposable
     {
         var actor = _store.CreateUniqueActor(PlayerId, "plant", 3);
         const string worldId = "w-siege-survivor";
-        var (ok, reason, _) = _store.CreateWorld(PlayerId, SiegeScenario(worldId, actor.InstanceId, commanderHp: UnkillableHp));
+        var (ok, reason, _) = _store.CreateWorld(PlayerId, SiegeScenario(worldId, actor.InstanceId, commanderWounds: 80, loyalRider: true));
         Assert.True(ok, reason);
 
         _store.SubmitWorldCommands(worldId, Order(WorldCommandKinds.Assault, LegionId, HostileSector));

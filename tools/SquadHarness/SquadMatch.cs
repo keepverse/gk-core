@@ -1,7 +1,9 @@
+using FusionRpg.Core.Actors;
+using FusionRpg.Core.Stats.Derived;
+using FusionRpg.Core.Stats.Derived.Subsystems;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats.Aptitudes;
-using FusionRpg.Core.Stats.Derived;
 
 namespace FusionRpg.Tools.SquadHarness;
 
@@ -68,26 +70,27 @@ public static class SquadMatch
         return stalemateMilli > StalemateFlagMilli;
     }
 
-    /// <summary>Builds one <see cref="BattleActorSetup"/> from an allocation, carried as a Hub input
-    /// (battle-hub-fuse T6: <c>AptitudeResolver.ResolveForBattle</c> is deleted -- the allocation reaches
-    /// battle as <see cref="BattleHubInputs.Aptitude"/>, resolved through the same
-    /// <see cref="AptitudeResolver.Resolve"/> the overlay seam uses) -- the trial-path twin §11 names,
-    /// never <c>TerminationGuard</c>'s closed-form <c>ToActor</c> (the closed-form/duel-only helper).
-    /// Elements stay null (neutral) throughout -- spec §3.</summary>
-    public static BattleActorSetup ToActorSetup(string key, string side, AptitudeAllocation allocation, int theta)
-    {
-        return new BattleActorSetup
+    /// <summary>One fighter of a level whose only build is the allocation under trial. No element: the harness
+    /// measures the build, not a matchup.</summary>
+    public static BattleActorSetup ToActorSetup(string key, string side, AptitudeAllocation allocation, int theta) =>
+        Field(key, side, new ActorDefinition
         {
-            Key = key,
-            Side = side,
-            SpeciesId = "squad-harness",
-            Level = theta,
-            MaxHp = BattleRuleset.BaseHp(theta),
-            Atk = BattleRuleset.BaseAtk(theta),
-            Defense = BattleRuleset.BaseDefense(theta),
-            HubInputs = new BattleHubInputs { Aptitude = allocation },
-        };
+            SpeciesId = "squad-harness", Level = theta, Build = allocation,
+            Hp = BattleRuleset.BaseHp(theta), Atk = BattleRuleset.BaseAtk(theta), Defense = BattleRuleset.BaseDefense(theta),
+        });
+
+    /// <summary>The same fighter with more lines on its authored stat block.</summary>
+    public static BattleActorSetup WithLines(this BattleActorSetup setup, IEnumerable<BattleChannelMod> lines)
+    {
+        var who = setup.Actor.Who.Definition!;
+        return Field(setup.Key, setup.Side, who with
+        {
+            Lines = who.Lines.Concat(lines.Select(l => new BoundDerivedAtom(l.ChannelId, DerivedModifierOp.Flat, l.Amount, "harness:line"))).ToList(),
+        });
     }
+
+    static BattleActorSetup Field(string key, string side, ActorDefinition who) =>
+        new(key, side, ActorHost.WithoutSaves().Resolve(ActorRef.Authored(who)));
 
     public static BattleSetup ToBattleSetup(RosterEntry attacker, RosterEntry defender, int theta)
     {

@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Derived;
@@ -21,11 +22,10 @@ public class StatusDerivedSubsystemTests
     const string Defense = "combat.defense.omni";
     const string ResistDot = "status.resist.dot";
 
-    static StatContext Ctx(FusionRpg.Core.Stats.Derived.ActorHub hub) =>
+    static StatContext Ctx(LawnActorHost hub) =>
         hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
-    static FusionRpg.Core.Stats.Derived.ActorHub HubWith(params StatusDerivedMod[] mods) =>
-        ActorHubBootstrap.CreateDefault(statusDerivedMods: _ => mods);
+    static LawnActorHost HubWith(params StatusDerivedMod[] mods) => new TestLawnBoard { Status = _ => mods }.Host();
 
     [Fact]
     public void A_status_derived_write_reaches_the_composed_value()
@@ -39,7 +39,7 @@ public class StatusDerivedSubsystemTests
     [Fact]
     public void Three_subsystems_compose_nothing()
     {
-        var hub = ActorHubBootstrap.CreateDefault();
+        var hub = HubWith();
         Assert.Equal(0, hub.ResolveDerived(Ctx(hub)).Get(Defense));
     }
 
@@ -58,41 +58,11 @@ public class StatusDerivedSubsystemTests
     }
 
     [Fact]
-    public void An_empty_delegate_contributes_nothing_and_registers_nothing_extra()
+    public void A_line_without_a_source_is_refused_out_loud()
     {
-        var hub = ActorHubBootstrap.CreateDefault(statusDerivedMods: _ => System.Array.Empty<StatusDerivedMod>());
-        Assert.Equal(0, hub.ResolveDerived(Ctx(hub)).Get(Defense));
-        // Opt-in: passing nothing leaves the hub exactly as it was before this arm existed.
-        Assert.DoesNotContain(ActorHubBootstrap.CreateDefault().Subsystems, s => s.SubsystemId == "l2b.derived");
+        var hub = HubWith(new StatusDerivedMod(Defense, DerivedModifierOp.Flat, 40, "   "));
+        Assert.Throws<Keepverse.Actor.ActorRuleException>(() => hub.ResolveDerived(Ctx(hub)));
     }
-
-    [Fact]
-    public void Empty_SourceId_is_skipped_never_minted_as_blank_contribution()
-    {
-        var hub = HubWith(
-            new StatusDerivedMod(Defense, DerivedModifierOp.Flat, 40, ""),
-            new StatusDerivedMod(Defense, DerivedModifierOp.Flat, 60, "   "),
-            new StatusDerivedMod(Defense, DerivedModifierOp.Flat, 70, "status:kept#1"));
-
-        var (snap, contributions) = hub.ResolveDerivedWithContributions(Ctx(hub));
-        Assert.Equal(70, snap.Get(Defense));
-        var one = Assert.Single(contributions.ContributionsFor(Defense));
-        Assert.Equal("status:kept#1", one.SourceId);
-    }
-
-    /// <summary>
-    /// `more` is refused, never coerced. `StatusStatPayload.Ops` allows it because it is meaningful on
-    /// a PRIMARY channel; there is no `More` on the derived side (definitions.md §14). Coercing it to
-    /// `Flat` is how a wrong number ships looking correct.
-    /// </summary>
-    [Theory]
-    [InlineData("flat", true)]
-    [InlineData("increased", true)]
-    [InlineData("more", false)]
-    [InlineData("replace", false)]
-    [InlineData(null, false)]
-    public void More_is_refused_on_the_derived_side(string? op, bool parses) =>
-        Assert.Equal(parses, StatusDerivedSubsystem.TryParseOp(op, out _));
 
     /// <summary>
     /// E1b — the resist feedback path, closed by the owner 2026-09-05: a status contributes everything
@@ -106,7 +76,7 @@ public class StatusDerivedSubsystemTests
     public void A_resist_granting_status_raises_the_hosts_resist_channel()
     {
         var warded = HubWith(new StatusDerivedMod(ResistDot, DerivedModifierOp.Increased, 0.30, "status:warding#1"));
-        var bare = ActorHubBootstrap.CreateDefault();
+        var bare = HubWith();
 
         // `status.resist.dot` composes SumIncreased under DerivedStatPolicy.CategoryResistCap,
         // so the op is Increased and the value is a fraction -- a Flat mod on this channel is

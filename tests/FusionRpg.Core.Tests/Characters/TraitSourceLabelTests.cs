@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Derived;
@@ -13,14 +15,8 @@ public class TraitSourceLabelTests
     [Fact]
     public void Battle_trait_subsystem_mints_trait_source_id()
     {
-        var hub = new ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new BattleTraitSubsystem(
-            TraitAtomSource.Shipped(), _ => new[] { "critical-hunter" }));
-        var ctx = new StatContextFactory().ForPlant(
-            "actor", new EntityBaseline { Hp = 1, MaxHp = 1, Atk = 1 });
-
-        var (_, contributions) = hub.ResolveDerivedWithContributions(ctx);
-        var c = Assert.Single(contributions.ContributionsFor(DerivedStatChannels.CombatCritRateOmni));
+        var contributions = DerivedContributionBag.From(TestActors.Saved("a", "squad", TestActors.Hero("hero") with { TraitIds = new[] { "critical-hunter" } }).Actor.Resolved);
+        var c = Assert.Single(contributions.ContributionsFor(DerivedStatChannels.CombatCritRateOmni), c => c.SourceId.StartsWith("trait:"));
         Assert.Equal(ContributionSourceIds.Trait("critical-hunter"), c.SourceId);
         Assert.Equal("trait:critical-hunter", c.SourceId);
         Assert.Equal(150, c.Value);

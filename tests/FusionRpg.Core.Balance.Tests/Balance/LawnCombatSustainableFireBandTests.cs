@@ -103,8 +103,8 @@ public class LawnCombatSustainableFireBandTests
     const double PeashooterAttackIntervalSeconds = 1.5;
 
     /// <summary>Lowest Θ that can reach a resource baseline at all:
-    /// <c>ResourceBaselineSubsystem.ContributeDerived</c> reads <c>theta = Math.Max(1,
-    /// _powerIndex.ActorIndex(ctx))</c> (<c>ResourceBaselineSubsystem.cs:33</c>), so a Θ below 1 is
+    /// <c>LevelGiver.ContributeDerived</c> reads <c>theta = Math.Max(1,
+    /// _powerIndex.ActorIndex(ctx))</c> (<c>LevelGiver.cs:33</c>), so a Θ below 1 is
     /// clamped before any pool or regen is ever seeded from it. This is the floor of the reachable
     /// band by production code, not by convention.</summary>
     const int BandFloor = 1;

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
@@ -208,7 +210,7 @@ public class KillAttributionTests
         Assert.Equal(EmpireId.Dave, KillAttribution.EmpireOfBattleSide("squad"));
         Assert.Equal(EmpireId.Zomboss, KillAttribution.EmpireOfBattleSide("wave"));
 
-        // BattleHubCompose treats anything-not-"wave" as squad because a compose must produce a
+        // ActorHost treats anything-not-"wave" as squad because a compose must produce a
         // number. Attribution refuses instead: crediting the wrong empire is worse than failing loudly.
         Assert.Throws<ArgumentOutOfRangeException>(() => KillAttribution.EmpireOfBattleSide("plant"));
         Assert.Throws<ArgumentOutOfRangeException>(() => KillAttribution.EmpireOfBattleSide(""));
@@ -246,17 +248,14 @@ public class KillAttributionTests
 
     // ---- fixtures ------------------------------------------------------------------------------
 
-    static BattleActorSetup Actor(string key, string side) => new()
-    {
-        Key = key,
-        Side = side,
+    static BattleActorSetup Actor(string key, string side) => TestActors.Fighter(key, side, new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 10_001,
         Level = 6,
-        MaxHp = BattleRuleset.BaseHp(6),
+        Hp = BattleRuleset.BaseHp(6),
         Atk = BattleRuleset.BaseAtk(6),
         Defense = BattleRuleset.BaseDefense(6),
-    };
+    });
 
     static BattleSetup Setup() => new()
     {

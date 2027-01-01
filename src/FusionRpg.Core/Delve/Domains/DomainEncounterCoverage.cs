@@ -61,8 +61,6 @@ public static class DomainEncounterCoverage
         DifficultyRungTuning rung,
         EncounterTuning tuning,
         CreatureThreatTuning threatTuning,
-        AptitudeTuning aptitudeTuning,
-        PowerTuning powerTuning,
         int sampleSeeds,
         int budgetTarget,
         int budgetToleranceUnder = 0)
@@ -77,8 +75,6 @@ public static class DomainEncounterCoverage
         if (rung is null) throw new ArgumentNullException(nameof(rung));
         if (tuning is null) throw new ArgumentNullException(nameof(tuning));
         if (threatTuning is null) throw new ArgumentNullException(nameof(threatTuning));
-        if (aptitudeTuning is null) throw new ArgumentNullException(nameof(aptitudeTuning));
-        if (powerTuning is null) throw new ArgumentNullException(nameof(powerTuning));
 
         ElementTypeId? climate = ElementRoster.TryParse(domain.Climate, out var c) ? c : null;
         var cells = new List<EncounterCell>();
@@ -99,7 +95,7 @@ public static class DomainEncounterCoverage
                 var seed = SeededRng.DeriveStream(0, streamName).NextULong();
                 try
                 {
-                    var half = Build(resolved, roomTheta, climate, raid, rung, seed, corpus, tuning, threatTuning, aptitudeTuning, powerTuning);
+                    var half = Build(resolved, roomTheta, climate, raid, rung, seed, corpus, tuning, threatTuning);
                     cells.Add(half.Cell);
                 }
                 catch (EncounterRefusal)
@@ -145,8 +141,6 @@ public static class DomainEncounterCoverage
         DifficultyRungTuning rung,
         EncounterTuning tuning,
         CreatureThreatTuning threatTuning,
-        AptitudeTuning aptitudeTuning,
-        PowerTuning powerTuning,
         string bossSpeciesRef)
     {
         if (graph is null) throw new ArgumentNullException(nameof(graph));
@@ -157,8 +151,6 @@ public static class DomainEncounterCoverage
         if (rung is null) throw new ArgumentNullException(nameof(rung));
         if (tuning is null) throw new ArgumentNullException(nameof(tuning));
         if (threatTuning is null) throw new ArgumentNullException(nameof(threatTuning));
-        if (aptitudeTuning is null) throw new ArgumentNullException(nameof(aptitudeTuning));
-        if (powerTuning is null) throw new ArgumentNullException(nameof(powerTuning));
 
         var drawn = new List<(string SiblingGroup, EncounterCell Cell)>();
         foreach (var fact in graph.Facts)
@@ -170,7 +162,7 @@ public static class DomainEncounterCoverage
             var seed = SeededRng.DeriveStream(delveSeed, DelveStreams.Room(fact.Row, fact.Col)).NextULong();
             try
             {
-                var half = Build(resolved, roomTheta, climate, raid, rung, seed, corpus, tuning, threatTuning, aptitudeTuning, powerTuning);
+                var half = Build(resolved, roomTheta, climate, raid, rung, seed, corpus, tuning, threatTuning);
                 drawn.Add(($"{fact.Row}:{fact.Kind}", half.Cell));
             }
             catch (EncounterRefusal)

@@ -631,7 +631,7 @@ public class UniqueTests
 
         // Sim opened to Partial (mechanism-wiring E5, 2026-09-06) once ActorDerivedLookup's
         // contribution fold gave it a real, if partial, consumer, then to Full (sim-hub-parity, T15,
-        // 2026-09-13) once that fold routed through the real DerivedComposer instead of a plain
+        // 2026-09-13) once that fold routed through the real ActorHub instead of a plain
         // OverlayAdd sum.
         Assert.Equal(RuntimeState.Full, derived.SupportIn(RuntimeId.Sim));
     }

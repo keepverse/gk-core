@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -13,19 +15,15 @@ public class BattleStatusTests
 {
     static BattleActorSetup Actor(string key, string side, int level,
         IReadOnlyList<BattleChannelMod>? mods = null,
-        IReadOnlyList<BattleStatusSpec>? statuses = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level),
-        ChannelMods = mods ?? Array.Empty<BattleChannelMod>(),
-        InitialStatuses = statuses ?? Array.Empty<BattleStatusSpec>()
-    };
+        IReadOnlyList<BattleStatusSpec>? statuses = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+            Lines = TestActors.Lines(mods ?? Array.Empty<BattleChannelMod>()),
+        }) with { InitialStatuses = statuses ?? Array.Empty<BattleStatusSpec>() };
 
     static readonly BattleChannelMod[] Untouchable =
         { new(DerivedStatChannels.CombatDodgeOmni, 1000) };

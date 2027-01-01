@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System;
 using System.Collections.Generic;
 using FusionRpg.Core.Actions;
@@ -181,7 +182,6 @@ public class EffectiveRungResolverTests
 
     static ActorDerivedSnapshot Snapshot(params (string resourceId, double max, double regen)[] resources)
     {
-        var composer = new DerivedComposer(DerivedStatRegistry.CreateDefault());
         var mods = new List<DerivedModifier>
         {
             new(DerivedStatChannels.ProgressionPower, DerivedModifierOp.Flat, 0.0, SourceId: "test"),
@@ -192,6 +192,6 @@ public class EffectiveRungResolverTests
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, max, SourceId: "test"));
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, regen, SourceId: "test"));
         }
-        return composer.Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 }

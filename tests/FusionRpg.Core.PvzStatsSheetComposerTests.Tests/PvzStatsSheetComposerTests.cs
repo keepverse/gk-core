@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Plugins;
 using Xunit;

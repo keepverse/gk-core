@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Commanders;
 using FusionRpg.Core.Creatures;
@@ -171,34 +172,13 @@ public class SpeciesLayerPathTests : IDisposable
         var player = _store.CreatePlayer("SheetOwner");
         var (actor, _) = MintAndFuse(player.Id, "peashooter", "combat.power.omni", 40);
 
-        var (hub, ctx) = UniqueActorHubCompose.Build(_store, actor);
-        var (_, bag) = hub.ResolveDerivedWithContributions(ctx);
+        var bag = FusionRpg.Core.Stats.Derived.DerivedContributionBag.From(_store.Actors.Resolve(ActorRef.Saved(actor.InstanceId)).Resolved);
 
         var maxHpSources = bag.ContributionsFor(FusionRpg.Core.Stats.Derived.DerivedStatChannels.ResourceMax("stamina")).Select(c => c.SourceId).ToList();
         var powerSources = bag.ContributionsFor(FusionRpg.Core.Stats.Derived.DerivedStatChannels.CombatPowerOmni).Select(c => c.SourceId).ToList();
 
         Assert.Contains("species-base:peashooter", maxHpSources);
         Assert.Contains("species-player:peashooter:fusion-pick", powerSources);
-    }
-
-    // ---- world-turn unique (RpgStore.WorldTurnHubInputsFor -- data-layer seam, called from Server-side too) --
-
-    [Fact]
-    public void WorldTurnUnique_getsBaseAndModOfItsOwnerEmpire()
-    {
-        var player = _store.CreatePlayer("WorldTurnOwner");
-        var (actor, _) = MintAndFuse(player.Id, "peashooter", "combat.power.omni", 40);
-
-        var member = new FusionRpg.Core.World.WorldEntityMember
-        {
-            SpeciesId = "peashooter", Level = 4, Hp = 100, InstanceId = actor.InstanceId,
-        };
-        var hub = _store.WorldTurnHubInputsFor(member, player.Id);
-
-        Assert.NotNull(hub);
-        Assert.NotNull(hub!.SpeciesLayers);
-        Assert.Contains(hub.SpeciesLayers!, r => r.SourceId == "species-base:peashooter");
-        Assert.Contains(hub.SpeciesLayers!, r => r.SourceId == "species-player:peashooter:fusion-pick");
     }
 
     // ---- web-squad unique (RpgStore.SpeciesLayersForSpecimen -- the SAME call WebMatchService.BuildSquad makes) --

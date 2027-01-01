@@ -19,6 +19,10 @@ public abstract record Gift
     public sealed record Trigger(string When, string Effect, string Argument, double Amount, TagSet For) : Gift;
 
     public sealed record Tag(string Value) : Gift;
+
+    /// <summary>Something the source carries that means nothing in this host. It changes no number and stays
+    /// visible with its reason, so a gift is never dropped in silence.</summary>
+    public sealed record Refused(string What, string Because) : Gift;
 }
 
 /// <summary>The scores an actor must reach for a gift to work.</summary>

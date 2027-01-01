@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -45,8 +47,8 @@ public class SkillChannelNeutralityTests
 
     static BattleSetup WithNeutralSkillChannels(BattleSetup setup) => setup with
     {
-        Squad = setup.Squad.Select(a => a with { ChannelMods = NeutralSkillMods() }).ToArray(),
-        Wave = setup.Wave.Select(a => a with { ChannelMods = NeutralSkillMods() }).ToArray(),
+        Squad = setup.Squad.Select(a => a.Authored(d => d with { Lines = TestActors.Lines(NeutralSkillMods()) })).ToArray(),
+        Wave = setup.Wave.Select(a => a.Authored(d => d with { Lines = TestActors.Lines(NeutralSkillMods()) })).ToArray(),
     };
 
     /// <summary>
@@ -88,14 +90,11 @@ public class SkillChannelNeutralityTests
         var setup = BattleGoldenTests.StompSetup();
         var loaded = setup with
         {
-            Squad = setup.Squad.Select(a => a with
-            {
-                ChannelMods = new[]
+            Squad = setup.Squad.Select(a => a.Authored(d => d with { Lines = TestActors.Lines(new[]
                 {
                     new BattleChannelMod(DerivedStatChannels.SkillCooldown(DerivedStatChannels.ActionCategoryAttack), 250),
                     new BattleChannelMod(DerivedStatChannels.SkillEffectiveness(DerivedStatChannels.ActionCategoryAttack), 300),
-                }
-            }).ToArray()
+                }) })).ToArray()
         };
 
         var report = BattleEngine.Resolve(loaded, 1001);

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat.Element;
@@ -10,19 +12,16 @@ namespace FusionRpg.Core.Tests.Battle;
 public class BattleEngineTests
 {
     static BattleActorSetup Actor(string key, string side, int level = 3,
-        ElementTypeId? elem = null, ElementTypeId? elemSecondary = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        ElementPrimary = elem,
-        ElementSecondary = elemSecondary,
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        ElementTypeId? elem = null, ElementTypeId? elemSecondary = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            ElementPrimary = elem,
+            ElementSecondary = elemSecondary,
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     static BattleSetup Setup(int squadLevel = 3, int waveLevel = 3, int squadN = 3, int waveN = 3) => new()
     {
@@ -142,7 +141,7 @@ public class BattleEngineTests
             {
                 Assert.True(CreatureSpeciesCatalog.IsKnown(e.SpeciesId));
                 Assert.True(e.TypeId >= CreatureSpeciesCatalog.CreatureTypeIdFloor);
-                Assert.True(e.MaxHp > 0 && e.Atk > 0);
+                Assert.True(e.MaxHp > 0 && e.Actor.Who.Definition!.Atk > 0);
             }
         }
 

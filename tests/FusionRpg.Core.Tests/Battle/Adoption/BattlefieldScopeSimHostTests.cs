@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Effects;
@@ -21,11 +23,14 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 /// </summary>
 public class BattlefieldScopeSimHostTests
 {
-    static BattleActorSetup Actor(string key, string side) => new()
-    {
-        Key = key, Side = side, SpeciesId = "t9-species", TypeId = 10_009, Level = 6,
-        MaxHp = BattleRuleset.BaseHp(6), Atk = BattleRuleset.BaseAtk(6), Defense = BattleRuleset.BaseDefense(6),
-    };
+    static BattleActorSetup Actor(string key, string side) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "t9-species",
+        TypeId = 10_009,
+        Level = 6,
+        Hp = BattleRuleset.BaseHp(6),
+        Atk = BattleRuleset.BaseAtk(6),
+        Defense = BattleRuleset.BaseDefense(6),
+    });
 
     static BattleSetup Setup() => new()
     {

@@ -502,7 +502,7 @@ public class AptitudeEndpointsTests : IAsyncLifetime
     [Fact]
     public async Task UniqueGet_carriesTheLadderIndexItsSheetHubComposesWith_neverTheSpecimenLevel()
     {
-        // unique-theta-wire (T17): UniqueActorHubCompose resolves a specimen through ServerPowerIndexProvider with the
+        // unique-theta-wire (T17): ActorHost resolves a specimen through ServerPowerIndexProvider with the
         // owner's player id, so that index is the real Θ behind the specimen's magnitudes. The specimen level is a
         // different number and must never stand in for it.
         const int specimenLevel = 37;

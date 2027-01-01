@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Effects.Atoms.Power;
 using FusionRpg.Core.Stats;
@@ -43,16 +44,10 @@ public class EntityFieldsTwelvePlusTests
     };
 
     static EntityFinal ComposePlant(params StatModifier[] mods) =>
-        new StatComposer().Compose(Plant, new Bag(mods), applyStats: true);
+        TestActors.Resolve(Plant, mods);
 
     static EntityFinal ComposeZombie(params StatModifier[] mods) =>
-        new StatComposer().Compose(Zombie, new Bag(mods), applyStats: true);
-
-    sealed class Bag : IModifierBagReader
-    {
-        public Bag(IReadOnlyList<StatModifier> all) => All = all;
-        public IReadOnlyList<StatModifier> All { get; }
-    }
+        TestActors.Resolve(Zombie, mods);
 
     static StatModifier Mod(string channel, ModifierOp op, double value) => new()
     {
@@ -138,9 +133,7 @@ public class EntityFieldsTwelvePlusTests
         {
             Hp = Plant.Hp, MaxHp = Plant.MaxHp, Atk = Plant.Atk, AttackCountdown = 0,
         };
-        var final = new StatComposer().Compose(
-            zeroCountdown, new Bag(new[] { Mod(StatChannels.AttackCountdown, ModifierOp.Flat, 5) }),
-            applyStats: true);
+        var final = TestActors.Resolve(zeroCountdown, new[] { Mod(StatChannels.AttackCountdown, ModifierOp.Flat, 5) });
 
         Assert.Equal(5.0, final.AttackCountdown, 3);
     }
@@ -182,9 +175,7 @@ public class EntityFieldsTwelvePlusTests
     [Fact]
     public void Scales_off_leaves_the_twelve_at_baseline()
     {
-        var final = new StatComposer().Compose(
-            Plant, new Bag(new[] { Mod(StatChannels.PlantShield, ModifierOp.Flat, 500) }),
-            applyStats: false);
+        var final = TestActors.Resolve(Plant, new[] { Mod(StatChannels.PlantShield, ModifierOp.Flat, 500) }, applyStats: false);
 
         Assert.Equal(0, final.PlantShield);
         Assert.Equal(2.0, final.AttackCountdown, 3);

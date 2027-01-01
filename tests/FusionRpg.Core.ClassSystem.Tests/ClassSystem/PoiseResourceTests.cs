@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Text.RegularExpressions;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -105,8 +106,7 @@ public class PoiseResourceTests
         // "zero goldens moved" claim (the systemic half is the full existing suite passing unchanged,
         // asserted by running the whole project, not by this one test).
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        var snapshot = composer.Compose();
+        var snapshot = TestActors.Snapshot();
 
         Assert.Equal(0.0, snapshot.Get(DerivedStatChannels.ResourceMax("poise")));
         Assert.Equal(0.0, snapshot.Get(DerivedStatChannels.ResourceRegen("poise")));

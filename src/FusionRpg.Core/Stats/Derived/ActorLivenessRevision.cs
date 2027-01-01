@@ -16,7 +16,7 @@ namespace FusionRpg.Core.Stats.Derived;
 /// server → injector notice on <c>PUT /api/players/current</c> is <c>SP6.6</c>'s
 /// (<c>species-progression</c>) and this module <b>extends</b> it (it re-hydrates Θ) rather than
 /// declaring a second <c>Player</c>-kind channel — two writers for one idea is the
-/// <c>BattleStatComposer</c> mistake this repo already paid for. So a <c>Player</c> invalidation is
+/// second-composer mistake this repo already paid for. So a <c>Player</c> invalidation is
 /// recognised by <c>SP6.6</c>'s handler, not by these five kinds.</para>
 ///
 /// <para>Ordinals are explicit and dense: the kind travels as a small integer on the wire, so a

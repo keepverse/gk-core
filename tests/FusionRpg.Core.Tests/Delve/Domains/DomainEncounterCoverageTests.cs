@@ -49,18 +49,16 @@ public class DomainEncounterCoverageTests
         var refs = new Dictionary<string, string?>();
         var byId = new Dictionary<string, EncounterAnchor>();
         var corpus = ClassifiedCorpus();
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(null!, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, null!, rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), null!, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, null!, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, null!, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, null!, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, null!, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, null!, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, null!, RealThreat, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, null!, RealAptitudes, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, null!, RealPower, 32, 81));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, null!, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(null!, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, null!, rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), null!, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, null!, byId, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, null!, corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, null!, 500, Solo, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, null!, Hard, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, null!, RealEncounterTuning, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, null!, RealThreat, 32, 81));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.Report(domain, Array.Empty<string>(), rooms, refs, byId, corpus, 500, Solo, Hard, RealEncounterTuning, null!, 32, 81));
     }
 
     /// <summary>An empty palette samples nothing — zero distinct cells, budget fails honestly (never a
@@ -72,7 +70,7 @@ public class DomainEncounterCoverageTests
         var report = DomainEncounterCoverage.Report(domain, Array.Empty<string>(),
             new Dictionary<string, RoomPaletteEntry>(), new Dictionary<string, string?>(),
             new Dictionary<string, EncounterAnchor>(), ClassifiedCorpus(), 500, Solo, Hard,
-            RealEncounterTuning, RealThreat, RealAptitudes, RealPower, sampleSeeds: 32, budgetTarget: 81);
+            RealEncounterTuning, RealThreat, sampleSeeds: 32, budgetTarget: 81);
 
         Assert.Equal("domain.x", report.DomainId);
         Assert.Equal(0, report.DistinctCells);
@@ -96,7 +94,7 @@ public class DomainEncounterCoverageTests
         };
 
         var report = DomainEncounterCoverage.Report(domain, new[] { "room.rest" }, rooms, refs, byId,
-            ClassifiedCorpus(), 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower,
+            ClassifiedCorpus(), 500, Solo, Hard, RealEncounterTuning, RealThreat,
             sampleSeeds: 32, budgetTarget: 81);
 
         Assert.Equal(0, report.DistinctCells);
@@ -123,7 +121,7 @@ public class DomainEncounterCoverageTests
         foreach (var domain in domains)
         {
             var report = DomainEncounterCoverage.Report(domain, palettes[domain.DomainId], rooms, refs, byId,
-                corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower,
+                corpus, 500, Solo, Hard, RealEncounterTuning, RealThreat,
                 sampleSeeds: 32, budgetTarget: 81);
 
             Assert.False(report.MeetsBudget, $"{domain.DomainId} unexpectedly met budget — the classified-corpus gap may have closed");
@@ -164,7 +162,7 @@ public class DomainEncounterCoverageTests
         },
         new Dictionary<string, EncounterAnchor>(StringComparer.Ordinal) { ["encounter.one-shape"] = SingleShapeAnchor() },
         ClassifiedCorpus(), delveSeed: 7UL, roomTheta: 500, climate: null, Solo, Hard,
-        RealEncounterTuning, RealThreat, RealAptitudes, RealPower, bossSpeciesRef: "species.x");
+        RealEncounterTuning, RealThreat, bossSpeciesRef: "species.x");
 
     [Fact]
     public void SiblingCollisions_null_arguments_throw()
@@ -174,16 +172,14 @@ public class DomainEncounterCoverageTests
         var byId = new Dictionary<string, EncounterAnchor>(StringComparer.Ordinal);
         var corpus = ClassifiedCorpus();
 
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(null!, refs, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, null!, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, null!, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, null!, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, null!, Hard, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, null!, RealEncounterTuning, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, Hard, null!, RealThreat, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, null!, RealAptitudes, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, null!, RealPower, "s"));
-        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, RealAptitudes, null!, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(null!, refs, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, null!, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, null!, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, null!, 7, 500, null, Solo, Hard, RealEncounterTuning, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, null!, Hard, RealEncounterTuning, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, null!, RealEncounterTuning, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, Hard, null!, RealThreat, "s"));
+        Assert.Throws<ArgumentNullException>(() => DomainEncounterCoverage.SiblingCollisions(graph, refs, byId, corpus, 7, 500, null, Solo, Hard, RealEncounterTuning, null!, "s"));
     }
 
     [Fact]
@@ -255,7 +251,7 @@ public class DomainEncounterCoverageTests
 
         IReadOnlyList<string> Run() => DomainEncounterCoverage.SiblingCollisions(
             graph, refs, byId, corpus, delveSeed: 4242UL, roomTheta: 500, climate: null, Solo, Hard,
-            RealEncounterTuning, RealThreat, RealAptitudes, RealPower, domain.BossSpeciesRef);
+            RealEncounterTuning, RealThreat, domain.BossSpeciesRef);
 
         var first = Run();
         Assert.Equal(first, Run());

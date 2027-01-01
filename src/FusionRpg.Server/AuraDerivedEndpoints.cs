@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Stats.Derived;
 using FusionRpg.Data;
@@ -27,15 +28,14 @@ public static class AuraDerivedEndpoints
             var actor = store.GetUniqueActor(resolved.InstanceId!);
             if (actor == null) return Results.NotFound();
 
-            var (hub, ctx) = UniqueActorHubCompose.Build(store, actor);
-            var (snapshot, contributions) = hub.ResolveDerivedWithContributions(ctx);
-            var registry = hub.Composer.Registry;
-
-            var channels = snapshot.Channels
+            var host = store.Actors;
+            var who = host.Resolve(ActorRef.Saved(actor.InstanceId));
+            var contributions = DerivedContributionBag.From(who.Resolved);
+            var channels = who.Derived.Channels
                 .OrderBy(kv => kv.Key, StringComparer.Ordinal)
                 .Select(kv =>
                 {
-                    registry.TryResolveChannel(kv.Key, out var def);
+                    host.Registry.TryResolveChannel(kv.Key, out var def);
                     return new
                     {
                         channelId = kv.Key,

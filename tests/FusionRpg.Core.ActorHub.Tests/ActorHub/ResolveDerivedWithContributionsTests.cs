@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Aptitudes;
@@ -24,16 +25,12 @@ public class ResolveDerivedWithContributionsTests
         }
         """);
 
-    static PowerLadder Ladder() => new(PowerTuningHub.Tuning);
-
     [Fact]
     public void The_snapshot_matches_ResolveDerived_exactly_this_is_not_a_second_compose()
     {
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new AptitudeSubsystem(
-            MightOnlyTuning(), Ladder(),
-            allocation: _ => AptitudeAllocation.Single(AllocationScope.Commander, "Might", 100)));
+        AptitudeTuningHub.Configure(MightOnlyTuning());
+        var hub = new TestLawnBoard { Points = _ => AptitudeAllocation.Single(AllocationScope.Commander, "Might", 100) }.Host(stats);
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         var plain = hub.ResolveDerived(ctx);
@@ -46,10 +43,8 @@ public class ResolveDerivedWithContributionsTests
     public void GG_49_the_contributions_name_the_real_source_of_a_nonzero_channel()
     {
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new AptitudeSubsystem(
-            MightOnlyTuning(), Ladder(),
-            allocation: _ => AptitudeAllocation.Single(AllocationScope.Commander, "Might", 100)));
+        AptitudeTuningHub.Configure(MightOnlyTuning());
+        var hub = new TestLawnBoard { Points = _ => AptitudeAllocation.Single(AllocationScope.Commander, "Might", 100) }.Host(stats);
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         var (snapshot, contributions) = hub.ResolveDerivedWithContributions(ctx);
@@ -60,14 +55,14 @@ public class ResolveDerivedWithContributionsTests
         var contribution = Assert.Single(sources);
         Assert.Equal("aptitude.Might", contribution.SourceId);
         Assert.Equal(channelValue, contribution.Value, 6); // the one contribution accounts for the whole channel value
-        Assert.Equal(DerivedModifierOp.Flat, contribution.Op); // FlatSum reads only Flat
+        Assert.Equal(Keepverse.Actor.Op.Flat, contribution.Op); // FlatSum reads only Flat
     }
 
     [Fact]
     public void An_empty_hub_resolves_with_no_contributions_never_throws()
     {
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
+        var hub = new TestLawnBoard().Host(stats);
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         var (snapshot, contributions) = hub.ResolveDerivedWithContributions(ctx);

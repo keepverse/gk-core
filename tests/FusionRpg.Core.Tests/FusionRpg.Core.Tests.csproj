@@ -98,10 +98,9 @@
                       Condition="'$(GkForgeAvailable)' == 'true'" />
     <ProjectReference Include="$(GkForgeRoot)tools\CreatureSpeciesGen\CreatureSpeciesGen.csproj"
                       Condition="'$(GkForgeAvailable)' == 'true'" />
-    <ProjectReference Include="..\..\tools\ProveAptitude\ProveAptitude.csproj" />
     <!-- ProvePredictor had no test that would notice it breaking until solid-remediation T1.8;
          referencing it here is what makes its apphost land beside the test dll, the same
-         pattern CombatSim and ProveAptitude already use. -->
+         pattern CombatSim already uses. -->
     <ProjectReference Include="..\..\tools\ProvePredictor\ProvePredictor.csproj" />
   </ItemGroup>
   <ItemGroup>

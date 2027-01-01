@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Delve.Battle;
@@ -18,11 +20,11 @@ public class DownedTests
     {
         Squad = new List<BattleActorSetup>
         {
-            new() { Key = "squad:0", Side = "squad", Level = 10, MaxHp = 1, Atk = 10, Defense = 0, AttackIntervalMs = 1000, PartyIndex = 0 },
+            TestActors.Fighter("squad:0", "squad", new ActorDefinition { Level = 10, Hp = 1, Atk = 10, Defense = 0, AttackIntervalMs = 1000 }) with { PartyIndex = 0 },
         },
         Wave = new List<BattleActorSetup>
         {
-            new() { Key = "wave:0", Side = "wave", Level = 10, MaxHp = 5000, Atk = 300, Defense = 0, AttackIntervalMs = 1000 },
+            TestActors.Fighter("wave:0", "wave", new ActorDefinition { Level = 10, Hp = 5000, Atk = 300, Defense = 0, AttackIntervalMs = 1000 }),
         },
     };
 
@@ -68,11 +70,11 @@ public class DownedTests
         {
             Squad = new List<BattleActorSetup>
             {
-                new() { Key = "squad:0", Side = "squad", Level = 10, MaxHp = 5000, Atk = 300, Defense = 0, AttackIntervalMs = 1000, PartyIndex = 0 },
+                TestActors.Fighter("squad:0", "squad", new ActorDefinition { Level = 10, Hp = 5000, Atk = 300, Defense = 0, AttackIntervalMs = 1000 }) with { PartyIndex = 0 },
             },
             Wave = new List<BattleActorSetup>
             {
-                new() { Key = "wave:0", Side = "wave", Level = 10, MaxHp = 1, Atk = 10, Defense = 0, AttackIntervalMs = 1000 },
+                TestActors.Fighter("wave:0", "wave", new ActorDefinition { Level = 10, Hp = 1, Atk = 10, Defense = 0, AttackIntervalMs = 1000 }),
             },
         };
 

@@ -124,7 +124,7 @@ public sealed class DelveBattleSession
     /// <param name="unlockStateFor">T74/A33: the holder's own unlock state, keyed by actor key, so a
     /// steered delve fight prices a held action at its holder's effective rung rather than the
     /// content's authored one. This session holds no store (its manager does), so the pair is a
-    /// parameter — the same inversion `DistrictAssaultResolver.HubInputsFor` already uses. Null (every
+    /// parameter — the same inversion `DistrictAssaultResolver` already uses. Null (every
     /// pre-T74 caller) leaves `EffectiveRungOf` on its authored-rung fallback, byte-identical.</param>
     /// <param name="unlockTuning">The tuning half of <paramref name="unlockStateFor"/>'s pair, passed
     /// along unchanged.</param>

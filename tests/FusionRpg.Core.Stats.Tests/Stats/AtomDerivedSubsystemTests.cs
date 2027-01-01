@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Scope;
 using FusionRpg.Core.Stats;
@@ -21,13 +22,7 @@ public class AtomDerivedSubsystemTests
         Baseline = new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 20 }
     };
 
-    static FusionRpg.Core.Stats.Derived.ActorHub HubWith(
-        Func<StatContext, IReadOnlyList<BoundDerivedAtom>> boundFor)
-    {
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new AtomDerivedSubsystem(boundFor));
-        return hub;
-    }
+    static LawnActorHost HubWith(Func<StatContext, IReadOnlyList<BoundDerivedAtom>> boundFor) => new TestLawnBoard { Granted = boundFor }.Host();
 
     [Fact] // A1 — the aura reaches the bound entity and nobody else
     public void A_bound_atom_moves_only_the_entity_it_is_bound_to()
@@ -111,19 +106,10 @@ public class AtomDerivedSubsystemTests
     }
 
     [Fact]
-    public void Empty_SourceId_is_skipped_never_minted_as_blank_contribution()
+    public void A_line_without_a_source_is_refused_out_loud()
     {
-        var hub = HubWith(_ => new[]
-        {
-            new BoundDerivedAtom(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 40, ""),
-            new BoundDerivedAtom(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 60, "   "),
-            new BoundDerivedAtom(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 70, "aura.kept")
-        });
-
-        var (snap, contributions) = hub.ResolveDerivedWithContributions(Ctx("abc"));
-        Assert.Equal(70, snap.Get(DerivedStatChannels.CombatPowerOmni));
-        var one = Assert.Single(contributions.ContributionsFor(DerivedStatChannels.CombatPowerOmni));
-        Assert.Equal("aura.kept", one.SourceId);
+        var hub = HubWith(_ => new[] { new BoundDerivedAtom(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 40, "") });
+        Assert.Throws<Keepverse.Actor.ActorRuleException>(() => hub.ResolveDerived(Ctx("abc")));
     }
 
     [Theory]
@@ -133,7 +119,7 @@ public class AtomDerivedSubsystemTests
     [InlineData("flag", DerivedModifierOp.Flag)]
     public void The_four_legal_derived_ops_parse(string op, DerivedModifierOp expected)
     {
-        Assert.True(AtomDerivedSubsystem.TryParseOp(op, out var parsed));
+        Assert.True(BoundDerivedAtom.TryParseOp(op, out var parsed));
         Assert.Equal(expected, parsed);
     }
 
@@ -146,7 +132,7 @@ public class AtomDerivedSubsystemTests
     [InlineData(null)]
     public void An_op_the_derived_side_does_not_have_is_refused_never_coerced(string? op)
     {
-        Assert.False(AtomDerivedSubsystem.TryParseOp(op, out _));
+        Assert.False(BoundDerivedAtom.TryParseOp(op, out _));
     }
 
     [Fact] // A8 — the lawn opened; E5 (2026-09-06) opened sim too, then T15 finished it
@@ -156,7 +142,7 @@ public class AtomDerivedSubsystemTests
         // that honoured Flat/Increased and not Replace/Flag -- proven empirically by
         // EffectOfflineKitTests.The_four_derived_ops_decide_Full_versus_Partial -- so the cell read
         // Partial, not Full, from E5 (2026-09-06) until sim-hub-parity (T15, 2026-09-13) routed the
-        // fold through DerivedComposer.ComposeChannelWithBaseline. Renamed from
+        // fold through ActorHub. Renamed from
         // "..._and_sim_stays_refused", then from "..._and_sim_opens_partially", neither of which
         // stayed true.
         var kind = AtomKindRegistry.Get("stat.derived");

@@ -24,6 +24,9 @@ public sealed class TraitAtomSource
     TraitAtomSource(Dictionary<string, List<BattleChannelMod>> byTrait) => _byTrait = byTrait;
 
     /// <summary>Nothing migrated — every trait reads the catalog. The pre-E12 behaviour.</summary>
+    /// <summary>The trait content every actor reads.</summary>
+    public static readonly TraitAtomSource Current = Shipped();
+
     public static readonly TraitAtomSource CatalogOnly = new(new(StringComparer.Ordinal));
 
     /// <summary>

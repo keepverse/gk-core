@@ -7,8 +7,7 @@ namespace FusionRpg.Core.Stats.Aptitudes;
 
 /// <summary>
 /// species-progression module 6 (`species-layer-delivery`) step 6.2 (SP6.4) — the `ctx -> rows`
-/// resolution behind the injector's `speciesLayers` delegate (`ActorHubBootstrap.CreateDefault`'s
-/// `speciesLayers` parameter, read by `SpeciesLayerSubsystem`, SP6.2). Mirrors
+/// resolution behind a lawn board's `SpeciesLayers` answer. Mirrors
 /// <see cref="SpeciesAllocationSource"/>'s own established shape — fully provable in Core with fake
 /// resolvers, no running game, no I/O of its own (the Hot-path ban this type must never violate: every
 /// parameter is a plain, already-resolved delegate call) — but answers 1a/1b
@@ -59,8 +58,7 @@ public sealed class SpeciesLayerSource
         _resolveSpecimenOwnerEmpire = resolveSpecimenOwnerEmpire;
     }
 
-    /// <summary>The one resolve entry point — the exact shape `ActorHubBootstrap.CreateDefault`'s
-    /// `speciesLayers` parameter expects.</summary>
+    /// <summary>The one resolve entry point — the shape `ILawnBoard.SpeciesLayers` asks for.</summary>
     public IReadOnlyList<ProjectedLayerRow> Resolve(StatContext ctx)
     {
         if (ctx is null) throw new ArgumentNullException(nameof(ctx));

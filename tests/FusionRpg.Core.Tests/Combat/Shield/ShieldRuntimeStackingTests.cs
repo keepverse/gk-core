@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Combat.Shield;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -35,8 +36,7 @@ public class ShieldRuntimeStackingTests
     [Fact]
     public void Capacity_channel_raises_max_at_grant_time()
     {
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacityOmni, DerivedModifierOp.Flat, 40.0),
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacity(ElementTypeId.Fire), DerivedModifierOp.Flat, 10.0)
@@ -72,8 +72,7 @@ public class ShieldRuntimeStackingTests
     [Fact]
     public void Merge_capacity_downgrade_clamps_current_hp()
     {
-        var composer = new DerivedComposer();
-        var buffed = composer.Compose(new[]
+        var buffed = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacityOmni, DerivedModifierOp.Flat, 400.0)
         });
@@ -96,8 +95,7 @@ public class ShieldRuntimeStackingTests
     [Fact]
     public void Merge_to_nonpositive_max_removes_instance()
     {
-        var composer = new DerivedComposer();
-        var debuffed = composer.Compose(new[]
+        var debuffed = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacityOmni, DerivedModifierOp.Flat, -150.0)
         });
@@ -112,8 +110,7 @@ public class ShieldRuntimeStackingTests
     [Fact]
     public void Nonpositive_max_grant_rejected()
     {
-        var composer = new DerivedComposer();
-        var debuffed = composer.Compose(new[]
+        var debuffed = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacityOmni, DerivedModifierOp.Flat, -100.0)
         });

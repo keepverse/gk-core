@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Balance.Guards;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Effects.Atoms;
@@ -14,21 +16,21 @@ namespace FusionRpg.Core.Tests.Balance;
 /// item-todo.md P1.5 / item-plan.md Checkpoint 1 — <b>the first geared corner run</b>.
 ///
 /// <para><b>What was actually missing, and what was not.</b> The deferral this closes reasoned that a
-/// geared corner run needed "a new <see cref="IActorStatSubsystem"/> reading a specimen's real
-/// bindings, wired into <c>ActorHubBootstrap</c> the way <c>AptitudeSubsystem</c> already is." Read
+/// geared corner run needed "a new <c>IContributor</c> reading a specimen's real
+/// bindings, wired into <c>ActorHost</c> the way <c>AttributesGiver</c> already is." Read
 /// against the code, that subsystem already exists and already ships:
-/// <see cref="AtomDerivedSubsystem"/>, registered at its reserved order-350 slot through
+/// <c>LawnActorHost</c>, registered at its reserved order-350 slot through
 /// <c>CreateDefault</c>'s <c>boundDerivedAtoms</c> arm since 2026-08-30 (decisions.md, "Derived-write
 /// lawn executor"). Equipment is the same <c>stat.derived</c> kind that subsystem was built for, and
 /// its own doc comment names "a second delivery path for a value the composer already owns" as the
 /// thing to avoid — so a SECOND subsystem would have been the defect, not the fix. What was genuinely
 /// absent is two joints: a projection from equipped atoms to
-/// <see cref="BoundDerivedAtom"/> (<see cref="EquipAtomSource.DerivedAtomsFor"/>), and a way for the
+/// <see cref="BoundDerivedAtom"/> (<c>WornContent</c>), and a way for the
 /// balance guards to pass one in.</para>
 ///
 /// <para><b>`class-system-map.md` §2a.0 no longer forbids anything here.</b> It used to say
-/// <c>BattleStatComposer</c> ran no subsystems and that aptitudes reached battle via `ChannelMods`
-/// instead — "the composers stay separate". battle-hub-fuse (T6) deleted `BattleStatComposer`; both
+/// <c>ActorHost</c> ran no subsystems and that aptitudes reached battle via `ChannelMods`
+/// instead — "the composers stay separate". battle-hub-fuse (T6) deleted `ActorHost`; both
 /// seams are `ActorHub` now, just with different registered subsystems (battle-ops-parity T7 closed
 /// the remaining op-honoring gap between them).</para>
 ///
@@ -51,22 +53,10 @@ public class GearedCornerTests
     const long ShippedAmount = 150;
     static string ShippedChannel => DerivedStatChannels.CombatCritRateOmni;
 
-    static AtomRow Atom(string channel, string op, long amount, string family = "atom.equip-probe") => new()
-    {
-        AtomId = AtomRow.DeriveId(family, "", 1), KindId = "stat.derived",
-        FamilyId = family, Variant = "", Tier = 1, Name = family,
-        ParamsJson = $"{{\"channel\":\"{channel}\",\"op\":\"{op}\",\"amount\":{amount}}}",
-    };
+    static IReadOnlyList<BoundDerivedAtom> ShippedGear =>
+        new[] { new BoundDerivedAtom(ShippedChannel, DerivedModifierOp.Flat, ShippedAmount, "equip:probe") };
 
-    static EquipAtomSource EquipWith(params AtomRow[] rows) =>
-        EquipAtomSource.FromResolver(specimenId => specimenId == "s1" ? rows : Array.Empty<AtomRow>());
-
-    static ActorDerivedSnapshot ResolveHub(IReadOnlyList<BoundDerivedAtom>? gear)
-    {
-        var hub = ActorHubBootstrap.CreateDefault(
-            boundDerivedAtoms: gear is null || gear.Count == 0 ? null : _ => gear);
-        return hub.ResolveDerived(hub.Stats.Contexts.ForPlant("probe", new EntityBaseline()));
-    }
+    static double Worn(string channel, params EquippedAtomInput[] items) => TestActors.Geared("s1", "squad", 5, items).Actor.Derived.Get(channel);
 
     static AptitudeAllocation Corner(string aptitudeId) =>
         AptitudeAllocation.Single(AllocationScope.Commander, aptitudeId, 100);
@@ -95,40 +85,6 @@ public class GearedCornerTests
     // ── (a) the non-regression proof: no equipment changes nothing, by construction ────────────────
 
     [Fact]
-    public void NoGear_registersNoEquipmentSubsystemAtAll_notMerelyAnInertOne()
-    {
-        // The strongest form of "existing callers are unaffected": the hub is not composed to the same
-        // numbers, it is the SAME hub. Arithmetic equality would still leave an extra entry in
-        // ActorHub.Subsystems, which ActorHubTests asserts on and which any future consumer counting
-        // subsystems would see.
-        var bare = ActorHubBootstrap.CreateDefault();
-        var nullGear = ActorHubBootstrap.CreateDefault(boundDerivedAtoms: null);
-
-        Assert.DoesNotContain(bare.Subsystems, s => s.SubsystemId == "atom.derived");
-        Assert.DoesNotContain(nullGear.Subsystems, s => s.SubsystemId == "atom.derived");
-        Assert.Equal(bare.Subsystems.Count, nullGear.Subsystems.Count);
-    }
-
-    [Fact]
-    public void NoGear_producesTheIdenticalDerivedSnapshot_asBeforeTheGearArmExisted()
-    {
-        var bare = ResolveHub(null);
-        var emptyGear = ResolveHub(Array.Empty<BoundDerivedAtom>());
-
-        // Every channel, not a sampled one -- a snapshot that agreed on the channels a test happened
-        // to name while diverging elsewhere is exactly the regression this is meant to exclude.
-        var bareAll = bare.Channels.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToArray();
-        var emptyAll = emptyGear.Channels.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToArray();
-
-        Assert.Equal(bareAll.Length, emptyAll.Length);
-        for (var i = 0; i < bareAll.Length; i++)
-        {
-            Assert.Equal(bareAll[i].Key, emptyAll[i].Key);
-            Assert.Equal(bareAll[i].Value, emptyAll[i].Value);
-        }
-    }
-
-    [Fact]
     [Trait("Category", "BalanceGuard")]
     public void NoGear_leavesBothGuardsExactlyWhereTheyWere()
     {
@@ -154,79 +110,18 @@ public class GearedCornerTests
 
     // ── (b) the cross-check: battle Hub folds exactly what the sheet/overlay Hub computes ───────────
 
-    static BattleActorSetup BattleSetupWith(IReadOnlyList<BoundDerivedAtom>? gear) => new()
-    {
-        Key = "s1", Side = "squad", SpeciesId = "spec", TypeId = 1, Level = 5,
-        SpecimenId = "s1", MaxHp = 100, Atk = 50, Defense = 20,
-        HubInputs = gear is null ? null : new BattleHubInputs { BoundAtoms = gear },
-    };
-
     [Fact]
-    public void AnEquippedAtom_foldsIntoTheDerivedSnapshot_theSameWayOnBattleAndOverlayHub()
+    public void AnEquippedAtom_countsOnceOnTheChannelItNames()
     {
-        // battle-ops-parity T7: battle-hub-fuse (T6) already made battle an ActorHub compose; this
-        // proves the SAME equipped-atom projection (DerivedAtomsFor -- the one parse EquipAtomSource
-        // carries now that ModsFor/BattleChannelMod is deleted) reaches an identical total on both the
-        // overlay/sheet Hub (ResolveHub, ActorHubBootstrap) and the battle Hub (BattleHubCompose).
-        var equip = EquipWith(Atom(ShippedChannel, "flat", ShippedAmount));
-        var hubAtoms = equip.DerivedAtomsFor("s1");
+        Assert.Equal(Worn(ShippedChannel) + ShippedAmount, Worn(ShippedChannel, TestActors.Item(ShippedChannel, ShippedAmount)));
 
-        Assert.Single(hubAtoms);
-        Assert.Equal(DerivedModifierOp.Flat, hubAtoms[0].Op);
-
-        var bareOverlay = ResolveHub(null);
-        var gearedOverlay = ResolveHub(hubAtoms);
-        var bareBattle = BattleHubCompose.Compose(BattleSetupWith(null));
-        var gearedBattle = BattleHubCompose.Compose(BattleSetupWith(hubAtoms));
-
-        Assert.Equal(bareOverlay.Get(ShippedChannel) + ShippedAmount, gearedOverlay.Get(ShippedChannel));
-        Assert.Equal(bareBattle.Get(ShippedChannel) + ShippedAmount, gearedBattle.Get(ShippedChannel));
+        var percentLike = DerivedStatChannels.StatusPowerOmni;
+        Assert.Equal(Worn(percentLike) + 40, Worn(percentLike, TestActors.Item(percentLike, 40, "increased")));
     }
 
     [Fact]
-    public void AnUnequippedSpecimen_contributesNothing_onBothSides()
-    {
-        var equip = EquipWith(Atom(ShippedChannel, "flat", 999));
-        Assert.Empty(equip.DerivedAtomsFor("someone-else"));
-    }
-
-    [Fact]
-    public void TheDerivedOpIsHonoured_onBattleHubToo_notJustOverlay()
-    {
-        // battle-ops-parity T7 closed the gap this test used to pin as permanent: before the fuse,
-        // BattleStatComposer folded every equip mod additively, so an `increased` atom applied as
-        // `flat` in battle. Battle now composes through BattleHubCompose -> HubInputs.BoundAtoms, the
-        // same op-aware DerivedAtomsFor projection the overlay side always used -- both sides honour
-        // `increased` identically.
-        //
-        // Channel choice matters: `ShippedChannel` (combat.crit.rate.omni) is a FlatSum channel, whose
-        // own compose only sums Flat-op mods (DerivedComposer.ComposeChannel) -- an Increased-op atom
-        // on it is correctly dropped, not a battle-side bug. `StatusPowerOmni` is registered
-        // SumIncreased (DefaultValue 0), so an Increased contribution is the one this op can actually
-        // move on either engine.
-        var channel = DerivedStatChannels.StatusPowerOmni;
-        var equip = EquipWith(Atom(channel, "increased", 40));
-        var hubAtoms = equip.DerivedAtomsFor("s1");
-
-        Assert.Equal(DerivedModifierOp.Increased, Assert.Single(hubAtoms).Op);
-
-        var bareBattle = BattleHubCompose.Compose(BattleSetupWith(null)).Get(channel);
-        var gearedBattle = BattleHubCompose.Compose(BattleSetupWith(hubAtoms)).Get(channel);
-        var bareOverlay = ResolveHub(null).Get(channel);
-        var gearedOverlay = ResolveHub(hubAtoms).Get(channel);
-
-        Assert.Equal(bareOverlay + 40, gearedOverlay);
-        Assert.Equal(bareBattle + 40, gearedBattle);
-    }
-
-    [Fact]
-    public void AnUnparseableOp_isSkipped_neverCoercedToFlat()
-    {
-        // AtomDerivedSubsystem.TryParseOp's own standing contract: there is no `more` on the derived
-        // side, and silent coercion is how a wrong number ships looking correct.
-        var equip = EquipWith(Atom(ShippedChannel, "more", 40));
-        Assert.Empty(equip.DerivedAtomsFor("s1"));
-    }
+    public void AnUnparseableOp_isRefused_neverCoercedToFlat() =>
+        Assert.Equal(Worn(ShippedChannel), Worn(ShippedChannel, TestActors.Item(ShippedChannel, 40, "more")));
 
     // ── the run itself: gear reaches the guards, and termination survives it ───────────────────────
 
@@ -244,8 +139,7 @@ public class GearedCornerTests
         // differ in their crit-relevant baselines, so the same flat line lands on twelve different
         // points of a sigmoid and the matrix genuinely moves.
         var builds = RealCorners();
-        var equip = EquipWith(Atom(ShippedChannel, "flat", ShippedAmount));
-        var gear = Enumerable.Range(0, builds.Length).Select(_ => equip.DerivedAtomsFor("s1")).ToArray();
+        var gear = Enumerable.Range(0, builds.Length).Select(_ => ShippedGear).ToArray();
 
         var bare = DominanceGuard.Measure(builds, 100);
         var geared = DominanceGuard.Measure(builds, 100, gear);
@@ -267,8 +161,7 @@ public class GearedCornerTests
         // dominance reports with its coverage line"), pinned as a test rather than only as a
         // once-captured console run.
         var builds = RealCorners();
-        var equip = EquipWith(Atom(ShippedChannel, "flat", ShippedAmount));
-        var gear = Enumerable.Range(0, builds.Length).Select(_ => equip.DerivedAtomsFor("s1")).ToArray();
+        var gear = Enumerable.Range(0, builds.Length).Select(_ => ShippedGear).ToArray();
 
         // Throws TerminationViolation if a geared pair can never resolve -- the whole point of the
         // hard guard, exercised with equipment in the pipeline for the first time.
@@ -319,11 +212,7 @@ public class GearedCornerTests
         var atom = Assert.Single(collected.Content.Atoms, a => a.AtomId == ShippedAtomId);
         Assert.Equal("stat.derived", atom.KindId);
 
-        var mods = EquipAtomSource.FromResolver(_ => new[] { atom }).DerivedAtomsFor("s1");
-        var bound = Assert.Single(mods);
-        Assert.Equal(ShippedChannel, bound.Channel);
-        Assert.Equal(DerivedModifierOp.Flat, bound.Op);
-        Assert.Equal(ShippedAmount, bound.Amount);
+        Assert.Equal(Worn(ShippedChannel) + ShippedAmount, Worn(ShippedChannel, new EquippedAtomInput("weapon", "probe", atom)));
     }
 }
 

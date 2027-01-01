@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Guard: combat and derived stats are composed by ActorHub only.
 
-R2 no second composer type        R3 one BattleChannelMod producer
-R4 these files resolve through the Hub   R5/R6 no Stats.Resolve bypass
-R8 status mods need a SourceId    R9 the debug emit reports contributions
+R1 only a host builds a hub       R2 no second composer type
+R3 one BattleChannelMod producer  R4 these files resolve through the Hub
+R5 no Stats.Resolve bypass        R9 the debug emit reports contributions
 R11 auras belong to an actor      R12 the retired Studio sheet stays retired
 
 Matching folds case. Each allowlist entry names one file and carries its reason. A file R4 or R11
@@ -60,30 +60,27 @@ FLAGS = re.IGNORECASE
 
 BUILD_OUTPUT = re.compile(r"[\\/](obj|bin)[\\/]", re.IGNORECASE)
 
+# R1: whoever builds an ActorHub decides what an actor is. Each of these is a host definition.
+HUB_HOSTS = (
+    (r"[\\/]FusionRpg\.Core[\\/]Actors[\\/]ActorHost\.cs$", "the host of the sheet and of every fight"),
+    (r"[\\/]FusionRpg\.Core[\\/]Stats[\\/]LawnActorHost\.cs$", "the host of the external PvZ board"),
+    (r"[\\/]FusionRpg\.Core[\\/]Status[\\/]ActorDerivedProfiles\.cs$", "scripted test scenarios, no actor of a save or a fight"),
+    (r"[\\/]Keepverse\.(?!Actor[\\/])[^\\/]+[\\/]", "the new game has its own host"),
+    (r"[\\/]obj[\\/]", "build output is not source"),
+    (r"[\\/]bin[\\/]", "build output is not source"),
+)
+NEW_HUB = re.compile(r"new\s+ActorHub\s*<", re.IGNORECASE)
+
 # R2: a file may be a *Composer* and touch Derived/AppliedCombat only if it is one of these.
-# Each entry is transcribed from the original, with the reason it is allowed:
-#   Stats/Derived/       the Hub-path DerivedComposer itself, which is where compose belongs
-#   PvzStatsSheetComposer.cs  orthogonal sheet, not a combat derive
-#   StatComposer.cs      orthogonal stat assembly, not a combat derive
-#   obj/ bin/            build output is not source
-# BattleStatComposer is deliberately ABSENT: it was fused and deleted on 2026-09-13, and
-# reintroducing a parallel composer is what this rule exists to catch.
 ALLOW_COMPOSER = (
-    (r"[\\/]FusionRpg\.Core[\\/]Stats[\\/]Derived[\\/]",
-     "the Hub-path DerivedComposer, where compose belongs"),
     (r"[\\/]FusionRpg\.Core[\\/]Stats[\\/]PvzStatsSheetComposer\.cs",
      "orthogonal Pvz sheet, not a combat derive"),
-    (r"[\\/]FusionRpg\.Core[\\/]Stats[\\/]StatComposer\.cs",
-     "orthogonal stat assembly, not a combat derive"),
     (r"[\\/]obj[\\/]", "build output is not source"),
     (r"[\\/]bin[\\/]", "build output is not source"),
 )
 
 # R3: BattleChannelMod construction is allowed only for a listed producer. Anchored with `$`,
 # which is part of the rule: it is the FILE that may produce, not a directory of producers.
-# TraitAtomSource still feeds BattleTraitSubsystem its BattleChannelMod-shaped rows. The other
-# former entries (EquipAtomSource.ModsFor, Battle.TreeAtomSource) were deleted as proven-dead
-# ignore-op folds in battle-ops-parity T7, not allowlisted.
 ALLOW_CHANNEL_MOD = (
     (r"[\\/]FusionRpg\.Core[\\/]Battle[\\/]TraitAtomSource\.cs$",
      "the one live ChannelMod producer; the others were deleted, not allowlisted"),
@@ -105,7 +102,6 @@ NEW_CHANNEL_MOD = re.compile(r"new\s+BattleChannelMod\s*\(", FLAGS)
 # The lookbehind is the rule: `MyStats.Resolve(` is a different type's member, not a bypass.
 STATS_RESOLVE = re.compile(r"(?<![A-Za-z])Stats\.Resolve\s*\(", FLAGS)
 HUB_RESOLVE = re.compile(r"ActorHub\.Resolve", FLAGS)
-EMPTY_SOURCE_ID = re.compile(r"IsNullOrWhiteSpace\(mod\.SourceId\)", FLAGS)
 
 COMPOSER_GLOB = "*Composer*.cs"
 
@@ -127,8 +123,6 @@ HUB_REQUIRED = (
                 "Writer path must call ActorHub.Resolve"),
     HubRequired("FusionRpg.Injector/GameHooks.cs",
                 "damage-scale cache must call ActorHub.Resolve (not Stats.Resolve)"),
-    HubRequired("FusionRpg.Core/SimEngine.cs",
-                "sim apply must call ActorHub.Resolve (not Stats.Resolve)"),
 )
 
 
@@ -200,6 +194,13 @@ def walk(root: Path, scope: str, glob: str = "*.cs") -> list[Path]:
     return sorted(p for p in base.rglob(glob) if p.is_file())
 
 
+def r1_only_a_host_builds_a_hub(root: Path) -> list[dict]:
+    return [finding_at(root, "second-hub", path,
+                       f"{rel(root, path)}: builds its own ActorHub; ask a host for the actor instead")
+            for path in walk(root, "src")
+            if not allowed(path, HUB_HOSTS) and NEW_HUB.search(code_of(read(path)))]
+
+
 def r2_no_parallel_composer(root: Path) -> list[dict]:
     out: list[dict] = []
     for path in walk(root, "src", COMPOSER_GLOB):
@@ -209,8 +210,7 @@ def r2_no_parallel_composer(root: Path) -> list[dict]:
             out.append(finding_at(
                 root, "parallel-composer", path,
                 f"{rel(root, path)}: new parallel composer touching Derived/AppliedCombat — "
-                "ActorHub only (BattleStatComposer was fused and deleted 2026-09-13; do not "
-                "reintroduce a parallel composer)"))
+                "ActorHub only"))
     return out
 
 
@@ -250,33 +250,6 @@ def r5_no_stats_resolve(root: Path) -> list[dict]:
                 f"{rel(root, path)}: Stats.Resolve bypasses ActorHub — use ActorHub.Resolve / "
                 "AppliedCombat"))
     return out
-
-
-def r6_sim_engine_no_stats_resolve(root: Path) -> list[dict]:
-    """R6: SimEngine is R4's file again, with the opposite requirement.
-
-    R4 says it MUST call ActorHub.Resolve; R6 says it must NOT call Stats.Resolve. A file carrying
-    both is the exact regression this pair exists to catch, so both findings can legitimately
-    describe the same path.
-    """
-    out: list[dict] = []
-    path = root / "src" / "FusionRpg.Core" / "SimEngine.cs"
-    if path.is_file() and STATS_RESOLVE.search(code_of(read(path))):
-        out.append(finding_at(
-            root, "sim-engine-stats-resolve", path,
-            f"{rel(root, path)}: Stats.Resolve bypasses ActorHub — use ActorHub.Resolve"))
-    return out
-
-
-def r8_status_derived_source_id(root: Path) -> list[dict]:
-    path = root / "src" / "FusionRpg.Core" / "Stats" / "Derived" / "Subsystems" / \
-        "StatusDerivedSubsystem.cs"
-    if not path.is_file():
-        return []
-    if not EMPTY_SOURCE_ID.search(code_of(read(path))):
-        return [finding_at(root, "status-derived-source-id", path,
-                           f"{rel(root, path)}: must skip empty SourceId (actor-hub-ssot §8.1)")]
-    return []
 
 
 def r9_debug_emit_contributions(root: Path) -> list[dict]:
@@ -414,12 +387,11 @@ def r12_studio_sheet_retired(root: Path) -> list[dict]:
 
 
 RULES = (
+    ("second-hub", r1_only_a_host_builds_a_hub),
     ("parallel-composer", r2_no_parallel_composer),
     ("channel-mod-producer", r3_no_new_channel_mod_producer),
     ("hub-required", r4_hub_required),
     ("stats-resolve-bypass", r5_no_stats_resolve),
-    ("sim-engine-stats-resolve", r6_sim_engine_no_stats_resolve),
-    ("status-derived-source-id", r8_status_derived_source_id),
     ("debug-emit-contributions", r9_debug_emit_contributions),
     ("aura-actor-owned", r11_aura_actor_owned),
     ("studio-sheet-retired", r12_studio_sheet_retired),

@@ -13,7 +13,7 @@ namespace FusionRpg.Core.Tests.Actions;
 /// check, and a self-regen-cycle rejected at construction (poise named explicitly, per spec).
 ///
 /// <para><b>Honest gap, not fixed here:</b> <c>BattleEngine.ActorState.Derived</c>
-/// (<c>BattleStatComposer.Compose(setup)</c>) is computed once at battle setup and never re-composed
+/// (<c>ActorHost(setup)</c>) is computed once at battle setup and never re-composed
 /// from live <see cref="StatusRuntime"/> state during a battle — so a live exhaustion instance's
 /// <see cref="StatusStatMod"/>s do not yet move an actor's derived combat channels in an actual
 /// fight, the same "correct on paper, unreachable in battle" shape T14's grant-path finding named for

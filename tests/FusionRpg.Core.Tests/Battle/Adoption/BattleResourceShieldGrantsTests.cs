@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
@@ -20,11 +22,14 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 /// </summary>
 public class BattleResourceShieldGrantsTests
 {
-    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "t46-species", TypeId = 10_006, Level = 6,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(6), Atk = atk ?? BattleRuleset.BaseAtk(6), Defense = BattleRuleset.BaseDefense(6),
-    };
+    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "t46-species",
+        TypeId = 10_006,
+        Level = 6,
+        Hp = maxHp ?? BattleRuleset.BaseHp(6),
+        Atk = atk ?? BattleRuleset.BaseAtk(6),
+        Defense = BattleRuleset.BaseDefense(6),
+    });
 
     static BattleSetup Setup(long squadMaxHp, long waveMaxHp, long waveAtk = 1) => new()
     {

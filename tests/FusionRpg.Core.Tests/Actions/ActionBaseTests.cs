@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Actions.Rungs;
@@ -30,24 +32,21 @@ public class ActionBaseTests
 
     static BattleActorSetup Animate(string key, string side,
         IReadOnlyList<string>? equipped = null,
-        IReadOnlyList<CompiledAction>? additional = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "ab-species", TypeId = 31_001, Level = 3,
-        MaxHp = 1000, Atk = 100, EquippedActionIds = equipped, AdditionalHeldActions = additional,
-    };
+        IReadOnlyList<CompiledAction>? additional = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "ab-species",
+            TypeId = 31_001,
+            Level = 3,
+            Hp = 1000,
+            Atk = 100,
+            ActionIds = (equipped) ?? Array.Empty<string>(),
+        }) with { AdditionalHeldActions = additional };
 
     static BattleActorSetup Structure(string key, string side, string? garrisonedBy = null,
-        IReadOnlyList<CompiledAction>? additional = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "ab-structure", TypeId = 31_002, Level = 0,
-        MaxHp = 1000, Atk = 0, Kind = CombatantKind.Structure, GarrisonedBy = garrisonedBy,
-        AdditionalHeldActions = additional,
-    };
+        IReadOnlyList<CompiledAction>? additional = null) => TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "ab-structure", TypeId = 31_002, Level = 0, Hp = 1000, Atk = 0 }) with { Kind = CombatantKind.Structure, GarrisonedBy = garrisonedBy, AdditionalHeldActions = additional };
 
     static ActorDerivedSnapshot Snapshot(double theta, params (string resourceId, double max, double regen)[] resources)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
         var mods = new List<DerivedModifier>
         {
             new(DerivedStatChannels.ProgressionPower, DerivedModifierOp.Flat, theta, SourceId: "test"),
@@ -57,7 +56,7 @@ public class ActionBaseTests
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, max, SourceId: "test"));
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, regen, SourceId: "test"));
         }
-        return composer.Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 
     /// <summary>Spec test: a held row absent from the catalog (siege `AdditionalHeldActions`) resolves
@@ -250,19 +249,11 @@ public class ActionBaseTests
         WaveId = "ab-hit",
         Squad = new[]
         {
-            new BattleActorSetup
-            {
-                Key = "squad:0", Side = "squad", SpeciesId = "ab-attacker", TypeId = 33_001,
-                Level = 5, ThetaActor = theta, MaxHp = 200_000, Atk = atk, Defense = 0,
-            },
+            TestActors.Fighter("squad:0", "squad", new ActorDefinition { SpeciesId = "ab-attacker", TypeId = 33_001, Level = 5, Theta = theta, Hp = 200_000, Atk = atk, Defense = 0 }),
         },
         Wave = new[]
         {
-            new BattleActorSetup
-            {
-                Key = "wave:0", Side = "wave", SpeciesId = "ab-target", TypeId = 33_002,
-                Level = 5, MaxHp = 200_000, Atk = 0, Defense = 0,
-            },
+            TestActors.Fighter("wave:0", "wave", new ActorDefinition { SpeciesId = "ab-target", TypeId = 33_002, Level = 5, Hp = 200_000, Atk = 0, Defense = 0 }),
         },
     };
 

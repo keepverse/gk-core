@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -50,7 +51,7 @@ public class TreeAtomSourceTests
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
         var tuning = RealPowerTuning();
 
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: theta, tuning, fMilli: 1000);
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: theta, tuning, fMilli: 1000);
 
         var atom = Assert.Single(bound);
         Assert.Equal("combat.power.fire", atom.Channel);
@@ -65,7 +66,7 @@ public class TreeAtomSourceTests
     public void An_unowned_node_contributes_nothing()
     {
         var tree = OneNodeTree(kMicro: 3038);
-        var bound = TreeAtomSource.BoundAtomsFor(tree, new HashSet<string>(), tierReached: 10,
+        var bound = TreeAtomSource.LinesFor(tree, new HashSet<string>(), tierReached: 10,
             thetaNode: 100, RealPowerTuning(), fMilli: 1000);
         Assert.Empty(bound);
     }
@@ -75,7 +76,7 @@ public class TreeAtomSourceTests
     {
         var tree = OneNodeTree(kMicro: 3038, tier: 5);
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 4, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 4, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
         Assert.Empty(bound);
     }
 
@@ -84,17 +85,20 @@ public class TreeAtomSourceTests
     {
         var tree = OneNodeTree(kMicro: 3038, enabled: false);
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
         Assert.Empty(bound);
     }
 
     [Fact]
-    public void A_non_stat_derived_kind_is_skipped_mechanism_atoms_are_not_this_modules_to_execute()
+    public void A_nodes_triggered_effect_is_refused_with_its_reason_not_dropped()
     {
         var tree = OneNodeTree(kMicro: 3038, kindId: "status.apply");
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
-        Assert.Empty(bound);
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
+
+        var actor = TestActors.Saved("squad:0", "squad", TestActors.Hero("hero") with { Tree = bound }).Actor.Resolved;
+        var refused = Assert.IsType<Keepverse.Actor.Gift.Refused>(Assert.Single(actor.Applied, g => g.Source == Assert.Single(bound).Source).Gives);
+        Assert.Equal("status.apply", refused.What);
     }
 
     [Fact]
@@ -102,12 +106,12 @@ public class TreeAtomSourceTests
     {
         var tree = OneNodeTree(kMicro: 3038);
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
-        Assert.Equal("tree.might.skill.might-off-t5-n0", Assert.Single(bound).SourceId);
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
+        Assert.Equal("tree.might.skill.might-off-t5-n0", Assert.Single(bound).Source);
     }
 
     /// <summary>D14/D40 (task D5): an excluded node contributes zero at the SAME seam a tier-closed
-    /// node already does -- `TreeAtomSource.BoundAtomsFor` calls `ExclusionResolver.Resolve` itself,
+    /// node already does -- `TreeAtomSource.LinesFor` calls `ExclusionResolver.Resolve` itself,
     /// so the real combat contribution and `TreeResolveReport`'s projection can never drift apart.</summary>
     [Fact]
     public void An_excluded_node_contributes_nothing_even_if_owned_and_gate_open()
@@ -125,7 +129,7 @@ public class TreeAtomSourceTests
         var loaded = new LoadedTree(tree, new[] { loser, winner });
         var owned = new HashSet<string> { loser.NodeId, winner.NodeId };
 
-        var bound = TreeAtomSource.BoundAtomsFor(loaded, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
+        var bound = TreeAtomSource.LinesFor(loaded, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
 
         Assert.Empty(bound); // the loser's atom never reaches BoundDerivedAtom; the winner has none of its own
     }
@@ -146,7 +150,7 @@ public class TreeAtomSourceTests
         // No other owned node carries the "posture" tag -- the exclusion never fires, so this node
         // contributes exactly like any ordinary node (spec-tree-binder.md §7.3: fires per actor, per
         // resolve, never at bake time).
-        var bound = TreeAtomSource.BoundAtomsFor(loaded, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
+        var bound = TreeAtomSource.LinesFor(loaded, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 1000);
 
         Assert.Single(bound);
     }
@@ -166,8 +170,8 @@ public class TreeAtomSourceTests
         var loaded = new LoadedTree(tree, new[] { node });
         var owned = new HashSet<string> { "skill.might-off-t1-n0" };
 
-        var boundAt100 = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 100, RealPowerTuning(), fMilli: 1000);
-        var boundAt200 = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 200, RealPowerTuning(), fMilli: 1000);
+        var boundAt100 = TreeAtomSource.LinesFor(loaded, owned, 10, 100, RealPowerTuning(), fMilli: 1000);
+        var boundAt200 = TreeAtomSource.LinesFor(loaded, owned, 10, 200, RealPowerTuning(), fMilli: 1000);
 
         // Theta doubles -> amount doubles EXACTLY (linear), never the super-linear growth P(Theta) has.
         Assert.Equal(boundAt100[0].Amount * 2, boundAt200[0].Amount, precision: 6);
@@ -193,10 +197,10 @@ public class TreeAtomSourceTests
         const long fMilli = 1200; // a real, non-1000 F -- the case that would expose F breaking linearity
         const long gap = 37; // a fixed "one-tier" Theta gap, arbitrary and small next to either base Theta
 
-        var lowBase = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 10, RealPowerTuning(), fMilli)[0].Amount;
-        var lowGapped = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 10 + gap, RealPowerTuning(), fMilli)[0].Amount;
-        var highBase = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 10_000, RealPowerTuning(), fMilli)[0].Amount;
-        var highGapped = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 10_000 + gap, RealPowerTuning(), fMilli)[0].Amount;
+        var lowBase = TreeAtomSource.LinesFor(loaded, owned, 10, 10, RealPowerTuning(), fMilli)[0].Amount;
+        var lowGapped = TreeAtomSource.LinesFor(loaded, owned, 10, 10 + gap, RealPowerTuning(), fMilli)[0].Amount;
+        var highBase = TreeAtomSource.LinesFor(loaded, owned, 10, 10_000, RealPowerTuning(), fMilli)[0].Amount;
+        var highGapped = TreeAtomSource.LinesFor(loaded, owned, 10, 10_000 + gap, RealPowerTuning(), fMilli)[0].Amount;
 
         // F · (c + m·Θ) is linear in Θ -- the SAME fixed Θ-gap is worth the SAME amount whether it
         // starts at Θ=10 or Θ=10,000, even with a real F applied on top.
@@ -224,8 +228,8 @@ public class TreeAtomSourceTests
         var owned = new HashSet<string> { "skill.might-off-t1-n0" };
         var tuning = RealPowerTuning();
 
-        var noF = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 100, tuning, fMilli: 1000)[0].Amount;
-        var withF = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 100, tuning, fMilli: 1200)[0].Amount;
+        var noF = TreeAtomSource.LinesFor(loaded, owned, 10, 100, tuning, fMilli: 1000)[0].Amount;
+        var withF = TreeAtomSource.LinesFor(loaded, owned, 10, 100, tuning, fMilli: 1200)[0].Amount;
 
         Assert.Equal(noF * 1.2, withF, precision: 9);
     }
@@ -251,8 +255,8 @@ public class TreeAtomSourceTests
         var owned = new HashSet<string> { "skill.might-off-t1-n0" };
         var tuning = RealPowerTuning();
 
-        var at1000 = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 321, tuning, fMilli: 1000)[0].Amount;
-        var at1000Again = TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 321, tuning, fMilli: 1000)[0].Amount;
+        var at1000 = TreeAtomSource.LinesFor(loaded, owned, 10, 321, tuning, fMilli: 1000)[0].Amount;
+        var at1000Again = TreeAtomSource.LinesFor(loaded, owned, 10, 321, tuning, fMilli: 1000)[0].Amount;
 
         // Exact bitwise equality (BitConverter, not a tolerance-based Assert.Equal) -- "byte-identical"
         // means byte-identical, not "close enough" (§5.4: "removes F from the arithmetic entirely
@@ -269,40 +273,16 @@ public class TreeAtomSourceTests
         var tree = OneNodeTree(kMicro: 3038);
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 999));
+            TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: 100, RealPowerTuning(), fMilli: 999));
     }
 
     // ---- P4.2 -- `More` is representable on the shared op mapping --------------------------------
-
-    /// <summary>P4.2 (R2) acceptance: a source-shape test proves the shared
-    /// <see cref="FusionRpg.Core.PassiveTree.Resolve.TreeAtomSource"/> mapping handles <c>More</c>.
-    /// Battle now consumes this same Hub projection; its former re-shaping source was deleted when
-    /// battle-hub-fuse removed the duplicate read mode. This is a SOURCE-SHAPE test on purpose: the
-    /// mapping function is private and, correctly, a `More` atom on
-    /// the `stat.derived` side can never legitimately reach it (M3 refuses it at load and bind), so a
-    /// runtime test would be testing an unreachable state. What MUST hold is that the mapping does not
-    /// silently produce an empty string — which `AtomDerivedSubsystem.TryParseOp` would treat as a
-    /// dropped op — so both op-mapping functions name every enum member, `More` included.</summary>
-    [Fact]
-    public void Shared_projection_maps_every_NodeAtomOp_including_More()
-    {
-        // A switch expression over an enum that omits a member compiles and silently yields the
-        // default (""). This asserts the SOURCE names each member explicitly, so
-        // adding a future member without updating the mapping fails here rather than at runtime.
-        var source = File.ReadAllText(Path.Combine(
-            RepoRoot(), "src", "FusionRpg.Core", "PassiveTree", "Resolve", "TreeAtomSource.cs"));
-        foreach (var op in Enum.GetNames<NodeAtomOp>())
-        {
-            var wire = op.ToLowerInvariant();
-            Assert.Contains($"\"{wire}\"", source);
-        }
-    }
 
     // ---- P11.1r -- the PRIMARY kind's bar, measured rather than asserted -------------------------
 
     /// <summary><para>P11.1r's falsifier, and the reason the kind filter stays where it is. The row
     /// asks for a node's <c>stat.modify</c> atom to reach Hub output; the only fan-in in the fence is
-    /// <see cref="AtomDerivedSubsystem"/> into <see cref="DerivedComposer"/>. This proves against
+    /// <c>LawnActorHost</c> into <c>ActorHub</c>. This proves against
     /// that REAL pair — not a stub — that the primary channel ids this kind is declared against
     /// cannot be carried by it.</para>
     /// <para>Two assertions, deliberately both. The first is shipped behaviour: the producer skips
@@ -317,27 +297,16 @@ public class TreeAtomSourceTests
     [Theory]
     [InlineData(Stats.StatChannels.Atk)]
     [InlineData(Stats.StatChannels.Defense)]
-    public void A_stat_modify_atom_is_skipped_because_the_shared_fan_in_would_refuse_its_channel(string primaryChannel)
+    public void A_stat_modify_line_is_carried_to_the_tree_contributor(string primaryChannel)
     {
         var tree = OneNodeTree(kMicro: 3038, channelId: primaryChannel, kindId: "stat.modify");
-        var owned = new HashSet<string> { "skill.might-off-t5-n0" };
 
-        // 1. Shipped behaviour, preserved: a primary-kind atom contributes nothing to the derived
-        //    fan-in -- before AND after any change to this file.
-        Assert.Empty(TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100,
+        var line = Assert.Single(TreeAtomSource.LinesFor(tree, new HashSet<string> { "skill.might-off-t5-n0" }, tierReached: 10, thetaNode: 100,
             RealPowerTuning(), fMilli: 1000));
 
-        // 2. The bar, through the real subsystem and the real composer. No stub: a stub would let a
-        //    widened kind filter pass here and throw in production instead.
-        var bound = new BoundDerivedAtom(primaryChannel, DerivedModifierOp.Flat, 5,
-            ContributionSourceIds.Tree("might", "skill.might-off-t5-n0"));
-        var subsystem = new AtomDerivedSubsystem(_ => new[] { bound });
-        var mods = new List<DerivedModifier>();
-        subsystem.ContributeDerived(new Stats.StatContext(), mods);
-
-        Assert.Single(mods); // the subsystem itself is permissive -- it forwards whatever it is given
-        var thrown = Assert.Throws<UnknownDerivedChannelException>(() => new DerivedComposer().Compose(mods));
-        Assert.Equal(primaryChannel, thrown.ChannelId);
+        Assert.Equal((primaryChannel, "stat.modify"), (line.Channel, line.KindId));
+        Assert.Null(line.DerivedOp);
+        Assert.True(line.Amount > 0);
     }
 
     /// <summary>The second of the three bars, as a contract: a primary <c>More</c> has no derived-side
@@ -346,9 +315,8 @@ public class TreeAtomSourceTests
     /// looking correct"), so the parser skips it — and this pins that the skip is intentional rather
     /// than a gap someone is invited to paper over.</summary>
     [Fact]
-    public void More_is_refused_by_the_shared_op_parser_on_every_kind_that_reaches_the_mapping()
+    public void More_survives_on_the_kind_that_has_it()
     {
-        Assert.False(AtomDerivedSubsystem.TryParseOp("more", out _));
 
         // And the producer is still short of it, so nothing is lost by that refusal today: a
         // `stat.modify` node carrying the primary-only op contributes nothing rather than something
@@ -363,7 +331,7 @@ public class TreeAtomSourceTests
         var loaded = new LoadedTree(tree, new[] { node });
         var owned = new HashSet<string> { node.NodeId };
 
-        Assert.Empty(TreeAtomSource.BoundAtomsFor(loaded, owned, 10, 100, RealPowerTuning(), fMilli: 1000));
+        Assert.Equal(Keepverse.Actor.Op.More, Assert.Single(TreeAtomSource.LinesFor(loaded, owned, 10, 100, RealPowerTuning(), fMilli: 1000)).Op);
     }
 
     /// <summary>P11.1r acceptance bullet 3 — <c>TreeResolveReport</c> and <c>BoundAtomsFor</c> agree on
@@ -372,7 +340,7 @@ public class TreeAtomSourceTests
     /// report listing a <c>stat.modify</c>-only node as contributing while the read contributes
     /// nothing is the drift this pins shut.</summary>
     [Fact]
-    public void A_stat_modify_only_node_is_reported_as_non_contributing_agreeing_with_the_read()
+    public void A_stat_modify_only_node_is_reported_as_contributing_agreeing_with_the_read()
     {
         var tree = OneNodeTree(kMicro: 3038, channelId: Stats.StatChannels.Atk, kindId: "stat.modify");
         var owned = new HashSet<string> { "skill.might-off-t5-n0" };
@@ -380,11 +348,11 @@ public class TreeAtomSourceTests
         var report = TreeResolveReport.Build(tree, TreeGateState.Wired, tierReached: 10,
             aptitudePoints: 0, ownedNodeIds: owned, lenderTreeId: null,
             herfindahlMilli: 1000, focusMilli: 1000);
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100,
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: 100,
             RealPowerTuning(), fMilli: 1000);
 
-        Assert.Empty(report.ContributingNodeIds);
-        Assert.Empty(bound);
+        Assert.Equal(new[] { "skill.might-off-t5-n0" }, report.ContributingNodeIds);
+        Assert.Single(bound);
         Assert.Empty(report.InvalidNodeIds);
         Assert.Empty(report.ExcludedNodes);
     }
@@ -402,7 +370,7 @@ public class TreeAtomSourceTests
         var report = TreeResolveReport.Build(tree, TreeGateState.Wired, tierReached: 10,
             aptitudePoints: 0, ownedNodeIds: owned, lenderTreeId: null,
             herfindahlMilli: 1000, focusMilli: 1000);
-        var bound = TreeAtomSource.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100,
+        var bound = TreeAtomSource.LinesFor(tree, owned, tierReached: 10, thetaNode: 100,
             RealPowerTuning(), fMilli: 1000);
 
         Assert.Equal(new[] { "skill.might-off-t5-n0" }, report.ContributingNodeIds);

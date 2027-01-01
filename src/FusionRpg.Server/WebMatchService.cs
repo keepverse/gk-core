@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Actions;
@@ -56,24 +57,17 @@ public sealed class WebMatchService
             catch (ArgumentException) { return true; } // unrecognised id: refuse, never silently auto-resolve
         }
 
-        BattleSetup? setup;
-        try { setup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson); }
+        try { return ProfileForWave(StoredWaveId(entry))?.RequiresLiveInput == true; }
         catch (JsonException) { return false; }
-
-        return setup is not null && ProfileForWave(setup.WaveId)?.RequiresLiveInput == true;
     }
 
-    /// <summary>
-    /// B36 — the wave's own mode profile, the last link in "content chooses the profile"
-    /// (battle-timeline-map.md decision 4). <c>WaveDef.Profile</c> is <c>null</c> for every shipped
-    /// wave, so this resolves to <c>classic-round</c> and every battle is byte-identical today; the
-    /// wiring exists so that setting a profile on a wave actually reaches the engine, which it did
-    /// not before — <c>BattleEngine.Resolve</c> had no caller passing one at all.
-    ///
-    /// <para>An unknown wave id keeps the resolver's own loud behaviour rather than being defaulted
-    /// here: "content did not choose" and "content chose wrong" are different failures and only the
-    /// first has a default.</para>
-    /// </summary>
+    /// <summary>Which wave a logged fight was about, whatever shape its row has.</summary>
+    static string? StoredWaveId(WebMatchLogEntry entry)
+    {
+        using var row = JsonDocument.Parse(entry.SetupJson);
+        return row.RootElement.TryGetProperty(nameof(BattleSetup.WaveId), out var id) ? id.GetString() : null;
+    }
+
     static FusionRpg.Core.Battle.Timeline.BattleModeProfile? ProfileForWave(string? waveId) =>
         FusionRpg.Core.Battle.WaveCatalog.IsKnown(waveId)
             ? FusionRpg.Core.Battle.WaveCatalog.ProfileFor(waveId!)
@@ -150,8 +144,7 @@ public sealed class WebMatchService
             combatAiProfile: CombatAiProfilePin.StampFor(_combatAiProfiles));
         if (!created)
         {
-            var storedSetup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson);
-            if (storedSetup == null || storedSetup.WaveId != waveId)
+            if (StoredWaveId(entry) != waveId)
                 return (false, "correlation.mismatch", null);
             // The pin (spec §2, five steps). Refused BEFORE any resolve, and the refusal is the
             // returned reason — a player-visible named failure, not a silent re-resolve on whatever has
@@ -162,35 +155,11 @@ public sealed class WebMatchService
                 Console.Error.WriteLine($"[web-match] refused replay {entry.MatchKey}: {pin.Refusal} — {pin.Detail}");
                 return (false, pin.Refusal!, null);
             }
-            // FR1: also a player-facing replay -- opts in, matching the fresh-resolve paths below.
+            // A row written before actors were recorded names nobody: it fights the squad as it is now.
+            var storedSetup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson) ?? setup;
             var replayTrace = new BattleTrace();
-            var (replayContainerResolver, replayContainerDefs, replayRunnerBindings, replayRunnerCoverage) = ActionContainerEffectResolverFactory.Build(_store);
-            // spec-equip-runtime.md Battle-half amendment (2026-09-07): a specimen's equipped
-            // stat.modify atoms reach this replay the same way a held action's container does —
-            // compiled once here (Data layer), registered into the SAME EffectHost.Bag.Catalog
-            // alongside the container defs, granted per-actor inside BattleRunState.BindEquip.
-            var replaySpecimenIds = storedSetup.Squad.Select(a => a.SpecimenId)
-                .Where(id => !string.IsNullOrWhiteSpace(id)).Cast<string>().ToList();
-            var (replayEquipDefs, replayEquipEffectIdsFor) = ActionContainerEffectResolverFactory.BuildEquip(_store, replaySpecimenIds);
-            var storedReport = ApplyZombossReveal(
-                BattleEngine.Resolve(storedSetup, entry.Seed, replayTrace, profile: ProfileForWave(storedSetup.WaveId), actionCatalog: _store.BuildActionCatalog(RungPolicy.Table),
-                    // T74/A33: the replay resolves the SAME way the fresh fight did, so it must price
-                    // at the holder's effective rung too -- otherwise a replay of a match is not a
-                    // replay of that match. Read through the one key->owner mapping.
-                    unlockStateFor: _store.UnlockStateFor(storedSetup),
-                    unlockTuning: UnlockTuningPolicy.Tuning,
-                    containerResolver: replayContainerResolver,
-                    onEffectHostReady: host => ActionContainerEffectResolverFactory.RegisterInto(
-                        host, replayContainerDefs.Concat(replayEquipDefs).ToList()),
-                    runnerBindings: replayRunnerBindings,
-                    containersWithRunnerCoverage: replayRunnerCoverage,
-                    equipEffectIdsFor: replayEquipEffectIdsFor,
-                    board: NormalBattleBoard.Build(storedSetup.Squad.Select(a => a.Key).ToList(), storedSetup.Wave.Select(a => a.Key).ToList(), entry.Seed)),
-                playerId, storedSetup);
-            // FR3: BattleTrace is a class -- `replayTrace` reflects the resolve that just ran, no
-            // second return path needed.
-            var replayTurnOrder = TurnOrderRecord.FromTrace(replayTrace, storedSetup);
-            return (true, "replay", new WebMatchOutcome(true, entry.MatchKey, entry.RunId, storedReport, replayTurnOrder));
+            var storedReport = ApplyZombossReveal(Fight(storedSetup, entry.Seed, replayTrace), playerId, storedSetup);
+            return (true, "replay", new WebMatchOutcome(true, entry.MatchKey, entry.RunId, storedReport, TurnOrderRecord.FromTrace(replayTrace, storedSetup)));
         }
 
         // 3–4. Resolve + dedicated ingest; 5. notify.
@@ -235,8 +204,7 @@ public sealed class WebMatchService
             combatAiProfile: CombatAiProfilePin.StampFor(_combatAiProfiles));
         if (!created)
         {
-            var storedSetup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson);
-            if (storedSetup == null || entry.Seed != seed || entry.MatchKey != matchKey)
+            if (entry.Seed != seed || entry.MatchKey != matchKey)
                 return (false, "correlation.mismatch", null);
             // The pin, exactly as in RunWebMatchAsync: one procedure (`CombatAiProfilePin`), two call
             // sites. A collect retry that cannot resolve its own profile is refused by name.
@@ -246,33 +214,11 @@ public sealed class WebMatchService
                 Console.Error.WriteLine($"[web-match] refused replay {entry.MatchKey}: {pin.Refusal} — {pin.Detail}");
                 return (false, pin.Refusal!, null);
             }
-            // FR1: also a player-facing replay -- opts in, matching the fresh-resolve paths below.
+            // A row written before actors were recorded names nobody: it fights the squad as it is now.
+            var storedSetup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson) ?? setup;
             var replayTrace = new BattleTrace();
-            var (replayContainerResolver, replayContainerDefs, replayRunnerBindings, replayRunnerCoverage) = ActionContainerEffectResolverFactory.Build(_store);
-            // spec-equip-runtime.md Battle-half amendment (2026-09-07): a specimen's equipped
-            // stat.modify atoms reach this replay the same way a held action's container does —
-            // compiled once here (Data layer), registered into the SAME EffectHost.Bag.Catalog
-            // alongside the container defs, granted per-actor inside BattleRunState.BindEquip.
-            var replaySpecimenIds = storedSetup.Squad.Select(a => a.SpecimenId)
-                .Where(id => !string.IsNullOrWhiteSpace(id)).Cast<string>().ToList();
-            var (replayEquipDefs, replayEquipEffectIdsFor) = ActionContainerEffectResolverFactory.BuildEquip(_store, replaySpecimenIds);
-            var storedReport = ApplyZombossReveal(
-                BattleEngine.Resolve(storedSetup, entry.Seed, replayTrace, profile: ProfileForWave(storedSetup.WaveId), actionCatalog: _store.BuildActionCatalog(RungPolicy.Table),
-                    // T74/A33: the replay resolves the SAME way the fresh fight did, so it must price
-                    // at the holder's effective rung too -- otherwise a replay of a match is not a
-                    // replay of that match. Read through the one key->owner mapping.
-                    unlockStateFor: _store.UnlockStateFor(storedSetup),
-                    unlockTuning: UnlockTuningPolicy.Tuning,
-                    containerResolver: replayContainerResolver,
-                    onEffectHostReady: host => ActionContainerEffectResolverFactory.RegisterInto(
-                        host, replayContainerDefs.Concat(replayEquipDefs).ToList()),
-                    runnerBindings: replayRunnerBindings,
-                    containersWithRunnerCoverage: replayRunnerCoverage,
-                    equipEffectIdsFor: replayEquipEffectIdsFor,
-                    board: NormalBattleBoard.Build(storedSetup.Squad.Select(a => a.Key).ToList(), storedSetup.Wave.Select(a => a.Key).ToList(), entry.Seed)),
-                playerId, storedSetup);
-            var replayTurnOrder = TurnOrderRecord.FromTrace(replayTrace, storedSetup);
-            return (true, "replay", new WebMatchOutcome(true, entry.MatchKey, entry.RunId, storedReport, replayTurnOrder));
+            var storedReport = ApplyZombossReveal(Fight(storedSetup, entry.Seed, replayTrace), playerId, storedSetup);
+            return (true, "replay", new WebMatchOutcome(true, entry.MatchKey, entry.RunId, storedReport, TurnOrderRecord.FromTrace(replayTrace, storedSetup)));
         }
 
         // FR1: player-facing (an expedition collect) -- opts in, same as RunWebMatchAsync.
@@ -282,6 +228,18 @@ public sealed class WebMatchService
         var linked = _store.TryGetWebMatchLog(playerId, corr);
         var turnOrder = TurnOrderRecord.FromTrace(freshTrace, setup);
         return (true, "ok", new WebMatchOutcome(false, matchKey, linked?.RunId, report, turnOrder));
+    }
+
+    /// <summary>Resolves a web fight, fresh or replayed: a held action costs what its holder's own ladder says.</summary>
+    internal BattleReport Fight(BattleSetup setup, ulong seed, BattleTrace? trace)
+    {
+        var (containers, defs, runners, covered) = ActionContainerEffectResolverFactory.Build(_store);
+        return BattleEngine.Resolve(setup, seed, trace, profile: ProfileForWave(setup.WaveId),
+            actionCatalog: _store.BuildActionCatalog(RungPolicy.Table),
+            unlockStateFor: _store.UnlockStateFor(setup), unlockTuning: UnlockTuningPolicy.Tuning,
+            containerResolver: containers, runnerBindings: runners, containersWithRunnerCoverage: covered,
+            onEffectHostReady: host => ActionContainerEffectResolverFactory.RegisterInto(host, defs),
+            board: NormalBattleBoard.Build(setup.Squad.Select(a => a.Key).ToList(), setup.Wave.Select(a => a.Key).ToList(), seed));
     }
 
     /// <summary>Boot sweep: re-ingest logged matches whose ingest never landed. Version-guarded —
@@ -452,28 +410,7 @@ public sealed class WebMatchService
 
 
         // platform stamp is, or every added row would look like a determinism break.
-        var (freshContainerResolver, freshContainerDefs, freshRunnerBindings, freshRunnerCoverage) = ActionContainerEffectResolverFactory.Build(_store);
-        // spec-equip-runtime.md Battle-half amendment (2026-09-07): see the replay call sites above
-        // for the full rationale — same compile-once/register/grant-per-actor pattern, here for the
-        // fresh-resolve path every real (non-replayed) web match actually takes.
-        var freshSpecimenIds = setup.Squad.Select(a => a.SpecimenId)
-            .Where(id => !string.IsNullOrWhiteSpace(id)).Cast<string>().ToList();
-        var (freshEquipDefs, freshEquipEffectIdsFor) = ActionContainerEffectResolverFactory.BuildEquip(_store, freshSpecimenIds);
-        var report = BattleEngine.Resolve(setup, seed, trace, profile: ProfileForWave(setup.WaveId), actionCatalog: _store.BuildActionCatalog(RungPolicy.Table),
-            // T74/A33: the fresh path every real web match takes -- a held action costs what the
-            // HOLDER's own ladder says, read through the store this service already owns.
-            unlockStateFor: _store.UnlockStateFor(setup),
-            unlockTuning: UnlockTuningPolicy.Tuning,
-            containerResolver: freshContainerResolver,
-            onEffectHostReady: host => ActionContainerEffectResolverFactory.RegisterInto(
-                host, freshContainerDefs.Concat(freshEquipDefs).ToList()),
-            runnerBindings: freshRunnerBindings,
-            containersWithRunnerCoverage: freshRunnerCoverage,
-            equipEffectIdsFor: freshEquipEffectIdsFor,
-            board: NormalBattleBoard.Build(setup.Squad.Select(a => a.Key).ToList(), setup.Wave.Select(a => a.Key).ToList(), seed)) with
-        {
-            ContentHash = _store.ComputeContentHash().ToCompact(),
-        };
+        var report = Fight(setup, seed, trace) with { ContentHash = _store.ComputeContentHash().ToCompact() };
         var events = BattleReportEmitter.Emit(report, matchKey).ToList();
 
         // class-system-todo.md P9.2's own prerequisite, found while building it: without this, no
@@ -562,28 +499,15 @@ public sealed class WebMatchService
     /// </summary>
     public BattleSetup ApplyZombossPattern(long playerId, BattleSetup baseSetup, long theta, ulong seed)
     {
-        // DEBT — channelmods-hub: one-release BattleChannelMod concat over the pattern allocation;
-        // the Hub twin is AptitudeResolver.Resolve over the same ZombossCommanderAllocation.
-        // Delete in battle-hub-fuse (T6).
         var tuning = FusionRpg.Core.Battle.Ai.ZombossAdaptiveTuningHub.Tuning;
         var level = WaveCatalog.Get(baseSetup.WaveId).ContentIndex;
         var selection = _store.SelectZombossPattern(playerId, level, seed, tuning);
-
-        var zomboss = new FusionRpg.Core.Battle.Ai.ZombossCommanderAllocation(selection.PatternId);
-        zomboss.Refresh(FusionRpg.Core.Stats.Aptitudes.AllocationScope.Commander, theta, FusionRpg.Core.Stats.Aptitudes.AptitudeTuningHub.Tuning);
-        // battle-hub-fuse T5: the pattern reaches wave actors as Hub inputs (resolved through the
-        // Hub aptitude twin at the actors' own content level, exactly the ladder input the old
-        // concat used), not pre-folded ChannelMods.
-        var patternAllocation = zomboss.Resolve(new FusionRpg.Core.Stats.StatContext());
 
         return baseSetup with
         {
             ZombossPatternId = selection.PatternId,
             ZombossEncounterIndex = selection.EncounterIndex,
-            Wave = baseSetup.Wave.Select(a => a with
-            {
-                HubInputs = (a.HubInputs ?? new BattleHubInputs()) with { Aptitude = patternAllocation }
-            }).ToList(),
+            Wave = ActorHost.Lead(baseSetup.Wave, new CommanderPattern(selection.PatternId, theta)),
         };
     }
 
@@ -634,137 +558,14 @@ public sealed class WebMatchService
         if (picked.Count == 0)
         {
             // SIM convenience: an empty roster still gets a deterministic synthetic squad.
-            return (true, "", Enumerable.Range(0, 2).Select(i => Synthetic(i)).ToList(), none);
+            return (true, "", ActorHost.SimSquad().ToList(), none);
         }
 
-        // Owner Q1 (2026-12-30, Studio ADR-0048/0049): a unified character in battle composes from its
-        // twelve absolute attributes + slope-11 contest rules, never aptitude share/P(Θ). The squad
-        // builder hands the canonical attribute state/rules to BattleHubCompose; the old commander/
-        // species share pool path is retired for squad actors.
-        var humanEmpire = _store.HumanEmpireOf(playerId);
-
-        var squad = new List<BattleActorSetup>(picked.Count);
         var squadIds = picked.Select(p => p.Profile.InstanceId).ToList();
-        for (var i = 0; i < picked.Count; i++)
-        {
-            var s = picked[i];
-            var species = FusionRpg.Core.Creatures.CreatureSpeciesCatalog.Get(s.Profile.SpeciesId);
-            var level = (int)Math.Max(1, s.Actor.Level);
-
-            // item module 4/5's own "deploy" moment (RpgStore.MaterializeRolledEquipRuntime's own doc) —
-            // a rolled item's binding and granted actions did not exist anywhere outside
-            // rpg_item_assignment until this call. Must run before EquippedActionIdsFor below, which
-            // reads what this writes.
-            _store.MaterializeRolledEquipRuntime(s.Profile.InstanceId, level);
-
-            var ownerEmpire = _store.SpecimenOwnerEmpire(s.Profile.InstanceId)?.Empire ?? humanEmpire;
-            var characterRules = CharacterAttributeRulesHub.Rules;
-            var characterAttributes = _store.EnsureUniqueActorAttributes(s.Profile.InstanceId, characterRules)
-                ?? CharacterAttributeSheetEngine.Create(s.Profile.InstanceId, level, characterRules);
-
-            squad.Add(new BattleActorSetup
-            {
-                Key = $"squad:{i}",
-                Side = "squad",
-                // spec-equip-runtime.md Battle-half amendment (2026-09-07): found while proving the
-                // stat.modify equip path end to end — BuildSquad never set SpecimenId at all, so
-                // BattleRunState.BindEquip (keyed on it) could never fire for a real web match/
-                // expedition squad, silently, regardless of how correctly the rest of the equip-atom
-                // wiring was built. A real, previously-unnoticed structural gap, not a hypothetical one.
-                SpecimenId = s.Profile.InstanceId,
-                SpeciesId = species.SpeciesId,
-                TypeId = species.CreatureTypeId,
-                Level = level,
-                ElementPrimary = species.ElementPrimary,
-                ElementSecondary = species.ElementSecondary,
-                TraitIds = s.Profile.TraitIds,
-                MaxHp = Math.Max(1, characterRules.MaxHp(characterAttributes.Score("Vigor"))),
-                Atk = characterAttributes.Score("Might"),
-                Defense = characterAttributes.Score("Fortitude"),
-                // battle-hub-fuse T5: producers reach battle as Hub inputs (resolved through the
-                // Hub twins), not pre-folded ChannelMods. The DEBT-tagged ChannelMods adapters stay
-                // for tests until T6 deletes them with the composer.
-                HubInputs = new BattleHubInputs
-                {
-                    CharacterAttributes = characterAttributes,
-                    CharacterRules = characterRules,
-                    // Q2 / AE-2B.3: own active auras come from EquippedBoundAtoms.DerivedFromStore;
-                    // same-side Ally auras of teammates are appended through the same Core reader/source.
-                    BoundAtoms = EquippedBoundAtoms.DerivedFromStore(_store, s.Profile.InstanceId)
-                        .Concat(ActorAuraContributions.SideWideAllyAtomsFor(
-                            _store, s.Profile.InstanceId, squadIds))
-                        .ToList(),
-                    StarLoyalty = new FusionRpg.Core.Stats.Derived.Subsystems.StarLoyaltyContribution(
-                        s.Profile.Star,
-                        contracts.TryGetValue(s.Profile.InstanceId, out var c) ? c.Loyalty : 0,
-                        level),
-                    // species-progression `species-layer-delivery` step 6.2 (SP6.7): 1a + 1b of the
-                    // specimen's own species, of its OWNER empire -- the SAME ownerEmpire this loop
-                    // already resolved for the commander split above, never re-derived. Never 2b.
-                    SpeciesLayers = _store.SpeciesLayersForSpecimen(
-                        new FusionRpg.Core.Saves.EmpireRef(new FusionRpg.Core.Saves.SaveId(playerId), ownerEmpire),
-                        species.SpeciesId) is { Count: > 0 } webSquadSpeciesLayers ? webSquadSpeciesLayers : null,
-                },
-                EquippedActionIds = ActorActionLoadout.EquippedActionIdsFor(s.Profile.InstanceId, _store),
-            });
-        }
-
-        return (true, "", squad, picked.Select(p => p.Profile.InstanceId).ToList());
+        var squad = _store.Actors.ResolveSide(squadIds.Select(ActorRef.Saved).ToList())
+            .Select((actor, i) => new BattleActorSetup($"squad:{i}", "squad", actor)).ToList();
+        return (true, "", squad, squadIds);
     }
-
-    /// <summary>
-    /// W7 (battle-derived-wire T4): the player's real active commander auras, projected onto the
-    /// battle setup — the first production producer of `ActiveCommanderAura` (before this, `ActiveAuras`
-    /// was assigned in tests only).
-    ///
-    /// <para><b>Sources, both shipped, neither re-derived.</b> The active SET comes from the SAME
-    /// process-local `AuraRuntime` the aura endpoints use (`AuraRuntimeEndpoints.ActiveRuntime` — one
-    /// cache, never a second dictionary). The per-channel MAGNITUDE comes from
-    /// `AtomPushService.AuraChannelReferenceValue`, the resolver the atom push already uses — a
-    /// structural reference (rung floor, full share, pin Θ), NOT yet live per-commander scaling;
-    /// `AuraMagnitude.ReferenceChannelValue`'s own doc names that per-player follow-up. This method
-    /// adds no aura resolver of its own.</para>
-    ///
-    /// <para><b>Read fresh on every call, never cached</b> — so an enable/disable is reflected on the
-    /// very next battle, and the result does not depend on when the squad list was built.</para>
-    ///
-    /// <para>`CommanderSide` is `"squad"`: battle's own squad/wave partition IS the own/enemy split,
-    /// and `BattleRunState`'s delivery loop applies each row only to actors whose `Setup.Side` matches
-    /// it. A player with no active aura gets an EMPTY list, byte-identical to every prior battle.</para>
-    /// </summary>
-    /// <summary>
-    /// T22 (action-todo.md): "the auto-equipped set appears in the battle report." A real loadout row
-    /// wins if the specimen has one; otherwise it is auto-equipped live from whatever skills the
-    /// specimen currently holds, ranked by <see cref="RungPolicy.Table"/> — never persisted, so a
-    /// later unlock/discard is reflected immediately with no stale cache to invalidate (the same
-    /// contract `RpgStore.GetLoadoutOrAutoEquip`'s own doc comment states).
-    ///
-    /// <para>Loadout stays keyed on <see cref="OwnerKind.Entity"/> + the specimen's own instance id,
-    /// matching `LoadoutStoreTests.cs`'s own convention for "one creature's loadout, independent of who
-    /// currently owns it" — unchanged, since a loadout PREFERENCE is not permanent progress: losing one
-    /// on a session boundary degrades gracefully to auto-equip, never to nothing.</para>
-    ///
-    /// <para><b>Grants read under <see cref="OwnerKind.UniqueActor"/>, fixed 2026-09-07
-    /// (`action-grant-owner-kind-durability`)</b>: a specimen's hard-earned unlock-ladder grant IS
-    /// permanent progress, and `OwnerKind.Entity` is session-scoped by design — `ClearSessionScopedBindings()`
-    /// (real production caller: `Program.cs:654`, the boot sweep) deletes every `entity:` binding on a
-    /// session boundary, which would silently wipe it. `OwnerKind.UniqueActor` was built 2026-09-01
-    /// specifically for a durable, never-reused specimen identity, and is already proven for equipment
-    /// — this is the second real caller, not a new mechanism. The write side
-    /// (`RpgStore.UniqueActors.cs`'s `TryRollActionUnlocks`) is fixed in the same pass; read and write
-    /// must always agree.</para>
-    /// </summary>
-    static BattleActorSetup Synthetic(int i) => new()
-    {
-        Key = $"squad:{i}",
-        Side = "squad",
-        SpeciesId = "sim-squad",
-        TypeId = 10_000,
-        Level = 5,
-        MaxHp = BattleRuleset.BaseHp(5),
-        Atk = BattleRuleset.BaseAtk(5),
-        Defense = BattleRuleset.BaseDefense(5)
-    };
 
     async Task BroadcastAsync(long playerId, EventInsertNotify notify)
     {

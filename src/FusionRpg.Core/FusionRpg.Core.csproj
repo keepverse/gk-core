@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\FusionRpg.Contracts\FusionRpg.Contracts.csproj" />
+    <ProjectReference Include="..\Keepverse.Actor\Keepverse.Actor.csproj" />
   </ItemGroup>
   <ItemGroup>
     <!-- W7 cultivation fixture data extracted verbatim from Studio

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Battle;
@@ -8,17 +10,20 @@ using Xunit;
 namespace FusionRpg.Core.Tests.Battle;
 
 /// <summary>Q2 / AE-2B.3: active aura contributions reach battle through the ONE ActorHub bound-atom
-/// path (tags <c>aura:{id}</c>), not the retired ActiveCommanderAura/BattleDerivedModifierLedger
+/// path (tags <c>aura:{id}</c>), not the retired ActiveCommanderAura/BattleGiver
 /// aura loop. An aura raises combat.power.omni on the actor whose HubInputs carry it; absent,
 /// nothing moves; the enemy side is untouched.</summary>
 public class AuraDeliveryTests
 {
-    static BattleActorSetup Actor(string key, string side, int level, IReadOnlyList<BoundDerivedAtom>? atoms = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "aura-delivery-species", TypeId = 20_001, Level = level,
-        MaxHp = BattleRuleset.BaseHp(level), Atk = BattleRuleset.BaseAtk(level), Defense = BattleRuleset.BaseDefense(level),
-        HubInputs = atoms is null ? null : new BattleHubInputs { BoundAtoms = atoms },
-    };
+    static BattleActorSetup Actor(string key, string side, int level, IReadOnlyList<BoundDerivedAtom>? atoms = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "aura-delivery-species",
+        TypeId = 20_001,
+        Level = level,
+        Hp = BattleRuleset.BaseHp(level),
+        Atk = BattleRuleset.BaseAtk(level),
+        Defense = BattleRuleset.BaseDefense(level),
+        Lines = atoms ?? Array.Empty<BoundDerivedAtom>(),
+    });
 
     static BoundDerivedAtom AuraAtom(long value, string auraId = "test-ember") =>
         new(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, value, ContributionSourceIds.Aura(auraId));
@@ -34,8 +39,8 @@ public class AuraDeliveryTests
     public void An_active_aura_atom_raises_squad_damage_and_carries_the_aura_source()
     {
         const long value = 12_407;
-        var bare = BattleHubCompose.Compose(Actor("squad:0", "squad", 10));
-        var buffed = BattleHubCompose.Compose(Actor("squad:0", "squad", 10, new[] { AuraAtom(value) }));
+        var bare = Actor("squad:0", "squad", 10).Actor.Derived;
+        var buffed = Actor("squad:0", "squad", 10, new[] { AuraAtom(value) }).Actor.Derived;
         Assert.Equal(bare.Get(DerivedStatChannels.CombatPowerOmni, 0) + value,
             buffed.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
     }

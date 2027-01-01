@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Core.Stats.Derived;
@@ -12,7 +14,7 @@ namespace FusionRpg.Core.Tests.Battle;
 /// `progression.bonus.*` now reach the battle. `Vigor`/`Fortitude` edge into
 /// `progression.bonus.maxHp`; `Fortitude`/`Bulwark` edge into `progression.bonus.defense`.
 ///
-/// <para>Before this, `BattleHubCompose` called `hub.ResolveDerived(ctx)` and the merge never ran, so
+/// <para>Before this, `ActorHost` called `hub.ResolveDerived(ctx)` and the merge never ran, so
 /// those points composed a channel battle never read. Goldens do NOT move: every golden fixture is
 /// bare (no `HubInputs.Aptitude`), so the bonus is 0 there.</para>
 /// </summary>
@@ -45,18 +47,15 @@ public class BattleProgressionSubsystemTests
     }
 
     static BattleActorSetup Actor(string key, string side, int level = 5,
-        AptitudeAllocation? aptitude = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level),
-        HubInputs = aptitude is null ? null : new BattleHubInputs { Aptitude = aptitude },
-    };
+        AptitudeAllocation? aptitude = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+            Build = aptitude ?? AptitudeAllocation.Empty,
+        });
 
     static BattleSetup Setup(AptitudeAllocation? aptitude) => new()
     {
@@ -85,7 +84,7 @@ public class BattleProgressionSubsystemTests
         var previous = -1.0;
         foreach (var level in new[] { 1, 5, 10, 20 })
         {
-            var value = BattleHubCompose.Compose(Actor("squad:0", "squad", level))
+            var value = Actor("squad:0", "squad", level).Actor.Derived
                 .Get(DerivedStatChannels.ProgressionPower);
             parts.Add($"L{level}={value}");
             Assert.True(value >= previous,

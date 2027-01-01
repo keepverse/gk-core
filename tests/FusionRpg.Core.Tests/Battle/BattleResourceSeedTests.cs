@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
@@ -8,23 +10,20 @@ namespace FusionRpg.Core.Tests.Battle;
 
 /// <summary>
 /// `battle-tempo` `battle-resources` (spec-battle-resources.md) — every battle actor used to hold all
-/// six resource pools at max 0, because <see cref="BattleStatComposer"/> seeded no `resource.*`
+/// six resource pools at max 0, because <c>ActorHost</c> seeded no `resource.*`
 /// channel. These prove the seed exists, is derived rather than hand-listed, and is inert.
 /// </summary>
 public class BattleResourceSeedTests
 {
-    static BattleActorSetup Actor(string key = "squad:0", int level = 5, long maxHp = 0) => new()
-    {
-        Key = key,
-        Side = "squad",
+    static BattleActorSetup Actor(string key = "squad:0", int level = 5, long maxHp = 0) => TestActors.Fighter(key, "squad", new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 10_001,
         Level = level,
-        MaxHp = maxHp > 0 ? maxHp : BattleRuleset.BaseHp(level),
+        Hp = maxHp > 0 ? maxHp : BattleRuleset.BaseHp(level),
         Atk = BattleRuleset.BaseAtk(level),
         Defense = BattleRuleset.BaseDefense(level),
-        ChannelMods = Array.Empty<BattleChannelMod>()
-    };
+        Lines = TestActors.Lines(Array.Empty<BattleChannelMod>()),
+    });
 
     /// <summary>
     /// §6.2 — the expected set is DERIVED from `ResourceIds`, never enumerated here, so a seventh
@@ -34,7 +33,7 @@ public class BattleResourceSeedTests
     [Fact]
     public void EverySeededResourceChannelIsDerivedFromResourceIds()
     {
-        var snap = BattleHubCompose.Compose(Actor());
+        var snap = Actor().Actor.Derived;
 
         foreach (var id in DerivedStatChannels.ResourceIds)
         {
@@ -52,7 +51,7 @@ public class BattleResourceSeedTests
     public void HpMaxMirrorsSetupMaxHpRatherThanDerivingASecondNumber()
     {
         var setup = Actor(maxHp: 4321);
-        var snap = BattleHubCompose.Compose(setup);
+        var snap = setup.Actor.Derived;
         Assert.Equal(4321, (long)snap.Get(DerivedStatChannels.ResourceMax("hp")));
     }
 
@@ -64,7 +63,7 @@ public class BattleResourceSeedTests
         const int share = 500;   // battle-resources.v1.json poolShareMilli.poise
         foreach (var theta in new[] { 1, 5, 20, 100 })
         {
-            var snap = BattleHubCompose.Compose(Actor(level: theta));
+            var snap = Actor(level: theta).Actor.Derived;
             var expected = BattleRuleset.BaseHp(theta) * share / 1000;
             Assert.Equal(expected, (long)snap.Get(DerivedStatChannels.ResourceMax("poise")));
         }
@@ -79,7 +78,7 @@ public class BattleResourceSeedTests
     public void APoolBuiltFromASeededSnapshotCanAffordTheShippedPoiseSpend()
     {
         const long poiseSpend = 100;   // reaction-lane.v1.json poiseSpend
-        var snap = BattleHubCompose.Compose(Actor(level: 20));
+        var snap = Actor(level: 20).Actor.Derived;
         var pools = ActorResourcePools.CreateFull(snap, atTick: 0);
 
         Assert.True(pools.Resolve("poise", 0, snap) >= poiseSpend,
@@ -104,7 +103,7 @@ public class BattleResourceSeedTests
         const long poiseSpend = 100;
         const long ticksPerRound = 300;   // action-timing.v1.json: basic attack alone is 150 + 50
 
-        var seeded = BattleHubCompose.Compose(Actor(level: 20));
+        var seeded = Actor(level: 20).Actor.Derived;
 
         // Same actor, but with regen forced to a whole unit per tick.
         var withRegen = ActorDerivedSnapshot.FromValues(

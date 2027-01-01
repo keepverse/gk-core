@@ -14,7 +14,7 @@ public static class StatusPolicy
         "status.v{n}.json (tunables-ssot.md T5) — there is no built-in default to fall back to.");
 
     // CategoryResistCap moved to Stats.Derived.DerivedStatPolicy (cap-consolidation, T1, 2026-08-24) —
-    // it was clamped a second time here after DerivedComposer already applied it, making a raised
+    // it was clamped a second time here after ActorHub already applied it, making a raised
     // tunable a silent no-op. One key now: gk-core/data/tuning/derived-stats.v1.json.
     public static double ApplyScaleK => Tuning.ApplyScaleK;
     public static double ApplyScaleFloor => Tuning.ApplyScaleFloor;

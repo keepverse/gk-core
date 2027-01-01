@@ -65,7 +65,7 @@ public static class ChannelLegality
     };
 
     /// <summary>§6 M3, named for the message this rule's own refusal carries: "there is no `More` on
-    /// the derived side" (`AtomKindRegistry.cs:583`, `AtomDerivedSubsystem.TryParseOp`). Derived ops
+    /// the derived side" (`AtomKindRegistry.cs:583`, `BoundDerivedAtom.TryParseOp`). Derived ops
     /// are `Flat | Increased | Replace | Flag`.
     ///
     /// <para>Enforced at TWO named sites, never left to the enum's shape (task P4.2): the catalog
@@ -103,7 +103,7 @@ public static class ChannelLegality
     /// for `stat.modify`, which shares the same enum and legitimately supports `more`
     /// (`AtomKindRegistry.cs:517`) — the shared enum refused 80 real primary nodes. Adding the member
     /// without this check would silently convert a loud load-time refusal into the silent drop
-    /// <c>TreeAtomSource.BoundAtomsFor</c> performs when `AtomDerivedSubsystem.TryParseOp` fails: the
+    /// <c>TreeAtomSource.BoundAtomsFor</c> performs when `BoundDerivedAtom.TryParseOp` fails: the
     /// node would bind, report as a contribution, and apply nothing. M3 must stay a NAMED refusal at
     /// both the load path and the bind path, so this is that check — called from
     /// <see cref="CheckBind"/>, which both sites already go through.</para>
@@ -115,7 +115,7 @@ public static class ChannelLegality
 
         throw new BindRefusal(
             $"channel '{atom.ChannelId}': op '{atom.Op}' is not one of Flat|Increased|Replace|Flag on " +
-            "stat.derived (§6 M3 -- there is no More on the derived side; AtomDerivedSubsystem.TryParseOp " +
+            "stat.derived (§6 M3 -- there is no More on the derived side; BoundDerivedAtom.TryParseOp " +
             "has no 'more' arm, so this atom would bind and apply nothing)");
     }
 

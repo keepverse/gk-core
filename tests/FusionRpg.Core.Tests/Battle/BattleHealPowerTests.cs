@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
@@ -16,18 +18,15 @@ namespace FusionRpg.Core.Tests.Battle;
 public class BattleHealPowerTests
 {
     static BattleActorSetup Actor(string key, string side, int level = 5,
-        IReadOnlyList<BattleChannelMod>? mods = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        ChannelMods = mods ?? Array.Empty<BattleChannelMod>(),
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        IReadOnlyList<BattleChannelMod>? mods = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            Lines = TestActors.Lines(mods ?? Array.Empty<BattleChannelMod>()),
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     static BattleSetup Setup(IReadOnlyList<BattleChannelMod>? mods = null) => new()
     {
@@ -66,7 +65,7 @@ public class BattleHealPowerTests
         // The "no second formula" claim made falsifiable: battle's ApplyHp result equals a direct
         // OverlayCombatMath.Finalize call against the SAME composed snapshot, not a re-derived number.
         var setup = Setup(new[] { new BattleChannelMod(DerivedStatChannels.ResourceRestore("hp"), 20) });
-        var snapshot = BattleHubCompose.Compose(setup.Squad[0]);
+        var snapshot = setup.Squad[0].Actor.Derived;
         var expected = OverlayCombatMath
             .Create((_, _) => new CombatActorSnapshot(snapshot, ActorElementTypes.Neutral))
             .Finalize(BaseHeal, "squad:0", new DamagePacket { ActorPtr = "squad:0", SignedAmount = BaseHeal }, null);

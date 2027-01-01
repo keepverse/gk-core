@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Eligibility;
@@ -193,20 +194,21 @@ public class ProjectStandingTests : IDisposable
             slot: magnitudeContainerId, priority: 0,
             source: AtomBindingSources.CreatureMagnitude, out _, out _);
         Assert.True(produced.IsOk, produced.ToString());
-        var bound = EquippedBoundAtoms.DerivedFromStore(_store, instanceId);
+        var bound = WornContent.Of(_store, instanceId);
         Assert.Contains(bound, b => b.SourceId == $"species-magnitude:{speciesId}");
         Assert.DoesNotContain(bound, b => b.SourceId.StartsWith("equip:", StringComparison.Ordinal));
         Assert.DoesNotContain(bound, b => b.SourceId == "trait:critical-hunter");
 
-        // AC-2.1.3/2.2.3 battle squad: trait id travels to BattleTraitSubsystem (same source id),
+        // AC-2.1.3/2.2.3 battle squad: trait id travels to TraitsGiver (same source id),
         // BoundAtoms carries only the non-trait attributed atoms, so battle never double counts.
         var (ok, reason, squad, _) = _service.BuildSquad(playerId, new[] { instanceId });
         Assert.True(ok, reason);
         var setup = Assert.Single(squad!);
         Assert.Contains("critical-hunter", setup.TraitIds);
-        Assert.Contains(setup.HubInputs!.BoundAtoms!, b => b.SourceId == $"species-magnitude:{speciesId}");
-        Assert.DoesNotContain(setup.HubInputs.BoundAtoms!, b => b.SourceId == "trait:critical-hunter");
-        Assert.DoesNotContain(setup.HubInputs.BoundAtoms!, b => b.SourceId.StartsWith("equip:", StringComparison.Ordinal));
+        var sources = setup.Actor.Resolved.Applied.Where(g => g.Gives is Keepverse.Actor.Gift.Number).Select(g => g.Source).ToList();
+        Assert.Contains($"species-magnitude:{speciesId}", sources);
+        Assert.Single(sources, g => g == "trait:critical-hunter");
+        Assert.DoesNotContain(sources, g => g.StartsWith("equip:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -266,17 +268,10 @@ public class ProjectStandingTests : IDisposable
         var setupB = squad.Single(s => s.SpecimenId == b);
         // Side-wide Ally: each teammate receives the other's aura atoms through the same source ids;
         // own aura is present exactly once and self-scope Focus never propagates.
-        Assert.Contains(setupA.HubInputs!.BoundAtoms!, x => x.SourceId == "aura:Might");
-        Assert.Contains(setupA.HubInputs.BoundAtoms!, x => x.SourceId == "aura:Fortitude");
-        Assert.Contains(setupB.HubInputs!.BoundAtoms!, x => x.SourceId == "aura:Might");
-        Assert.Contains(setupB.HubInputs.BoundAtoms!, x => x.SourceId == "aura:Fortitude");
-
-        // Battle compose sees the same aura value as the sheet.
-        var bareSetup = setupA with { HubInputs = setupA.HubInputs with { BoundAtoms = Array.Empty<BoundDerivedAtom>() } };
-        var bare = BattleHubCompose.Compose(bareSetup);
-        var buffed = BattleHubCompose.Compose(setupA);
-        Assert.Equal(bare.Get(DerivedStatChannels.CombatPowerOmni, 0) + auraContrib.Value,
-            buffed.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
+        foreach (var fighter in new[] { setupA, setupB })
+            foreach (var aura in new[] { "aura:Might", "aura:Fortitude" })
+                Assert.Contains(fighter.Actor.Resolved.Applied, g => g.Source == aura);
+        Assert.Equal(omni.Value, _store.Actors.ResolveSide(new[] { ActorRef.Saved(a) })[0].Derived.Get(DerivedStatChannels.CombatPowerOmni), 6);
     }
 
     [Fact]

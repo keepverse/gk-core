@@ -13,13 +13,9 @@ public sealed class StatSystem
     public ModifierPluginRegistry Plugins { get; } = new();
     public StatContextFactory Contexts { get; } = new();
     public StatModifierFactory Modifiers { get; } = new();
-    public StatComposer Composer { get; }
 
     /// <summary>Raised when Invalidate is called. Injector may coalesce and re-Resolve living entities.</summary>
     public event Action<StatScope?>? Invalidated;
-
-    public StatSystem(IComposeStrategy? strategy = null) =>
-        Composer = new StatComposer(strategy);
 
     /// <summary>Capture Y0 once per entity key; never overwrite with scaled fields.</summary>
     public EntityBaseline CaptureOrGet(string entityKey, Func<EntityBaseline> capture)
@@ -144,8 +140,9 @@ public sealed class StatSystem
         Invalidate();
     }
 
-    /// <summary>Refresh plugins into a bag for this context, then compose from Y0.</summary>
-    public EntityFinal Resolve(StatContext ctx)
+    /// <summary>Every cheat, collection and session modifier that applies to this entity. The lawn host
+    /// composes them.</summary>
+    public IReadOnlyList<StatModifier> ModifiersFor(StatContext ctx)
     {
         if (ctx == null) throw new ArgumentNullException(nameof(ctx));
         using var _perf = PerfProbe.Measure(PerfSection.StatsResolve);
@@ -163,7 +160,7 @@ public sealed class StatSystem
             }
         }
 
-        return Composer.Compose(ctx.Baseline, bag, ctx.ApplyStats);
+        return bag.All;
     }
 
     /// <summary>Preserve current/max ratio when max changes after resolve.</summary>

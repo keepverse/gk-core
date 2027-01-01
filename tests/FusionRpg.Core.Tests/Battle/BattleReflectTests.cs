@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -14,18 +16,15 @@ namespace FusionRpg.Core.Tests.Battle;
 public class BattleReflectTests
 {
     static BattleActorSetup Actor(string key, string side, int level = 5,
-        IReadOnlyList<BattleChannelMod>? mods = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        ChannelMods = mods ?? Array.Empty<BattleChannelMod>(),
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level),
-    };
+        IReadOnlyList<BattleChannelMod>? mods = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            Lines = TestActors.Lines(mods ?? Array.Empty<BattleChannelMod>()),
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     static BattleSetup Setup(IReadOnlyList<BattleChannelMod>? squadMods = null,
         IReadOnlyList<BattleChannelMod>? waveMods = null) => new()

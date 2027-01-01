@@ -66,8 +66,8 @@ public class SoulTrackTests
         var thetaAtSoul50 = SoulTrack.ThetaNode(thetaActor: 100, soulLevel: 50, thetaPerSoulLevelMilli: 1000);
         Assert.NotEqual(thetaAtSoul0, thetaAtSoul50); // sanity: the two reads really differ
 
-        var boundAtSoul0 = TreeAtomSource.BoundAtomsFor(tree, owned, 10, thetaAtSoul0, tuning, fMilli: 1000);
-        var boundAtSoul50 = TreeAtomSource.BoundAtomsFor(tree, owned, 10, thetaAtSoul50, tuning, fMilli: 1000);
+        var boundAtSoul0 = TreeAtomSource.LinesFor(tree, owned, 10, thetaAtSoul0, tuning, fMilli: 1000);
+        var boundAtSoul50 = TreeAtomSource.LinesFor(tree, owned, 10, thetaAtSoul50, tuning, fMilli: 1000);
 
         var atomAtSoul0 = tree.Nodes[0].Atoms[0];
         var atomAtSoul50 = tree.Nodes[0].Atoms[0]; // the exact same catalog row -- nothing re-reads it differently

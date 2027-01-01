@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Creatures;
 using FusionRpg.Core.Effects.Atoms;
@@ -87,10 +89,7 @@ public class CreatureYieldTests
 
     // ---- ExpeditionResolver.PlannedRungFor — E3a's single derivation -------------------------------
 
-    static BattleActorSetup EnemyOf(string speciesId) => new()
-    {
-        Key = "wave:0", Side = "wave", SpeciesId = speciesId, TypeId = 1, Level = 1,
-    };
+    static BattleActorSetup EnemyOf(string speciesId) => TestActors.Fighter("wave:0", "wave", new ActorDefinition { SpeciesId = speciesId, TypeId = 1, Level = 1 });
 
     [Fact]
     public void PlannedRungFor_returns_the_highest_rung_among_the_waves_enemies()
@@ -124,11 +123,14 @@ public class CreatureYieldTests
         // ticks alike must resolve a shard id without throwing (module-initializer-configured hub).
         foreach (var tier in ExpeditionTierCatalog.All)
         {
-            var squad = Enumerable.Range(0, tier.SquadSlots).Select(i => new BattleActorSetup
-            {
-                Key = $"squad:{i}", Side = "squad", SpeciesId = "test-species", TypeId = 1, Level = 5,
-                MaxHp = BattleRuleset.BaseHp(5), Atk = BattleRuleset.BaseAtk(5), Defense = BattleRuleset.BaseDefense(5),
-            }).ToList();
+            var squad = Enumerable.Range(0, tier.SquadSlots).Select(i => TestActors.Fighter($"squad:{i}", "squad", new ActorDefinition {
+                SpeciesId = "test-species",
+                TypeId = 1,
+                Level = 5,
+                Hp = BattleRuleset.BaseHp(5),
+                Atk = BattleRuleset.BaseAtk(5),
+                Defense = BattleRuleset.BaseDefense(5),
+            })).ToList();
             var resolution = ExpeditionResolver.Resolve(tier.TierId, squad, 55, tier.TickCount);
             // Every battle tick mints exactly one shard (this task's own change); a non-battle tick
             // may ALSO mint an unrelated essence (a wild creature that slipped away) — so the shard
@@ -151,13 +153,13 @@ public class CreatureYieldTests
         // the wave's compiled roster, never on the expedition's own seed).
         var a = ExpeditionResolver.Resolve("scout-30m", new List<BattleActorSetup>
         {
-            new() { Key = "squad:0", Side = "squad", SpeciesId = "test-species", TypeId = 1, Level = 5 },
-            new() { Key = "squad:1", Side = "squad", SpeciesId = "test-species", TypeId = 1, Level = 5 },
+            TestActors.Fighter("squad:0", "squad", new ActorDefinition { SpeciesId = "test-species", TypeId = 1, Level = 5 }),
+            TestActors.Fighter("squad:1", "squad", new ActorDefinition { SpeciesId = "test-species", TypeId = 1, Level = 5 }),
         }, seed: 1, elapsedTicks: 6);
         var b = ExpeditionResolver.Resolve("scout-30m", new List<BattleActorSetup>
         {
-            new() { Key = "squad:0", Side = "squad", SpeciesId = "test-species", TypeId = 1, Level = 5 },
-            new() { Key = "squad:1", Side = "squad", SpeciesId = "test-species", TypeId = 1, Level = 5 },
+            TestActors.Fighter("squad:0", "squad", new ActorDefinition { SpeciesId = "test-species", TypeId = 1, Level = 5 }),
+            TestActors.Fighter("squad:1", "squad", new ActorDefinition { SpeciesId = "test-species", TypeId = 1, Level = 5 }),
         }, seed: 999_999, elapsedTicks: 6);
 
         Assert.Equal(

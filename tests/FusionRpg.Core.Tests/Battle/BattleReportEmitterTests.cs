@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
 using Xunit;
@@ -11,17 +13,14 @@ namespace FusionRpg.Core.Tests.Battle;
 /// </summary>
 public class BattleReportEmitterTests
 {
-    static BattleActorSetup Actor(string key, string side, int level) => new()
-    {
-        Key = key,
-        Side = side,
+    static BattleActorSetup Actor(string key, string side, int level) => TestActors.Fighter(key, side, new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 10_001,
         Level = level,
-        MaxHp = BattleRuleset.BaseHp(level),
+        Hp = BattleRuleset.BaseHp(level),
         Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        Defense = BattleRuleset.BaseDefense(level),
+    });
 
     static BattleReport Stomp() => BattleEngine.Resolve(new BattleSetup
     {

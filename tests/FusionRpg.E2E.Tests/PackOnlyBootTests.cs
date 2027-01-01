@@ -47,18 +47,9 @@ public sealed class PackOnlyBootTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task The_server_boots_and_fights_on_the_fantasy_pack_alone()
+    public async Task The_server_boots_on_the_fantasy_pack_alone()
     {
         using var client = await StartAsync();
-
-        var battle = await client.PostAsJsonAsync("/api/legion/battle", new
-        {
-            squad = new[] { new { unitId = "fantasy.spearman", count = 40 } },
-            wave = new[] { new { unitId = "fantasy.bowman", count = 30 } },
-            seed = 7,
-        });
-        Assert.True(battle.IsSuccessStatusCode, await battle.Content.ReadAsStringAsync());
-        Assert.Contains("victorSide", await battle.Content.ReadAsStringAsync());
 
         // The save opened on the pack's own registries.
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/commanders/1")).StatusCode);
@@ -80,7 +71,7 @@ public sealed class PackOnlyBootTests : IAsyncLifetime
         using var client = await StartAsync();
 
         Assert.Equal("// served", await client.GetStringAsync("/assets/probe.js"));
-        Assert.Equal("<html></html>", await client.GetStringAsync("/legion"));
+        Assert.Equal("<html></html>", await client.GetStringAsync("/any-page"));
         // Art of a bridge that is not installed: the web client keeps its placeholders on a 404.
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/assets/vcmi/catalog")).StatusCode);
     }

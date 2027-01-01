@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Text.Json;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
@@ -490,8 +491,8 @@ public class AptitudeMatrixTests
         var actuallyBridged = new List<string>();
         foreach (var channel in raw.Select(e => e.Channel).Distinct(StringComparer.Ordinal).OrderBy(s => s, StringComparer.Ordinal))
         {
-            var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-            hub.Register(new SingleChannelSubsystem(channel, 1000));
+            var op = Registry().TryResolveChannel(channel, out var def) && def.Compose == DerivedComposeKind.SumIncreased ? DerivedModifierOp.Increased : DerivedModifierOp.Flat;
+            var hub = new TestLawnBoard { Granted = _ => new[] { new FusionRpg.Core.Stats.Derived.Subsystems.BoundDerivedAtom(channel, op, 1000, "test") } }.Host();
 
             var result = hub.Resolve(new StatContext { Side = StatSide.Plant, TypeId = 1, EntityKey = "0xTEST" });
 
@@ -651,19 +652,5 @@ public class AptitudeMatrixTests
                 Assert.True(mod!.Value > 0, $"reader-less edge {edge.Source} -> {edge.Channel} resolved to {mod.Value} — expected a real, live value");
             }
         }
-    }
-
-    /// <summary>Contributes one flat value to exactly one channel — the probe
-    /// <see cref="Progression_bonus_is_the_only_edge_family_that_can_reach_a_pvz_unity_field"/> uses to
-    /// ask ActorHub which channels actually cross into the Writer input.</summary>
-    sealed class SingleChannelSubsystem : IActorStatSubsystem
-    {
-        readonly string _channel;
-        readonly double _value;
-        public SingleChannelSubsystem(string channel, double value) { _channel = channel; _value = value; }
-        public string SubsystemId => "test.single-channel";
-        public int Order => 999;
-        public void ContributeDerived(StatContext ctx, ICollection<DerivedModifier> mods) =>
-            mods.Add(new DerivedModifier(_channel, DerivedModifierOp.Flat, _value, SourceId: "test"));
     }
 }

@@ -306,7 +306,7 @@ public class AtomPushServicePatronCallbackTests : IDisposable
 
         // (2) the injector's own conversion of that wire DTO, into the store the derived reader
         // queries — then the reader itself, which is the chain a lawn actor's derived channel comes
-        // from (GrantedDerivedAtomReader -> AtomDerivedSubsystem -> ActorHub).
+        // from (GrantedDerivedAtomReader -> LawnActorHost -> ActorHub).
         var catalog = RealPatronAuraCatalog(RealPatronAuraDefs());
         var bag = new InMemoryEffectGrantStore();
         bag.Upsert(EffectGrant.FromDto(grant));

@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
 
@@ -79,16 +80,14 @@ public class DerivedStatRegistryTests
     [MemberData(nameof(AllCombatChannelIds))]
     public void Combat_channels_default_to_zero_in_neutral_compose(string channelId)
     {
-        var composer = new DerivedComposer();
-        var snap = composer.Compose();
+        var snap = TestActors.Snapshot();
         Assert.Equal(0, snap.Get(channelId));
     }
 
     [Fact]
     public void Combat_power_flat_modifier_sums()
     {
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatPowerFire, DerivedModifierOp.Flat, 3.0),
             new DerivedModifier(DerivedStatChannels.CombatPowerFire, DerivedModifierOp.Flat, 2.0)
@@ -97,12 +96,9 @@ public class DerivedStatRegistryTests
     }
 
     [Fact]
-    public void Composer_neutral_stub_defaults()
+    public void An_actor_given_nothing_has_neutral_numbers()
     {
-        var composer = new DerivedComposer();
-        var snap = composer.Compose();
-        Assert.Equal(1.0, snap.Get(DerivedStatChannels.ProgressionPower));
-        Assert.Equal(1.0, snap.Get(DerivedStatChannels.ProgressionRealm));
+        var snap = TestActors.Snapshot();
         Assert.Equal(0, snap.Get(DerivedStatChannels.StatusPowerDot));
         Assert.Equal(0, snap.Get(DerivedStatChannels.StatusResistOmni));
         Assert.Equal(0, snap.Get(DerivedStatChannels.CombatPowerOmni));
@@ -113,13 +109,12 @@ public class DerivedStatRegistryTests
         DerivedStatChannels.AllCombatChannelIds.Select(id => new object[] { id });
 }
 
-public class DerivedComposerTests
+public class DerivedCapTests
 {
     [Fact]
     public void Category_resist_capped_before_snapshot()
     {
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.StatusResistDot, DerivedModifierOp.Increased, 2.0)
         });
