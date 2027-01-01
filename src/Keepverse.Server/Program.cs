@@ -25,7 +25,13 @@ RunState? Run(string? id)
     if (id is null) return null;
     if (open is { } o && o.Id == id) return o.Run;
     if (saves.Read(id) is not { } text) return null;
-    var run = game.Load(text);
+    RunState run;
+    try { run = game.Load(text); }
+    catch (ContentException e)
+    {
+        app.Logger.LogWarning("Save {Id} cannot be read: {Why}", id, e.Message);
+        return null;
+    }
     open = (id, run);
     return run;
 }
@@ -37,7 +43,11 @@ play.MapPost("/read", (Ask ask) =>
 {
     lock (turn)
     {
-        if (ask.Page == "title") return Answer(game.Title(saves.Ids().Select(id => (id, Run(id)!)).ToList()), null, ask.Save);
+        if (ask.Page == "title")
+        {
+            var all = saves.Ids().Select(id => (Id: id, Run: Run(id))).ToList();
+            return Answer(game.Title(all.Where(s => s.Run is not null).Select(s => (s.Id, s.Run!)), all.Count(s => s.Run is null)), null, ask.Save);
+        }
         var answer = game.Read(Run(ask.Save), ask.Page!);
         return Answer(answer.Value, answer.Refusal, ask.Save);
     }

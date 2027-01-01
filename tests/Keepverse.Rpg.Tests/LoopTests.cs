@@ -245,6 +245,36 @@ public sealed class LoopTests
     }
 
     [Fact]
+    public void A_node_out_of_reach_still_shows_what_it_would_do()
+    {
+        var p = new Player();
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        var tree = p.Read("tree");
+        Assert.Equal(9, tree.GetProperty("most").GetInt32());
+        foreach (var node in Pack.Content.Nodes.All)
+        {
+            var changes = p.Preview("tree.open", new { node = node.Id });
+            Assert.True(changes.ValueKind == JsonValueKind.Array, node.Id);
+            Assert.All(changes.EnumerateArray(), c => Assert.NotEqual(c.GetProperty("before").GetRawText(), c.GetProperty("after").GetRawText()));
+        }
+        Assert.NotEqual(0, p.Preview("tree.open", new { node = "node.wide-weather" }).GetArrayLength());
+        Assert.Empty(p.Run!.Nodes);
+    }
+
+    [Fact]
+    public void A_battle_the_rules_no_longer_give_goes_on_from_its_last_good_command()
+    {
+        var p = new Player();
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
+        p.Send("battle.act", new { @do = "end" });
+        var good = p.Game.Save(p.Run!);
+        var log = p.Run!.Battle!;
+        var old = p.Run with { Battle = log with { Commands = log.Commands.Append(BattleCommand.Move(new(9, 9))).Append(BattleCommand.End).ToArray() } };
+        Assert.Equal(good, p.Game.Save(p.Game.Load(p.Game.Save(old))));
+    }
+
+    [Fact]
     public void Boards_follow_the_rules_of_the_ladder_and_the_seed()
     {
         var c = Pack.Content;

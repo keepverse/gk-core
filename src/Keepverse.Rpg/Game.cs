@@ -41,7 +41,7 @@ public sealed class Game
     public RunState Load(string save) => Rpg.Save.Read(_rules, save);
 
     /// <summary>The title page lists every save, so the host that keeps them names them.</summary>
-    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves) => _pages.Title(saves);
+    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost = 0) => _pages.Title(saves, lost);
 
     /// <summary>Any page of one run.</summary>
     public GameAnswer Read(RunState? run, string page) => page switch
@@ -74,12 +74,13 @@ public sealed class Game
                 var id = Text(give, "item");
                 return run.Spoils?.Items.FirstOrDefault(i => i.Id == id) is { } item ? new(Changes(run, run with { Worn = _run.WornWith(run, item) })) : new(null, "That item is not on offer.");
             }
+            if (command == "tree.open" && _rules.Content.Nodes.Find(Text(give, "node")) is { } node && !run.Nodes.Contains(node.Id)) return new(NodeAlone(run, node));
             var step = Step(run, command, give);
             if (step.Refusal is not null) return new(null, step.Refusal);
             return command switch
             {
                 "battle.act" => new(BattlePages.Preview(run.Live!, new BattleStep(step.Run.Live!, step.Events), Give<BattleCommand>(give))),
-                "gear.wear" or "gear.remove" or "attribute.raise" or "tree.open" => new(Changes(run, step.Run)),
+                "gear.wear" or "gear.remove" or "attribute.raise" => new(Changes(run, step.Run)),
                 _ => new(null),
             };
         }
@@ -122,6 +123,15 @@ public sealed class Game
     };
 
     IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => _pages.Sheet(before).To(_pages.Sheet(after));
+
+    /// <summary>What a node does for this hero, also while it is out of reach: a plan needs to see past the next step.
+    /// A need not met yet counts as met on both sides, so only the node shows.</summary>
+    IReadOnlyList<ChangeView> NodeAlone(RunState run, NodeEntry node)
+    {
+        var scores = run.Scores.ToDictionary(s => s.Key, s => Math.Max(s.Value, (int)Math.Ceiling(node.Need.Scores.GetValueOrDefault(s.Key))), StringComparer.Ordinal);
+        var ready = run with { Scores = scores };
+        return Changes(ready, ready with { Nodes = run.Nodes.Append(node.Id).ToArray() });
+    }
 
     static T Give<T>(JsonElement give) => give.ValueKind == JsonValueKind.Object ? give.Deserialize<T>(Json) ?? throw new JsonException("nothing was given") : throw new JsonException("nothing was given");
 

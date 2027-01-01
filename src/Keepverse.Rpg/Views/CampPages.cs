@@ -14,7 +14,7 @@ internal sealed class CampPages
 
     public Sheet Sheet(RunState run) => new(_rules, run.Hero(_content));
 
-    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run), _run.NoteOf(s.Run))).ToArray(), true);
+    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run), _run.NoteOf(s.Run))).ToArray(), true, lost);
 
     public CreationView Creation()
     {
@@ -85,7 +85,7 @@ internal sealed class CampPages
     {
         var nodes = _content.Nodes.All.Select(n => new NodeView(n.Id, n.Name, n.Text, n.X, n.Y,
             run.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, run.Nodes, n) && Rpg.Tree.Earned(run.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, run.Scores)));
-        return new(run.NodesLeft(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
+        return new(run.NodesLeft(_content), RunState.MostNodes(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
             _content.Nodes.All.SelectMany(n => n.Links.Select(l => (IReadOnlyList<string>)new[] { l, n.Id })).ToArray());
     }
 

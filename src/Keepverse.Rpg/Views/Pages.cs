@@ -8,7 +8,8 @@ public sealed record AttributeView(string Id, string Name, int Score, string Giv
 public sealed record NamedKind(string Kind, string Name);
 
 public sealed record SaveView(string Id, HeroBrief Hero, string Note);
-public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew);
+/// <param name="Lost">Saves that are there but cannot be read any more.</param>
+public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, int Lost);
 
 public sealed record SpeciesView(string Id, string Name, string Gift, NamedKind Troop);
 public sealed record HeroDraft(string Name, string Species, string Weapon, IReadOnlyDictionary<string, int> Attributes);
@@ -40,7 +41,7 @@ public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attri
     WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked);
 
 public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing);
-public sealed record TreeView(int Points, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
+public sealed record TreeView(int Points, int Most, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
 
 /// <summary>Where the player stands after a command.</summary>
 public sealed record NowAt(string Place);

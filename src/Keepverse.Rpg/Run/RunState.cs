@@ -48,6 +48,9 @@ public sealed record RunState
 
     public int NodesLeft(RpgContent c) => c.Tuning.NodesPerLevel * (Level(c) - 1) - Nodes.Count;
 
+    /// <summary>Nodes a hero owns at the last level, and never more.</summary>
+    public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
+
     public Build Hero(RpgContent c) => Build.Hero(c, Name, Species, Level(c), Scores, Nodes, Worn);
 }
 
