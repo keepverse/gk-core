@@ -326,7 +326,7 @@ public class TerminationGuardTests
     }
 
     [Fact]
-    public void Assert_v1_hadThirtyUnorderedTerminationViolations_theGapThatMotivatedP83()
+    public void Assert_v1_hadUnorderedTerminationViolations_theGapThatMotivatedP83()
     {
         // class-system-todo.md P8.3. P5.2's own test above caught ONE hand-picked pair
         // (Vigor-vs-Bulwark) via trinity's own dominance-matrix corner. This test sweeps ALL C(12,2)=66
@@ -346,7 +346,8 @@ public class TerminationGuardTests
 
         var violations = CountUnorderedTerminationViolations(RosterTwelve);
 
-        Assert.Equal(30, violations);
+        // 30 when the corners had no accuracy, dodge and crit of their level. Three pairs end with them.
+        Assert.Equal(27, violations);
     }
 
     [Fact]

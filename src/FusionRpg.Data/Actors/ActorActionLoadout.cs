@@ -3,9 +3,8 @@ using FusionRpg.Core.Actions.Loadout;
 using FusionRpg.Core.Actions.Unlock;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Items.Grants;
-using FusionRpg.Data;
 
-namespace FusionRpg.Server;
+namespace FusionRpg.Data;
 
 /// <summary>The ONE read of an actor's equipped action loadout (shared by web squad build and the
 /// unified actor sheet projection, AE-2.4). Reads both grant lifetimes and applies auto-equip when no

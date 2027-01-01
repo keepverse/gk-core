@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -16,7 +18,7 @@ public class BattleRunStateDegradeTests
     static BattleSetup SetupWithEquippedActions(IReadOnlyList<string> ids)
     {
         var stomp = BattleGoldenTests.StompSetup();
-        var squad0 = stomp.Squad[0] with { EquippedActionIds = ids };
+        var squad0 = stomp.Squad[0].Authored(d => d with { ActionIds = (ids) ?? Array.Empty<string>() });
         return stomp with { Squad = new[] { squad0 }.Concat(stomp.Squad.Skip(1)).ToArray() };
     }
 

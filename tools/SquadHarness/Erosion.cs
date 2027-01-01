@@ -18,8 +18,8 @@ namespace FusionRpg.Tools.SquadHarness;
 /// D         = ΔW_spread - ΔW_corner
 /// </code>
 ///
-/// <para><b>Needs no wiring at all.</b> §11.1: A10a needs neither G1 nor G3 -- <see cref="BattleActorSetup.ChannelMods"/>
-/// is the caller's own additive derived-channel overlay, and <c>BattleHubCompose.Compose</c> already
+/// <para><b>Needs no wiring at all.</b> §11.1: A10a needs neither G1 nor G3 -- <see cref="authored stat lines"/>
+/// is the caller's own additive derived-channel overlay, and <c>ActorHost.Resolve</c> already
 /// validates every id against the Hub's own registered channel set (throwing on an unknown one, same
 /// as the deleted composer did). This class only ever appends to that list; it never touches <c>src/</c>.</para>
 ///
@@ -113,7 +113,7 @@ public static class Erosion
     /// class needs to carry.</para>
     ///
     /// <para>Composes <paramref name="setup"/> once (read-only, via the same
-    /// <c>BattleHubCompose.Compose</c> the real match will call again internally) purely to learn each
+    /// <c>ActorHost.Resolve</c> the real match will call again internally) purely to learn each
     /// channel's PRE-erosion value, so the subtraction can be clamped correctly regardless of what an
     /// aptitude allocation already put there -- the caller-overlay ChannelMods loop that both composers
     /// share is a bare additive fold with no clamping of its own, so a caller that wants "never below
@@ -126,14 +126,14 @@ public static class Erosion
                 "a negative erosion amount would add mitigation instead of removing it (doc05 §4c direction bound)");
         if (amount == 0) return setup;
 
-        var baseline = BattleHubCompose.Compose(setup);
+        var baseline = setup.Actor.Derived;
         var mods = DefensiveChannels
             .Select(ch => new BattleChannelMod(ch, -Math.Min(amount, Math.Max(0L, (long)Math.Round(baseline.Get(ch))))))
             .Where(m => m.Amount != 0)
             .ToList();
         if (mods.Count == 0) return setup;
 
-        return setup with { ChannelMods = setup.ChannelMods.Concat(mods).ToList() };
+        return setup.WithLines(mods);
     }
 
     /// <summary>One arm's WITH/WITHOUT pair plus their delta, in the same shape every other cell in this
@@ -322,7 +322,7 @@ public static class Erosion
     /// `stat.derived` atom, scored through this module's OWN measurement pipeline (duel/squad win-rate),
     /// not just at the unit level (`EffectOfflineKitTests`) or the schema-capability level (F2's
     /// `Coverage.cs`). No existing shipped test exercised this before it — `BuildFactory.cs`/`SquadMatch.
-    /// ToActorSetup` build the actor's aptitude via <see cref="BattleHubInputs.Aptitude"/> alone
+    /// ToActorSetup` build the actor's aptitude via <c>ActorDefinition.Build</c> alone
     /// (battle-hub-fuse T6), with no notion of a passive-tree node's own bound atom at all.
     ///
     /// <para><b>Deliberately NOT full passive-tree-ownership modelling.</b> Wiring "this roster member
@@ -359,7 +359,7 @@ public static class Erosion
             Tally(withoutReport.Outcome, ref withoutVictories, ref withoutDefeats, ref withoutStalemates);
 
             var squadWith = squadWithout
-                .Select(s => s with { ChannelMods = s.ChannelMods.Concat(mechanismMods).ToList() })
+                .Select(s => s.WithLines(mechanismMods))
                 .ToList();
             var withReport = BattleEngine.Resolve(new BattleSetup { Squad = squadWith, Wave = wave }, seed);
             Tally(withReport.Outcome, ref withVictories, ref withDefeats, ref withStalemates);
@@ -465,7 +465,7 @@ public static class Erosion
         {
             at = DateTimeOffset.Now.ToString("o"),
             note = "docs/research measurement, not a golden -- see spec-squad-harness.md 'Testing strategy'. " +
-                   "A10a (static Erosion via BattleActorSetup.ChannelMods) only -- never A10b, see coverage.a10Split.",
+                   "A10a (static Erosion via authored stat lines) only -- never A10b, see coverage.a10Split.",
             theta = result.Theta,
             erosionMilli = result.ErosionMilli,
             erosionAmount = result.ErosionAmount,

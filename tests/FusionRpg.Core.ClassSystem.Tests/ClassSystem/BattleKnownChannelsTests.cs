@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat.Element;
@@ -11,7 +13,7 @@ namespace FusionRpg.Core.Tests.ClassSystem;
 /// the battle compose path's `ChannelMods` overlay without throwing "Unknown combat channel id".
 /// Widening the known-channel set is the whole fix (P1.11's own acceptance: compose LOGIC is
 /// unchanged) — this test proves the widened set, not just that it compiles. battle-hub-fuse T6:
-/// `BattleHubCompose.Compose` reads the Hub's own registry for this check now (same unknown-channel
+/// `ActorHost` reads the Hub's own registry for this check now (same unknown-channel
 /// refusal, re-homed with the composer's deletion).</summary>
 public class BattleKnownChannelsTests
 {
@@ -41,7 +43,7 @@ public class BattleKnownChannelsTests
         Assert.True(missingFromRegistry.Count == 0,
             "aptitude edge channel(s) not registered at all: " + string.Join(", ", missingFromRegistry));
 
-        var ex = Record.Exception(() => BattleHubCompose.Compose(setup));
+        var ex = Record.Exception(() => setup.Actor.Derived);
         Assert.Null(ex);
     }
 
@@ -52,25 +54,22 @@ public class BattleKnownChannelsTests
         // always sets (defense/accuracy/dodge/critRate/critResist) must still resolve to exactly the
         // documented formula, proving no compose logic moved alongside the set widening.
         var setup = MinimalSetup(Array.Empty<BattleChannelMod>());
-        var snap = BattleHubCompose.Compose(setup);
+        var snap = setup.Actor.Derived;
 
-        Assert.Equal(setup.Defense, snap.Get(DerivedStatChannels.CombatDefenseOmni));
-        Assert.Equal(BattleRuleset.BaseAccuracy(setup.Index), snap.Get(DerivedStatChannels.CombatAccuracyOmni));
-        Assert.Equal(BattleRuleset.BaseDodge(setup.Index), snap.Get(DerivedStatChannels.CombatDodgeOmni));
+        Assert.Equal(setup.Actor.Who.Definition!.Defense, snap.Get(DerivedStatChannels.CombatDefenseOmni));
+        Assert.Equal(BattleRuleset.BaseAccuracy(setup.Level), snap.Get(DerivedStatChannels.CombatAccuracyOmni));
+        Assert.Equal(BattleRuleset.BaseDodge(setup.Level), snap.Get(DerivedStatChannels.CombatDodgeOmni));
     }
 
-    static BattleActorSetup MinimalSetup(IReadOnlyList<BattleChannelMod> channelMods) => new()
-    {
-        Key = "test:0",
-        Side = "squad",
+    static BattleActorSetup MinimalSetup(IReadOnlyList<BattleChannelMod> channelMods) => TestActors.Fighter("test:0", "squad", new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 90_001,
         Level = 10,
-        MaxHp = BattleRuleset.BaseHp(10),
+        Hp = BattleRuleset.BaseHp(10),
         Atk = BattleRuleset.BaseAtk(10),
         Defense = BattleRuleset.BaseDefense(10),
-        ChannelMods = channelMods
-    };
+        Lines = TestActors.Lines(channelMods),
+    });
 
     static string FindRepoRoot()
     {

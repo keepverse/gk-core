@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Delve.Battle;
 using Xunit;
@@ -11,11 +13,7 @@ public class DelveCarryTests
     [Fact]
     public void Apply_overlays_hp_statuses_and_shield_without_touching_anything_else()
     {
-        var freshSetup = new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", SpeciesId = "warden", TypeId = 7,
-            Level = 5, MaxHp = 1000, Atk = 50, Defense = 20, PartyIndex = 0,
-        };
+        var freshSetup = TestActors.Fighter("squad:0", "squad", new ActorDefinition { SpeciesId = "warden", TypeId = 7, Level = 5, Hp = 1000, Atk = 50, Defense = 20 }) with { PartyIndex = 0 };
         var carriedStatuses = new[] { new BattleStatusSpec("regen", MagnitudePerPulse: 10, DurationMs: 3000) };
         var carriedShield = new BattleInnateShield(BaseHp: 200, Priority: FusionRpg.Core.Combat.Shield.ShieldPolicy.PriorityInnate);
         var carryOut = new DelveCarryOut(carriedStatuses, carriedShield, Retreated: false);
@@ -34,7 +32,7 @@ public class DelveCarryTests
     [Fact]
     public void A_null_shield_carries_forward_as_null_no_shield_is_invented()
     {
-        var freshSetup = new BattleActorSetup { Key = "squad:0", Side = "squad", MaxHp = 500 };
+        var freshSetup = TestActors.Fighter("squad:0", "squad", new ActorDefinition { Hp = 500 });
         var carryOut = new DelveCarryOut(Array.Empty<BattleStatusSpec>(), Shield: null, Retreated: false);
 
         var next = DelveCarryIn.Apply(freshSetup, previousHpRemaining: 500, carryOut);

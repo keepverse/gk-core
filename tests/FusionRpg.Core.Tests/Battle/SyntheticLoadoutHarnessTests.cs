@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Unlock;
@@ -40,19 +42,17 @@ public class SyntheticLoadoutHarnessTests
     public void T57_1_Vary_changes_only_the_loadout()
     {
         var template = Subject();
-        var variant = SyntheticLoadoutBuilder.Vary(template, new[] { "skill.a" });
+        var variant = SyntheticLoadoutBuilder.Vary("squad:0", "squad", template.Actor.Who.Definition!, new[] { "skill.a" });
 
         Assert.Equal(new[] { "skill.a" }, variant.EquippedActionIds);
-        // Normalize the ONE field that's allowed to differ back, then the records must be equal --
-        // asserted directly via record equality (every field), not spot-checked one at a time.
-        Assert.Equal(template, variant with { EquippedActionIds = template.EquippedActionIds });
+        Assert.Equal(template.Actor.Who.Definition! with { ActionIds = variant.Actor.Who.Definition!.ActionIds }, variant.Actor.Who.Definition);
     }
 
     [Fact]
     public void T57_2_the_same_seed_tuple_reproduces_a_byte_identical_battle()
     {
         var catalog = ActionCatalog.Build(new[] { NoOpSkill("skill.a") });
-        var subject = SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.a" });
+        var subject = SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.a" });
 
         var first = LoadoutComparator.RunVariant(subject, Opponents(), baseSeed: 777, variantIndex: 0, runs: 1, actionCatalog: catalog);
         var second = LoadoutComparator.RunVariant(subject, Opponents(), baseSeed: 777, variantIndex: 0, runs: 1, actionCatalog: catalog);
@@ -68,7 +68,7 @@ public class SyntheticLoadoutHarnessTests
         // genuinely different seed, or two variants compared under the same baseSeed would secretly
         // replay each other's draws.
         var catalog = ActionCatalog.Build(new[] { NoOpSkill("skill.a") });
-        var subject = SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.a" });
+        var subject = SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.a" });
 
         var variant0 = LoadoutComparator.RunVariant(subject, Opponents(), baseSeed: 777, variantIndex: 0, runs: 1, actionCatalog: catalog);
         var variant1 = LoadoutComparator.RunVariant(subject, Opponents(), baseSeed: 777, variantIndex: 1, runs: 1, actionCatalog: catalog);
@@ -86,9 +86,9 @@ public class SyntheticLoadoutHarnessTests
         const int runs = 150;
 
         var resultA = LoadoutComparator.RunVariant(
-            SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.a" }), Opponents(), baseSeed: 9001, variantIndex: 0, runs, catalog);
+            SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.a" }), Opponents(), baseSeed: 9001, variantIndex: 0, runs, catalog);
         var resultB = LoadoutComparator.RunVariant(
-            SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.b" }), Opponents(), baseSeed: 9001, variantIndex: 1, runs, catalog);
+            SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.b" }), Opponents(), baseSeed: 9001, variantIndex: 1, runs, catalog);
 
         Assert.True(Math.Abs(resultA.WinRate - resultB.WinRate) < 0.15,
             $"win rates too far apart for mechanically identical loadouts: {resultA.WinRate} vs {resultB.WinRate}");
@@ -116,9 +116,9 @@ public class SyntheticLoadoutHarnessTests
         const int runs = 100;
 
         var always = LoadoutComparator.RunVariant(
-            SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.always" }), Opponents(), baseSeed: 4242, variantIndex: 0, runs, catalog);
+            SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.always" }), Opponents(), baseSeed: 4242, variantIndex: 0, runs, catalog);
         var rare = LoadoutComparator.RunVariant(
-            SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.rare" }), Opponents(), baseSeed: 4242, variantIndex: 1, runs, catalog);
+            SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.rare" }), Opponents(), baseSeed: 4242, variantIndex: 1, runs, catalog);
 
         Assert.True(always.MeanDamagePerRound > rare.MeanDamagePerRound * 2,
             $"expected the always-usable loadout to deal at least double the rare loadout's mean damage/round; " +
@@ -134,7 +134,7 @@ public class SyntheticLoadoutHarnessTests
         // actually threads rather than being accepted and dropped.
         var asked = new List<string>();
         var catalog = ActionCatalog.Build(new[] { NoOpSkill("skill.a") });
-        var subject = SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.a" });
+        var subject = SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.a" });
 
         LoadoutComparator.RunVariant(subject, Opponents(), baseSeed: 777, variantIndex: 0, runs: 1,
             actionCatalog: catalog,
@@ -156,7 +156,7 @@ public class SyntheticLoadoutHarnessTests
         // via shared/static state, not the byte-exact hash `BattleGoldenTests` already owns.
         var catalog = ActionCatalog.Build(new[] { NoOpSkill("skill.a") });
         LoadoutComparator.RunVariant(
-            SyntheticLoadoutBuilder.Vary(Subject(), new[] { "skill.a" }), Opponents(), baseSeed: 1, variantIndex: 0, runs: 5, catalog);
+            SyntheticLoadoutBuilder.Vary("squad:0", "squad", Subject().Actor.Who.Definition!, new[] { "skill.a" }), Opponents(), baseSeed: 1, variantIndex: 0, runs: 5, catalog);
 
         var report = BattleEngine.Resolve(BattleGoldenTests.StompSetup(), 2001);
         Assert.Equal(BattleOutcome.Victory, report.Outcome);

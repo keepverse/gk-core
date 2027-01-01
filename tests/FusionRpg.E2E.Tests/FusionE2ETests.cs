@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Net.Http.Json;
 using System.Text.Json;
 using FusionRpg.Core.Creatures;
@@ -164,22 +166,8 @@ public class FusionE2ETests : IAsyncLifetime
     public void Stars_swing_battles_statistically()
     {
         // The +30‰/star channel mods must move real outcomes, not just decorate setups.
-        // battle-hub-fuse T6: stars ride as Hub inputs through the fused engine path.
-        FusionRpg.Core.Battle.BattleActorSetup Actor(string key, string side, int stars) => new()
-        {
-            Key = key,
-            Side = side,
-            SpeciesId = "star-swing",
-            TypeId = 10_001,
-            Level = 5,
-            MaxHp = FusionRpg.Core.Battle.BattleRuleset.BaseHp(5),
-            Atk = FusionRpg.Core.Battle.BattleRuleset.BaseAtk(5),
-            Defense = FusionRpg.Core.Battle.BattleRuleset.BaseDefense(5),
-            HubInputs = new FusionRpg.Core.Battle.BattleHubInputs
-            {
-                StarLoyalty = new StarLoyaltyContribution(stars, 0, 5),
-            }
-        };
+        FusionRpg.Core.Battle.BattleActorSetup Actor(string key, string side, int stars) =>
+            TestActors.Saved(key, side, TestActors.Hero("hero." + key, 5, ("Vigor", 40)) with { Star = stars });
 
         long starred = 0, plain = 0;
         for (ulong seed = 0; seed < 30; seed++)

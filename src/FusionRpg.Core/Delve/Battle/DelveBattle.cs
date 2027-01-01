@@ -21,8 +21,7 @@ public static class DelveBattle
     /// <param name="unlockStateFor">
     /// T74/A33 (`spec-battle-holder-wiring.md` §2c): a held action costs what its HOLDER's own ladder
     /// says, and this Core-only resolver cannot reach the store that holds it — so the pair is a
-    /// parameter, threaded straight through to <see cref="BattleEngine.Resolve"/>, exactly as
-    /// <c>DistrictAssaultResolver.HubInputsFor</c> already is. Its one real caller
+    /// parameter, threaded straight through to <see cref="BattleEngine.Resolve"/>. Its one real caller
     /// (`DelveBattleSession`) supplies them from the store it was handed.
     /// </param>
     /// <summary>

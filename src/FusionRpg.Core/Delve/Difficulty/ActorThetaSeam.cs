@@ -8,8 +8,7 @@ namespace FusionRpg.Core.Delve.Difficulty;
 /// D1.22 — `Θ_actor` composition, named as the wiring gap it is (spec-difficulty-ladder.md §7). The
 /// contest side (accuracy/dodge/crit/critResist, <see cref="BattleRuleset"/>) already reads `Θ`
 /// directly (PS-3: contests read `Θ`) — but the squad's `Θ` today is the specimen's own level
-/// (`BattleStatComposer.cs:108` <c>int theta = setup.Index;</c>; `BattleModels.cs:24`
-/// <c>Index => Level</c>), never a composed `Θ_actor` from the party's own gear and stats. The
+/// (<c>ActorSubject.Theta</c>), never a composed `Θ_actor` from the party's own gear and stats. The
 /// proposed seam — <see cref="FusionRpg.Core.Power.IPowerIndexProvider.ActorIndex"/> feeding a new
 /// field on `BattleActorSetup` — is `delve-battle-profile`'s and `power-index`'s to land (§7: "the
 /// seam this module proposes, not builds"); this file is the pure contest math that seam will call

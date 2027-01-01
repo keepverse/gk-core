@@ -253,7 +253,7 @@ public class PassiveTreeCatalogLoaderTests
     /// <summary>P4.2 (§6 M3) — the load-time arm. Before P4.2 `NodeAtomOp` had no `More`, so a derived
     /// `"op": "more"` failed `Enum.TryParse` and that WAS the M3 enforcement. P4.2 added the member, so
     /// this test is what keeps the load-time refusal loud: without the explicit arm in `LoadAtom`, this
-    /// row would load cleanly and then apply nothing forever (`AtomDerivedSubsystem.TryParseOp` has no
+    /// row would load cleanly and then apply nothing forever (`LawnActorHost.TryParseOp` has no
     /// "more" arm) — the exact silent no-op the load path exists to refuse.</summary>
     [Fact]
     public void Derived_atom_with_a_more_op_is_refused_by_name_at_load()

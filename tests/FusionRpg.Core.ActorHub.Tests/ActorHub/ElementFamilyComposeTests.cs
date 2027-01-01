@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
 
@@ -16,7 +17,7 @@ public class ElementFamilyComposeTests
     public void OmniAdditiveForNewFamilies(string familyConstName)
     {
         // Every new H.1 family composes omni + element as a pure sum -- FlatSum has no multiplicative
-        // path in DerivedComposer at all, so "omni x element" cannot arise by construction. Proven
+        // path in ActorHub at all, so "omni x element" cannot arise by construction. Proven
         // per-family (not just asserted of the mechanism in general) so a future compose-kind change
         // on ONE family would be caught here rather than only in a generic architecture test.
         var family = familyConstName switch
@@ -31,10 +32,9 @@ public class ElementFamilyComposeTests
             _ => throw new ArgumentOutOfRangeException(nameof(familyConstName))
         };
 
-        var composer = new DerivedComposer();
         var omniChannel = $"{family}.omni";
         var fireChannel = $"{family}.fire";
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(omniChannel, DerivedModifierOp.Flat, 4.0),
             new DerivedModifier(fireChannel, DerivedModifierOp.Flat, 3.0)

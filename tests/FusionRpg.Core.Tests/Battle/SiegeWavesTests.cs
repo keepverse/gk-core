@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.World.District;
 using Xunit;
@@ -23,17 +25,9 @@ public class SiegeWavesTests
     // here is about the reinforcement clock/queue mechanism, not about combat outcomes, and a side
     // hitting zero would trip the pre-existing AnyActive break this task's own evidence names as an
     // unresolved interaction.
-    static BattleActorSetup Durable(string key, string side) => new()
-    {
-        Key = key, Side = side, SpeciesId = "sw-species", TypeId = 40_001, Level = 3,
-        MaxHp = 10_000_000, Atk = 1, Defense = 0,
-    };
+    static BattleActorSetup Durable(string key, string side) => TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "sw-species", TypeId = 40_001, Level = 3, Hp = 10_000_000, Atk = 1, Defense = 0 });
 
-    static BattleActorSetup Reinforcement(string key, string side) => new()
-    {
-        Key = key, Side = side, SpeciesId = "sw-reinforcement", TypeId = 40_002, Level = 3,
-        MaxHp = 10_000_000, Atk = 1, Defense = 0,
-    };
+    static BattleActorSetup Reinforcement(string key, string side) => TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "sw-reinforcement", TypeId = 40_002, Level = 3, Hp = 10_000_000, Atk = 1, Defense = 0 });
 
     static BattleSetup Setup(IReadOnlyList<ReinforcementBatch> reinforcements) => new()
     {

@@ -1,3 +1,5 @@
+using FusionRpg.Core.Actors;
+using Keepverse.Actor;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Stats.Derived;
@@ -140,29 +142,8 @@ public static class ActorDerivedProfiles
 /// for: fold the logic once here and both hosts pick it up for free, rather than each host growing
 /// its own copy that could drift.
 ///
-/// <para><b>The contribution fold (§4.3 step 1).</b> Before this, <see cref="Resolve"/> returned the
-/// pinned snapshot untouched — there was nothing for a bound <c>stat.derived</c> atom to contribute
-/// to, which is exactly why <c>AtomKindRegistry</c>'s Sim cell stayed <c>None</c>, then E5 flipped it
-/// to <c>Partial</c> once a plain-sum fold existed (decisions.md, "Derived-write lawn executor" owner
-/// decision 2). <see cref="AddContribution"/> registers a <see cref="BoundDerivedAtom"/> per ptr, and
-/// <see cref="Resolve"/> folds them onto the pinned base per channel via
-/// <see cref="DerivedComposer.ComposeChannelWithBaseline"/> — sim-hub-parity (T15, 2026-09-13):
-/// this is now the SAME op-aware fold every other runtime's <see cref="DerivedComposer"/> uses (Flat/
-/// Increased sum, Replace picks highest-priority outright, Flag takes the max), with the pinned
-/// snapshot value standing in for <see cref="DerivedStatDef.DefaultValue"/> — not a second,
-/// independently-drifting reimplementation. This is what let the Sim cell move from <c>Partial</c> to
-/// <c>Full</c>; see <see cref="AtomKindRegistry"/>'s own comment on the `stat.derived` Sim cell.</para>
-///
-/// <para><b>Deliberately reachable without a bind (§4.3 Verification).</b>
-/// <see cref="AddContribution"/> never asks <see cref="BindGate"/> anything — a caller (a test, or a
-/// future producer) hands it an already-resolved <see cref="BoundDerivedAtom"/> directly, the same
-/// shape <see cref="Subsystems.AtomDerivedSubsystem"/> reads on the lawn. That is what proves the fold
-/// and the registry cell are independent: the fold works today, with the cell still <c>None</c>.
-/// <see cref="TryBind"/> is the SEPARATE, gated path (§4.3 step 3) — it constructs a real
-/// <see cref="BindContext"/> for <see cref="RuntimeId.Sim"/> and asks <see cref="BindGate"/>, so a
-/// bind is genuinely ATTEMPTED rather than a test manufacturing a context no production code path
-/// ever builds. It refuses every row today (<c>RuntimeUnsupported</c>, because the cell is
-/// <c>None</c>) — that is the correct outcome until E5 exercises the four derived ops and flips it.</para>
+/// A scripted scenario pins a named profile on an entity and may grant it `stat.derived` lines;
+/// <see cref="Resolve"/> is both, through the actor platform. No actor of a save or a fight comes from here.
 /// </summary>
 public sealed class ActorDerivedLookup
 {
@@ -171,10 +152,22 @@ public sealed class ActorDerivedLookup
     /// <summary>Bound `stat.derived` contributions, per ptr — the fold's only state.</summary>
     readonly Dictionary<string, List<BoundDerivedAtom>> _contributions = new(StringComparer.Ordinal);
 
-    /// <summary>sim-hub-parity (T15) — held once per lookup instance, same lifetime pattern
-    /// <see cref="ActorHub"/> already uses for its own <see cref="DerivedComposer"/> (constructed once,
-    /// reused per resolve, never rebuilt per call).</summary>
-    readonly DerivedComposer _composer = new();
+    readonly ActorChannels _channels = new(game: true);
+    sealed record Scenario(ActorDerivedSnapshot Profile, IReadOnlyList<BoundDerivedAtom> Grants);
+
+    readonly ActorHub<Scenario> _hub;
+
+    public ActorDerivedLookup()
+    {
+        var rules = new ActorRules(new[] { "profile", "grants" }, _channels.Derived, Array.Empty<string>(), Array.Empty<PerPoint>());
+        _hub = new ActorHub<Scenario>(rules, new[]
+        {
+            new Contributor<Scenario>("profile", a => a.Profile.Channels.Select(c =>
+                new Contribution("scenario:profile", ActorChannels.Flat(c.Key, c.Value - rules.Channel(c.Key).Base), Need.None)), "empty profile"),
+            new Contributor<Scenario>("grants", a => a.Grants.Select(g =>
+                new Contribution(g.SourceId, _channels.Line(g.Channel, g.Op, g.Amount), Need.None)), "nothing granted"),
+        });
+    }
 
     public void Pin(string? ptr, ActorDerivedSnapshot snapshot)
     {
@@ -190,8 +183,7 @@ public sealed class ActorDerivedLookup
     }
 
     /// <summary>
-    /// Registers one bound `stat.derived` contribution for <paramref name="ptr"/> — the SIM-side
-    /// analog of <see cref="Subsystems.AtomDerivedSubsystem.ContributeDerived"/>. Folded onto the
+    /// Registers one bound `stat.derived` line for <paramref name="ptr"/>. It joins the
     /// pinned snapshot at the next <see cref="Resolve"/>; never applied twice, because it is stored
     /// once here rather than re-derived per call.
     /// </summary>
@@ -231,19 +223,8 @@ public sealed class ActorDerivedLookup
         if (string.IsNullOrEmpty(key) || !_contributions.TryGetValue(key, out var contribs) || contribs.Count == 0)
             return baseSnapshot;
 
-        // sim-hub-parity (T15): per-channel op-aware fold via the SAME DerivedComposer every other
-        // runtime uses — the pinned snapshot value stands in for DerivedStatDef.DefaultValue.
-        // BoundDerivedAtom carries no Priority field (AtomDerivedSubsystem's own real conversion
-        // never sets one either, defaulting to 0), so a multi-Replace tie breaks by SourceId — the
-        // same tie-break every OTHER real producer already gets when it, too, leaves Priority default.
-        var mods = contribs
-            .Select(c => new DerivedModifier(c.Channel, c.Op, c.Amount, SourceId: c.SourceId))
-            .ToList();
-        var composed = contribs
-            .Select(c => c.Channel)
-            .Distinct(StringComparer.Ordinal)
-            .Select(channel => new KeyValuePair<string, double>(
-                channel, _composer.ComposeChannelWithBaseline(channel, baseSnapshot.Get(channel), mods)));
-        return baseSnapshot.Overlay(composed);
+        var actor = _hub.Resolve(new Scenario(baseSnapshot, contribs));
+        return baseSnapshot.Overlay(contribs.Select(c => c.Channel).Distinct(StringComparer.Ordinal)
+            .Select(channel => new KeyValuePair<string, double>(channel, actor.Number(channel))));
     }
 }

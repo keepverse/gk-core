@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Delve.Loot;
 using FusionRpg.Core.Creatures;
@@ -57,7 +59,7 @@ public class DelveSoulsPerMinuteRegressionTests
     const int ThetaShallowEnemy = 83; // same row, "raider +13" -> Θ_room + 13
     const int ThetaDeep = 200;        // ssot-power-scale.md §11.7a's own worked table ("200 | 19.53 | ...")
 
-    static BattleActorSetup Enemy(int level) => new() { Key = "e", Side = "wave", SpeciesId = "x", TypeId = 1, Level = level };
+    static BattleActorSetup Enemy(int level) => TestActors.Fighter("e", "wave", new ActorDefinition { SpeciesId = "x", TypeId = 1, Level = level });
     static BattleActorResult Dead() => new(Key: "e", Side: "wave", SpeciesId: "x", TypeId: 1,
         HpRemaining: 0, DamageDealt: 0, Kills: 0, Survived: false, Retreated: false, XpMilli: 1000);
 

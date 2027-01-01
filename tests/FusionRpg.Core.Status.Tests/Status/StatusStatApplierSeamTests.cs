@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Status;
 using Xunit;
@@ -17,7 +18,7 @@ namespace FusionRpg.Core.Tests.Status;
 /// hosted, untestable outside the game process) mirroring that existing pattern.</para>
 ///
 /// <para>This test proves the half that <b>is</b> testable outside Unity: <see cref="StatSystem"/>,
-/// <see cref="StatContext"/> and <see cref="StatComposer"/> are pure Core, so the real
+/// <see cref="StatContext"/> and <c>LawnActorHost</c> are pure Core, so the real
 /// Upsert → Resolve → WithdrawSource → Resolve chain — not a mock of it — is run here end to end.
 /// This is the audit's exact ask: not "the parser has tests" but "an inert capability is now
 /// demonstrably live".</para>

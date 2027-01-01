@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using System.Net.Http.Json;
 using FusionRpg.Core.Actions;
@@ -185,28 +187,18 @@ public class BattleHolderRungHostTests : IAsyncLifetime
     }
 
     /// <summary>One squad holder that equips the costed action and one enemy weak enough that a single
-    /// landed hit decides the fight. `HubInputs` stays null, so the holder's pool is the plain
-    /// level-derived baseline `BaseResourceMax` reads.</summary>
+    /// landed hit decides the fight. The holder wears nothing, so its pool is the
+    /// level's own.</summary>
     static BattleSetup Setup(string instanceId) => new()
     {
         WaveId = "t74-holder-rung",
         Squad = new[]
         {
-            new BattleActorSetup
-            {
-                Key = "squad:0", Side = "squad", SpeciesId = "peashooterzombie", Level = Level,
-                MaxHp = BattleRuleset.BaseHp(Level), Atk = BattleRuleset.BaseAtk(Level),
-                Defense = BattleRuleset.BaseDefense(Level), SpecimenId = instanceId,
-                EquippedActionIds = new[] { ActionId },
-            },
+            TestActors.Saved("squad:0", "squad", TestActors.Hero(instanceId, Level) with { ActionIds = new[] { ActionId } }),
         },
         Wave = new[]
         {
-            new BattleActorSetup
-            {
-                Key = "wave:0", Side = "wave", SpeciesId = "normalzombie", Level = 1,
-                MaxHp = 1, Atk = 1, Defense = 0,
-            },
+            TestActors.Fighter("wave:0", "wave", new ActorDefinition { SpeciesId = "normalzombie", Level = 1, Hp = 1, Atk = 1, Defense = 0 }),
         },
     };
 }

@@ -263,7 +263,7 @@ public static class BattleTuningLoader
 }
 
 /// <summary>Fans one battle.v{n}.json load out to every class that reads it (tunables-ssot.md §7.2 —
-/// hosts inject once; TraitBattleCatalog/BattleRuleset/BattleHubCompose stay independently testable).</summary>
+/// hosts inject once; TraitBattleCatalog/BattleRuleset/ActorHost stay independently testable).</summary>
 public static class BattleTuningHub
 {
     static BattleTuning? _tuning;
@@ -276,8 +276,7 @@ public static class BattleTuningHub
         _tuning = tuning ?? throw new ArgumentNullException(nameof(tuning));
     }
 
-    /// <summary>battle-hub-fuse T6 — re-homed off the deleted <c>BattleStatComposer.TuningInstance</c>:
-    /// the affinity divisors and tempo reference interval the Hub subsystems read directly, same
+    /// <summary>The affinity divisors and tempo reference interval the actor host reads, same
     /// instance <see cref="Configure"/> just fanned out.</summary>
     public static BattleTuning Tuning => _tuning ?? throw new InvalidOperationException(
         "BattleTuningHub.Configure(...) has not run. The affinity divisors read " +

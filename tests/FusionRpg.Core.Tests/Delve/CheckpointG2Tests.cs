@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Delve.Battle;
@@ -55,10 +57,7 @@ public class CheckpointG2Tests
 
     static BattleSetup PartyOf(int count) => new()
     {
-        Squad = Enumerable.Range(0, count).Select(i => new BattleActorSetup
-        {
-            Key = $"squad:{i}", Side = "squad", Level = 70, MaxHp = 3000, Atk = 300, Defense = 80, AttackIntervalMs = 1000,
-        }).ToList(),
+        Squad = Enumerable.Range(0, count).Select(i => TestActors.Fighter($"squad:{i}", "squad", new ActorDefinition { Level = 70, Hp = 3000, Atk = 300, Defense = 80, AttackIntervalMs = 1000 })).ToList(),
     };
 
     // ---- G2 line 1: one rolled room resolves through BattleEngine.Resolve with the delve profile

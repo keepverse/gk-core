@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Derived;
@@ -8,7 +10,7 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 /// <summary>
 /// passive-tree E3 / G2 (spec-mechanism-wiring.md §4.2): before this fix,
 /// <c>BattleRunState.RecomposeDerived</c> had exactly one production call site — the construction-time
-/// <c>ActiveAuras</c> loop — so any mechanism whose <c>BattleDerivedModifierLedger</c> contribution
+/// <c>ActiveAuras</c> loop — so any mechanism whose <c>BattleGiver</c> contribution
 /// landed AFTER construction (a status applied mid-battle, a gate quantity crossing a threshold) was
 /// composed into `Derived` by nothing and read by nothing until the next battle. The fix adds exactly
 /// one new call site: `BattleEngine.Resolve`'s round loop now calls
@@ -23,11 +25,14 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 /// </summary>
 public class PassiveTreeMechanismRoundRecomposeTests
 {
-    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "e3-species", TypeId = 10_009, Level = 6,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(6), Atk = atk ?? BattleRuleset.BaseAtk(6), Defense = BattleRuleset.BaseDefense(6),
-    };
+    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "e3-species",
+        TypeId = 10_009,
+        Level = 6,
+        Hp = maxHp ?? BattleRuleset.BaseHp(6),
+        Atk = atk ?? BattleRuleset.BaseAtk(6),
+        Defense = BattleRuleset.BaseDefense(6),
+    });
 
     static BattleSetup Setup(long waveMaxHpMultiple) => new()
     {
@@ -46,8 +51,7 @@ public class PassiveTreeMechanismRoundRecomposeTests
         var without = BattleEngine.Resolve(Setup(waveMaxHpMultiple: 100), seed: 7);
         var with = BattleEngine.Resolve(Setup(waveMaxHpMultiple: 100), seed: 7, onEffectHostReady: host =>
         {
-            host.AddDerivedContribution!("squad:0", DerivedStatChannels.CombatPowerOmni,
-                "mechanism:e3-probe", 500);
+            host.ChangeActor!("squad:0", new[] { new LiveLine("mechanism:e3-probe", DerivedStatChannels.CombatPowerOmni, FusionRpg.Core.Stats.ModifierOp.Flat, 500) });
         });
 
         Assert.True(with.Rounds > 1, "the wave HP budget is sized to force a multi-round battle");
@@ -60,7 +64,7 @@ public class PassiveTreeMechanismRoundRecomposeTests
     [Fact]
     public void The_per_round_recompose_never_compounds_a_contribution_across_rounds()
     {
-        // BattleDerivedModifierLedger.Recompose always rebuilds from the frozen BaseDerived, never from
+        // BattleGiver always rebuilds from the frozen BaseDerived, never from
         // Derived's own prior value (the arithmetic proof §4.2 cites) -- so calling it every round must
         // be a no-op beyond the first application. A bug that accumulated the contribution on top of
         // itself each round would make a LONGER fight's per-round damage rate visibly grow; this
@@ -68,7 +72,7 @@ public class PassiveTreeMechanismRoundRecomposeTests
         // rate to stay close, not diverge.
         const string channel = DerivedStatChannels.CombatPowerOmni;
         void AddProbe(FusionRpg.Core.Battle.BattleEffectHost host) =>
-            host.AddDerivedContribution!("squad:0", channel, "mechanism:e3-probe", 800);
+            host.ChangeActor!("squad:0", new[] { new LiveLine("mechanism:e3-probe", channel, FusionRpg.Core.Stats.ModifierOp.Flat, 800) });
 
         var shortFight = BattleEngine.Resolve(Setup(waveMaxHpMultiple: 20), seed: 11, onEffectHostReady: AddProbe);
         var longFight = BattleEngine.Resolve(Setup(waveMaxHpMultiple: 200), seed: 11, onEffectHostReady: AddProbe);

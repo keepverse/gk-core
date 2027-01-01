@@ -3,45 +3,18 @@ using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Items;
 using FusionRpg.Core.Items.Sockets;
 using FusionRpg.Core.Stats.Derived;
-using FusionRpg.Core.Stats.Derived.Subsystems;
-using FusionRpg.Data;
 
-namespace FusionRpg.Server;
+namespace FusionRpg.Data;
 
-/// <summary>
-/// Shared UniqueActor equip → <see cref="EquippedAtomInput"/> / <see cref="BoundDerivedAtom"/> path
-/// so battle <see cref="BattleStatComposer"/> and sheet Hub fan-in mint the same
-/// <c>equip:{role}:{itemRef}</c> SourceIds (GG-49).
-/// </summary>
-public static class EquippedBoundAtoms
+/// <summary>Everything bound to a saved actor that gives it something: worn items with their sockets,
+/// combinations and titles, and the magnitudes its species was born with. Each line keeps its source.</summary>
+static class WornContent
 {
-    /// <summary>Equipment/title inputs only for <see cref="EquipAtomSource.FromEquippedResolver"/>.
-    /// Trait and species-magnitude bindings share the <c>unique-actor</c> owner but are not equipment;
-    /// they are routed by <see cref="AttributedInputsFromStore"/> with their own GG-49 labels.</summary>
-    public static IReadOnlyList<EquippedAtomInput> InputsFromStore(RpgStore store, string specimenId) =>
-        CollectInputsFromStore(store, specimenId, includeNonEquip: false);
-
-    /// <summary>Attributed atom inputs on this unique-actor owner: equip/title bindings keep
-    /// <c>equip:</c> labels, species-magnitude bindings mint <c>species-magnitude:{speciesId}</c>.
-    /// Traits moved to the read-time Hub contributor in AE-2.2 (no deploy-binding read).</summary>
-    public static IReadOnlyList<EquippedAtomInput> AttributedInputsFromStore(
-        RpgStore store, string specimenId) =>
-        CollectInputsFromStore(store, specimenId, includeNonEquip: true);
-
-    static IReadOnlyList<EquippedAtomInput> CollectInputsFromStore(
-        RpgStore store, string specimenId, bool includeNonEquip)
+    public static IReadOnlyList<EquippedAtomInput> Of(RpgStore store, string specimenId)
     {
         var roleToItem = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        // item module 24: the host assignment's own ref_kind travels with the input so the activation
-        // filter can rebuild the durable assignment identity from the input alone. One read of the
-        // same assignment list, never a second query.
-        var roleToRefKind = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var a in store.ListAssignments(specimenId))
-        {
-            var roleId = ItemRoles.Id(a.Role);
-            roleToItem[roleId] = a.RefId;
-            roleToRefKind[roleId] = a.RefKind;
-        }
+            roleToItem[ItemRoles.Id(a.Role)] = a.RefId;
 
         var resolution = store.ResolveBindings(
             new OwnerScope(OwnerKind.UniqueActor, specimenId),
@@ -66,13 +39,12 @@ public static class EquippedBoundAtoms
             if (!resolution.AtomsByBinding.TryGetValue(binding.BindingId, out var atoms)) continue;
 
             // Q4 / AE-2.2: creature-trait bindings are deploy-reconciled leftovers; traits now
-            // contribute read-time from profile.TraitIds in the ActorHub (BattleTraitSubsystem), so
+            // contribute read-time from profile.TraitIds in the traits contributor, so
             // reading the binding here would double count. Skip that source entirely.
             if (string.Equals(binding.Source, AtomBindingSources.CreatureTrait, StringComparison.Ordinal))
                 continue;
             if (string.Equals(binding.Source, AtomBindingSources.CreatureMagnitude, StringComparison.Ordinal))
             {
-                if (!includeNonEquip) continue;
                 var speciesId = SpeciesIdForMagnitudeBinding(store, specimenId, binding);
                 if (string.IsNullOrWhiteSpace(speciesId)) continue;
                 var speciesSource = ContributionSourceIds.SpeciesMagnitude(speciesId);
@@ -86,7 +58,6 @@ public static class EquippedBoundAtoms
             var role = string.IsNullOrWhiteSpace(binding.Slot) ? "unknown" : binding.Slot!;
             if (!roleToItem.TryGetValue(role, out var itemRef))
                 itemRef = binding.InstanceId;
-            roleToRefKind.TryGetValue(role, out var refKind);
 
             // A combination binding: the id is deterministic (`cmb:{host}#c{circuit}:{containerId}`),
             // carries the host's role, and is recognised ONLY against the host's current targets.
@@ -105,7 +76,7 @@ public static class EquippedBoundAtoms
                 foreach (var atom in atoms)
                     inputs.Add(new EquippedAtomInput(
                         role, itemRef, atom, SocketIndex: null,
-                        ComboId: target.Result.ComboId, Circuit: target.Circuit, RefKind: refKind));
+                        ComboId: target.Result.ComboId, Circuit: target.Circuit));
                 continue;
             }
             int? socketIndex = null;
@@ -140,7 +111,7 @@ public static class EquippedBoundAtoms
                 // program's reconciliation decision, not this module's.
             }
             foreach (var atom in atoms)
-                inputs.Add(new EquippedAtomInput(role, itemRef, atom, socketIndex, RefKind: refKind));
+                inputs.Add(new EquippedAtomInput(role, itemRef, atom, socketIndex));
         }
 
         return inputs;
@@ -154,21 +125,6 @@ public static class EquippedBoundAtoms
         var instance = store.GetInstance(instanceId);
         var container = instance is null ? null : store.GetContainer(instance.ContainerId);
         return container is not null && container.Kind == FusionRpg.Core.Effects.Atoms.ContainerKind.Gem;
-    }
-
-    public static EquipAtomSource SourceFromStore(RpgStore store) =>
-        EquipAtomSource.FromEquippedResolver(specimenId => InputsFromStore(store, specimenId));
-
-    public static IReadOnlyList<BoundDerivedAtom> DerivedFromStore(RpgStore store, string specimenId)
-    {
-        var inputs = AttributedInputsFromStore(store, specimenId);
-        var atoms = inputs.Count == 0
-            ? new List<BoundDerivedAtom>()
-            : EquipAtomSource.FromEquippedResolver(_ => inputs).DerivedAtomsFor(specimenId).ToList();
-        // Q2 / AE-2B.3: active auras are the same content→binding→ActorHub contributor path, labelled
-        // aura:{id}; sheet and battle consume these exact atoms.
-        atoms.AddRange(ActorAuraContributions.BoundAtomsFor(store, specimenId));
-        return atoms;
     }
 
     /// <summary>Equip-family source tags: the equipment reconciler (<c>unique-equip</c>), item

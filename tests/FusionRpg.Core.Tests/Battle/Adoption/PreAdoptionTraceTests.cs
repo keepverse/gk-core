@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Stats.Derived;
@@ -14,15 +16,16 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 public class PreAdoptionTraceTests
 {
     static BattleActorSetup Actor(string key, string side, int level = 5,
-        ElementTypeId? elem = null, int? maxHp = null, params string[] traits) => new()
-    {
-        Key = key, Side = side, SpeciesId = "trace-species", TypeId = 10_001, Level = level,
-        ElementPrimary = elem,
-        TraitIds = traits,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        ElementTypeId? elem = null, int? maxHp = null, params string[] traits) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "trace-species",
+            TypeId = 10_001,
+            Level = level,
+            ElementPrimary = elem,
+            TraitIds = traits,
+            Hp = maxHp ?? BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     [Fact]
     public void Trace_replays_identically_for_the_same_battle()
@@ -86,11 +89,7 @@ public class PreAdoptionTraceTests
         // 4x. B16 made status delivery fully event-driven at each instance's own true `NextPulse`
         // tick, so the same setup now delivers the CORRECT 16 pulses (4000 ms / 250 ms). This is
         // the deliberate, golden-moving change B18 re-blesses for — not a regression.
-        var tank = Actor("wave:0", "wave", maxHp: 1_000_000) with
-        {
-            ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.CombatDodgeOmni, 100_000) },
-            InitialStatuses = new[] { new BattleStatusSpec("wither", -25, DurationMs: 4000, PeriodMs: 250) }
-        };
+        var tank = Actor("wave:0", "wave", maxHp: 1_000_000).Authored(d => d with { Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.CombatDodgeOmni, 100_000) }) }) with { InitialStatuses = new[] { new BattleStatusSpec("wither", -25, DurationMs: 4000, PeriodMs: 250) } };
         var report = BattleEngine.Resolve(new BattleSetup
         {
             WaveId = "trace-subround",

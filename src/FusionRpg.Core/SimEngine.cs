@@ -21,8 +21,8 @@ public sealed class SimEngine
     public int MaxWave { get; private set; }
     public StatsConfig LastStats { get; private set; } = new();
     public StatSystem Stats { get; } = StatSystemBootstrap.CreateDefault();
-    /// <summary>Sole Hot compose gate over <see cref="Stats"/> (ADR 2026-09-07).</summary>
-    public FusionRpg.Core.Stats.Derived.ActorHub ActorHub { get; }
+    /// <summary>Every entity on this board is resolved here.</summary>
+    readonly LawnActorHost _actors;
 
     /// <summary>Optional overlay fold target (W1-F). Null = sim-only lists.</summary>
     public MatchRuntime? MatchOverlay { get; private set; }
@@ -41,7 +41,7 @@ public sealed class SimEngine
 
     public SimEngine()
     {
-        ActorHub = FusionRpg.Core.Stats.Derived.ActorHubBootstrap.CreateDefault(Stats);
+        _actors = new LawnActorHost(Stats, BareLawnBoard.Instance);
         _shieldGate = new Combat.Shield.ShieldGate(_shields, static (_, _) =>
             new Combat.CombatActorSnapshot(
                 global::FusionRpg.Core.Stats.Derived.ActorDerivedSnapshot.StubNeutral(),
@@ -240,7 +240,7 @@ public sealed class SimEngine
             Atk = atk
         });
         var ctx = Stats.Contexts.ForPlant(ptr, baseline, entity.Type, MatchKey, cheatScale: stats, applyStats: stats.ApplyStats);
-        var final = ActorHub.Resolve(ctx).AppliedCombat;
+        var final = _actors.Resolve(ctx).AppliedCombat;
         if (stats.ApplyStats)
         {
             entity.MaxHp = final.MaxHp;
@@ -306,7 +306,7 @@ public sealed class SimEngine
             Arm1Max = armorMax
         });
         var ctx = Stats.Contexts.ForZombie(ptr, baseline, entity.Type, MatchKey, cheatScale: stats, applyStats: stats.ApplyStats);
-        var final = ActorHub.Resolve(ctx).AppliedCombat;
+        var final = _actors.Resolve(ctx).AppliedCombat;
         if (stats.ApplyStats)
         {
             entity.MaxHp = final.MaxHp;
@@ -347,7 +347,7 @@ public sealed class SimEngine
         {
             var baseline = new EntityBaseline { Hp = 1, MaxHp = 1, Atk = 1 };
             var ctx = Stats.Contexts.ForPlant(e.Ptr, baseline, cheatScale: stats, applyStats: true);
-            var final = ActorHub.Resolve(ctx).AppliedCombat;
+            var final = _actors.Resolve(ctx).AppliedCombat;
             after = StatMath.ScaleIncoming(incoming, final.DefensePercent, final.DefenseFlat);
         }
 
@@ -384,7 +384,7 @@ public sealed class SimEngine
         {
             var baseline = new EntityBaseline { Hp = 1, MaxHp = 1, Atk = 1 };
             var ctx = Stats.Contexts.ForZombie(e.Ptr, baseline, cheatScale: stats, applyStats: true);
-            var final = ActorHub.Resolve(ctx).AppliedCombat;
+            var final = _actors.Resolve(ctx).AppliedCombat;
             after = StatMath.ScaleIncoming(incoming, final.DefensePercent, final.DefenseFlat);
         }
 

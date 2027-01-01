@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -55,8 +57,8 @@ public class BattleGoldenTests
     // Divisive approaches zero asymptotically and never reaches it. Negative defense still
     // amplifies (mirrored branch), so glass profiles are unaffected in kind.
     //
-    // Re-blessed 2026-09-13 at RulesetVersion 5 (battle-hub-fuse T6): BattleStatComposer is deleted;
-    // BattleEngine composes exclusively through BattleHubCompose (ActorHub). The hash moves on the
+    // Re-blessed 2026-09-13 at RulesetVersion 5 (battle-hub-fuse T6): ActorHost is deleted;
+    // BattleEngine composes exclusively through ActorHost (ActorHub). The hash moves on the
     // version stamp alone (BattleReport.RulesetVersion is part of the hashed payload), independent of
     // whether any actual magnitude changed — and T5's own pre-delete parity matrix already proved Hub
     // == old composer channel-for-channel on these exact fixtures (exact on battle channels; these
@@ -75,25 +77,23 @@ public class BattleGoldenTests
     // to slope 11 (accuracy 220+11·contestLevel, dodge/critRate 11·contestLevel, critResist +250).
     // Every hash and trace moved once by that conscious rate change; shapes: stomp Victory, close even,
     // wipe Defeat with the whole squad down (slope 11 kills before the coward retreat can fire).
-    const string StompHash = "24F83FAA19429EE12E567A6C2870E21301C9F6A2195B4BDA30415FDB1C1FFC92";
-    const string CloseHash = "763334B7E477A6441EF0B7139BF8E054B71F459C7497A48893F59D89E8FBA311";
-    const string WipeHash = "FD0A107F83DB3F64C2E78F00E2CE5D88F779F02EFFBE226BA2ED40551CE750A5";
-    const string SeedSweepHash = "E82D541A9C714A9748AD77E61D0ADB4DE0639ECB220007AB197644D33EEB6E02";
+    // RulesetVersion 7 is part of the hash. At version 6 these fights still gave the version 6 hashes.
+    const string StompHash = "4ABFD1878B36D9F0C67E8963B7707B76F3A105CA19F9C9C72F244B0C1553DD7E";
+    const string CloseHash = "B6ECFB032C8966DA85EF2A52CA8107AD8A8A71379DAC2D45EB5F8F3FD1AB9C88";
+    const string WipeHash = "68F67991236F79A3F2B7048E09479D4AC14A10B22FA55353AE42671F2AB6C3F3";
+    const string SeedSweepHash = "610FC0D1F86BCFBD0AD193EE5E73A7F1822D242AE83ECFAD1F9F57D55BE7F0CE";
 
     static BattleActorSetup Actor(string key, string side, int level,
-        ElementTypeId? elem = null, params string[] traits) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "golden-species",
-        TypeId = 10_001,
-        Level = level,
-        ElementPrimary = elem,
-        TraitIds = traits,
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        ElementTypeId? elem = null, params string[] traits) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "golden-species",
+            TypeId = 10_001,
+            Level = level,
+            ElementPrimary = elem,
+            TraitIds = traits,
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     /// <summary>Overleveled elemental squad stomps a small wave.</summary>
     internal static BattleSetup StompSetup() => new()

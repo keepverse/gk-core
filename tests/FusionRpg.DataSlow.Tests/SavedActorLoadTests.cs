@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Commanders;
 using FusionRpg.Core.Creatures;
@@ -12,30 +13,19 @@ using Xunit;
 
 namespace FusionRpg.Data.Tests;
 
-/// <summary>
-/// `species-progression` SP1.2 (map C1, `layer-source-selector`) — the C1 regression. `RpgStore.
-/// WorldTurns.cs:559-593`'s `HubInputsFor` provider composed `commander + species + specimen` for
-/// EVERY district-assault member with an `InstanceId`. Every such member is a unique specimen, and
-/// `decisions.md` "Creature progression source" is explicit: a unique specimen NEVER receives the
-/// empire species fallback — it composes its own allocation (2a) only. This is asserted directly
-/// against <see cref="RpgStore.WorldTurnHubInputsForUnlocked"/> (the extraction `CommitWorldTurn`'s
-/// real delegate calls), not through a full turn-commit simulation of an actual district assault —
-/// the same production code, independently testable, matching this repo's own established pattern for
-/// an inline closure that needs a falsifier (e.g. `RpgStore.SpeciesMods.cs`'s `PickSourceAtomsUnlocked`).
-/// </summary>
+/// <summary>What the save hands the actor host for a hero, whoever asks: a siege, a sheet or a squad. A unique
+/// specimen brings its own absolute attributes and the species layers of its owner's empire, and never the
+/// shares of a commander or a species.</summary>
 [Trait("Category", "Heavy")]
-public class WorldTurnHubInputsForTests : IDisposable
+public class SavedActorLoadTests : IDisposable
 {
     readonly DataTestStore _testStore;
     readonly RpgStore _store;
 
-    public WorldTurnHubInputsForTests()
+    public SavedActorLoadTests()
     {
         _testStore = DataTestStore.Create();
         _store = _testStore.Store;
-        // WorldTurnHubInputsForUnlocked -> EffectiveSpeciesAllocationUnlocked reads AptitudeTuningHub.Tuning;
-        // that hub is configured ONCE for the whole assembly by `ContractTuningTestBootstrap`, so this file
-        // no longer carries a private copy of the call (test-substrate TVB-F16).
     }
 
     public void Dispose() => _testStore.Dispose();
@@ -73,11 +63,7 @@ public class WorldTurnHubInputsForTests : IDisposable
         Assert.Equal(1, cmd.ExecuteNonQuery());
     }
 
-    FusionRpg.Core.Battle.BattleHubInputs? Invoke(WorldEntityMember member, long playerId)
-    {
-        using var raw = SqliteConnectionFactory.Open(_store.HotPath);
-        return _store.WorldTurnHubInputsForUnlocked(raw, member, playerId);
-    }
+    SavedActor Load(string instanceId) => ((ISavedActors)_store).Load(instanceId);
 
     [Fact]
     public void A_unique_specimen_carries_canonical_absolute_attributes_not_commander_or_species_share()
@@ -100,30 +86,10 @@ public class WorldTurnHubInputsForTests : IDisposable
         var allocated = _store.AllocateUniqueActorAttribute(actor.InstanceId, "Might", 2, state.Revision, rules);
         Assert.True(allocated.Accepted, allocated.Message);
 
-        var member = new WorldEntityMember
-        {
-            SpeciesId = "peashooter", Level = 4, Hp = 100, InstanceId = actor.InstanceId,
-        };
-        var hub = Invoke(member, player.Id);
+        var hero = Load(actor.InstanceId);
 
-        Assert.NotNull(hub);
-        Assert.Null(hub!.Aptitude);
-        Assert.NotNull(hub.CharacterAttributes);
-        Assert.Equal(3, hub.CharacterAttributes!.Score("Might"));
-        Assert.Equal(1, hub.CharacterAttributes.Score("Vigor"));
-        Assert.NotNull(hub.CharacterRules);
-        Assert.Equal(rules.HitSlope, hub.CharacterRules!.HitSlope);
-    }
-
-    [Fact]
-    public void A_member_with_no_instanceId_composes_nothing_unchanged()
-    {
-        var player = _store.CreatePlayer("Owner");
-        var member = new WorldEntityMember { SpeciesId = "peashooter", Level = 1, Hp = 100, InstanceId = null };
-
-        var hub = Invoke(member, player.Id);
-
-        Assert.Null(hub);
+        Assert.Equal(3, hero.Attributes.Score("Might"));
+        Assert.Equal(1, hero.Attributes.Score("Vigor"));
     }
 
     [Fact]
@@ -141,20 +107,13 @@ public class WorldTurnHubInputsForTests : IDisposable
         _store.SaveAllocation(AllocationScope.Commander, $"player:{player.Id}",
             AptitudeAllocation.Single(AllocationScope.Commander, "Onslaught", 999));
 
-        var member = new WorldEntityMember
-        {
-            SpeciesId = "conezombie", Level = 1, Hp = 100, InstanceId = actor.InstanceId,
-        };
-        var hub = Invoke(member, player.Id);
+        var hero = Load(actor.InstanceId);
 
-        Assert.NotNull(hub);
-        Assert.Null(hub!.Aptitude);
-        Assert.NotNull(hub.CharacterAttributes);
-        Assert.Equal(3, hub.CharacterAttributes!.Score("Vigor"));
-        Assert.Equal(1, hub.CharacterAttributes.Score("Onslaught")); // share 999 ignored
+        Assert.Equal(3, hero.Attributes.Score("Vigor"));
+        Assert.Equal(1, hero.Attributes.Score("Onslaught")); // share 999 ignored
     }
 
-    // ---- species-progression step 6.2 (SP6.7) -- BattleHubInputs.SpeciesLayers -----------------
+    // ---- species-progression step 6.2 (SP6.7) -----------------
 
     /// <summary>Mints a REAL specimen (unlike CreateUniqueActor's bare test seam above, MintCreature
     /// populates the creature profile GetCreatureProfile reads) and fuses it for real, mirroring
@@ -232,13 +191,10 @@ public class WorldTurnHubInputsForTests : IDisposable
         var player = _store.CreatePlayer("Owner");
         var speciesId = MintAndFuse(player.Id, "peashooter", "combat.power.omni", 40, out var instanceId);
 
-        var member = new WorldEntityMember { SpeciesId = speciesId, Level = 4, Hp = 100, InstanceId = instanceId };
-        var hub = Invoke(member, player.Id);
+        var hero = Load(instanceId);
 
-        Assert.NotNull(hub);
-        Assert.NotNull(hub!.SpeciesLayers);
-        Assert.Contains(hub.SpeciesLayers!, r => r.SourceId == "species-base:peashooter" && r.Channel == "resource.max.stamina");
-        Assert.Contains(hub.SpeciesLayers!, r => r.SourceId == "species-player:peashooter:fusion-pick" && r.Channel == "combat.power.omni");
+        Assert.Contains(hero.SpeciesLayers, r => r.SourceId == "species-base:peashooter" && r.Channel == "resource.max.stamina");
+        Assert.Contains(hero.SpeciesLayers, r => r.SourceId == "species-player:peashooter:fusion-pick" && r.Channel == "combat.power.omni");
     }
 
     [Fact]
@@ -246,12 +202,10 @@ public class WorldTurnHubInputsForTests : IDisposable
     {
         var player = _store.CreatePlayer("Owner");
         var actor = _store.CreateUniqueActor(player.Id, "plant", typeId: 0);
-        var member = new WorldEntityMember { SpeciesId = "peashooter", Level = 1, Hp = 100, InstanceId = actor.InstanceId };
 
-        var hub = Invoke(member, player.Id);
+        var hero = Load(actor.InstanceId);
 
-        Assert.NotNull(hub);
-        Assert.Null(hub!.SpeciesLayers);
+        Assert.Empty(hero.SpeciesLayers);
     }
 
     // ---- ai-empire-species EP4.18 (R23) — the empire-keyed commander pool on the siege seam --------
@@ -272,17 +226,10 @@ public class WorldTurnHubInputsForTests : IDisposable
             AptitudeAllocation.Single(AllocationScope.Commander, "Onslaught", 40));
         _store.ConfigureActorTheta((_, empire) => empire == EmpireId.Zomboss ? 100 : 0);
 
-        var member = new WorldEntityMember
-        {
-            SpeciesId = "conezombie", Level = 1, Hp = 100, InstanceId = actor.InstanceId,
-        };
-        var hub = Invoke(member, player.Id);
+        var hero = Load(actor.InstanceId);
 
-        Assert.NotNull(hub);
-        Assert.Null(hub!.Aptitude);
-        Assert.NotNull(hub.CharacterAttributes);
-        Assert.Equal(1, hub.CharacterAttributes!.Score("Might"));
-        Assert.Equal(12, hub.CharacterAttributes.UnspentPoints);
+        Assert.Equal(1, hero.Attributes.Score("Might"));
+        Assert.Equal(12, hero.Attributes.UnspentPoints);
     }
 
     [Fact]
@@ -299,21 +246,13 @@ public class WorldTurnHubInputsForTests : IDisposable
             AptitudeAllocation.Single(AllocationScope.UniqueCreature, "Vigor", 25));
         _store.SaveAllocation(AllocationScope.Commander, $"player:{player.Id}",
             AptitudeAllocation.Single(AllocationScope.Commander, "Onslaught", 40));
-        var member = new WorldEntityMember
-        {
-            SpeciesId = "conezombie", Level = 1, Hp = 100, InstanceId = actor.InstanceId,
-        };
 
-        var unwired = Invoke(member, player.Id);
+        var unwired = Load(actor.InstanceId);
         _store.ConfigureActorTheta((_, _) => 0);
-        var zeroBudget = Invoke(member, player.Id);
+        var zeroBudget = Load(actor.InstanceId);
 
-        Assert.NotNull(unwired);
-        Assert.NotNull(zeroBudget);
-        Assert.Null(unwired!.Aptitude);
-        Assert.Null(zeroBudget!.Aptitude);
-        Assert.Equal(unwired.CharacterAttributes!.Scores, zeroBudget.CharacterAttributes!.Scores);
-        Assert.Equal(1, unwired.CharacterAttributes.Score("Might"));
+        Assert.Equal(unwired.Attributes.Scores, zeroBudget.Attributes.Scores);
+        Assert.Equal(1, unwired.Attributes.Score("Might"));
     }
 }
 

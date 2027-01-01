@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
@@ -38,11 +40,14 @@ public class OnActivateTriggerTests
         },
     };
 
-    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "t43-species", TypeId = 10_005, Level = 6,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(6), Atk = atk ?? BattleRuleset.BaseAtk(6), Defense = BattleRuleset.BaseDefense(6),
-    };
+    static BattleActorSetup Actor(string key, string side, long? maxHp = null, long? atk = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "t43-species",
+        TypeId = 10_005,
+        Level = 6,
+        Hp = maxHp ?? BattleRuleset.BaseHp(6),
+        Atk = atk ?? BattleRuleset.BaseAtk(6),
+        Defense = BattleRuleset.BaseDefense(6),
+    });
 
     static BattleSetup Setup() => new()
     {

@@ -49,7 +49,7 @@ public sealed partial class RpgStore
     /// OWN empire's <b>ledger</b> instance (<c>rpg_player_species_mod</c>) for its species, and nothing
     /// else. Replaces `GetSpecimenMaterialisedRoll` (retired: it read the eager <c>player_species</c>
     /// roll, which SP0.3/SP0.4 stopped writing and SP0.6 removed outright) as the sheet-compose seam
-    /// (<see cref="FusionRpg.Server.UniqueActorHubCompose"/>). Deliberately never falls back to
+    /// (<see cref="RpgStore.Actors"/>). Deliberately never falls back to
     /// <see cref="FusionRpg.Core.Creatures.Materialise.SpeciesRollPreview"/>: a preview is not a
     /// materialised fact, so a specimen whose species has no ledger row (a non-fuser) composes
     /// <b>nothing</b> here — unlike <see cref="PickSourceAtoms"/>, the fusion pick-source read, which

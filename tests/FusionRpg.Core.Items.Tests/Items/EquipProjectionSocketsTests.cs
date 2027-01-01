@@ -142,11 +142,10 @@ public class EquipProjectionSocketsTests
         Assert.Contains(ComboBindTargets.InstanceId("host-1", 1, "combo.strain-might-offense-t1"), comboBindings.Select(b => b.RefId));
 
         // The two SOURCE ids the Hub sees differ only by `#c{circuit}` (SSH4.5's Combo arm).
-        var source = EquipAtomSource.FromEquippedResolver(_ => targets
+        var sourceIds = targets
             .Select(t => new EquippedAtomInput("armament-primary", "host-1", WordAtom(),
-                SocketIndex: null, ComboId: t.Result.ComboId, Circuit: t.Circuit))
-            .ToList());
-        var sourceIds = source.DerivedAtomsFor("specimen-1").Select(d => d.SourceId).Distinct(StringComparer.Ordinal).ToList();
+                SocketIndex: null, ComboId: t.Result.ComboId, Circuit: t.Circuit).SourceId)
+            .Distinct(StringComparer.Ordinal).ToList();
         Assert.Equal(2, sourceIds.Count);
         Assert.Contains(ContributionSourceIds.Combo("armament-primary", "host-1", "combo.strain-might-offense", 0), sourceIds);
         Assert.Contains(ContributionSourceIds.Combo("armament-primary", "host-1", "combo.strain-might-offense", 1), sourceIds);

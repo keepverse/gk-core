@@ -1,3 +1,6 @@
+using FusionRpg.Core.Stats;
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Ai;
 using FusionRpg.Core.Stats.Aptitudes;
@@ -56,8 +59,8 @@ public class ZombossAdaptiveSeamTests : IDisposable
         Squad = Array.Empty<BattleActorSetup>(),
         Wave = new[]
         {
-            new BattleActorSetup { Key = "wave:0", Side = "wave", Level = 5, MaxHp = 100, Atk = 10, Defense = 5 },
-            new BattleActorSetup { Key = "wave:1", Side = "wave", Level = 5, MaxHp = 100, Atk = 10, Defense = 5 },
+            TestActors.Fighter("wave:0", "wave", new ActorDefinition { Level = 5, Hp = 100, Atk = 10, Defense = 5 }),
+            TestActors.Fighter("wave:1", "wave", new ActorDefinition { Level = 5, Hp = 100, Atk = 10, Defense = 5 }),
         }
     };
 
@@ -92,7 +95,7 @@ public class ZombossAdaptiveSeamTests : IDisposable
             var service = new WebMatchService(freshStore, provider.GetRequiredService<IHubContext<RpgHub>>());
 
             var enriched = service.ApplyZombossPattern(PlayerId, BaseSetup("rift-tyrant"), theta: 100_000, seed);
-            if (enriched.Wave.All(a => a.HubInputs?.Aptitude?.GrandTotal() > 0))
+            if (enriched.Wave.All(a => a.Actor.Resolved.Applied.Any(g => g.Source.StartsWith("aptitude.", StringComparison.Ordinal))))
                 sawFundedAllocation = true;
             sweepStore.Dispose();
         }
@@ -118,11 +121,9 @@ public class ZombossAdaptiveSeamTests : IDisposable
         {
             var enriched = _service.ApplyZombossPattern(PlayerId, BaseSetup(), theta, seed: (ulong)theta + 1);
             var budget = PointBudget.PointsFor(AllocationScope.Commander, theta, AptitudeTuningHub.Tuning);
-            var spent = enriched.Wave[0].HubInputs?.Aptitude?.GrandTotal() ?? 0;
-            // Not a direct point-for-point budget comparison (ResolveForBattle applies P(Theta) scaling
-            // on top of the raw allocation, so channel MAGNITUDES are not the same unit as budget
-            // POINTS) -- this just guards against a gross blow-up (e.g. an unbounded multiply).
-            Assert.True(spent >= 0, $"theta={theta}: negative allocation spend, budget={budget}");
+            var led = new ZombossCommanderAllocation(enriched.Wave[0].Actor.Who.Definition!.LedBy!.PatternId);
+            led.Refresh(AllocationScope.Commander, theta, AptitudeTuningHub.Tuning);
+            Assert.InRange(led.Resolve(new StatContext()).GrandTotal(), 0, budget);
         }
     }
 

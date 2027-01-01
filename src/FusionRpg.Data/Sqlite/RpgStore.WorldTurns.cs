@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
@@ -477,58 +478,10 @@ public sealed partial class RpgStore
     /// <summary>Reports are kept for the most recent turns; older ones are re-derived on demand.</summary>
     public const int ReportHotTail = 50;
 
-    /// <summary>
-    /// `species-progression` SP1.2 (map C1, `layer-source-selector`) — extracted from
-    /// `CommitWorldTurn`'s `HubInputsFor` delegate so the rule (which progression layers a
-    /// district-assault member carries) is directly testable without driving a full turn-commit
-    /// simulation, and asks <see cref="FusionRpg.Core.Stats.Aptitudes.ProgressionLayerSelector"/>
-    /// instead of re-deriving the answer inline (the exact copied-rule shape map C1 names).
-    ///
-    /// <para>A member with no <c>InstanceId</c> is a non-player force or a guard (its own field doc
-    /// says so) and has nothing to look up. A member WITH one is always a unique specimen from this
-    /// provider's own vantage point (world-turn district members are never a bare "empire general"
-    /// source), so it composes commander (if its OWNER empire is the human empire) + its OWN specimen
-    /// allocation ONLY -- never its empire's species allocation, which is the fallback map C1 found
-    /// leaking here and nowhere else (the lawn and the web squad already got this right).</para>
-    /// </summary>
-    internal BattleHubInputs? WorldTurnHubInputsForUnlocked(
-        SqliteConnection db, WorldEntityMember member, long playerId)
-    {
-        if (string.IsNullOrWhiteSpace(member.InstanceId)) return null;
-
-        // Q1 (2026-12-30; Studio ADR-0048/0049): a unique character's district-assault battle reads
-        // its canonical twelve absolute attributes + slope-11 rules, the SAME inputs WebMatchService
-        // BuildSquad and the sheet compose use — never aptitude share/P(Θ).
-        var empire = SpecimenOwnerEmpireUnlocked(db, member.InstanceId!)?.Empire ?? HumanEmpireOf(playerId);
-        var speciesId = GetCreatureProfile(member.InstanceId!)?.SpeciesId;
-        var speciesLayers = string.IsNullOrWhiteSpace(speciesId)
-            ? null
-            : SpeciesLayersForSpecimen(
-                new FusionRpg.Core.Saves.EmpireRef(new FusionRpg.Core.Saves.SaveId(playerId), empire), speciesId);
-
-        var rules = FusionRpg.Core.Characters.CharacterAttributeRulesHub.Rules;
-        var state = ReadUniqueActorAttributesUnlocked(db, member.InstanceId!)
-            ?? SeedUniqueActorAttributesUnlocked(db, member.InstanceId!, (int)Math.Max(1, member.Level), rules);
-
-        return new BattleHubInputs
-        {
-            CharacterAttributes = state,
-            CharacterRules = rules,
-            SpeciesLayers = speciesLayers is { Count: > 0 } ? speciesLayers : null,
-        };
-    }
-
-    /// <summary>The locked form of <see cref="WorldTurnHubInputsForUnlocked"/>, for a caller (SP1.5's
-    /// own four-path parity proof, or any future caller outside an already-open transaction) that
-    /// holds no connection of its own.</summary>
-    public BattleHubInputs? WorldTurnHubInputsFor(WorldEntityMember member, long playerId)
-    {
-        lock (_gate)
-        {
-            using var db = OpenUnlocked();
-            return WorldTurnHubInputsForUnlocked(db, member, playerId);
-        }
-    }
+    /// <summary>The saved heroes standing anywhere in this world, as they are when its turn begins.</summary>
+    ActorHost HeroesOf(WorldState world) => new(new RecordedActors(world.Entities.SelectMany(e => e.Members)
+        .Select(m => m.InstanceId).OfType<string>().Where(id => id.Length > 0).Distinct(StringComparer.Ordinal)
+        .Select(((ISavedActors)this).Load)));
 
     /// <summary>
     /// Marks one commander committed, and — when the barrier releases — resolves the turn in a
@@ -570,6 +523,9 @@ public sealed partial class RpgStore
             if (expectedTurn != turn)
                 return new WorldTurnCommitResult(false, "turn.stale", false, null);
 
+            // Loading a hero may settle its worn items, which is a write of its own: it comes before the turn's.
+            var heroes = HeroesOf(world);
+
             using var db = OpenUnlocked();
             using var tx = db.BeginTransaction();
 
@@ -601,25 +557,11 @@ public sealed partial class RpgStore
             // specimen's base are store facts, so they are checked (and the species/level stamped)
             // here, moments before Core's own Snapshot re-validation.
             commands = ValidateCommanderAttachCommandsUnlocked(db, tx, worldId, commands);
-            // D4 (solid-remediation T3.3): a siege composes a player-owned specimen from its real
-            // aptitude allocation instead of flat, level-derived stats. The resolver is Core-only and
-            // must never see a store — `guard-dal.ps1` holds that line — so Core declares the need as a
-            // delegate and this Data-layer call site, which has the store, injects it. Dependency
-            // inversion, not a layering exception.
-            //
-            // Read INSIDE this transaction, matching the RpgStore.GateCounterSeed precedent: the
-            // allocation used to compose a fight and the state the turn commits are then the same
-            // snapshot, never two values that could move between them.
-            //
-            // A member with no InstanceId is a non-player force or a guard (its own field doc says so)
-            // and has nothing to look up, so it composes exactly as it did before this seam.
-            var battles = new DistrictAssaultResolver
+            var battles = new DistrictAssaultResolver(heroes)
             {
-                HubInputsFor = member => WorldTurnHubInputsForUnlocked(db, member, header.PlayerId),
                 // T74/A33: the ladder half of the same inversion. A legion member holding a granted
                 // action must price it at its own rung, and this Data-layer call site is what has the
-                // store. Read inside the same transaction as HubInputsFor just above, for the same
-                // reason: the state that priced the fight and the state this turn commits are then one
+                // store. Read inside this transaction: the state that priced the fight and the state this turn commits are then one
                 // snapshot. A blank id is "no holder" (the provider's own guard).
                 UnlockStateFor = instanceId => UnlockStateOfUnlocked(db, instanceId, tx),
                 UnlockTuning = FusionRpg.Core.Actions.Unlock.UnlockTuningPolicy.Tuning,
@@ -901,10 +843,11 @@ public sealed partial class RpgStore
         if (header.Kind != "map") return null;
 
         var world = WorldTemplateCatalog.Build(header.TemplateId, header.Seed, worldId);
+        var battles = new DistrictAssaultResolver(Actors);
         TurnReport? replayed = null;
         for (var t = 0; t <= turn; t++)
         {
-            var result = TurnEngine.Step(world, ListWorldCommands(worldId, t), header.Seed, DistrictAssaultResolver.Instance);
+            var result = TurnEngine.Step(world, ListWorldCommands(worldId, t), header.Seed, battles);
             world = result.World;
             replayed = result.Report;
         }

@@ -4,6 +4,7 @@ using FusionRpg.Core.Workspace;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FusionRpg.Core.Balance.Guards;
+using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Shield;
 using FusionRpg.Core.Power;
@@ -14,7 +15,7 @@ using FusionRpg.Core.Status;
 
 var theta = args.Length > 0 && long.TryParse(args[0], out var t) ? t : 100L;
 
-// TerminationGuard.ToActor -> ActorHubBootstrap.CreateDefault touches every one of these hubs. Same
+// TerminationGuard.ToActor resolves through ActorHost, which touches every one of these hubs. Same
 // full set, same live-highest-version rule, as gk-forge/tools/DominanceBaseline and gk-core/tools/ResidualFitLoop --
 // never a hand-picked version literal (AptitudeTuningHub's own staleness warning).
 var repoRoot = FindRepoRoot();
@@ -33,6 +34,8 @@ DerivedStatPolicy.Configure(DerivedStatTuningLoader.Parse(Read("derived-stats"))
 PowerTuningHub.Configure(PowerTuningLoader.Parse(ReadPinned("power-scale.v2.json")));
 StatusPolicy.Configure(StatusTuningLoader.Parse(Read("status")));
 StatsTuningHub.Configure(StatsTuningLoader.Parse(Read("stats")));
+BattleTuningHub.Configure(BattleTuningLoader.Parse(Read("battle")));
+BattleRuleset.ConfigureResources(BattleResourceTuningLoader.Parse(Read("battle-resources")));
 
 static string LatestTuningFileName(string tuningDir, string domain)
 {

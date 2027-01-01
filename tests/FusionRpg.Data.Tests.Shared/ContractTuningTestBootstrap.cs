@@ -147,7 +147,7 @@ internal static class ContractTuningTestBootstrap
         EmpireLevelTuningHub.Configure(new EmpireLevelTuning(FreeRespecsPerEmpireLevel: 1));
         BattleTuningHub.Configure(DefaultBattle);
         // battle-tempo battle-resources (2026-09-05): every battle actor held all six resource pools
-        // at max 0 until this landed, because BattleStatComposer seeded no resource.* channel. Same
+        // at max 0 until this landed, because ActorHost seeded no resource.* channel. Same
         // bootstrap shape (and same "one more Configure every harness must remember") as
         // ActionTimingPolicy below -- values transcribed from the real, shipped
         // gk-core/data/tuning/battle-resources.v1.json, not invented.
@@ -199,11 +199,11 @@ internal static class ContractTuningTestBootstrap
                 new FusionRpg.Core.Commanders.CommanderRow(
                     "commander:zomboss", new FusionRpg.Core.Commanders.EmpireId("zomboss"), "{lead_antagonist}", false, "zomboss:{id}"),
             ]));
-        // test-substrate TVB-F16: `RpgStore.WorldTurnHubInputsForUnlocked` reads `AptitudeTuningHub.Tuning`,
+        // test-substrate TVB-F16: a siege reads `AptitudeTuningHub.Tuning`,
         // so the first Data-level district assault ever COMMITTED through the store threw before it fought
-        // (`DistrictAssaultResolver.BuildAnimateSetups` -> `CommitWorldTurn`'s `HubInputsFor`). Configured
+        // (`DistrictAssaultResolver.BuildAnimateSetups` -> `CommitWorldTurn`). Configured
         // here, once, the way every other hub in this file is — `WorldTurnCasualtyTests` and
-        // `WorldTurnHubInputsForTests` each carried a private copy of this call for exactly that reason, and
+        // `SavedActorLoadTests` each carried a private copy of this call for exactly that reason, and
         // a lane adding the next such test had to rediscover it.
         // FIXTURE (2026-12-31): embedded snapshot of the shipped aptitudes.v10 tuning,
         // parsed by the same loader as production. An earlier minimal synthetic fixture

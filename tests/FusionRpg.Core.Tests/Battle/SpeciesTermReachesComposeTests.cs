@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats;
@@ -53,18 +55,15 @@ public class SpeciesTermReachesComposeTests
         throw new DirectoryNotFoundException("no data/tuning/aptitudes.v*.json above the test output");
     }
 
-    static BattleActorSetup Actor(BattleHubInputs? inputs) => new()
-    {
-        Key = "squad:0",
-        Side = "squad",
+    static BattleActorSetup Actor(AptitudeAllocation build) => TestActors.Fighter("squad:0", "squad", new ActorDefinition {
         SpeciesId = "fumeshroom",
         TypeId = 10_001,
         Level = 6,
-        MaxHp = BattleRuleset.BaseHp(6),
+        Hp = BattleRuleset.BaseHp(6),
         Atk = BattleRuleset.BaseAtk(6),
         Defense = BattleRuleset.BaseDefense(6),
-        HubInputs = inputs,
-    };
+        Build = build,
+    });
 
     static AptitudeAllocation Species(long points) =>
         AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", points);
@@ -75,8 +74,8 @@ public class SpeciesTermReachesComposeTests
         // S2/S7's acceptance in its observable form. Two composes that differ ONLY by the species
         // term: if the term never reached the compose, these would be identical — which is exactly the
         // state the register describes.
-        var without = BattleHubCompose.Compose(Actor(new BattleHubInputs { Aptitude = AptitudeAllocation.Empty }));
-        var with = BattleHubCompose.Compose(Actor(new BattleHubInputs { Aptitude = Species(40) }));
+        var without = Actor(AptitudeAllocation.Empty).Actor.Derived;
+        var with = Actor(Species(40)).Actor.Derived;
 
         Assert.NotEqual(
             without.Get(DerivedStatChannels.CombatPowerOmni, 0),
@@ -95,8 +94,8 @@ public class SpeciesTermReachesComposeTests
             AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", 20)
             + AptitudeAllocation.Single(AllocationScope.CreatureType, "Agility", 20);
 
-        var focused = BattleHubCompose.Compose(Actor(new BattleHubInputs { Aptitude = allMight }));
-        var spread = BattleHubCompose.Compose(Actor(new BattleHubInputs { Aptitude = splitAcrossTwo }));
+        var focused = Actor(allMight).Actor.Derived;
+        var spread = Actor(splitAcrossTwo).Actor.Derived;
 
         Assert.True(
             focused.Get(DerivedStatChannels.CombatPowerOmni, 0)
@@ -116,14 +115,8 @@ public class SpeciesTermReachesComposeTests
         // by routing this term. Closing it means giving a species level a path into theta or a channel,
         // which is deciding what a species level grants, and the audit assigns that to
         // `species-progression`, explicitly not to this module.
-        var ten = BattleHubCompose.Compose(Actor(new BattleHubInputs
-        {
-            Aptitude = AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", 10),
-        }));
-        var twoHundred = BattleHubCompose.Compose(Actor(new BattleHubInputs
-        {
-            Aptitude = AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", 200),
-        }));
+        var ten = Actor(AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", 10)).Actor.Derived;
+        var twoHundred = Actor(AptitudeAllocation.Single(AllocationScope.CreatureType, "Might", 200)).Actor.Derived;
 
         Assert.Equal(
             ten.Get(DerivedStatChannels.CombatPowerOmni, 0),
@@ -133,30 +126,8 @@ public class SpeciesTermReachesComposeTests
     [Fact]
     public void The_species_term_arrives_through_ActorHub_carrying_a_GG49_grammar_id()
     {
-        // The acceptance's own wording: "through ActorHub with a GG-49 grammar id". Not a private fold
-        // beside the Hub — the term is an AptitudeAllocation resolved by the registered
-        // AptitudeSubsystem, and AptitudeResolver stamps every modifier it emits with
-        // ContributionSourceIds.Aptitude(share).
-        var mods = new List<DerivedModifier>();
-        new AptitudeSubsystem(
-                AptitudeTuningHub.Tuning,
-                new PowerLadder(PowerTuningHub.Tuning),
-                allocation: _ => Species(40))
-            .ContributeDerived(
-                new StatContextFactory().ForBattle(
-                    "squad:0",
-                    new EntityBaseline { MaxHp = 100, Atk = 10 },
-                    side: StatSide.Plant,
-                    typeId: 10_001),
-                mods);
+        var sources = DerivedContributionBag.From(Actor(Species(40)).Actor.Resolved).ContributionsFor(DerivedStatChannels.CombatPowerOmni).Select(c => c.SourceId);
 
-        Assert.NotEmpty(mods);
-
-        // Every contribution is attributable — a blank source id is the thing GG-49 exists to prevent,
-        // because an unattributable number cannot be explained on the sheet or traced in an audit.
-        Assert.All(mods, m => Assert.False(string.IsNullOrWhiteSpace(m.SourceId)));
-
-        // And attributable specifically to the aptitude grammar, not some other source's prefix.
-        Assert.Contains(mods, m => m.SourceId!.StartsWith("aptitude.", StringComparison.Ordinal));
+        Assert.Contains(sources, s => s.StartsWith("aptitude.", StringComparison.Ordinal));
     }
 }

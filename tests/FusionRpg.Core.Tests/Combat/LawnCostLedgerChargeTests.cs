@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Corpus;
 using FusionRpg.Core.Actions.Cost;
@@ -35,8 +36,7 @@ public class LawnCostLedgerChargeTests
     static ActorDerivedSnapshot Snapshot(long staminaMax, double regenPerTick = 0)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.ResourceMax("stamina"), DerivedModifierOp.Flat, staminaMax, SourceId: "test"),
             new DerivedModifier(DerivedStatChannels.ResourceRegen("stamina"), DerivedModifierOp.Flat, regenPerTick, SourceId: "test"),

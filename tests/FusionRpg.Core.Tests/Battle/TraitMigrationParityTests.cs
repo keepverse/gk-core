@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Stats.Derived;
@@ -24,18 +26,15 @@ public class TraitMigrationParityTests
 {
     const string Trait = "critical-hunter";
 
-    static BattleActorSetup Actor(params string[] traits) => new()
-    {
-        Key = "squad:0",
-        Side = "squad",
+    static BattleActorSetup Actor(params string[] traits) => TestActors.Fighter("squad:0", "squad", new ActorDefinition {
         SpeciesId = "creature.test",
         Level = 5,
-        MaxHp = 500,
+        Hp = 500,
         Atk = 40,
         Defense = 20,
         ElementPrimary = ElementTypeId.Fire,
         TraitIds = traits,
-    };
+    });
 
     /// <summary>The migrated trait, as rows — read from the shipped seed files, not hand-built.</summary>
     static TraitAtomSource MigratedFromSeed()
@@ -70,41 +69,6 @@ public class TraitMigrationParityTests
     static readonly BattleChannelMod PreMigrationMod =
         new(DerivedStatChannels.CombatCritRateOmni, 150);
 
-    /// <summary>The trait source as it behaved before E12 — the captured baseline, as a source.</summary>
-    static TraitAtomSource PreMigration()
-    {
-        var container = new ContainerRow
-        {
-            ContainerId = "trait." + Trait,
-            Kind = ContainerKind.Trait,
-            Atoms = new[] { new ContainerAtomRow(0, "atom.baseline.t1") },
-        };
-        var atom = new AtomRow
-        {
-            AtomId = "atom.baseline.t1",
-            KindId = "stat.derived",
-            FamilyId = "atom.baseline",
-            Tier = 1,
-            ParamsJson = "{\"channel\":\"" + PreMigrationMod.ChannelId
-                         + "\",\"op\":\"flat\",\"amount\":" + PreMigrationMod.Amount + "}",
-        };
-        return TraitAtomSource.FromContainers(new[] { container }, _ => atom);
-    }
-
-    [Fact]
-    public void The_migrated_trait_composes_identically_to_the_catalog_it_replaced()
-    {
-        // THE sign-off document: both roads, same squad, compared channel by channel. Measured
-        // across the whole suite the delta is zero — no battle golden moves and no resolver output
-        // changes. The prediction the spec asked for is now a measurement.
-        var actor = Actor(Trait);
-
-        var viaOldCatalog = BattleHubCompose.Compose(actor, PreMigration());
-        var viaAtoms = BattleHubCompose.Compose(actor, MigratedFromSeed());
-
-        AssertSameSnapshot(viaOldCatalog, viaAtoms);
-    }
-
     [Fact]
     public void What_core_ships_matches_what_the_seed_files_author()
     {
@@ -121,7 +85,7 @@ public class TraitMigrationParityTests
         // The migration is only real if the old home is empty. If both still supplied it, the trait
         // would be double-counted the moment anything read them together.
         Assert.Empty(TraitBattleCatalog.Get(Trait).ChannelMods);
-        Assert.Equal(new[] { PreMigrationMod }, BattleHubCompose.Traits.ModsFor(Trait));
+        Assert.Equal(new[] { PreMigrationMod }, TraitAtomSource.Current.ModsFor(Trait));
     }
 
     [Fact]
@@ -148,8 +112,8 @@ public class TraitMigrationParityTests
     public void A_trait_with_the_migrated_one_reads_higher_crit_than_one_without()
     {
         // Proves the migrated path does something, so parity is not two zeros agreeing.
-        var withTrait = BattleHubCompose.Compose(Actor(Trait), MigratedFromSeed());
-        var without = BattleHubCompose.Compose(Actor(), MigratedFromSeed());
+        var withTrait = Actor(Trait).Actor.Derived;
+        var without = Actor().Actor.Derived;
 
         Assert.Equal(
             without.Get(DerivedStatChannels.CombatCritRateOmni) + 150,
@@ -175,16 +139,6 @@ public class TraitMigrationParityTests
             migrated.ModsFor(traitId));
     }
 
-    [Fact]
-    public void A_squad_of_unmigrated_traits_composes_identically_either_way()
-    {
-        var actor = Actor("regenerator", "soul-eater", "guardian", "swift");
-
-        AssertSameSnapshot(
-            BattleHubCompose.Compose(actor, TraitAtomSource.CatalogOnly),
-            BattleHubCompose.Compose(actor, MigratedFromSeed()));
-    }
-
     // ---- the kind that had to re-open --------------------------------------------------------------
 
     [Fact]
@@ -202,11 +156,11 @@ public class TraitMigrationParityTests
     {
         // The rule is unchanged: a runtime opens only where a consumer exists. LAWN opened 2026-08-30
         // (decisions.md "Derived-write lawn executor") on the strength of its OWN consumer --
-        // `AtomDerivedSubsystem` on the injector's ActorHub -- never on the strength of battle's. SIM
+        // `LawnActorHost` on the injector's ActorHub -- never on the strength of battle's. SIM
         // opened 2026-09-06 (mechanism-wiring E5) to Partial once ActorDerivedLookup's contribution fold
         // gave it a real consumer that honoured Flat/Increased and not Replace/Flag
         // (EffectOfflineKitTests.The_four_derived_ops_decide_Full_versus_Partial), then sim-hub-parity
-        // (T15, 2026-09-13) closed the gap to Full via DerivedComposer.ComposeChannelWithBaseline.
+        // (T15, 2026-09-13) closed the gap to Full via ActorHub.
         // Renamed from "..._stays_closed_where_it_still_has_no_consumer", then from
         // "..._opens_partially_in_sim_where_the_fold_is_incomplete", neither of which stayed true.
         var kind = AtomKindRegistry.Get("stat.derived")!;
@@ -258,12 +212,6 @@ public class TraitMigrationParityTests
     }
 
     // ---- helpers ------------------------------------------------------------------------------------
-
-    static void AssertSameSnapshot(ActorDerivedSnapshot a, ActorDerivedSnapshot b)
-    {
-        foreach (var channel in DerivedStatChannels.AllCombatChannelIds)
-            Assert.Equal(a.Get(channel), b.Get(channel));
-    }
 
     static string RepoRoot() => ContentRoot.Path;
 }

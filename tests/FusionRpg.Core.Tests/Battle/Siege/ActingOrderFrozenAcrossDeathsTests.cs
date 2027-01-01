@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
@@ -30,11 +32,12 @@ namespace FusionRpg.Core.Tests.Battle.Siege;
 /// </summary>
 public class ActingOrderFrozenAcrossDeathsTests
 {
-    static BattleActorSetup Actor(string key, string side, long speed, long maxHp, long atk, long defense) => new()
-    {
-        Key = key, Side = side, MaxHp = maxHp, Atk = atk, Defense = defense,
-        ChannelMods = new[] { new BattleChannelMod(DerivedTurnChannels.Speed, speed) },
-    };
+    static BattleActorSetup Actor(string key, string side, long speed, long maxHp, long atk, long defense) => TestActors.Fighter(key, side, new ActorDefinition {
+        Hp = maxHp,
+        Atk = atk,
+        Defense = defense,
+        Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedTurnChannels.Speed, speed) }),
+    });
 
     [Fact]
     public void Killing_the_rounds_second_actor_does_not_give_a_survivor_an_extra_turn()

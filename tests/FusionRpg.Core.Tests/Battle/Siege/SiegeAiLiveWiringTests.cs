@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -20,23 +22,19 @@ namespace FusionRpg.Core.Tests.Battle.Siege;
 /// </summary>
 public class SiegeAiLiveWiringTests
 {
-    static BattleActorSetup Attacker(string key) => new() { Key = key, Side = "squad", MaxHp = 1000 };
+    static BattleActorSetup Attacker(string key) => TestActors.Fighter(key, "squad", new ActorDefinition { Hp = 1000 });
 
     /// <summary>A geometrically NEAR but statistically terrible target: real, shipped
     /// `CombatDodgeOmni` channel mod (the same mechanism `Dodge_mod_swings_fixed_battles` already
     /// proves swings real combat), pushed far enough that a hit is vanishingly unlikely, and full HP
     /// so neither "kill" nor "low HP" ever recommends it either.</summary>
-    static BattleActorSetup NearButUnhittable(string key) => new()
-    {
-        Key = key, Side = "wave", MaxHp = 1000,
-        ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.CombatDodgeOmni, 5000) },
-    };
+    static BattleActorSetup NearButUnhittable(string key) => TestActors.Fighter(key, "wave", new ActorDefinition { Hp = 1000, Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.CombatDodgeOmni, 5000) }) });
 
     /// <summary>A geometrically FAR but statistically perfect target: 1 HP (guaranteed kill,
     /// guaranteed lowest-missing-HP-fraction) and no defensive stat at all (ordinary hit chance).
     /// Every term `AiScoring.Score` sums — hit chance, kill, low HP, round -- agrees this is the
     /// better target; nothing conflicts, so the expected outcome is unambiguous.</summary>
-    static BattleActorSetup FarButLethal(string key) => new() { Key = key, Side = "wave", MaxHp = 1, };
+    static BattleActorSetup FarButLethal(string key) => TestActors.Fighter(key, "wave", new ActorDefinition { Hp = 1 });
 
     static BoardState BoardWithNearAndFar()
     {
@@ -99,16 +97,12 @@ public class SiegeAiLiveWiringTests
     {
         var wave = new List<BattleActorSetup>(CrowdedEnemyCount + 1);
         for (var i = 1; i <= CrowdedEnemyCount; i++)
-            wave.Add(new BattleActorSetup { Key = $"wave:{i:00}", Side = "wave", MaxHp = 1000 });
-        wave.Add(new BattleActorSetup { Key = "wave:low", Side = "wave", MaxHp = 1 });
+            wave.Add(TestActors.Fighter($"wave:{i:00}", "wave", new ActorDefinition { Hp = 1000 }));
+        wave.Add(TestActors.Fighter("wave:low", "wave", new ActorDefinition { Hp = 1 }));
 
         // A durable attacker so the observation is about TARGETING, never about who survives: the
         // battle must run long enough for a missed round-1 swing to be retried.
-        var attacker = new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", MaxHp = 100_000,
-            TraitIds = bloodthirsty ? new[] { "bloodthirsty" } : Array.Empty<string>(),
-        };
+        var attacker = TestActors.Fighter("squad:0", "squad", new ActorDefinition { Hp = 100_000, TraitIds = bloodthirsty ? new[] { "bloodthirsty" } : Array.Empty<string>() });
         return new BattleSetup { Squad = new[] { attacker }, Wave = wave.ToArray() };
     }
 

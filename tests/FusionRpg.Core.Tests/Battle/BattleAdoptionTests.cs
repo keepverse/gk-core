@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Element;
@@ -83,13 +85,15 @@ public class BattleRateTests
 /// <summary>U11 — parity: a battle swing must equal a direct resolver call, number for number.</summary>
 public class BattleResolverParityTests
 {
-    static BattleActorSetup Actor(string key, string side, int level = 5, ElementTypeId? elem = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "spec", TypeId = 1, Level = level,
+    static BattleActorSetup Actor(string key, string side, int level = 5, ElementTypeId? elem = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "spec",
+        TypeId = 1,
+        Level = level,
         ElementPrimary = elem,
-        MaxHp = BattleRuleset.BaseHp(level), Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        Hp = BattleRuleset.BaseHp(level),
+        Atk = BattleRuleset.BaseAtk(level),
+        Defense = BattleRuleset.BaseDefense(level),
+    });
 
     [Fact]
     public void First_swing_matches_a_direct_resolver_call_on_the_same_stream()
@@ -98,8 +102,8 @@ public class BattleResolverParityTests
         // first swing: initiative draws happen on their own stream, so the crit stream's
         // first draws belong to the first attack.
         // 1 HP each: whoever swings first ends it, so the winner's tally is exactly one swing.
-        var squad = Actor("squad:0", "squad", elem: ElementTypeId.Fire) with { MaxHp = 1 };
-        var wave = Actor("wave:0", "wave", elem: ElementTypeId.Ice) with { MaxHp = 1 };
+        var squad = Actor("squad:0", "squad", elem: ElementTypeId.Fire).Authored(d => d with { Hp = 1 });
+        var wave = Actor("wave:0", "wave", elem: ElementTypeId.Ice).Authored(d => d with { Hp = 1 });
         const ulong seed = 77;
 
         var report = BattleEngine.Resolve(new BattleSetup
@@ -118,13 +122,13 @@ public class BattleResolverParityTests
         var rng = new SeededRngCombatAdapter(SeededRng.DeriveStream(seed, "crit"));
         var (delta, breakdown) = calc.Compute(new OverlayCombatRequest
         {
-            BaseOverlayDamage = first.Atk,
+            BaseOverlayDamage = first.Actor.Who.Definition!.Atk,
             Components = first.ElementPrimary is { } e
                 ? new[] { new ElementPayloadComponent(e, 1.0) }
                 : Array.Empty<ElementPayloadComponent>(),
-            Attacker = new CombatActorSnapshot(BattleHubCompose.Compose(first),
+            Attacker = new CombatActorSnapshot(first.Actor.Derived,
                 ActorElementTypes.Create(first.ElementPrimary)),
-            Defender = new CombatActorSnapshot(BattleHubCompose.Compose(second),
+            Defender = new CombatActorSnapshot(second.Actor.Derived,
                 ActorElementTypes.Create(second.ElementPrimary)),
             Profile = CombatProfile.BattleSim
         }, rng);
@@ -149,12 +153,7 @@ public class BattleResolverParityTests
         // stalemate (audit F2). With it, the wall grinds down and the battle RESOLVES.
         // Sizing: L5 Atk 32 → chip = ceil(1.6) = 2/landed hit at ~90% hit → ~45 landed in
         // 50 rounds → a 60 HP wall falls near round 34. Tank Atk 1 so it can't win first.
-        var tank = Actor("wave:0", "wave", level: 1) with
-        {
-            MaxHp = 60,
-            Atk = 1,
-            ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.CombatDefenseOmni, 500) }
-        };
+        var tank = Actor("wave:0", "wave", level: 1).Authored(d => d with { Hp = 60, Atk = 1, Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.CombatDefenseOmni, 500) }) });
         var report = BattleEngine.Resolve(new BattleSetup
         {
             WaveId = "chip-grind",
@@ -170,7 +169,7 @@ public class BattleResolverParityTests
         // The self-arming ban test (CombatSsotContractTests) now runs its armed branch —
         // this is the local assertion that arming actually happened.
         // battle-hub-fuse (2026-09-13): RulesetVersion 4 -> 5.
-        Assert.Equal(6, BattleRuleset.RulesetVersion);
+        Assert.Equal(7, BattleRuleset.RulesetVersion);
     }
 }
 

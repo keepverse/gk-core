@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Characters;
 using FusionRpg.Core.Combat;
@@ -26,29 +28,16 @@ public class AbsoluteAttributesBattleTests
         Revision = 1,
     };
 
+    static BattleActorSetup Hero(string key, string side) =>
+        TestActors.Saved(key, side, TestActors.Hero("hero." + key, 4) with { Attributes = State() });
+
     [Fact]
-    public void BattleHubCompose_reads_absolute_attributes_and_slope11_contest()
+    public void A_saved_fighter_reads_absolute_attributes_and_slope11_contest()
     {
         var rules = Rules();
         var state = State();
-        var setup = new BattleActorSetup
-        {
-            Key = "squad:0",
-            Side = "squad",
-            SpeciesId = "hero",
-            TypeId = 1,
-            Level = 4,
-            MaxHp = rules.MaxHp(state.Score("Vigor")),
-            Atk = state.Score("Might"),
-            Defense = state.Score("Fortitude"),
-            HubInputs = new BattleHubInputs
-            {
-                CharacterAttributes = state,
-                CharacterRules = rules,
-            }
-        };
-
-        var snap = BattleHubCompose.Resolve(setup).Derived;
+        CharacterAttributeRulesHub.Configure(rules);
+        var snap = Hero("squad:0", "squad").Actor.Derived;
         var contestLevel = CharacterAttributeContest.ContestLevel(4);
 
         Assert.Equal(5, snap.Get(DerivedStatChannels.CombatPowerOmni, 0));
@@ -65,20 +54,10 @@ public class AbsoluteAttributesBattleTests
     }
 
     [Fact]
-    public void Without_absolute_attributes_BattleHubCompose_keeps_the_theta_baseline()
+    public void Without_absolute_attributes_an_authored_fighter_keeps_the_theta_baseline()
     {
-        var setup = new BattleActorSetup
-        {
-            Key = "wave:0",
-            Side = "wave",
-            SpeciesId = "wave",
-            TypeId = 1,
-            Level = 4,
-            MaxHp = 100,
-            Atk = 10,
-            Defense = 3,
-        };
-        var snap = BattleHubCompose.Resolve(setup).Derived;
+        var setup = TestActors.Fighter("wave:0", "wave", new ActorDefinition { SpeciesId = "wave", TypeId = 1, Level = 4, Hp = 100, Atk = 10, Defense = 3 });
+        var snap = setup.Actor.Derived;
         Assert.Equal(BattleRuleset.BaseAccuracy(4), snap.Get(DerivedStatChannels.CombatAccuracyOmni, 0));
         Assert.Equal(BattleRuleset.BaseDodge(4), snap.Get(DerivedStatChannels.CombatDodgeOmni, 0));
         Assert.Equal(BattleRuleset.BaseCritRate(4), snap.Get(DerivedStatChannels.CombatCritRateOmni, 0));
@@ -89,27 +68,12 @@ public class AbsoluteAttributesBattleTests
     public void BattleEngine_resolves_a_battle_with_absolute_attribute_actors()
     {
         var rules = Rules();
-        BattleActorSetup Actor(string key, string side) => new()
-        {
-            Key = key,
-            Side = side,
-            SpeciesId = "hero",
-            TypeId = 1,
-            Level = 4,
-            MaxHp = rules.MaxHp(2),
-            Atk = 5,
-            Defense = 3,
-            HubInputs = new BattleHubInputs
-            {
-                CharacterAttributes = State(),
-                CharacterRules = rules,
-            }
-        };
+        CharacterAttributeRulesHub.Configure(rules);
         var setup = new BattleSetup
         {
             WaveId = "absolute-smoke",
-            Squad = new[] { Actor("squad:0", "squad") },
-            Wave = new[] { Actor("wave:0", "wave") },
+            Squad = new[] { Hero("squad:0", "squad") },
+            Wave = new[] { Hero("wave:0", "wave") },
         };
         var report = BattleEngine.Resolve(setup, seed: 7);
         Assert.True(report.Outcome is BattleOutcome.Victory or BattleOutcome.Defeat or BattleOutcome.Stalemate);

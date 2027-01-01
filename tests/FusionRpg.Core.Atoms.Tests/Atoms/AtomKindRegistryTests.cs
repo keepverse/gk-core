@@ -211,7 +211,7 @@ public class AtomKindRegistryTests
     {
         var statModify = AtomKindRegistry.Get("stat.modify")!;
         Assert.Equal(RuntimeState.Full, statModify.SupportIn(RuntimeId.Lawn));
-        // Battle moved None -> Full with A18e (2026-08-28) -- BattleStatModifierLedger. spawn.entity
+        // Battle moved None -> Full with A18e (2026-08-28) -- BattleGiver. spawn.entity
         // (below, Battle_support_is_narrow_and_honest) is this matrix's own live None example now.
         Assert.Equal(RuntimeState.Full, statModify.SupportIn(RuntimeId.Battle));
         Assert.Equal(RuntimeState.PlanOnly, statModify.SupportIn(RuntimeId.Sim));
@@ -377,13 +377,13 @@ public class AtomKindRegistryTests
         Assert.Equal(RuntimeState.Full, AtomKindRegistry.Get("resource.delta")!.SupportIn(RuntimeId.Battle));
         Assert.Equal(RuntimeState.Full, AtomKindRegistry.Get("shield.grant")!.SupportIn(RuntimeId.Battle));
 
-        // stat.derived RE-OPENED for battle 2026-08-23: E12 shipped the consumer. `BattleStatComposer`
+        // stat.derived RE-OPENED for battle 2026-08-23: E12 shipped the consumer. `ActorHost`
         // reads bound stat.derived atoms at squad build, through `TraitAtomSource` — the same place it
         // read `ChannelMods` before. The cell moved because the code did, which is the only reason a
         // cell in this matrix is ever allowed to move.
         Assert.Equal(RuntimeState.Full, AtomKindRegistry.Get("stat.derived")!.SupportIn(RuntimeId.Battle));
 
-        // stat.modify moved to Full with A18e (2026-08-28) -- BattleStatModifierLedger. spawn.entity/
+        // stat.modify moved to Full with A18e (2026-08-28) -- BattleGiver. spawn.entity/
         // board.action stay None: no A18 sub-module touches the Board attach point (H3's own boundary).
         Assert.Equal(RuntimeState.Full, AtomKindRegistry.Get("stat.modify")!.SupportIn(RuntimeId.Battle));
         Assert.Equal(RuntimeState.None, AtomKindRegistry.Get("spawn.entity")!.SupportIn(RuntimeId.Battle));
@@ -397,7 +397,7 @@ public class AtomKindRegistryTests
         Assert.Equal(RuntimeState.None, AtomKindRegistry.Get("shield.grant")!.SupportIn(RuntimeId.Sim));
 
         // stat.derived: LAWN opened 2026-08-30 (decisions.md "Derived-write lawn executor") because it
-        // finally has a consumer -- `AtomDerivedSubsystem`, registered on the injector's ActorHub. The
+        // finally has a consumer -- `LawnActorHost`, registered on the injector's ActorHub. The
         // rule this line has always enforced is unchanged: a runtime opens when, and only when, a
         // consumer exists for it.
         Assert.Equal(RuntimeState.Full, AtomKindRegistry.Get("stat.derived")!.SupportIn(RuntimeId.Lawn));
@@ -406,8 +406,8 @@ public class AtomKindRegistryTests
         // BindContext(RuntimeId.Sim) bind site) but the fold was a plain sum (ActorDerivedSnapshot.
         // OverlayAdd) with no notion of DerivedModifierOp, honouring Flat/Increased but not Replace/Flag.
         // sim-hub-parity (T15, 2026-09-13) closed that gap: Resolve now folds per channel via
-        // DerivedComposer.ComposeChannelWithBaseline, the SAME op-aware fold every other runtime uses,
-        // proven against the real DerivedComposer by
+        // ActorHub, the SAME op-aware fold every other runtime uses,
+        // proven against the real ActorHub by
         // EffectOfflineKitTests.The_four_derived_ops_decide_Full_versus_Partial -- all four ops now match.
         Assert.Equal(RuntimeState.Full, AtomKindRegistry.Get("stat.derived")!.SupportIn(RuntimeId.Sim));
     }

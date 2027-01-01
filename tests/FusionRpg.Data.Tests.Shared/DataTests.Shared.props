@@ -5,6 +5,7 @@
        no .csproj, so test_fast.py discovery correctly ignores this folder. -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\TestActors.cs" Link="Shared\TestActors.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ContractTuningTestBootstrap.cs" Link="ContractTuningTestBootstrap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DataTestStore.cs" Link="DataTestStore.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)DungeonRegistryHubTestBootstrap.cs" Link="DungeonRegistryHubTestBootstrap.cs" />

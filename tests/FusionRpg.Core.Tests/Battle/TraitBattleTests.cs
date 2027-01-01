@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Creatures;
@@ -16,19 +18,16 @@ public class TraitBattleTests
     static BattleActorSetup Actor(string key, string side, int level = 5,
         IReadOnlyList<string>? traits = null,
         IReadOnlyList<BattleChannelMod>? mods = null,
-        int? maxHp = null, int? atk = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        TraitIds = traits ?? Array.Empty<string>(),
-        ChannelMods = mods ?? Array.Empty<BattleChannelMod>(),
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(level),
-        Atk = atk ?? BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        int? maxHp = null, int? atk = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            TraitIds = traits ?? Array.Empty<string>(),
+            Lines = TestActors.Lines(mods ?? Array.Empty<BattleChannelMod>()),
+            Hp = maxHp ?? BattleRuleset.BaseHp(level),
+            Atk = atk ?? BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     // ---- the 14-row table ----
 
@@ -55,15 +54,12 @@ public class TraitBattleTests
     }
 
     [Fact]
-    public void Unknown_trait_ids_reject()
+    public void An_unknown_trait_is_refused_with_its_reason()
     {
         Assert.Throws<ArgumentException>(() => TraitBattleCatalog.Get("no-such-trait"));
-        Assert.ThrowsAny<Exception>(() => BattleEngine.Resolve(new BattleSetup
-        {
-            WaveId = "bad-trait",
-            Squad = new[] { Actor("squad:0", "squad", traits: new[] { "no-such-trait" }) },
-            Wave = new[] { Actor("wave:0", "wave") }
-        }, 1));
+        var actor = Actor("squad:0", "squad", traits: new[] { "no-such-trait" }).Actor;
+        Assert.Empty(actor.TraitIds);
+        Assert.Contains(actor.Resolved.Applied, g => g.Gives is Keepverse.Actor.Gift.Refused { What: "no-such-trait" });
     }
 
     // ---- Funnel-routed ----
@@ -120,8 +116,8 @@ public class TraitBattleTests
     [Fact]
     public void Critical_hunter_mods_ride_the_composed_snapshot()
     {
-        var snap = BattleHubCompose.Compose(Actor("squad:0", "squad", traits: new[] { "critical-hunter" }));
-        var plain = BattleHubCompose.Compose(Actor("squad:0", "squad"));
+        var snap = Actor("squad:0", "squad", traits: new[] { "critical-hunter" }).Actor.Derived;
+        var plain = Actor("squad:0", "squad").Actor.Derived;
         Assert.True(CombatDerivedReader.CritRate(snap, ElementTypeId.Fire)
                     > CombatDerivedReader.CritRate(plain, ElementTypeId.Fire));
     }
@@ -157,8 +153,8 @@ public class TraitBattleTests
             var report = BattleEngine.Resolve(new BattleSetup
             {
                 WaveId = "duel",
-                Squad = new[] { Actor("squad:0", "squad", traits: new[] { "swift" }) with { ThetaActor = 100 } },
-                Wave = new[] { Actor("wave:0", "wave") with { ThetaActor = 100 } }
+                Squad = new[] { Actor("squad:0", "squad", traits: new[] { "swift" }).Authored(d => d with { Theta = 100 }) },
+                Wave = new[] { Actor("wave:0", "wave").Authored(d => d with { Theta = 100 }) }
             }, seed);
             Assert.Equal(BattleOutcome.Victory, report.Outcome);
         }
@@ -168,7 +164,7 @@ public class TraitBattleTests
     public void Immortal_refuses_the_first_death()
     {
         // AE1.4: the one-shot is the action's base x P(Theta), not the retired `atk` knob.
-        var oneShotWave = new[] { Actor("wave:0", "wave", traits: new[] { "swift" }) with { ThetaActor = 100 } };
+        var oneShotWave = new[] { Actor("wave:0", "wave", traits: new[] { "swift" }).Authored(d => d with { Theta = 100 }) };
 
         var plain = BattleEngine.Resolve(new BattleSetup
         {

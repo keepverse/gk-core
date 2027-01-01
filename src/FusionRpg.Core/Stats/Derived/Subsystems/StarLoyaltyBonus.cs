@@ -4,12 +4,6 @@ using FusionRpg.Core.Creatures.Fusion;
 
 namespace FusionRpg.Core.Stats.Derived.Subsystems;
 
-/// <summary>One actor's star/loyalty/level inputs for <see cref="StarLoyaltySubsystem"/>.</summary>
-public readonly record struct StarLoyaltyContribution(int Star, int Loyalty, int Level)
-{
-    public static StarLoyaltyContribution None => new(0, 0, 1);
-}
-
 /// <summary>
 /// channelmods-hub (Wave 1a) — the ONE formula for the two squad-build producers that used to
 /// invent combat magnitudes privately in <c>WebMatchService.StarChannelMods</c> /
@@ -60,49 +54,5 @@ public static class StarLoyaltyBonus
         var power = Math.Max(floor, BattleRuleset.BaseAtk(level) * milli / 1000);
         var defense = Math.Max(floor, BattleRuleset.BaseDefense(level) * milli / 1000);
         return new ChannelBonus(power, defense);
-    }
-}
-
-/// <summary>
-/// Hub contributor for <see cref="StarLoyaltyBonus"/> — the registered producer the sheet and
-/// (post-fuse) battle share, replacing the private <c>BattleChannelMod</c> fold.
-///
-/// <para>Per-context delegate, matching <see cref="AptitudeSubsystem"/> / <see cref="AtomDerivedSubsystem"/>:
-/// the module owns resolving an actor's star/loyalty into channel values, not where those durable
-/// values are stored. Order 100 — FlatSum is commutative, so it shares the tier with
-/// progression/aptitude.</para>
-///
-/// <para>Deliberately contributes nothing when the actor has 0 stars and no paying loyalty band, so a
-/// bare sheet resolve never forces <see cref="StarPolicy"/>/<see cref="ContractPolicy"/> configuration —
-/// the pre-existing tests that never configured those hubs stay green.</para>
-/// </summary>
-public sealed class StarLoyaltySubsystem : IActorStatSubsystem
-{
-    readonly Func<StatContext, StarLoyaltyContribution> _contribution;
-
-    public StarLoyaltySubsystem(Func<StatContext, StarLoyaltyContribution>? contribution = null) =>
-        _contribution = contribution ?? (_ => StarLoyaltyContribution.None);
-
-    public string SubsystemId => "rpg.star.loyalty";
-    public int Order => 100;
-
-    public void ContributeDerived(StatContext ctx, ICollection<DerivedModifier> mods)
-    {
-        var c = _contribution(ctx);
-        var level = Math.Max(1, c.Level);
-
-        if (StarLoyaltyBonus.Star(c.Star, level) is { } s)
-        {
-            var source = ContributionSourceIds.Grant($"star:{c.Star}");
-            mods.Add(new DerivedModifier(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, s.Power, SourceId: source));
-            mods.Add(new DerivedModifier(DerivedStatChannels.CombatDefenseOmni, DerivedModifierOp.Flat, s.Defense, SourceId: source));
-        }
-
-        if (StarLoyaltyBonus.Loyalty(c.Loyalty, level) is { } l)
-        {
-            var source = ContributionSourceIds.Grant($"loyalty:{c.Loyalty}");
-            mods.Add(new DerivedModifier(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, l.Power, SourceId: source));
-            mods.Add(new DerivedModifier(DerivedStatChannels.CombatDefenseOmni, DerivedModifierOp.Flat, l.Defense, SourceId: source));
-        }
     }
 }

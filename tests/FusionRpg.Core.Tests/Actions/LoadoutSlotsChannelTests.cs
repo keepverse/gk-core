@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Grants;
 using FusionRpg.Core.Actions.Loadout;
@@ -35,8 +36,7 @@ public class LoadoutSlotsChannelTests
         // The "one at a time" rule belongs to the READERS, not to composition -- if composition itself
         // saturated at 1, a future reader wanting the raw worn count (e.g. a UI badge) could never
         // recover it.
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.LoadoutSlots, DerivedModifierOp.Flat, 1.0, SourceId: "item.ring-of-extension"),
             new DerivedModifier(DerivedStatChannels.LoadoutSlots, DerivedModifierOp.Flat, 1.0, SourceId: "item.satchel-of-holding"),

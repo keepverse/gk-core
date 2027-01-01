@@ -122,7 +122,7 @@ internal static class ContractTuningTestBootstrap
         EmpireLevelTuningHub.Configure(new EmpireLevelTuning(FreeRespecsPerEmpireLevel: 1));
         BattleTuningHub.Configure(DefaultBattle);
         // battle-tempo battle-resources (2026-09-05): every battle actor held all six resource pools
-        // at max 0 until this landed, because BattleStatComposer seeded no resource.* channel. Same
+        // at max 0 until this landed, because ActorHost seeded no resource.* channel. Same
         // bootstrap shape (and same "one more Configure every harness must remember") as
         // ActionTimingPolicy below -- values transcribed from the real, shipped
         // gk-core/data/tuning/battle-resources.v1.json, not invented.

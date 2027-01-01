@@ -56,8 +56,8 @@ public class WaveCatalogLoaderTests
                 Assert.Equal(c.Enemies[j].TypeId, p.Enemies[j].TypeId);
                 Assert.Equal(c.Enemies[j].Level, p.Enemies[j].Level);
                 Assert.Equal(c.Enemies[j].MaxHp, p.Enemies[j].MaxHp);
-                Assert.Equal(c.Enemies[j].Atk, p.Enemies[j].Atk);
-                Assert.Equal(c.Enemies[j].Defense, p.Enemies[j].Defense);
+                Assert.Equal(c.Roster[j].Atk, p.Roster[j].Atk);
+                Assert.Equal(c.Roster[j].Defense, p.Roster[j].Defense);
             }
         }
     }

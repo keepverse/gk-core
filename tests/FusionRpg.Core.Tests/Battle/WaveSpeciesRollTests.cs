@@ -48,8 +48,8 @@ public class WaveSpeciesRollTests
         var pool = Pool(("b", CreatureRarity.Fused, CreatureAcquisition.Summonable),
             ("a", CreatureRarity.Chaff, CreatureAcquisition.Summonable),
             ("c", CreatureRarity.Heirloom, CreatureAcquisition.Summonable));
-        var first = WaveCatalog.Enemies(1, "w", Pick(pool, 3)).Select(e => e.SpeciesId).ToList();
-        var second = WaveCatalog.Enemies(1, "w", Pick(pool, 3)).Select(e => e.SpeciesId).ToList();
+        var first = WaveCatalog.Roster(1, "w", Pick(pool, 3)).Select(e => e.SpeciesId).ToList();
+        var second = WaveCatalog.Roster(1, "w", Pick(pool, 3)).Select(e => e.SpeciesId).ToList();
         Assert.Equal(first, second);
     }
 
@@ -62,8 +62,8 @@ public class WaveSpeciesRollTests
             ("b", CreatureRarity.Chaff, CreatureAcquisition.Summonable),
             ("c", CreatureRarity.Chaff, CreatureAcquisition.Summonable));
         var shuffled = ordered.AsEnumerable().Reverse().ToList();
-        var fromOrdered = WaveCatalog.Enemies(1, "w", Pick(ordered, 3)).Select(e => e.SpeciesId).ToList();
-        var fromShuffled = WaveCatalog.Enemies(1, "w", Pick(shuffled, 3)).Select(e => e.SpeciesId).ToList();
+        var fromOrdered = WaveCatalog.Roster(1, "w", Pick(ordered, 3)).Select(e => e.SpeciesId).ToList();
+        var fromShuffled = WaveCatalog.Roster(1, "w", Pick(shuffled, 3)).Select(e => e.SpeciesId).ToList();
         Assert.Equal(fromOrdered, fromShuffled);
     }
 
@@ -87,7 +87,7 @@ public class WaveSpeciesRollTests
         var pool = WaveCatalog.Band(CreatureRarity.Chaff, CreatureRarity.Almanac,
             Pool(("aaa-event", CreatureRarity.Chaff, CreatureAcquisition.EventOnly),
                 ("zzz", CreatureRarity.Fused, CreatureAcquisition.Summonable)));
-        var drawn = WaveCatalog.Enemies(1, "w", Pick(pool, 1)).Select(e => e.SpeciesId).ToList();
+        var drawn = WaveCatalog.Roster(1, "w", Pick(pool, 1)).Select(e => e.SpeciesId).ToList();
         Assert.DoesNotContain("aaa-event", drawn);
     }
 
@@ -110,7 +110,7 @@ public class WaveSpeciesRollTests
         var pool = Pool(("a", CreatureRarity.Chaff, CreatureAcquisition.Summonable),
             ("b", CreatureRarity.Chaff, CreatureAcquisition.Summonable),
             ("c", CreatureRarity.Chaff, CreatureAcquisition.Summonable));
-        var drawn = WaveCatalog.Enemies(1, "w", Pick(pool, 3, capMilli: 0)).Select(e => e.SpeciesId).ToList();
+        var drawn = WaveCatalog.Roster(1, "w", Pick(pool, 3, capMilli: 0)).Select(e => e.SpeciesId).ToList();
         Assert.Equal(3, drawn.Distinct(StringComparer.Ordinal).Count());
     }
 
@@ -123,7 +123,7 @@ public class WaveSpeciesRollTests
                 ("b", CreatureRarity.Chaff, CreatureAcquisition.Summonable)));
         var weights = new Dictionary<string, int>(StringComparer.Ordinal)
             { ["chaff"] = 100, ["sprout"] = 100, ["grafted"] = 100, ["cultivated"] = 100, ["fused"] = 100 };
-        var drawn = WaveCatalog.Enemies(1, "w", new WavePick(pool, 2, weights, 0));
+        var drawn = WaveCatalog.Roster(1, "w", new WavePick(pool, 2, weights, 0));
         Assert.Equal(2, drawn.Count);
     }
 
@@ -131,7 +131,7 @@ public class WaveSpeciesRollTests
     public void More_draws_than_distinct_species_is_a_content_error_not_a_silent_repeat()
     {
         var pool = Pool(("a", CreatureRarity.Chaff, CreatureAcquisition.Summonable));
-        var ex = Assert.Throws<WaveCatalogRejection>(() => WaveCatalog.Enemies(1, "w", Pick(pool, 2, capMilli: 0)));
+        var ex = Assert.Throws<WaveCatalogRejection>(() => WaveCatalog.Roster(1, "w", Pick(pool, 2, capMilli: 0)));
         Assert.Contains("w", ex.Message);
     }
 

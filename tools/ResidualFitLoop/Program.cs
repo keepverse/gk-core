@@ -1,5 +1,7 @@
+using FusionRpg.Core.Actors;
 using System.Diagnostics;
 using FusionRpg.Core.Balance.Guards;
+using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Shield;
 using FusionRpg.Core.Diagnostics;
@@ -12,7 +14,7 @@ using FusionRpg.Core.Status;
 // class-system-todo.md P8.6/P8.7 -- run -> emitted metrics -> aggregate -> fit -> publish, one command
 // chain, no human step. Reuses the shipped telemetry shape (PerfProbe.RecordValue, the SAME call sites
 // ActorHub.ResolveDerived already carries for progression.power/resource.regen.stamina -- P1.10/P8.2)
-// and the SAME production resolver (AptitudeResolver via ActorHubBootstrap) and guard
+// and the SAME production resolver (AptitudeResolver via ActorHost) and guard
 // (TerminationGuard/Predictor) every other measurement this program made this session used. Runs on
 // SIMULATED (closed-form) data only -- no server, no PerfProbe HTTP hop -- matching P8.6's own verify
 // line ("the chain runs on simulated runs"); the live-server POST /api/perf leg is Phase 9's own job
@@ -51,6 +53,8 @@ DerivedStatPolicy.Configure(DerivedStatTuningLoader.Parse(Read("derived-stats.v2
 PowerTuningHub.Configure(PowerTuningLoader.Parse(Read("power-scale.v2.json")));
 StatusPolicy.Configure(StatusTuningLoader.Parse(Read("status.v1.json")));
 StatsTuningHub.Configure(StatsTuningLoader.Parse(Read("stats.v1.json")));
+BattleTuningHub.Configure(BattleTuningLoader.Parse(Read("battle.v5.json")));
+BattleRuleset.ConfigureResources(BattleResourceTuningLoader.Parse(Read("battle-resources.v3.json")));
 
 // class-system-todo.md P8.7: a coefficient whose family has no shipped reader AND no cited external
 // target must never be fit. Matches _meta.measurable's own current prose (gk-core/data/tuning/aptitudes.v2.json)
@@ -77,15 +81,8 @@ AptitudeAllocation Corner(string spikeId) =>
     roster.Aggregate(AptitudeAllocation.Empty, (acc, id) =>
         acc + AptitudeAllocation.Single(AllocationScope.Commander, id, id == spikeId ? Spike() : floor));
 
-ActorDerivedSnapshot Resolve(string name, AptitudeAllocation allocation, int theta)
-{
-    var hub = ActorHubBootstrap.CreateDefault(
-        powerIndex: new FixedPowerIndexProvider(theta),
-        aptitudeTuning: AptitudeTuningHub.Tuning,
-        aptitudeAllocation: _ => allocation);
-    var ctx = hub.Stats.Contexts.ForPlant(name, new EntityBaseline());
-    return hub.ResolveDerived(ctx); // production path: fires PerfProbe.RecordValue for progression.power/resource.regen.stamina (P1.10/P8.2).
-}
+ActorDerivedSnapshot Resolve(string name, AptitudeAllocation allocation, int theta) =>
+    ActorHost.WithoutSaves().Resolve(ActorRef.Authored(new ActorDefinition { SpeciesId = name, Level = theta, Build = allocation })).Derived;
 
 // ── 1. RUN — simulated corners, production resolver, production PerfProbe call sites ──────────────
 Console.WriteLine("== ResidualFitLoop: run ==");
@@ -280,15 +277,4 @@ static string FindRepoRoot()
         dir = dir.Parent;
     }
     throw new InvalidOperationException("could not locate repo root above " + AppContext.BaseDirectory);
-}
-
-sealed class FixedPowerIndexProvider : IPowerIndexProvider
-{
-    readonly int _theta;
-    public FixedPowerIndexProvider(int theta) => _theta = theta;
-    public int ActorIndex(StatContext ctx) => _theta;
-    public int ContentIndex(ContentContext ctx) => _theta;
-    public PowerAxisReport Explain(StatContext ctx) => new(_theta, Array.Empty<PowerAxisContribution>());
-    /// <summary>One constant Theta for everything, the empire included.</summary>
-    public int ActorIndexFor(FusionRpg.Core.Saves.SaveId save, FusionRpg.Core.Commanders.EmpireId empire) => _theta;
 }

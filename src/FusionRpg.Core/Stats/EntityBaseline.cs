@@ -25,7 +25,7 @@ public sealed class EntityBaseline
     /// above, every one of these is captured from a genuine live field on ITS OWN side
     /// (`EntityApply.cs` — a plant baseline always reads all eight plant fields, a zombie baseline
     /// always reads all four zombie fields), so a zero here is an ordinary value — "no shield yet",
-    /// "no attack-speed adder applied" — never an absent stat. <see cref="StatComposer"/>'s
+    /// "no attack-speed adder applied" — never an absent stat. <c>LawnActorHost</c>'s
     /// <c>RealAlways</c>/<c>IntervalAlways</c> helpers compose these unconditionally for exactly
     /// that reason, deliberately not reusing <c>Real</c>/<c>Interval</c>'s "zero baseline is absent"
     /// early return.
@@ -42,10 +42,23 @@ public sealed class EntityBaseline
     public double TakeDmgMultiplier { get; init; }
     public double ZombieSpeedCurrent { get; init; }
     public double ZombieOriginSpeed { get; init; }
+
+    /// <summary>The measured value of a primary channel.</summary>
+    public double Of(string channel) => channel switch
+    {
+        StatChannels.Hp => Hp, StatChannels.MaxHp => MaxHp, StatChannels.Atk => Atk,
+        StatChannels.Arm1 => Arm1, StatChannels.Arm1Max => Arm1Max, StatChannels.Arm2 => Arm2, StatChannels.Arm2Max => Arm2Max,
+        StatChannels.AttackInterval => AttackInterval, StatChannels.ProduceInterval => ProduceInterval, StatChannels.ZombieSpeed => ZombieSpeed,
+        StatChannels.PlantShield => PlantShield, StatChannels.AttackCountdown => AttackCountdown, StatChannels.AttackSpeedAdder => AttackSpeedAdder,
+        StatChannels.ProduceCountdown => ProduceCountdown, StatChannels.PlantSpeed => PlantSpeed, StatChannels.PlantMoveSpeed => PlantMoveSpeed,
+        StatChannels.PlantLevel => PlantLevel, StatChannels.ShootingLevel => ShootingLevel, StatChannels.ArmorFlat => ArmorFlat,
+        StatChannels.TakeDmgMultiplier => TakeDmgMultiplier, StatChannels.ZombieSpeedCurrent => ZombieSpeedCurrent, StatChannels.ZombieOriginSpeed => ZombieOriginSpeed,
+        _ => throw new ArgumentException($"the game does not measure '{channel}'", nameof(channel)),
+    };
 }
 
 /// <summary>Resolved final Y — write-only to the game/sim.</summary>
-public sealed class EntityFinal
+public sealed record EntityFinal
 {
     public long Hp { get; init; }
     public long MaxHp { get; init; }
@@ -102,7 +115,7 @@ public sealed class EntityFinal
     /// unmaintainable by construction — every future producer (auras, atoms, items, injuries) has to
     /// remember to add itself, and nothing fails when it forgets.</para>
     ///
-    /// <para><see cref="Derived.ActorHub"/> already answers the real question: <c>AppliedCombat</c> is
+    /// <para><c>LawnActorHost</c> already answers the real question: <c>AppliedCombat</c> is
     /// the Writer input (actor-hub-ssot.md §7, stat-system.md — both state it unconditionally, with no
     /// contributor gate). So the write decision is one value comparison against the immutable game
     /// baseline: the RPG layer wants this entity to differ from vanilla, or it does not.</para>
@@ -143,5 +156,49 @@ public sealed class EntityFinal
                // Baseline carries no defense fields: vanilla is the identity view (×1, +0).
                || DefensePercent != 1f
                || DefenseFlat != 0;
+    }
+
+    /// <summary>The composed numbers under the limits the game itself needs: a living body keeps one point of
+    /// health and attack, and an interval never reaches zero.</summary>
+    internal static EntityFinal Read(Func<string, double> number, double defenseFlat, StatContext ctx, IReadOnlyList<StatModifier> mods)
+    {
+        // With scales off and nothing overridden the game keeps its own values, unfloored.
+        var measured = !ctx.ApplyStats && mods.All(m => m.Op != ModifierOp.Override);
+        long Whole(string channel, long min = 0) => Math.Max(min, (long)Math.Round(number(channel)));
+        double Always(string channel, double min) => measured ? number(channel) : Math.Max(min, number(channel));
+        double Real(string channel, double min) => measured ? number(channel) : ctx.Baseline.Of(channel) <= 0 ? 0 : Math.Max(min, number(channel));
+        return new EntityFinal
+        {
+            Hp = Whole(StatChannels.Hp, 1), MaxHp = Whole(StatChannels.MaxHp, 1), Atk = Whole(StatChannels.Atk, 1),
+            Arm1 = Whole(StatChannels.Arm1), Arm1Max = Whole(StatChannels.Arm1Max), Arm2 = Whole(StatChannels.Arm2), Arm2Max = Whole(StatChannels.Arm2Max),
+            DefensePercent = (float)Math.Max(0.0001, number(StatChannels.Defense)), DefenseFlat = (long)Math.Round(defenseFlat),
+            AttackInterval = Real(StatChannels.AttackInterval, StatChannels.MinimumInterval),
+            ProduceInterval = Real(StatChannels.ProduceInterval, StatChannels.MinimumInterval),
+            ZombieSpeed = Real(StatChannels.ZombieSpeed, 0),
+            PlantShield = measured ? ctx.Baseline.PlantShield : Whole(StatChannels.PlantShield),
+            AttackCountdown = Always(StatChannels.AttackCountdown, StatChannels.MinimumInterval),
+            AttackSpeedAdder = number(StatChannels.AttackSpeedAdder),
+            ProduceCountdown = Always(StatChannels.ProduceCountdown, StatChannels.MinimumInterval),
+            PlantSpeed = Real(StatChannels.PlantSpeed, 0), PlantMoveSpeed = Real(StatChannels.PlantMoveSpeed, 0),
+            PlantLevel = measured ? ctx.Baseline.PlantLevel : Whole(StatChannels.PlantLevel),
+            ShootingLevel = measured ? ctx.Baseline.ShootingLevel : Whole(StatChannels.ShootingLevel),
+            ArmorFlat = Always(StatChannels.ArmorFlat, 0), TakeDmgMultiplier = Always(StatChannels.TakeDmgMultiplier, 0),
+            ZombieSpeedCurrent = Real(StatChannels.ZombieSpeedCurrent, 0), ZombieOriginSpeed = Real(StatChannels.ZombieOriginSpeed, 0),
+            Contributions = mods,
+        };
+    }
+
+    /// <summary>These numbers plus the flat progression bonuses, which only the game's own fields carry.</summary>
+    internal EntityFinal WithBonuses(Derived.ActorDerivedSnapshot derived)
+    {
+        long Bonus(string channel) => (long)Math.Round(derived.Get(channel));
+        var (hp, defense) = (Bonus(Derived.DerivedStatChannels.ProgressionBonusMaxHp), Bonus(Derived.DerivedStatChannels.ProgressionBonusDefense));
+        var (arm1, arm2) = (Bonus(Derived.DerivedStatChannels.ProgressionBonusArm1), Bonus(Derived.DerivedStatChannels.ProgressionBonusArm2));
+        if (hp == 0 && defense == 0 && arm1 == 0 && arm2 == 0) return this;
+        return this with
+        {
+            Hp = Hp + hp, MaxHp = MaxHp + hp, DefenseFlat = DefenseFlat + defense,
+            Arm1 = Arm1 + arm1, Arm1Max = Arm1Max + arm1, Arm2 = Arm2 + arm2, Arm2Max = Arm2Max + arm2,
+        };
     }
 }

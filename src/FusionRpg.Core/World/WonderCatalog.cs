@@ -48,7 +48,7 @@ public enum WonderEffectKind
     /// <summary>Reserved — boosts a defending unit's combat power in a warded/garrisoned sector. Needs
     /// a real sector-scoped combat-power read at world/siege scope, not audited at spec time
     /// (loam-relics-and-wonders-ideal.md §The effect-kind vocabulary). ⛔ When eventually designed,
-    /// must contribute via ActorHub (IActorStatSubsystem / registered atom reader) or consume Hub
+    /// must contribute via ActorHub (IContributor / registered atom reader) or consume Hub
     /// output only — never a private per-sector combat fold (AGENTS.md "One ActorHub compose / one
     /// read"). Refused by Validate today.</summary>
     DefensePower,

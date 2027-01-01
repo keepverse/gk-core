@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Linq;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Effects;
@@ -16,8 +17,7 @@ public class ActorHubResolveTests
     public void Resolve_derived_stub_tier_power()
     {
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new RpgProgressionSubsystem());
+        var hub = new TestLawnBoard().Host(stats);
 
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var result = hub.Resolve(ctx);
@@ -34,7 +34,7 @@ public class ActorHubResolveTests
     [Fact]
     public void ResolveDerived_fresh_each_call()
     {
-        var hub = ActorHubBootstrap.CreateDefault();
+        var hub = new TestLawnBoard().Host();
         var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var a = hub.ResolveDerived(ctx);
         var b = hub.ResolveDerived(ctx);
@@ -45,7 +45,7 @@ public class ActorHubResolveTests
     public void Applied_combat_matches_primary_without_bonus_level()
     {
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = ActorHubBootstrap.CreateDefault(stats);
+        var hub = new TestLawnBoard().Host(stats);
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 20 },
             cheatScale: new StatsConfig { ApplyStats = true, Plants = { HpPercent = 2f } });
 
@@ -58,8 +58,8 @@ public class ActorHubResolveTests
     public void Applied_combat_includes_progression_bonus_flats()
     {
         // class-system-todo.md P3.3 (2026-08-27): progression.bonus.* is allocation-sourced now --
-        // RpgProgressionSubsystem's retired level-gated stub used to be what this test exercised
-        // directly. AptitudeSubsystem is the new feeder, through the same ActorHub.Register seam.
+        // LevelGiver's retired level-gated stub used to be what this test exercised
+        // directly. AttributesGiver is the new feeder, through the same ActorHub.Register seam.
         var tuning = AptitudeTuningLoader.Parse("""
             {
               "schemaVersion": 1, "version": 1,
@@ -81,8 +81,8 @@ public class ActorHubResolveTests
         const int theta = 100;
 
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new AptitudeSubsystem(tuning, ladder, new FixedPowerIndexProvider(theta), _ => allocation));
+        AptitudeTuningHub.Configure(tuning);
+        var hub = new TestLawnBoard { Index = _ => theta, Points = _ => allocation }.Host(stats);
 
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var result = hub.Resolve(ctx);
@@ -122,8 +122,7 @@ public class ActorHubResolveTests
         store.Add(EffectOwnerKeys.Entity(ptr), "progression.bonus.maxHp", "flat", 200.0, grantId: "unique.bound.maxhp:" + ptr);
 
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = ActorHubBootstrap.CreateDefault(stats,
-            boundDerivedAtoms: ctx => GrantedDerivedAtomReader.Read(store, ctx));
+        var hub = new TestLawnBoard { Granted = ctx => GrantedDerivedAtomReader.Read(store, ctx) }.Host(stats);
 
         var ctx = stats.Contexts.ForPlant(ptr, new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 40 });
         var result = hub.Resolve(ctx);
@@ -179,7 +178,7 @@ public class ActorHubResolveTests
     [Fact]
     public void Resolve_preserves_neutral_element_types_by_default()
     {
-        var hub = ActorHubBootstrap.CreateDefault();
+        var hub = new TestLawnBoard().Host();
         var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         var result = hub.Resolve(ctx);
@@ -192,7 +191,7 @@ public class ActorHubResolveTests
     [Fact]
     public void Resolve_preserves_explicit_element_types()
     {
-        var hub = ActorHubBootstrap.CreateDefault();
+        var hub = new TestLawnBoard().Host();
         var ctx = hub.Stats.Contexts.ForZombie(
             "Z1",
             new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 },
@@ -281,7 +280,7 @@ public class ActorHubResolveTests
     public void Element_types_do_not_change_applied_combat()
     {
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = ActorHubBootstrap.CreateDefault(stats);
+        var hub = new TestLawnBoard().Host(stats);
         var neutralCtx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 200, MaxHp = 200, Atk = 15 });
         var typedCtx = stats.Contexts.ForPlant(
             "P2",
@@ -299,8 +298,7 @@ public class ActorHubResolveTests
     [Fact]
     public void SeedResourceBaseline_sets_resource_max_for_all_six_ids()
     {
-        var power = new FixedPowerIndexProvider(theta: 50);
-        var hub = ActorHubBootstrap.CreateDefault(powerIndex: power, seedResourceBaseline: true);
+        var hub = new TestLawnBoard { Index = _ => 50 }.Host();
         var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 500, MaxHp = 500, Atk = 20 });
         var snap = hub.ResolveDerived(ctx);
 
@@ -312,26 +310,5 @@ public class ActorHubResolveTests
                 Assert.Equal(500, max);
         }
 
-        Assert.Contains(hub.Subsystems, s => s.SubsystemId == ContributionSourceIds.ResourceBaseline);
-    }
-
-    [Fact]
-    public void Bare_CreateDefault_does_not_seed_resource_max()
-    {
-        var hub = ActorHubBootstrap.CreateDefault();
-        var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
-        var snap = hub.ResolveDerived(ctx);
-        Assert.Equal(0, ResourceChannelReader.Max(snap, "hp"));
-        Assert.DoesNotContain(hub.Subsystems, s => s.SubsystemId == ContributionSourceIds.ResourceBaseline);
-    }
-
-    sealed class FixedPowerIndexProvider : IPowerIndexProvider
-    {
-        readonly int _theta;
-        public FixedPowerIndexProvider(int theta) => _theta = theta;
-        public int ActorIndex(StatContext ctx) => _theta;
-        public int ContentIndex(ContentContext ctx) => _theta;
-        public PowerAxisReport Explain(StatContext ctx) => throw new NotSupportedException();
-        public int ActorIndexFor(FusionRpg.Core.Saves.SaveId save, FusionRpg.Core.Commanders.EmpireId empire) => _theta;
     }
 }

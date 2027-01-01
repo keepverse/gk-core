@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Element;
 using FusionRpg.Core.Stats.Derived;
@@ -40,12 +41,11 @@ public class OmniFallbackTests
     [Fact]
     public void Omni_channels_feed_the_fallback()
     {
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatPowerOmni, DerivedModifierOp.Flat, 30.0)
         });
-        var defender = composer.Compose(new[]
+        var defender = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatDefenseOmni, DerivedModifierOp.Flat, 10.0)
         });
@@ -64,8 +64,7 @@ public class OmniFallbackTests
     [Fact]
     public void Typed_channels_are_ignored_by_the_fallback()
     {
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatPowerFire, DerivedModifierOp.Flat, 500.0),
             new DerivedModifier(DerivedStatChannels.CombatAccuracyFire, DerivedModifierOp.Flat, 500.0)

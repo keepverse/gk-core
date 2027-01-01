@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Actions.Unlock;
@@ -24,45 +25,19 @@ namespace FusionRpg.Core.Battle;
 /// </summary>
 public static partial class BattleEngine
 {
-    sealed class ActorState : IBattleHpTarget, IBattleStatTarget
+    sealed class ActorState : IBattleHpTarget
     {
         public ActorState(BattleActorSetup setup, int sideIndex)
         {
             Setup = setup;
             SideIndex = sideIndex;
-            // party-dungeon D2.11: a delve carry-in HP, when the caller set one -- null for every
-            // existing setup (expeditions, web matches, sieges, every test), so this is byte-identical
-            // to the old `Hp = setup.MaxHp` for all of them. "One hp seat": this IS the actor's HP,
-            // never a second value a resource pool could drift out of sync with.
-            //
-            // W17 (battle-derived-wire T15, BWR1.6): battle now consumes the ActorHub `AppliedCombat`
-            // merge, not just its derived half. `RuntimePrimary` is the PRE-merge primary, so
-            // `AppliedCombat − RuntimePrimary` IS the merge's own result -- battle maps its maxHp term
-            // onto the pool and its defense term onto the channel the battle resolver actually reads
-            // (`combat.defense.omni`), never a second fold of `progression.bonus.*`. arm1/arm2 have no
-            // battle analogue and are ignored, as they always were here.
-            var resolved = BattleHubCompose.Resolve(setup);
-            Derived = resolved.Derived;
-            var bonusMaxHp = resolved.AppliedCombat.MaxHp - resolved.RuntimePrimary.MaxHp;
-            var bonusDefense = resolved.AppliedCombat.DefenseFlat - resolved.RuntimePrimary.DefenseFlat;
-            MaxHp = setup.MaxHp + bonusMaxHp;
-            BaselineDefense = setup.Defense + bonusDefense;
-            if (bonusDefense != 0)
-                Derived.Set(DerivedStatChannels.CombatDefenseOmni,
-                    Derived.Get(DerivedStatChannels.CombatDefenseOmni) + bonusDefense);
-            Hp = (setup.CurrentHp ?? setup.MaxHp) + bonusMaxHp;
-            // aura-skill T4: a defensive copy, frozen the instant Derived is born — the one stable
-            // baseline BattleDerivedModifierLedger.Recompose adds dynamic contributions on top of.
-            // `Derived` itself is mutable (Set, used today by the A18e defense live-read path) so it
-            // cannot double as its own baseline once anything else starts writing to it.
-            BaseDerived = ActorDerivedSnapshot.FromValues(Derived.Channels);
-            ElementTypes = ActorElementTypes.Create(
-                setup.ElementPrimary,
-                setup.ElementSecondary == setup.ElementPrimary ? null : setup.ElementSecondary);
+            Actor = setup.Actor;
+            // A carried-in health is this actor's only health; no pool keeps a second copy.
+            Hp = setup.CurrentHp ?? MaxHp;
             // Wave E3: HybridPayload.Build is inert at the shipped weight of 0.
             AttackComponents = HybridPayload.Build(
-                setup.ElementPrimary, ElementTypes.Secondary, BattleRuleset.HybridSecondaryWeightMilli);
-            foreach (var traitId in setup.TraitIds)
+                Actor.ElementPrimary, ElementTypes.Secondary, BattleRuleset.HybridSecondaryWeightMilli);
+            foreach (var traitId in Actor.TraitIds)
                 _traits.Add(TraitBattleCatalog.Get(traitId).TraitId);
             ImmortalCharges = Has("immortal") ? TraitBattleCatalog.Get("immortal").DeathRefusalCharges : 0;
         }
@@ -71,18 +46,16 @@ public static partial class BattleEngine
 
         public BattleActorSetup Setup { get; }
         public int SideIndex { get; }               // position within its own side (adjacency)
-        public ActorDerivedSnapshot Derived { get; }
 
-        /// <summary>aura-skill T4: the frozen compose-once result, never mutated. See the
-        /// constructor's own comment for why `Derived` cannot serve this role itself.</summary>
-        public ActorDerivedSnapshot BaseDerived { get; }
-        public ActorElementTypes ElementTypes { get; }
+        /// <summary>Who stands here right now. A status or an effect replaces it with the same actor at the
+        /// next moment; nothing else changes its numbers.</summary>
+        public GameActor Actor { get; set; }
+        public ActorDerivedSnapshot Derived => Actor.Derived;
+        public ActorElementTypes ElementTypes => Actor.ElementTypes;
         public ElementPayloadComponent[] AttackComponents { get; }
         public long Hp { get; set; }
 
-        /// <summary>W17 (battle-derived-wire T15, BWR1.6): the pool, INCLUDING the `AppliedCombat`
-        /// maxHp term. Set once in the constructor; `Setup.MaxHp` is now only its pre-merge base.</summary>
-        public long MaxHp { get; }
+        public long MaxHp => Actor.MaxHp;
         public long DamageDealt;
         public int Kills;
         public long ShieldAbsorbed;
@@ -102,18 +75,6 @@ public static partial class BattleEngine
         public bool Active => Alive && !Retreated;
 
         public bool Has(string traitId) => _traits.Contains(traitId);
-
-        /// <summary>A18e: <see cref="IBattleStatTarget"/>'s own baseline — `Setup.Defense` PLUS the
-        /// `AppliedCombat` defense term (W17). `BattleBaselineSubsystem` seeded `combat.defense.omni`
-        /// from `Setup.Defense`, so the same term is added to that channel in the constructor, keeping
-        /// this baseline and the composed value in step.</summary>
-        public long BaselineDefense { get; }
-
-        /// <summary>A18e (spec-battle-live-stat-modifiers.md §2): the one live-read `Setup.Atk` itself
-        /// never composes through — byte-identical to `Setup.Atk` when the ledger holds no `atk` mods
-        /// for this actor (every battle today), since `ComposeChannel` over an empty mod list returns
-        /// the baseline unchanged.</summary>
-        public long LiveAtk(BattleStatModifierLedger ledger) => ledger.Recompose(Setup.Key, "atk", Setup.Atk);
     }
 
     /// <summary>Owned-PRNG adapter for the L2b apply roll — `status` stream, never System.Random.</summary>
@@ -237,20 +198,8 @@ public static partial class BattleEngine
             throw new ArgumentException($"Actor '{a.Key}' must have MaxHp >= 1.");
         // Stack body (row 21): a count without its unit HP, or a pool that is not
         // exactly count × unitHp, is a caller bug — loud at load, never repaired here.
-        if (a.UnitHp.HasValue && !a.UnitCount.HasValue)
-            throw new ArgumentException($"Actor '{a.Key}' sets UnitHp without UnitCount.");
-        if (a.UnitCount.HasValue)
-        {
-            if (a.UnitCount.Value < 1)
-                throw new ArgumentException($"Actor '{a.Key}' UnitCount must be >= 1.");
-            if (!a.UnitHp.HasValue || a.UnitHp.Value < 1)
-                throw new ArgumentException($"Actor '{a.Key}' sets UnitCount without UnitHp >= 1.");
-            if (a.MaxHp != checked(a.UnitCount.Value * a.UnitHp.Value))
-                throw new ArgumentException(
-                    $"Actor '{a.Key}' MaxHp {a.MaxHp} must equal UnitCount × UnitHp ({a.UnitCount.Value} × {a.UnitHp.Value}).");
-            if (a.CurrentHp.HasValue && (a.CurrentHp.Value < 0 || a.CurrentHp.Value > a.MaxHp))
-                throw new ArgumentException($"Actor '{a.Key}' CurrentHp {a.CurrentHp.Value} is outside [0, MaxHp].");
-        }
+        if (a.CurrentHp is { } hp && (hp < 0 || hp > a.MaxHp))
+            throw new ArgumentException($"Actor '{a.Key}' CurrentHp {hp} is outside [0, {a.MaxHp}].");
     }
 
     public static BattleReport Resolve(BattleSetup setup, ulong seed, Timeline.BattleTrace? trace = null,
@@ -260,7 +209,6 @@ public static partial class BattleEngine
         Func<string, UnlockState>? unlockStateFor = null, UnlockTuning? unlockTuning = null,
         IReadOnlyList<RunnerBinding>? runnerBindings = null,
         IReadOnlySet<string>? containersWithRunnerCoverage = null,
-        Func<string, IReadOnlyList<string>>? equipEffectIdsFor = null,
         AiTuning? aiTuning = null, IStockLedger? stockLedger = null, IStanceCheck? stance = null)
     {
         if (setup.Squad.Count == 0) throw new ArgumentException("Squad is empty.");
@@ -298,7 +246,7 @@ public static partial class BattleEngine
         // arguments inert — `BattleRunState`'s own constructor never reads `roundOf` unless `aiTuning`
         // is also non-null.
         var state = new BattleRunState(setup, seed, trace, onEffectHostReady, actionCatalog, containerResolver, board,
-            unlockStateFor, unlockTuning, runnerBindings, containersWithRunnerCoverage, equipEffectIdsFor,
+            unlockStateFor, unlockTuning, runnerBindings, containersWithRunnerCoverage,
             aiTuning, stockLedger, roundOf: tick => (int)(tick / Math.Max(1, activeProfile.RoundDurationMs)),
             stance: stance);
 
@@ -522,13 +470,6 @@ public static partial class BattleEngine
                 // RoundEventKind — steps 1 (regen only — status delivery moved off this call in
                 // B16), 2 (initiative + attacks), 3/4 (death cleanup + shield upkeep).
                 rounds++;
-                // passive-tree G2 (spec-mechanism-wiring.md §4.2): recompose Derived from DerivedLedger
-                // once per actor, at the very start of the round, before regen/initiative/attacks read
-                // it. The only other call site is construction-time (the ActiveAuras loop); this is the
-                // per-round half, so a mechanism that changed the ledger after construction actually
-                // takes effect. Provably a no-op for every battle whose ledger hasn't changed since the
-                // last call (BattleRunState.RecomposeDerivedForAllActors's own doc comment).
-                state.RecomposeDerivedForAllActors();
                 state.RunRegeneratorPulses();
                 state.Host.Flush();
                 trace?.Phase(rounds, "post-flush");
@@ -790,9 +731,7 @@ public static partial class BattleEngine
                 a.Has("genius") ? 1000 + geniusDef.SpecimenXpBonusMilli : 1000,
                 a.ShieldAbsorbed)
             { EquippedActionIds = a.Setup.EquippedActionIds, WentDowned = a.WentDowned,
-              UnitsRemaining = a.Setup.UnitCount.HasValue
-                  ? StackBody.LivingUnits(a.Hp, a.Setup.UnitCount, a.Setup.UnitHp)
-                  : null }).ToList()
+              UnitsRemaining = a.Actor.Count > 1 ? StackBody.LivingUnits(a.Hp, a.Actor) : null }).ToList()
         };
     }
 

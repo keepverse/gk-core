@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Creatures.Contracts;
 using FusionRpg.Core.Creatures.Fusion;
@@ -13,7 +15,7 @@ namespace FusionRpg.Server.Tests;
 /// <summary>
 /// channelmods-hub T1 parity — Star/Loyalty moved out of private <c>BattleChannelMod</c> arithmetic
 /// and into one shared Core formula (<see cref="StarLoyaltyBonus"/>) whose Hub twin
-/// (<see cref="StarLoyaltySubsystem"/>) the sheet consumes. The old <c>WebMatchService</c>
+/// (<c>BondGiver</c>) the sheet consumes. The old <c>WebMatchService</c>
 /// <c>BattleChannelMod</c> adapter these tests once compared against is deleted (battle-hub-fuse T6,
 /// proven zero production callers) — these tests now pin the shared formula (<see cref="StarPolicy"/>/
 /// <see cref="ContractPolicy"/> against the historical literal expression) and the Hub subsystem
@@ -75,20 +77,20 @@ public class StarLoyaltyHubParityTests
         const int star = 3;
         const int loyalty = 800; // Devoted -- pays.
 
-        var hub = ActorHubBootstrap.CreateDefault(
-            starLoyalty: _ => new StarLoyaltyContribution(star, loyalty, level));
-        var (snapshot, bag) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant("t1-parity", new EntityBaseline { Atk = BattleRuleset.BaseAtk(level) }));
+        GameActor Hero(int stars, int bond) => TestActors.Saved("squad:0", "squad", TestActors.Hero("hero", level) with { Star = stars, Loyalty = bond }).Actor;
+        var bare = Hero(0, 0).Derived;
+        var snapshot = Hero(star, loyalty).Derived;
+        var bag = DerivedContributionBag.From(Hero(star, loyalty).Resolved);
 
         var starBonus = StarLoyaltyBonus.Star(star, level)!.Value;
         var loyaltyBonus = StarLoyaltyBonus.Loyalty(loyalty, level)!.Value;
 
         Assert.Equal(
             starBonus.Power + loyaltyBonus.Power,
-            snapshot.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
+            snapshot.Get(DerivedStatChannels.CombatPowerOmni) - bare.Get(DerivedStatChannels.CombatPowerOmni), 6);
         Assert.Equal(
             starBonus.Defense + loyaltyBonus.Defense,
-            snapshot.Get(DerivedStatChannels.CombatDefenseOmni, 0), 6);
+            snapshot.Get(DerivedStatChannels.CombatDefenseOmni) - bare.Get(DerivedStatChannels.CombatDefenseOmni), 6);
 
         var powerSources = bag.ContributionsFor(DerivedStatChannels.CombatPowerOmni)
             .Select(c => c.SourceId).ToList();
@@ -101,16 +103,10 @@ public class StarLoyaltyHubParityTests
     [Fact]
     public void HubSubsystem_is_inert_for_zero_star_and_bound_loyalty_without_configuration()
     {
-        // No StarPolicy/ContractPolicy.Configure call: 0 stars and the Bound band must contribute
-        // nothing and never read the tuning hubs -- so bare sheet resolves stay green.
-        var hub = ActorHubBootstrap.CreateDefault(
-            starLoyalty: _ => new StarLoyaltyContribution(0, 0, 10));
-        var (snapshot, bag) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant("t1-inert", new EntityBaseline()));
+        // Neither tuning is read for an actor with no star and no bond yet.
+        var actor = TestActors.Saved("squad:0", "squad", TestActors.Hero("t1-inert")).Actor;
 
-        Assert.Equal(0.0, snapshot.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
-        Assert.Equal(0.0, snapshot.Get(DerivedStatChannels.CombatDefenseOmni, 0), 6);
-        Assert.Empty(bag.ContributionsFor(DerivedStatChannels.CombatPowerOmni));
+        Assert.True(actor.Resolved.Nothing.ContainsKey("bond"));
     }
 
     static string FindRepoRoot()

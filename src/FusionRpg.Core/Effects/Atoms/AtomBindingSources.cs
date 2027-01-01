@@ -14,4 +14,5 @@ public static class AtomBindingSources
     public const string CreatureTrait = "creature-trait";
     public const string CreatureMagnitude = "creature-magnitude";
     public const string TitlePrefix = "title:";
+    public const string Aura = "aura";
 }

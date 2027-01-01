@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Characters;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Derived;
@@ -24,16 +26,11 @@ public class AbsoluteAttributesSubsystemTests
     [Fact]
     public void Every_one_of_the_twelve_attributes_has_a_registered_channel_mapping()
     {
-        var registry = DerivedStatRegistry.CreateDefault();
-        Assert.Equal(12, AbsoluteAttributesSubsystem.ChannelMap.Count);
-        foreach (var id in CharacterAttributeIds.All)
-        {
-            Assert.True(AbsoluteAttributesSubsystem.ChannelMap.ContainsKey(id), $"{id} missing from mapping");
-            var channels = AbsoluteAttributesSubsystem.ChannelMap[id];
-            Assert.NotEmpty(channels);
-            foreach (var channel in channels)
-                Assert.True(registry.TryResolveChannel(channel, out _), $"unregistered channel {channel} for {id}");
-        }
+        CharacterAttributeRulesHub.Configure(Rules());
+        var sources = TestActors.Saved("squad:0", "squad", TestActors.Hero("hero")).Actor.Resolved.Applied.Select(c => c.Source).ToHashSet();
+
+        Assert.Equal(12, CharacterAttributeIds.All.Count());
+        Assert.All(CharacterAttributeIds.All, id => Assert.Contains(ContributionSourceIds.Attribute(id), sources));
     }
 
     [Fact]
@@ -41,11 +38,11 @@ public class AbsoluteAttributesSubsystemTests
     {
         var rules = Rules();
         var state = State(score: 3);
-        var hub = new ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new AbsoluteAttributesSubsystem(_ => state, _ => 4, rules));
-        var ctx = new StatContextFactory().ForPlant("hero", new EntityBaseline { MaxHp = 22, Atk = 3 });
-        var (snapshot, contributions) = hub.ResolveDerivedWithContributions(ctx);
-        var contestLevel = AbsoluteAttributesSubsystem.ContestLevel(4);
+        CharacterAttributeRulesHub.Configure(rules);
+        var actor = TestActors.Saved("squad:0", "squad", TestActors.Hero("hero", 4) with { Attributes = state }).Actor;
+        var snapshot = actor.Derived;
+        var contributions = DerivedContributionBag.From(actor.Resolved);
+        var contestLevel = CharacterAttributeContest.ContestLevel(4, 0);
 
         Assert.Equal(3, snapshot.Get(DerivedStatChannels.CombatPowerOmni, 0));
         Assert.Equal(3, snapshot.Get(DerivedStatChannels.CombatDefenseOmni, 0));
@@ -62,7 +59,7 @@ public class AbsoluteAttributesSubsystemTests
         Assert.Equal(3, snapshot.Get(DerivedStatChannels.CombatShieldPenOmni, 0));
         Assert.Equal(3, snapshot.Get(DerivedStatChannels.CombatParryRateOmni, 0));
         Assert.Equal(3, snapshot.Get(DerivedStatChannels.CombatReflectDamageOmni, 0));
-        Assert.Equal(3, snapshot.Get(DerivedStatChannels.ResourceMax("qi"), 0));
+        Assert.Equal(3 + FusionRpg.Core.Battle.BattleRuleset.BaseResourceMax(4, "qi", 0), snapshot.Get(DerivedStatChannels.ResourceMax("qi"), 0));
 
         foreach (var id in CharacterAttributeIds.All)
             Assert.Contains(contributions.ContributionsFor(DerivedStatChannels.CombatPowerOmni)

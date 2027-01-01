@@ -30,7 +30,7 @@ public sealed record SquadBuild(string Id, string Kind, IReadOnlyList<AptitudeAl
 /// the shape <c>tree-state</c> is designing for.</para>
 ///
 /// <para><b>Shipped</b> is today's actual production shape: the squad builder merges only the
-/// Commander and CreatureType scopes into each actor's <see cref="BattleHubInputs.Aptitude"/> (§1.1,
+/// Commander and CreatureType scopes into each actor's <c>ActorDefinition.Build</c> (§1.1,
 /// battle-hub-fuse T6 re-homed this off the deleted <c>WebMatchService.AptitudeChannelMods</c>), so two
 /// squad members of the same species cannot differ today -- every actor on a team effectively
 /// replicates the commander's allocation. This harness cannot reach <c>RpgStore</c> (§13 "Never"), so

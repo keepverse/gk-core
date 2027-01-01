@@ -33,7 +33,7 @@ public static class Coverage
     /// what is still genuinely blocked (Replace/Flag composition), not deleted, since spec-squad-
     /// harness.md's own table was updated the same way.
     /// </summary>
-    public static readonly IReadOnlyList<string> SixBlockedMechanismClasses = new[]
+    public static readonly IReadOnlyList<string> BlockedMechanismClasses = new[]
     {
         "Anything triggered by OnDamageTaken, OnSpawn or OnDeath -- zero hits for any of the three across " +
         "src/FusionRpg.Core/Battle/ and src/FusionRpg.Core/Actions/; OnDamageDealt is the only trigger Battle raises",
@@ -47,11 +47,8 @@ public static class Coverage
         "proven by EffectOfflineKitTests.The_four_derived_ops_decide_Full_versus_Partial. A node using " +
         "Flat/Increased in Sim is now scorable; one using Replace/Flag still reads a silently wrong number",
 
-        "A status's derived-channel write composing (§4a layer parity) -- ActorHubBootstrap.CreateDefault registers " +
-        "three subsystems and the third is conditional on boundDerivedAtoms",
-
-        "Battle's derived recompose beyond construction -- BattleRunState.RecomposeDerived has one caller, the " +
-        "construction-time foreach (var aura in setup.ActiveAuras) loop",
+        "A status's derived-channel write composing (§4a layer parity) -- this harness " +
+        "fields authored actors, and no status it applies carries stat lines",
 
         "M7 Retaliation / reflect -- reflect lives in CombatDamageDispatcher.TryReflect, reached only from " +
         "DispatchInstant on the LAWN; Battle applies HP through DamageApplyPipeline.Apply instead and has zero " +
@@ -61,15 +58,13 @@ public static class Coverage
 
     /// <summary>spec §10.1: "The coverage block names the split, so an A10a pass is never reported as an
     /// A10b pass." A10a (the static Erosion, this module's own scope, F3) runs through the shipped
-    /// resolver via <c>BattleActorSetup.ChannelMods</c> with no new wiring. A10b (Erosion as designed --
+    /// resolver via <c>authored stat lines</c> with no new wiring. A10b (Erosion as designed --
     /// a stacking OnDamageDealt status with its own StatMods) has no delivery vehicle in Battle today:
-    /// BattleStatusSpec carries no StatMods at all, and BattleDerivedModifierLedger.Add has exactly one
-    /// caller, the construction-time aura loop. This module never claims to measure A10b.</summary>
+    /// BattleStatusSpec carries no StatMods at all. This module never claims to measure A10b.</summary>
     public const string A10SplitNote =
-        "A10a (static Erosion via BattleActorSetup.ChannelMods, no new wiring -- this module's scope) is " +
+        "A10a (static Erosion via authored stat lines, no new wiring -- this module's scope) is " +
         "measurable today. A10b (Erosion as designed: a stacking OnDamageDealt status with its own StatMods) " +
-        "has no delivery vehicle in Battle -- BattleStatusSpec carries no StatMods, and " +
-        "BattleDerivedModifierLedger.Add has exactly one caller (the construction-time ActiveAuras loop). " +
+        "has no delivery vehicle in Battle -- BattleStatusSpec carries no StatMods. " +
         "An A10a pass is never reported as an A10b pass.";
 
     /// <summary>spec §8/decisions.md:103: BattleEngine has a horizon the closed form does not, so a
@@ -100,7 +95,7 @@ public static class Coverage
         return new HarnessCoverage(
             ElementAxis: baseline.ElementAxis,
             ReservedFamilies: baseline.ReservedFamilies,
-            BlockedMechanismClasses: SixBlockedMechanismClasses,
+            BlockedMechanismClasses: BlockedMechanismClasses,
             A10Split: A10SplitNote,
             StalemateHorizon: StalemateHorizonNote,
             WaveOpponentNote: WaveOpponentNoteText);

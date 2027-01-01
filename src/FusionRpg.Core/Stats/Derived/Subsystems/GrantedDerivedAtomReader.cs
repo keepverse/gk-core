@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Stats.Derived.Subsystems;
 /// <summary>
 /// The Unity-free half of the lawn `stat.derived` executor: turns the grants an
 /// <see cref="IEffectGrantStore"/> already holds for an actor into the <see cref="BoundDerivedAtom"/>
-/// list <see cref="AtomDerivedSubsystem"/> composes.
+/// list <c>LawnActorHost</c> composes.
 ///
 /// <para><b>Why this lives in Core (aura-skill-todo.md Phase 5 / TC3).</b> It used to live entirely in
 /// <c>FusionRpg.Injector.Stats.GrantedDerivedAtoms</c>, which cannot be reached by any test that CI
@@ -48,7 +48,7 @@ public static class GrantedDerivedAtomReader
     /// </summary>
     /// <summary>The four derived ops, as they appear as KEYS on a compiled action row
     /// (<c>AtomCompiler.ToOpcodeShape</c>). Order is the search order; a row carries exactly one.
-    /// Mirrors <see cref="AtomDerivedSubsystem.TryParseOp"/>'s accepted set — there is deliberately no
+    /// Mirrors <see cref="BoundDerivedAtom.TryParseOp"/>'s accepted set — there is deliberately no
     /// <c>more</c> on the derived side.</summary>
     static readonly string[] DerivedOpKeys = { "flat", "increased", "replace", "flag" };
 
@@ -63,7 +63,7 @@ public static class GrantedDerivedAtomReader
     /// <summary>
     /// Every bound derived atom that applies to this actor, from every owner scope it belongs to.
     /// Returns an empty array — never null — when nothing is granted, so
-    /// <see cref="AtomDerivedSubsystem"/>'s own "contribute nothing rather than a zero-valued modifier"
+    /// <c>LawnActorHost</c>'s own "contribute nothing rather than a zero-valued modifier"
     /// rule holds by construction.
     /// </summary>
     public static IReadOnlyList<BoundDerivedAtom> Read(IEffectGrantStore? grants, StatContext? ctx) =>
@@ -141,7 +141,7 @@ public static class GrantedDerivedAtomReader
             // An op the derived side does not have (there is no `More` here) is content that would
             // otherwise be silently coerced into a wrong-but-plausible number. Skip it; the bind gate
             // is where such a row is meant to be refused, and coercing here would hide that it wasn't.
-            if (!AtomDerivedSubsystem.TryParseOp(op, out var parsed)) continue;
+            if (!BoundDerivedAtom.TryParseOp(op, out var parsed)) continue;
             if (!TryDouble(g.Overlay, AmountKey, out var amount)) continue;
 
             (into ??= new List<BoundDerivedAtom>()).Add(
@@ -197,7 +197,7 @@ public static class GrantedDerivedAtomReader
                 if (g.Overlay is not null && TryDouble(g.Overlay, opName, out amount)) { }
                 else if (!TryDouble(row.Params, opName, out amount)) continue;
 
-                if (!AtomDerivedSubsystem.TryParseOp(opName, out var parsed)) continue;
+                if (!BoundDerivedAtom.TryParseOp(opName, out var parsed)) continue;
 
                 (into ??= new List<BoundDerivedAtom>()).Add(
                     new BoundDerivedAtom(channel, parsed, amount,

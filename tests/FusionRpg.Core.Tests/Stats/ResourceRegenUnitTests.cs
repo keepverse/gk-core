@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Text.Json;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Stats.Derived;
@@ -30,8 +31,7 @@ public class ResourceRegenUnitTests
     /// <paramref name="regenPerTick"/> is in WHOLE UNITS per tick, which is the channel's meaning.</summary>
     static ActorDerivedSnapshot Snapshot(string resourceId, double regenPerTick)
     {
-        var composer = new DerivedComposer(DerivedStatRegistry.CreateDefault());
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.ResourceMax(resourceId), DerivedModifierOp.Flat, 1000, SourceId: "test"),
             new DerivedModifier(DerivedStatChannels.ResourceRegen(resourceId), DerivedModifierOp.Flat, regenPerTick, SourceId: "test"),

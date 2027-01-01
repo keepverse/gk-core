@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Corpus;
@@ -167,7 +169,7 @@ public class BuildSquadEquippedActionsTests : IDisposable
 
         Assert.True(ok, reason);
         var actor = Assert.Single(squad!);
-        Assert.NotNull(actor.EquippedActionIds);
+        Assert.Empty(actor.Actor.Resolved.Actions);
     }
 
     [Fact]
@@ -188,7 +190,6 @@ public class BuildSquadEquippedActionsTests : IDisposable
 
         Assert.True(ok, reason);
         var actor = Assert.Single(squad!);
-        Assert.NotNull(actor.EquippedActionIds);
         Assert.Contains(actionId, actor.EquippedActionIds!);
     }
 
@@ -312,7 +313,7 @@ public class BuildSquadEquippedActionsTests : IDisposable
         var setup = new BattleSetup
         {
             Squad = new[] { mySetup with { Key = "squad:0" } },
-            Wave = new[] { new BattleActorSetup { Key = "wave:0", Side = "wave", MaxHp = 1_000_000, Level = 1 } },
+            Wave = new[] { TestActors.Fighter("wave:0", "wave", new ActorDefinition { Hp = 1_000_000, Level = 1 }) },
         };
 
         BattleEffectHost? capturedHost = null;
@@ -395,7 +396,7 @@ public class BuildSquadEquippedActionsTests : IDisposable
         var setup = new BattleSetup
         {
             Squad = new[] { mySetup with { Key = "squad:0" } },
-            Wave = new[] { new BattleActorSetup { Key = "wave:0", Side = "wave", MaxHp = 1_000_000, Level = 1 } },
+            Wave = new[] { TestActors.Fighter("wave:0", "wave", new ActorDefinition { Hp = 1_000_000, Level = 1 }) },
         };
 
         BattleEffectHost? capturedHost = null;
@@ -419,22 +420,22 @@ public class BuildSquadEquippedActionsTests : IDisposable
 
     /// <summary>
     /// `equip-atom-source-not-wired` (action-plan.md §5, found 2026-09-06, fixed 2026-09-07):
-    /// the old `BattleStatComposer.Equipment` global defaulted to `EquipAtomSource.None` forever --
+    /// the old `ActorHost.Equipment` global defaulted to `WornContent` forever --
     /// no production caller ever called `UseEquipment`. Closed in production by <c>Program.cs</c> →
-    /// <c>EquippedBoundAtoms.SourceFromStore</c> → <c>EquipAtomSource.FromEquippedResolver</c>
+    /// <c>WornContent</c> → <c>WornContent</c>
     /// (<c>equip:{role}:{itemRef}</c>); battle-hub-fuse T6 deleted that global entirely, so this
-    /// fixture now feeds the resolved atoms through <see cref="BattleHubInputs.BoundAtoms"/> per-setup
+    /// fixture now feeds the resolved atoms through <c>ActorDefinition</c> per-setup
     /// instead (the same shape <c>EquipRuntimeTests</c> uses), not a global static.
     ///
     /// <para>This fixture still drives <c>FromResolver</c> (legacy flatten →
     /// <c>equip:unknown:{atomId}</c>) to prove battle compose accepts that shape; it is <b>not</b>
     /// the Program.cs production contract. It proves a real store-backed equipped atom reaches
-    /// <c>BattleHubCompose.Compose</c> and changes a derived channel by the declared magnitude.</para>
+    /// <c>ActorHost</c> and changes a derived channel by the declared magnitude.</para>
     ///
     /// <para><b>Why a synthetic atom+container, not a real catalogued item.</b> Every real, shipped
     /// item today (`gk-data/packs/sunpetal/data/seed/containers/unique-equip.json`) wraps a `stat.modify` atom, never
     /// `stat.derived` -- confirmed directly (`atom.fx-passive-atk-flat.t1`'s `KindId` is
-    /// `"stat.modify"`), and `EquipAtomSource.EquippedDerived`'s own filter correctly, by design,
+    /// `"stat.modify"`), and `WornContent`'s own filter correctly, by design,
     /// consumes only `stat.derived`. That is a CONTENT gap (no equippable item wraps the one atom
     /// kind this seam reads), not a wiring gap -- so this test binds a well-formed `stat.derived` atom
     /// directly via <c>RpgStore.ProduceAndBind</c>, the SAME primitive
@@ -447,17 +448,14 @@ public class BuildSquadEquippedActionsTests : IDisposable
     /// "amount":150}`) -- a fixed, unrolled magnitude, exactly like this fixture's.</para>
     /// </summary>
     [Fact]
-    public void A_real_equipped_items_atom_reaches_BattleHubCompose_through_the_real_production_resolver()
+    public void A_real_equipped_items_atom_reaches_the_built_fighter()
     {
         // A real registered stat.derived channel (DerivedStatRegistry.RegisterDefaults,
         // DerivedComposeKind.FlatSum -- accepts "flat"), not an arbitrary string: AtomRowValidator's
         // G6 check refuses any stat.derived channel outside that closed vocabulary.
-        // (Was `ProgressionBonusAtk` until 2026-09-18, when the owner retired that channel --
-        // solid-enforcement `retire-atk` R4. The mechanism under test is identical on any surviving
-        // FlatSum channel.)
-        const string channel = FusionRpg.Core.Stats.Derived.DerivedStatChannels.ProgressionBonusMaxHp;
+        const string channel = FusionRpg.Core.Stats.Derived.DerivedStatChannels.CombatPowerOmni;
         const long amount = 250;
-        var (_, instanceId) = SummonOneSpecimen(_store, "equip-wiring", rngSeed: 8);
+        var (playerId, instanceId) = SummonOneSpecimen(_store, "equip-wiring", rngSeed: 8);
 
         var upsertAtom = _store.UpsertAtom(new AtomRow
         {
@@ -484,7 +482,7 @@ public class BuildSquadEquippedActionsTests : IDisposable
         var owner = new OwnerScope(OwnerKind.UniqueActor, instanceId);
         var produce = _store.ProduceAndBind(
             container, NoDomains, rollSeed: 1, pinTheta, tuning, owner,
-            slot: "weapon", priority: 0, source: "test", out var producedInstanceId, out var producedBindingId);
+            slot: "weapon", priority: 0, source: AtomBindingSources.UniqueEquip, out var producedInstanceId, out var producedBindingId);
         Assert.True(produce.IsOk, produce.ToString());
         Assert.NotNull(producedInstanceId);
         Assert.NotNull(producedBindingId);
@@ -497,32 +495,8 @@ public class BuildSquadEquippedActionsTests : IDisposable
         var diagAtom = diagAtoms.Single(a => a.AtomId == "atom.equip-wiring-test.t1");
         Assert.Equal("stat.derived", diagAtom.KindId);
 
-        // Legacy FromResolver flatten (equip:unknown:{atomId}) — not Program.cs production
-        // (EquippedBoundAtoms → FromEquippedResolver). Locks that battle still accepts this shape.
-        var source = EquipAtomSource.FromResolver(specimenId =>
-        {
-            var resolution = _store.ResolveBindings(
-                new OwnerScope(OwnerKind.UniqueActor, specimenId), new BindContext(RuntimeId.Battle));
-            if (resolution.AtomsByBinding is null) return Array.Empty<AtomRow>();
-            var flattened = new List<AtomRow>();
-            foreach (var atoms in resolution.AtomsByBinding.Values) flattened.AddRange(atoms);
-            return flattened;
-        });
-
-        var geared = BattleHubCompose.Compose(new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", SpeciesId = "spec", TypeId = 1, Level = 5,
-            SpecimenId = instanceId, MaxHp = 100, Atk = 50, Defense = 20,
-            HubInputs = new BattleHubInputs { BoundAtoms = source.DerivedAtomsFor(instanceId) },
-        });
-        var bare = BattleHubCompose.Compose(new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", SpeciesId = "spec", TypeId = 1, Level = 5,
-            SpecimenId = null, MaxHp = 100, Atk = 50, Defense = 20,
-        });
-
-        // Exact arithmetic, not just "changed" -- proves the declared magnitude flows through
-        // unmodified, not merely that some unrelated value moved.
-        Assert.Equal(bare.Get(channel) + amount, geared.Get(channel));
+        var fighter = Assert.Single(_service.BuildSquad(playerId, new[] { instanceId }).Squad!).Actor;
+        var gift = Assert.Single(fighter.Resolved.Applied, g => g.Source.StartsWith("equip:weapon:", StringComparison.Ordinal));
+        Assert.Equal(ActorChannels.Flat(channel, amount), gift.Gives);
     }
 }

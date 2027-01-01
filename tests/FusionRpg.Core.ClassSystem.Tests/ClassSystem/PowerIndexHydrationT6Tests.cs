@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Derived;
@@ -46,8 +47,7 @@ public class PowerIndexHydrationT6Tests
         Assert.NotEqual(magnitudeLow, magnitudeHigh); // the flat P(0)=C floor this task exists to fix
 
         // Proven end to end through ActorHub too, not just the provider directly.
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new RpgProgressionSubsystem(powerIndex: provider));
+        var hub = new TestLawnBoard { Index = provider.ActorIndex }.Host(stats);
         var lowPower = hub.Resolve(lowCtx).Derived.Get(DerivedStatChannels.ProgressionPower);
         var highPower = hub.Resolve(highCtx).Derived.Get(DerivedStatChannels.ProgressionPower);
         Assert.NotEqual(lowPower, highPower);
@@ -64,8 +64,7 @@ public class PowerIndexHydrationT6Tests
 
         var exception = Record.Exception(() =>
         {
-            var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-            hub.Register(new RpgProgressionSubsystem(powerIndex: provider));
+            var hub = new TestLawnBoard { Index = provider.ActorIndex }.Host(stats);
             hub.Resolve(ctx);
         });
 

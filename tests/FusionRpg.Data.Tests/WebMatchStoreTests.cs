@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
 using FusionRpg.Data;
@@ -29,19 +31,25 @@ public class WebMatchStoreTests : IDisposable
         WaveId = "rift-skirmish",
         Squad = new[]
         {
-            new BattleActorSetup
-            {
-                Key = "squad:0", Side = "squad", SpeciesId = "web-species", TypeId = 10_001, Level = 6,
-                MaxHp = BattleRuleset.BaseHp(6), Atk = BattleRuleset.BaseAtk(6), Defense = BattleRuleset.BaseDefense(6)
-            }
+            TestActors.Fighter("squad:0", "squad", new ActorDefinition {
+                SpeciesId = "web-species",
+                TypeId = 10_001,
+                Level = 6,
+                Hp = BattleRuleset.BaseHp(6),
+                Atk = BattleRuleset.BaseAtk(6),
+                Defense = BattleRuleset.BaseDefense(6),
+            })
         },
         Wave = new[]
         {
-            new BattleActorSetup
-            {
-                Key = "wave:0", Side = "wave", SpeciesId = "web-species", TypeId = 10_002, Level = 1,
-                MaxHp = BattleRuleset.BaseHp(1), Atk = BattleRuleset.BaseAtk(1), Defense = BattleRuleset.BaseDefense(1)
-            }
+            TestActors.Fighter("wave:0", "wave", new ActorDefinition {
+                SpeciesId = "web-species",
+                TypeId = 10_002,
+                Level = 1,
+                Hp = BattleRuleset.BaseHp(1),
+                Atk = BattleRuleset.BaseAtk(1),
+                Defense = BattleRuleset.BaseDefense(1),
+            })
         }
     };
 

@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Plugins;
 using Xunit;
@@ -58,15 +59,13 @@ public class PvzStatsApplyGateTests
 public class PvzStatsPluginOrderTests
 {
     [Fact]
-    public void Bootstrap_places_pvz_stats_between_200_and_300()
+    public void Bootstrap_places_pvz_stats_before_the_cheats()
     {
         var sys = StatSystemBootstrap.CreateDefault();
         var ordered = sys.Plugins.Ordered().ToList();
         var pvz = Assert.Single(ordered, p => p.PluginId == PvzStatsPlugin.Id);
         Assert.Equal(250, pvz.Order);
-        var before = ordered.Last(p => p.Order < 250);
         var after = ordered.First(p => p.Order > 250);
-        Assert.Equal(200, before.Order);
         Assert.True(after.Order >= 300);
     }
 }

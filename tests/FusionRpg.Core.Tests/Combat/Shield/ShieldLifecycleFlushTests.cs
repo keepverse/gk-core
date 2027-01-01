@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Element;
@@ -18,8 +19,7 @@ public class ShieldLifecycleFlushTests
 
     static ActorDerivedSnapshot Regen7()
     {
-        var composer = new DerivedComposer();
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldRegenOmni, DerivedModifierOp.Flat, 7.0)
         });

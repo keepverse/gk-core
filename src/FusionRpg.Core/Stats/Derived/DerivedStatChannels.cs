@@ -385,8 +385,7 @@ public static class DerivedStatChannels
     /// reason once E20 shipped: <see cref="ElementTable.Use"/>/<see cref="ElementTable.UseScoped"/>
     /// always assign a <b>new</b> immutable instance rather than mutating one in place, so comparing
     /// <see cref="ElementTable.Current"/> by reference against what this cache was last built from is
-    /// exactly as fresh as rebuilding every call, at 196 fewer string allocations per read.
-    /// <see cref="BattleStatComposer.Compose"/> called this once per actor composed.</para>
+    /// exactly as fresh as rebuilding every call, at 196 fewer string allocations per read.</para>
     /// </summary>
     public static IReadOnlyList<string> AllCombatChannelIds => EnsureCache().List;
 
@@ -569,7 +568,7 @@ public static class DerivedStatChannels
     // SiegeAi.EffectiveTier. Pool class: one actor's own value, no counterpart. Structurally bounded
     // to [-AiTuning.AggressionRange, +AiTuning.AggressionRange] (currently -2..+2, siege.v1.json's
     // "ai.aggression.range") by the VOCABULARY, not by this channel or a Cap (Cap only clamps the top
-    // end -- DerivedComposer.cs:72 -- wrong shape for a symmetric range). A future taunt/stealth status
+    // end -- the channel's upper cap -- wrong shape for a symmetric range). A future taunt/stealth status
     // that sets this outside that range makes EffectiveTier throw, by design, matching this repo's
     // "throw, never silently clamp" rule generalized from magnitude overflow to a closed vocabulary.
     // Defaults to 0 (neutral) for every actor today -- no content targets this channel yet.

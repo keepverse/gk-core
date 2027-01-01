@@ -6,43 +6,28 @@ using FusionRpg.Core.PassiveTree.State;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Aptitudes;
-using FusionRpg.Core.Stats.Derived.Subsystems;
-using FusionRpg.Data;
-using PassiveTreeAtoms = FusionRpg.Core.PassiveTree.Resolve.TreeAtomSource;
 
-namespace FusionRpg.Server;
+namespace FusionRpg.Data;
 
-/// <summary>
-/// Commander-scope shared-tree <c>stat.derived</c> atoms for Server Hub fan-in.
-///
-/// <para>lawn-tree-hydrate (T13, 2026-09-13): "Injector does not hydrate <see cref="PassiveTreeTuningHub"/>
-/// -- lawn tree is a named gap" is CLOSED, not by configuring this hub in the Injector process (it
-/// still isn't, and does not need to be -- the SQL-backed resolve below stays Server-only) but by a
-/// thin HTTP round trip: <c>PassiveTreeEndpoints.MapGet("/bound-atoms/{playerId}")</c> calls this exact
-/// method and serializes its result; <c>RpgClient.RefreshTreeBoundAtomsAsync</c> fetches it and caches
-/// it in <c>FusionRpg.Injector.Stats.TreeBoundAtomsCache</c>, fanned into the Injector's own
-/// <c>ActorHub</c> via its <c>boundDerivedAtoms</c> delegate alongside the live-grant reader
-/// (<c>CheatState.cs</c>) -- the same "Injector has no store, Server does the SQL work once" shape
-/// <c>RpgClient.RefreshCommanderAllocationAsync</c> already uses for commander aptitude.</para>
-/// </summary>
-public static class TreeBoundAtoms
+/// <summary>The lines of every open node in a player's shared trees. They reach each actor of that player; the
+/// lawn reads the same lines over HTTP.</summary>
+public static class OpenTreeNodes
 {
     static readonly Regex AptitudeGatePattern =
         new(@"^aptitude\.(?<id>[A-Za-z]+)@Commander$", RegexOptions.Compiled);
 
-    public static IReadOnlyList<BoundDerivedAtom> ForPlayer(
-        RpgStore store, IPowerIndexProvider powerIndex, long playerId)
+    public static IReadOnlyList<TreeLine> Of(RpgStore store, long playerId)
     {
         PassiveTreeTuning tuning;
         try { tuning = PassiveTreeTuningHub.Tuning; }
-        catch (InvalidOperationException) { return Array.Empty<BoundDerivedAtom>(); }
+        catch (InvalidOperationException) { return Array.Empty<TreeLine>(); }
 
-        var scopeKey = AptitudeEndpoints.ScopeKey(playerId);
+        var scopeKey = RpgStore.CommanderScopeKey(playerId);
         var sharedTreeIds = store.ListTreeCatalogTrees()
             .Where(t => t.Category != TreeCategory.Species)
             .Select(t => t.TreeId)
             .ToList();
-        if (sharedTreeIds.Count == 0) return Array.Empty<BoundDerivedAtom>();
+        if (sharedTreeIds.Count == 0) return Array.Empty<TreeLine>();
 
         var trees = store.LoadTreeCatalog(sharedTreeIds);
         var classified = store.LoadAndClassifyTreeState(AllocationScope.Commander, scopeKey);
@@ -64,9 +49,10 @@ public static class TreeBoundAtoms
         var hMilli = Concentration.BlendMilli(hNodesMilli, hSoulsMilli, tuning.Concentration.WMilli);
         var focusMilli = Concentration.FmaxAppliedMilli(hMilli, tuning.Concentration.FmaxMilli);
 
-        var theta = (long)powerIndex.ActorIndex(new StatContext { PlayerId = playerId });
+        var theta = (long)PowerIndexComposer.ActorExplain(PowerTuningHub.Tuning,
+            new ActorLadderSnapshot(checked((int)(store.GetRpgProgressionSummary(playerId)?.Player?.Level ?? 0)), RealmsAdvanced: 0, PvzRuns: 0)).Total;
         var powerTuning = PowerTuningHub.Tuning;
-        var result = new List<BoundDerivedAtom>();
+        var result = new List<TreeLine>();
 
         foreach (var tree in trees)
         {
@@ -77,7 +63,7 @@ public static class TreeBoundAtoms
                 if (owned.ContainsKey(node.NodeId))
                     ownedInThisTree.Add(node.NodeId);
 
-            result.AddRange(PassiveTreeAtoms.BoundAtomsFor(
+            result.AddRange(TreeAtomSource.LinesFor(
                 tree, ownedInThisTree, tierReached, theta, powerTuning, focusMilli));
         }
 

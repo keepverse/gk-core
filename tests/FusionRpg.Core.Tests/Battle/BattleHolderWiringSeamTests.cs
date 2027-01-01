@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Unlock;
@@ -55,7 +57,7 @@ public class BattleHolderWiringSeamTests
         var setup = BattleGoldenTests.CloseSetup() with
         {
             Squad = BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-                ? a with { EquippedActionIds = new[] { actionId } }
+                ? a.Authored(d => d with { ActionIds = new[] { actionId } })
                 : a).ToArray(),
         };
 
@@ -83,7 +85,7 @@ public class BattleHolderWiringSeamTests
         var setup = BattleGoldenTests.CloseSetup() with
         {
             Squad = BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-                ? a with { EquippedActionIds = new[] { actionId } }
+                ? a.Authored(d => d with { ActionIds = new[] { actionId } })
                 : a).ToArray(),
         };
 
@@ -126,7 +128,7 @@ public class BattleHolderWiringSeamTests
     public void The_siege_resolver_asks_its_provider_only_for_real_holders_instance_ids()
     {
         var asked = new List<string>();
-        var resolver = new DistrictAssaultResolver
+        var resolver = new DistrictAssaultResolver(new ActorHost(new RecordedActors(new[] { TestActors.Hero("spec.a", 3), TestActors.Hero("spec.b", 3) })))
         {
             UnlockStateFor = instanceId => { asked.Add(instanceId); return UnlockState.Empty(); },
             UnlockTuning = RungTestTuning,
@@ -165,7 +167,7 @@ public class BattleHolderWiringSeamTests
             DefenderStationary = true, Board = Board(),
         };
 
-        var outcome = new DistrictAssaultResolver().Resolve(request, new[] { attacker, defender }, seed: 123);
+        var outcome = new DistrictAssaultResolver(new ActorHost(new RecordedActors(new[] { TestActors.Hero("spec.a", 3) }))).Resolve(request, new[] { attacker, defender }, seed: 123);
 
         Assert.Equal(2, outcome.Sides.Count);
     }

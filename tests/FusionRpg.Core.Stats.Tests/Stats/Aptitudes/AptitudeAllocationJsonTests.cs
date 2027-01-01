@@ -6,7 +6,7 @@ namespace FusionRpg.Core.Tests.Stats.Aptitudes;
 using FusionRpg.Core.Stats.Aptitudes;
 
 /// <summary>
-/// Web-match log rows carry the squad's <c>BattleHubInputs</c> as setupJson, and the boot
+/// Web-match log rows carry the squad's <c>ActorDefinition</c> as setupJson, and the boot
 /// sweep re-resolves them — so every HubInput member must survive a JSON round-trip. A
 /// summoned specimen's squad actor carries a non-null <c>Aptitude</c>, which made every
 /// sweep after a summon test crash with <c>NotSupportedException</c> instead of healing.

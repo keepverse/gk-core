@@ -123,15 +123,9 @@ public class ProgressionLayerParityTests : IDisposable
         var (ok, reason, squad, _) = service.BuildSquad(playerId, new[] { instanceId });
         Assert.True(ok, reason);
         var entry = Assert.Single(squad!);
-        Assert.NotNull(entry.HubInputs);
-        Assert.Null(entry.HubInputs!.Aptitude);
-        Assert.NotNull(entry.HubInputs.CharacterAttributes);
-        Assert.NotNull(entry.HubInputs.CharacterRules);
-        Assert.Equal(state.Scores, entry.HubInputs.CharacterAttributes!.Scores);
-        Assert.Equal(rules.HitSlope, entry.HubInputs.CharacterRules!.HitSlope);
-        Assert.Equal(rules.MaxHp(state.Score("Vigor")), entry.MaxHp);
-        Assert.Equal(state.Score("Might"), entry.Atk);
-        Assert.Equal(state.Score("Fortitude"), entry.Defense);
+        Assert.DoesNotContain(entry.Actor.Resolved.Applied, g => g.Source.StartsWith("aptitude.", StringComparison.Ordinal));
+        Assert.Equal(state.Score("Might"), entry.Actor.Derived.Get(DerivedStatChannels.CombatPowerOmni));
+        Assert.Contains(entry.Actor.Resolved.Applied, g => g.Source == "attribute:Might");
 
         var sheet = ActorSheetProjection.ProjectSheet(store, store.GetUniqueActor(instanceId)!);
         AssertNoAptitudeShareSources(sheet);

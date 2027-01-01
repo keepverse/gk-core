@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Creatures;
@@ -14,8 +16,8 @@ public class TurnOrderRecordTests
     static BattleSetup Setup() => new()
     {
         WaveId = "probe",
-        Squad = new[] { new BattleActorSetup { Key = "squad:0", SpeciesId = "golden-species" } },
-        Wave = new[] { new BattleActorSetup { Key = "wave:0", SpeciesId = "golden-species" } },
+        Squad = new[] { TestActors.Fighter("squad:0", "", new ActorDefinition { SpeciesId = "golden-species" }) },
+        Wave = new[] { TestActors.Fighter("wave:0", "", new ActorDefinition { SpeciesId = "golden-species" }) },
     };
 
     [Fact]
@@ -61,7 +63,7 @@ public class TurnOrderRecordTests
         var setup = new BattleSetup
         {
             WaveId = "probe",
-            Squad = new[] { new BattleActorSetup { Key = "squad:0", SpeciesId = realSpeciesId } },
+            Squad = new[] { TestActors.Fighter("squad:0", "", new ActorDefinition { SpeciesId = realSpeciesId }) },
             Wave = Array.Empty<BattleActorSetup>(),
         };
         var trace = new BattleTrace();

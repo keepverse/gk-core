@@ -94,7 +94,7 @@ internal static class ContractTuningTestBootstrap
         EmpireLevelTuningHub.Configure(new EmpireLevelTuning(FreeRespecsPerEmpireLevel: 1));
         BattleTuningHub.Configure(DefaultBattle);
         // battle-tempo battle-resources (2026-09-05): every battle actor held all six resource pools
-        // at max 0 until this landed, because BattleStatComposer seeded no resource.* channel. Same
+        // at max 0 until this landed, because ActorHost seeded no resource.* channel. Same
         // bootstrap shape (and same "one more Configure every harness must remember") as
         // ActionTimingPolicy below -- values transcribed from the real, shipped
         // gk-core/data/tuning/battle-resources.v1.json, not invented.
@@ -719,7 +719,7 @@ internal static class ContractTuningTestBootstrap
     /// purpose -- its max mirrors BattleActorSetup.MaxHp (spec-battle-resources.md S2.6).
     ///
     /// <para>Regen share deliberately stays all-zero here — this is the assembly-wide AMBIENT
-    /// fixture every test in this project reads through <see cref="BattleHubCompose"/>, so keeping it
+    /// fixture every test in this project reads through <c>ActorHost</c>, so keeping it
     /// at the pre-T11 baseline is what makes the whole assembly byte-identical unless a test opts in
     /// to the real v2 numbers itself (lawn-combat-wire T11, spec-lawn-combat-calibration.md — the
     /// real `stamina=50` share now lives in the shipped `battle-resources.v2.json`, read directly by

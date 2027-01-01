@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Combat;
@@ -21,15 +23,16 @@ public class BasicAttackHazardTests
 {
     static BattleActorSetup Actor(string key, string side, int level,
         ElementTypeId? elem = null, int? maxHp = null, IEnumerable<BattleStatusSpec>? initialStatuses = null,
-        params string[] traits) => new()
-    {
-        Key = key, Side = side, SpeciesId = "hazard-species", TypeId = 10_002, Level = level,
-        ElementPrimary = elem, TraitIds = traits,
-        MaxHp = maxHp ?? BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level),
-        InitialStatuses = initialStatuses?.ToArray() ?? Array.Empty<BattleStatusSpec>(),
-    };
+        params string[] traits) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "hazard-species",
+            TypeId = 10_002,
+            Level = level,
+            ElementPrimary = elem,
+            TraitIds = traits,
+            Hp = maxHp ?? BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        }) with { InitialStatuses = initialStatuses?.ToArray() ?? Array.Empty<BattleStatusSpec>() };
 
     // ---- hazard 1: initiative draws happen inside OrderBy, once per Active actor, source order ------
 

@@ -13,18 +13,17 @@ public class CoverageTests
     [Fact]
     public void Names_exactly_the_six_blocked_mechanism_classes_from_section_10()
     {
-        Assert.Equal(6, Coverage.SixBlockedMechanismClasses.Count);
+        Assert.Equal(5, Coverage.BlockedMechanismClasses.Count);
     }
 
     [Fact]
     public void Blocked_mechanism_classes_cover_the_named_triggers_and_M7_reflect()
     {
-        var joined = string.Join("\n", Coverage.SixBlockedMechanismClasses);
+        var joined = string.Join("\n", Coverage.BlockedMechanismClasses);
         Assert.Contains("OnDamageTaken", joined, StringComparison.Ordinal);
         Assert.Contains("OnSpawn", joined, StringComparison.Ordinal);
         Assert.Contains("OnDeath", joined, StringComparison.Ordinal);
         Assert.Contains("stat.derived", joined, StringComparison.Ordinal);
-        Assert.Contains("RecomposeDerived", joined, StringComparison.Ordinal);
         Assert.Contains("M7 Retaliation", joined, StringComparison.Ordinal);
     }
 

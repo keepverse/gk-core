@@ -66,7 +66,7 @@ public sealed partial class RpgStore : IRpgDb, IDisposable
     /// here: computing it in Data would be the private `f(level)` `guard-power.py` forbids. So the need
     /// is declared as a delegate and the composition root (`Program.cs`) injects
     /// `ServerPowerIndexProvider.ActorIndexFor` (EP4.16) — dependency inversion, the same shape the
-    /// world-turn `HubInputsFor`/`UnlockStateFor` seams already use.
+    /// world-turn `UnlockStateFor` seam already uses.
     ///
     /// <para><b>Null is a legal, behaviour-preserving default.</b> A store nobody wired Theta into (every
     /// Data test, most tools) answers 0 for every empire: the human empire's explicit pool is unaffected,

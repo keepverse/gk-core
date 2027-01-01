@@ -206,7 +206,7 @@ public class DraughtManifestTests
     public void A_draught_is_ApplyInjuries_with_the_opposite_sign_and_reaches_every_squad_member()
     {
         // battle-hub-fuse T6: the BattleChannelMod append is deleted; the twin carries the same
-        // manifest 1:1 (per-member fan-out lives in DraughtSubsystem, pinned by
+        // manifest 1:1 (per-member fan-out lives in BattleGiver, pinned by
         // ChannelModsHubParityTests). Same assertions, new road.
         var twin = DraughtProjection.ToDerivedModifiers(new[]
         {

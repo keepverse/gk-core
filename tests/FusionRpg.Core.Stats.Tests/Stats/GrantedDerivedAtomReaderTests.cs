@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Text.Json;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Effects;
@@ -332,7 +333,7 @@ public class GrantedDerivedAtomReaderTests
     // ── the subsystem end of the wire ────────────────────────────────────────────────────────────
 
     /// <summary>End to end through the real seam: a granted derived atom reaches a composed channel
-    /// value via <see cref="AtomDerivedSubsystem"/> and <c>ActorHub</c>. Proves the reader's output
+    /// value via <c>LawnActorHost</c> and <c>ActorHub</c>. Proves the reader's output
     /// shape is the one the subsystem actually consumes, not merely well-formed in isolation.</summary>
     [Fact]
     public void A_granted_atom_reaches_a_composed_channel_through_the_subsystem()
@@ -340,8 +341,7 @@ public class GrantedDerivedAtomReaderTests
         var store = new FakeGrantStore().Add("match", EffectOwnerKeys.Match,
             DerivedOverlay(DerivedStatChannels.ProgressionBonusMaxHp, "flat", 5000));
 
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new AtomDerivedSubsystem(ctx => GrantedDerivedAtomReader.Read(store, ctx)));
+        var hub = new TestLawnBoard { Granted = ctx => GrantedDerivedAtomReader.Read(store, ctx) }.Host();
 
         var result = hub.Resolve(PlantCtx());
 

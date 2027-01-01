@@ -182,9 +182,9 @@ public class TreeChannelModelTests
             fmaxMilli: 1200, wMilli: 500, b: 5, includeOwnershipCost: false, TreeModel.CreditRule.None,
             PassiveTreeTuningHub.Tuning, PowerTuningHub.Tuning);
 
-        Assert.True(withTrees.ChannelMods.Count > plain.ChannelMods.Count, "tree power must add mods, not replace them");
-        foreach (var m in plain.ChannelMods)
-            Assert.Contains(withTrees.ChannelMods, wm => wm.ChannelId == m.ChannelId && wm.Amount == m.Amount);
+        Assert.True(withTrees.Actor.Who.Definition!.Lines.Count > plain.Actor.Who.Definition!.Lines.Count, "tree power must add mods, not replace them");
+        foreach (var m in plain.Actor.Who.Definition!.Lines)
+            Assert.Contains(withTrees.Actor.Who.Definition!.Lines, wm => wm.Channel == m.Channel && wm.Amount == m.Amount);
     }
 
     // ---- Sweep re-run: same shape TreeModel's own sweeps produce, small trial counts ----------------

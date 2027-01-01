@@ -37,21 +37,8 @@ public static class AtomRowValidator
     public static readonly string[] DerivedOps = { "flat", "increased", "replace", "flag" };
 
     /// <summary>
-    /// aura-skill T2 (audit D6): which <see cref="DerivedModifierOp"/> a
-    /// <see cref="DerivedComposeKind"/> actually reads, mirroring each kind's op filter in
-    /// <see cref="DerivedComposer.ComposeChannel"/> — the fold itself stays a pure switch, so this
-    /// table exists to reject the mismatch where the authoring error originates (here, at bind/author
-    /// time) rather than let <c>DerivedComposer</c> silently drop it.
-    ///
-    /// <para><b>Mirrors, does not replace.</b> `FlatSum` reads only <c>Flat</c>; `FlatReplace` reads
-    /// <c>Flat</c> (the baseline sum) and <c>Replace</c> (which wins if present); `SumIncreased` reads
-    /// only <c>Increased</c>; `MaxPriorityFlag` reads <c>Flag</c>/<c>Replace</c>/<c>Increased</c> —
-    /// deliberately NOT <c>Flat</c>, which is why <c>AptitudeResolver</c>'s own comment calls emitting
-    /// `Flat` there "the least-surprising fallback" for a case that cannot happen from authored content
-    /// today (no shipped edge targets a `MaxPriorityFlag` channel) but is a programmatic emission, not
-    /// an atom row — this table governs authored rows only and never touches that path.
-    /// `DerivedComposeKindOpsTests` cross-checks every one of these 16 cells against the real composer,
-    /// so the two cannot silently drift apart.</para>
+    /// Which operations each kind of derived channel takes. Authored rows are refused at load by this table, and
+    /// <see cref="Actors.ActorChannels"/> refuses the same lines when they reach an actor some other way.
     /// </summary>
     public static readonly IReadOnlyDictionary<DerivedComposeKind, string[]> DerivedComposeAcceptedOps =
         new Dictionary<DerivedComposeKind, string[]>
@@ -316,7 +303,7 @@ public static class AtomRowValidator
 
         // D6: `op` is one of the four legal strings, but for stat.derived that is necessary, not
         // sufficient — the TARGET CHANNEL's registered compose kind may not read this op at all
-        // (e.g. `increased` on a FlatSum channel), in which case DerivedComposer would accept the row
+        // (e.g. `increased` on a FlatSum channel), in which case ActorHub would accept the row
         // and silently produce zero effect forever. Checked only when the caller supplies a resolver;
         // composeKindOf is null in every context that has no DerivedStatRegistry to ask (kept optional
         // like curveInput, not required, so this method has no hard dependency on Stats.Derived wiring).

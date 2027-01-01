@@ -116,145 +116,6 @@ public class ConcentrationHerfindahlBoundTests
 }
 
 /// <summary>
-/// Task D7's own new work: `F`'s application seam (spec-tree-resolve.md §5.3-5.4) and the memoizing
-/// wrapper §11 calls for (test 20). PS-3 line-by-line and the H blend's empty-denominator rule are
-/// already proven by B6's shipped tests -- <see cref="TreeAtomSourceTests.A_contest_channel_reads_theta_linearly_never_P_of_theta"/>
-/// and <see cref="ConcentrationTests.Empty_denominator_reads_zero_never_a_uniform_default"/> -- and are
-/// cited here rather than duplicated. This file covers only what did not exist before D7: the actual
-/// multiply into <see cref="TreeAtomSource.BoundAtomsFor"/>'s amount (proven end-to-end in
-/// <see cref="TreeAtomSourceTests"/> itself, alongside the axis/theta-invariance/byte-identity tests
-/// added there), and the reference-keyed memo below.
-/// </summary>
-public class TreeResolveMemoTests
-{
-    static string RepoRoot()
-    {
-        return KeepverseRoots.Core();
-    }
-
-    static FusionRpg.Core.Power.PowerTuning RealPowerTuning() =>
-        FusionRpg.Core.Power.PowerTuningLoader.Parse(
-            File.ReadAllText(Path.Combine(RepoRoot(), "data", "tuning", "power-scale.v2.json")));
-
-    static LoadedTree OneNodeTree() =>
-        new(new TreeRecord("might", TreeCategory.Primary, "aptitude.Might@Commander",
-                "broad-and-flat", 10, 2, new[] { 2, 2, 2, 2, 2, 2, 2, 2, 2, 2 }, 1, true),
-            new[]
-            {
-                new NodeRecord("skill.might-off-t3-n0", "might", TreeBranch.Off, 3, "n0",
-                    Array.Empty<string>(), NodeClass.Magnitude, new[] { "affix.a" }, 45,
-                    new[]
-                    {
-                        new NodeAtom("stat.derived", AttachPoint.Stat, "combat.power.fire",
-                            NodeAtomOp.Flat, null, null, 3038, ScaleAxis.PTheta, UnitClass.GameUnits),
-                    },
-                    Array.Empty<string>(), ExclusionForm.None, null, true, null),
-            });
-
-    /// <summary>Test 20, the cache-hit half: the SAME owned-node-set REFERENCE, resolved twice, must
-    /// not recompute. Proven by reference identity on the returned list -- a fresh resolve would
-    /// allocate a brand-new <c>List&lt;BoundDerivedAtom&gt;</c> every time (`TreeAtomSource.BoundAtomsFor`
-    /// always does), so getting the SAME list instance back is only possible via the memo.</summary>
-    [Fact]
-    public void The_same_owned_node_set_reference_resolved_twice_hits_the_memo()
-    {
-        var tree = OneNodeTree();
-        var owned = new HashSet<string> { "skill.might-off-t3-n0" };
-        var tuning = RealPowerTuning();
-        var memo = new TreeResolveMemo();
-
-        var first = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-        var second = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-
-        Assert.Same(first, second); // no recompute happened -- same list instance
-    }
-
-    /// <summary>Test 20, the self-correcting half: a DIFFERENT reference -- even one holding the exact
-    /// same members -- must re-resolve. "Not needed by an external bump" is the whole point
-    /// (spec-tree-resolve.md §11): nobody has to remember to invalidate anything.</summary>
-    [Fact]
-    public void A_different_reference_with_identical_members_re_resolves_rather_than_reusing_the_cache()
-    {
-        var tree = OneNodeTree();
-        var ownedFirst = new HashSet<string> { "skill.might-off-t3-n0" };
-        var ownedSecond = new HashSet<string> { "skill.might-off-t3-n0" }; // value-equal, DIFFERENT instance
-        var tuning = RealPowerTuning();
-        var memo = new TreeResolveMemo();
-
-        var first = memo.BoundAtomsFor(tree, ownedFirst, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-        var second = memo.BoundAtomsFor(tree, ownedSecond, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-
-        Assert.NotSame(first, second); // a fresh resolve ran -- proven by a NEW list instance
-        Assert.Equal(first[0].Amount, second[0].Amount); // and the value did not silently drift
-    }
-
-    /// <summary>A changed allocation must be seen on the actor's very next resolve -- withdrawing a
-    /// node and re-resolving with a NEW reference must reflect the withdrawal, never serve the stale
-    /// cached entry for that key.</summary>
-    [Fact]
-    public void Withdrawing_the_allocation_via_a_new_reference_is_reflected_immediately()
-    {
-        var tree = OneNodeTree();
-        var tuning = RealPowerTuning();
-        var memo = new TreeResolveMemo();
-
-        var owned = new HashSet<string> { "skill.might-off-t3-n0" };
-        var withNode = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-        Assert.Single(withNode);
-
-        var emptied = new HashSet<string>(); // a NEW reference, the node withdrawn
-        var withoutNode = memo.BoundAtomsFor(tree, emptied, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-        Assert.Empty(withoutNode);
-    }
-
-    /// <summary>A different `(tierReached, thetaNode, fMilli)` key never reuses another key's cached
-    /// entry, even for the SAME owned-node-set reference -- the memo key is the full tuple, not just
-    /// the reference.</summary>
-    [Fact]
-    public void A_different_fMilli_for_the_same_reference_is_its_own_cache_slot()
-    {
-        var tree = OneNodeTree();
-        var owned = new HashSet<string> { "skill.might-off-t3-n0" };
-        var tuning = RealPowerTuning();
-        var memo = new TreeResolveMemo();
-
-        var noF = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-        var withF = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1200);
-
-        Assert.NotSame(noF, withF);
-        Assert.Equal(noF[0].Amount * 1.2, withF[0].Amount, precision: 9);
-    }
-
-    [Fact]
-    public void InvalidateMemo_forces_a_fresh_resolve_even_for_the_same_reference()
-    {
-        var tree = OneNodeTree();
-        var owned = new HashSet<string> { "skill.might-off-t3-n0" };
-        var tuning = RealPowerTuning();
-        var memo = new TreeResolveMemo();
-
-        var first = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-        memo.InvalidateMemo();
-        var second = memo.BoundAtomsFor(tree, owned, tierReached: 10, thetaNode: 100, tuning, fMilli: 1000);
-
-        Assert.NotSame(first, second); // forced recompute, same reference notwithstanding
-        Assert.Equal(first[0].Amount, second[0].Amount);
-    }
-
-    [Fact]
-    public void Null_tree_or_owned_set_is_refused()
-    {
-        var memo = new TreeResolveMemo();
-        var tree = OneNodeTree();
-        var owned = new HashSet<string>();
-        var tuning = RealPowerTuning();
-
-        Assert.Throws<ArgumentNullException>(() => memo.BoundAtomsFor(null!, owned, 10, 100, tuning, 1000));
-        Assert.Throws<ArgumentNullException>(() => memo.BoundAtomsFor(tree, null!, 10, 100, tuning, 1000));
-    }
-}
-
-/// <summary>
 /// Task D7, test 8a (spec-tree-resolve.md §5.3, §12) — the half that was genuinely open per the todo's
 /// own evidence note: "needs a WIN-RATE model (a sigmoid over a contest-channel difference)... that
 /// nothing in tree-resolve currently has a seam for." That seam exists and ships:
@@ -316,7 +177,7 @@ public class ContestWinRateThetaInvarianceTests
             File.ReadAllText(Path.Combine(RepoRoot(), "data", "tuning", "power-scale.v2.json")));
 
     /// <summary>The F-scaled contest delta a fixed `Θ` gap produces at a given base `Θ`, read through
-    /// the REAL resolver seam (<see cref="TreeAtomSource.BoundAtomsFor"/>) -- never re-derived by
+    /// the REAL resolver seam (<see cref="TreeAtomSource.LinesFor"/>) -- never re-derived by
     /// hand, so a refactor of the actual multiply is what this test would catch.</summary>
     static double ContestDeltaAt(long thetaBase, long thetaGap, long kMicro, long fMilli)
     {
@@ -324,8 +185,8 @@ public class ContestWinRateThetaInvarianceTests
         var owned = new HashSet<string> { "skill.might-off-t1-n0" };
         var tuning = RealPowerTuning();
 
-        var atBase = TreeAtomSource.BoundAtomsFor(tree, owned, 10, thetaBase, tuning, fMilli)[0].Amount;
-        var atGapped = TreeAtomSource.BoundAtomsFor(tree, owned, 10, thetaBase + thetaGap, tuning, fMilli)[0].Amount;
+        var atBase = TreeAtomSource.LinesFor(tree, owned, 10, thetaBase, tuning, fMilli)[0].Amount;
+        var atGapped = TreeAtomSource.LinesFor(tree, owned, 10, thetaBase + thetaGap, tuning, fMilli)[0].Amount;
         return atGapped - atBase;
     }
 

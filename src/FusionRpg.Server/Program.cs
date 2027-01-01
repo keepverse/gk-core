@@ -271,7 +271,7 @@ FusionRpg.Core.Battle.BattleTuningHub.Configure(
         // attack payload instead of the pre-F1 single-primary shape.
         File.ReadAllText(Path.Combine(tuningDir, "battle.v5.json"))));
 // battle-tempo battle-resources (2026-09-05): the per-resource share of BaseHp that
-// BattleStatComposer seeds every actor's six pools from. Before this, every battle actor held all
+// a fighter's level seeds every actor's six pools from. Before this, every battle actor held all
 // six pools at max 0, so no action in a battle could cost anything and reaction-lane's counter
 // declined every time. Its own file rather than a battle.v{n}.json section because publish.py's
 // `set` path refuses to invent keys, and the file forbids hand-editing
@@ -667,8 +667,8 @@ builder.Services.AddSingleton(sp => new TypeIconStore(sp.GetRequiredService<RpgS
 // ai-empire-species EP4.18 (R23): the one empire-keyed Theta read, handed to the store so the
 // world-turn/siege seam can size a NON-human empire's commander pool from that empire's own commander
 // level. The store declares the need -- it cannot compose Theta itself without a private f(level), which
-// guard-power.py forbids -- and this composition root supplies it, the same inversion HubInputsFor /
-// UnlockStateFor already use. ONE provider instance, registered as the interface every endpoint reads.
+// guard-power.py forbids -- and this composition root supplies it, the same inversion
+// UnlockStateFor already uses. ONE provider instance, registered as the interface every endpoint reads.
 var powerIndex = new FusionRpg.Server.Power.ServerPowerIndexProvider(
     rpgStore, FusionRpg.Core.Power.PowerTuningHub.Tuning);
 rpgStore.ConfigureActorTheta((save, empire) => powerIndex.ActorIndexFor(save, empire));
@@ -1507,11 +1507,6 @@ if (clearedBindings > 0)
 var orphanInstances = app.Services.GetRequiredService<RpgStore>().CountOrphanInstances();
 if (orphanInstances > 0)
     Console.WriteLine($"[atoms] {orphanInstances} orphan instance(s) remain after the boot sweep");
-// battle-hub-fuse T6: the old global BattleStatComposer.UseEquipment(EquippedBoundAtoms
-// .SourceFromStore(...)) resolver is deleted with the composer -- it fed nothing once BattleEngine
-// moved to BattleHubCompose in T5 (BattleHubCompose reads per-actor setup.HubInputs.BoundAtoms, not
-// a global default). Wiring a real per-actor EquippedBoundAtoms source into battle setups' HubInputs
-// is T7's named scope ("Battle equip path Hub op-aware only"), not re-created here.
 app.UseCors();
 app.UsePackFeatureGate(contentPack);
 app.UseDefaultFiles();

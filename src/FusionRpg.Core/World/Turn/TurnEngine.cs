@@ -121,8 +121,10 @@ public static class TurnEngine
     /// absorbs the shortfall. A world that files no `cede` order resolves identically to version 5
     /// — this bump exists only for the case a real order changes the outcome, and covers `bind-warden`
     /// (W28) and `dowse` (W30) landing after it without a second bump, per the same decision.
+    ///
+    /// 14: a saved hero fights a siege as the whole actor its sheet shows.
     /// </summary>
-    public const int RulesetVersion = 13;
+    public const int RulesetVersion = 14;
 
     public static class Phases
     {

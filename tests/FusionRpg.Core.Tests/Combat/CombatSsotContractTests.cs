@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Reflection;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
@@ -30,12 +31,11 @@ public class CombatSsotContractTests
     static OverlayCombatRequest Omni(double accuracy = 0, double dodge = 0, bool? forceHit = null,
         bool? forceCrit = null)
     {
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatAccuracyOmni, DerivedModifierOp.Flat, accuracy)
         });
-        var defender = composer.Compose(new[]
+        var defender = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatDodgeOmni, DerivedModifierOp.Flat, dodge)
         });
@@ -97,8 +97,7 @@ public class CombatSsotContractTests
     [InlineData(1_000_000)]
     public void Crit_multiplier_is_bounded_open_one_to_two(double critDamageDelta)
     {
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatCritDamageOmni, DerivedModifierOp.Flat, critDamageDelta)
         });

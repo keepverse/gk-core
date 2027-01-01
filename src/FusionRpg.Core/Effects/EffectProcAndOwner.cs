@@ -250,7 +250,7 @@ public static class EffectOverlayMerge
         // NOT the atom's authored ParamSchema: AtomCompiler.ToOpcodeShape rewrites the authored
         // {op:"flat", amount:150} into the op-as-key form {flat:150}, exactly as it already does for
         // stat.modify. So the whitelist mirrors ModifyStat's shape, minus `more` and `byChannel` --
-        // the derived side has no More op (AtomDerivedSubsystem.TryParseOp accepts only
+        // the derived side has no More op (BoundDerivedAtom.TryParseOp accepts only
         // flat|increased|replace|flag) and no by-channel scaling.
         [EffectActions.ModifyDerivedStat] = new(StringComparer.OrdinalIgnoreCase)
             { "channel", "flat", "increased", "replace", "flag", "chance", "icd_ms", "max_stacks", "filters" },

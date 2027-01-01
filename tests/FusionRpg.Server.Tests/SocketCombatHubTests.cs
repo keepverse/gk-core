@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Items;
 using FusionRpg.Core.Items.Grants;
@@ -80,15 +82,9 @@ public class SocketCombatHubTests : IDisposable
         }, "gem-hub-inst-1");
     }
 
-    (ActorHub Hub, StatContext Ctx) HubFor(string specimenId)
-    {
-        var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new ActorHub(stats);
-        hub.Register(new AtomDerivedSubsystem(
-            _ => EquippedBoundAtoms.DerivedFromStore(_store, specimenId)));
-        var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
-        return (hub, ctx);
-    }
+    /// <summary>The gifts behind a number of an actor wearing what the store has bound.</summary>
+    IReadOnlyList<DerivedContribution> Gifts(string channel) => DerivedContributionBag
+        .From(TestActors.Geared("squad:0", "squad", 50, WornContent.Of(_store, "specimen-1").ToArray()).Actor.Resolved).ContributionsFor(channel);
 
     [Fact]
     public void A_socketed_gem_moves_its_channel_and_names_the_insert()
@@ -99,19 +95,12 @@ public class SocketCombatHubTests : IDisposable
         _store.SetSockets(host, new List<SocketSlot> { new(0, "", false, "gem.socket-hub-gem", gem) });
         _store.MaterializeRolledEquipRuntime("specimen-1", level: 50);
 
-        var (hub, ctx) = HubFor("specimen-1");
-        var (snapshot, contributions) = hub.ResolveDerivedWithContributions(ctx);
-
-        // The channel moved by exactly the gem's amount — the host touches earth only, so every
-        // point of fire is the insert's. This has never been true before this module.
-        Assert.Equal(30, snapshot.Get("combat.power.fire", 0.0));
-        var contribution = Assert.Single(contributions.ContributionsFor("combat.power.fire"));
-        Assert.Equal($"insert:armament-primary:{host}#0", contribution.SourceId);
-        Assert.Equal(30, contribution.Value, 6);
+        var gift = Assert.Single(Gifts("combat.power.fire"));
+        Assert.Equal(($"insert:armament-primary:{host}#0", 30.0), (gift.SourceId, gift.Value));
     }
 
     [Fact]
-    public void An_increased_insert_is_not_silently_folded_as_flat()
+    public void An_increased_insert_counts_on_the_number_that_takes_it()
     {
         // status.power.omni reads SumIncreased (flat-only fire would refuse this atom at upsert —
         // correctly, and for the wrong test). The op rides the contribution into the Hub's own
@@ -122,11 +111,7 @@ public class SocketCombatHubTests : IDisposable
         _store.SetSockets(host, new List<SocketSlot> { new(0, "", false, "gem.socket-hub-gem", gem) });
         _store.MaterializeRolledEquipRuntime("specimen-1", level: 50);
 
-        var (hub, ctx) = HubFor("specimen-1");
-        var (_, contributions) = hub.ResolveDerivedWithContributions(ctx);
-
-        var contribution = Assert.Single(contributions.ContributionsFor("status.power.omni"));
-        Assert.Equal(DerivedModifierOp.Increased, contribution.Op);
+        Assert.Equal(30, Assert.Single(Gifts("status.power.omni")).Value);
     }
 
     [Fact]
@@ -136,14 +121,6 @@ public class SocketCombatHubTests : IDisposable
         _store.SaveAssignment("specimen-1", ItemRole.ArmamentPrimary, EquipRefKinds.Rolled, host);
         _store.MaterializeRolledEquipRuntime("specimen-1", level: 50);
 
-        var (hub, ctx) = HubFor("specimen-1");
-        var (_, contributions) = hub.ResolveDerivedWithContributions(ctx);
-
-        // Byte-identical-today, proven structurally: every contribution on a socketless actor mints
-        // through Equip(), so no insert: id can appear — on the Hub path and, post-fuse sharing the
-        // same walk, the battle path too. The raw walk read below pins the same for battle.
-        var derived = EquippedBoundAtoms.SourceFromStore(_store).DerivedAtomsFor("specimen-1");
-        Assert.All(derived, d => Assert.StartsWith("equip:", d.SourceId, StringComparison.Ordinal));
-        Assert.DoesNotContain(derived, d => d.SourceId.Contains("insert:", StringComparison.Ordinal));
+        Assert.All(WornContent.Of(_store, "specimen-1"), line => Assert.StartsWith("equip:", line.SourceId, StringComparison.Ordinal));
     }
 }

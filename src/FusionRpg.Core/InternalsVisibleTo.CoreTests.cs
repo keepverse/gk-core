@@ -70,3 +70,14 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("FusionRpg.Core.Vfx.Tests")]
 [assembly: InternalsVisibleTo("FusionRpg.Core.Vocabulary.Tests")]
 [assembly: InternalsVisibleTo("FusionRpg.Core.Workspace.Tests")]
+
+// The balance tools author fighters of their own.
+[assembly: InternalsVisibleTo("SquadHarness")]
+[assembly: InternalsVisibleTo("FusionRpg.SquadHarness.Tests")]
+[assembly: InternalsVisibleTo("ResidualFitLoop")]
+[assembly: InternalsVisibleTo("TurnOrderProbe")]
+[assembly: InternalsVisibleTo("FusionRpg.Data.Tests")]
+[assembly: InternalsVisibleTo("FusionRpg.DataSlow.Tests")]
+[assembly: InternalsVisibleTo("FusionRpg.Server.Tests")]
+[assembly: InternalsVisibleTo("FusionRpg.ServerSlow.Tests")]
+[assembly: InternalsVisibleTo("FusionRpg.E2E.Tests")]

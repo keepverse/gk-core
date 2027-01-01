@@ -7,7 +7,7 @@ using Xunit;
 namespace FusionRpg.Server.Tests;
 
 // T5: equipped title instances reach the Hub through the EXISTING equip path
-// (EquippedBoundAtoms.DerivedFromStore → EquipAtomSource → AtomDerivedSubsystem),
+// (WornContent → WornContent → LawnActorHost),
 // with role-tagged equip:title-{slot} SourceIds. No parallel composer exists;
 // this test would fail if titles ever bypassed the gate.
 public class TitleHubReachTests : IDisposable
@@ -59,9 +59,9 @@ public class TitleHubReachTests : IDisposable
         var equipped = _store.EquipActorTitle(11, "theta", 1, instanceId!);
         Assert.True(equipped.IsOk, equipped.ToString());
 
-        var bound = EquippedBoundAtoms.DerivedFromStore(_store, "theta");
+        var bound = WornContent.Of(_store, "theta");
 
-        var hit = Assert.Single(bound, b => b.Channel == "progression.bonus.maxHp");
+        var hit = Assert.Single(bound);
         Assert.StartsWith("equip:title-1:", hit.SourceId);
         Assert.Equal("actor-title.oathkeeper", _store.GetWornTitle("theta"));
     }
@@ -77,13 +77,13 @@ public class TitleHubReachTests : IDisposable
             slot: null, priority: 1, source: "test",
             out _, out _);
         Assert.True(produced.IsOk, produced.ToString());
-        Assert.Empty(EquippedBoundAtoms.DerivedFromStore(_store, "kappa"));
+        Assert.Empty(WornContent.Of(_store, "kappa"));
     }
 
     [Fact]
     public void Unequipped_title_does_not_reach_hub()
     {
-        var bound = EquippedBoundAtoms.DerivedFromStore(_store, "iota");
+        var bound = WornContent.Of(_store, "iota");
         Assert.Empty(bound);
     }
 }

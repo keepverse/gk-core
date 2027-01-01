@@ -14,17 +14,9 @@ public static class ContributionSourceIds
     /// <summary>UniqueActor Hub base resource.max/regen seed (Condition /sheet pools).</summary>
     public const string ResourceBaseline = "rpg.resource.base";
 
-    /// <summary>Battle baseline seeds (defense/accuracy/dodge/crit/affinity/tempo) re-homed from
-    /// BattleStatComposer — same dotted-const shape as <see cref="ResourceBaseline"/>, not a new
+    /// <summary>Battle baseline seeds (defense/accuracy/dodge/crit/affinity/tempo) — same dotted-const shape as <see cref="ResourceBaseline"/>, not a new
     /// grammar family. Follow-up: confirm the fiction label for sheet surfaces.</summary>
     public const string BattleBaseline = "rpg.battle.base";
-
-    /// <summary>W11 (battle-derived-wire T6): the ONE projection of battle's primary `defense`
-    /// channel into `combat.defense.omni`, recomputed from <c>BattleStatModifierLedger</c>. One id
-    /// because the projection is one value per actor, not one per contributing status/grant — a
-    /// per-source id would count the same phased total once per source.
-    /// <c>BattleStatModifierLedger.PushDefenseToDerived</c> is its only writer.</summary>
-    public const string BattleDefenseProjection = "rpg.battle.defense";
 
     public static string Equip(string role, string itemRefId)
     {
@@ -89,7 +81,7 @@ public static class ContributionSourceIds
     public static string Attribute(string attributeId) => $"attribute:{NullToUnknown(attributeId)}";
 
     /// <summary>A creature trait contribution (Q4, AE-2.1/AE-2.2) — matches the battle trait label
-    /// <c>trait:{traitId}</c> emitted by <c>BattleTraitSubsystem</c>.</summary>
+    /// <c>trait:{traitId}</c> emitted by the traits contributor.</summary>
     public static string Trait(string traitId) => $"trait:{NullToUnknown(traitId)}";
 
     /// <summary>A species-magnitude binding contribution (creature-lawn-deploy T1.5), attributed to

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Battle;
 using Xunit;
@@ -27,54 +29,33 @@ public class StackBodyTests
     }
 
     [Fact]
-    public void Body_null_count_is_identity()
+    public void A_lone_body_is_identity()
     {
-        Assert.Equal(1, StackBody.LivingUnits(50, null, null));
-        Assert.Equal(0, StackBody.LivingUnits(0, null, null));
-        Assert.Equal(-7, StackBody.ScaleOutgoing(50, null, null, -7));
-        Assert.Equal(42, StackBody.BoundHeal(50, null, null, 42));
+        var one = Actor("squad:0", "squad", 100, 5).Actor;
+        Assert.Equal(1, StackBody.LivingUnits(50, one));
+        Assert.Equal(0, StackBody.LivingUnits(0, one));
+        Assert.Equal(-7, StackBody.ScaleOutgoing(50, one, -7));
+        Assert.Equal(42, StackBody.BoundHeal(50, one, 42));
     }
 
     [Fact]
     public void Body_stack_living_scale_and_heal_bound()
     {
-        // 25 HP of 10-HP units = 3 living, top unit wounded by 5.
-        Assert.Equal(3, StackBody.LivingUnits(25, 10, 10));
-        Assert.Equal(-30, StackBody.ScaleOutgoing(25, 10, 10, -10));
-        // Heal restores the top unit only: room is 30-25 = 5, never a 4th unit.
-        Assert.Equal(5, StackBody.BoundHeal(25, 10, 10, 999));
-        Assert.Equal(0, StackBody.BoundHeal(0, 10, 10, 999));
+        var ten = Actor("squad:0", "squad", 10, 5, count: 10).Actor;
+        Assert.Equal(100, ten.MaxHp);
+        Assert.Equal(3, StackBody.LivingUnits(25, ten));
+        Assert.Equal(-30, StackBody.ScaleOutgoing(25, ten, -10));
+        Assert.Equal(5, StackBody.BoundHeal(25, ten, 999));
+        Assert.Equal(0, StackBody.BoundHeal(0, ten, 999));
     }
 
-    static BattleActorSetup Actor(string key, string side, long maxHp, long atk, long defense = 0,
-        long? unitCount = null, long? unitHp = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "test-species", TypeId = 1, Level = 1,
-        MaxHp = maxHp, Atk = atk, Defense = defense,
-        UnitCount = unitCount, UnitHp = unitHp,
-    };
+    static BattleActorSetup Actor(string key, string side, long hp, long atk, long defense = 0, long count = 1) =>
+        TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "test-species", TypeId = 1, Level = 1, Hp = hp, Atk = atk, Defense = defense }, count);
 
     static BattleSetup Setup(BattleActorSetup squad, BattleActorSetup wave) => new()
     {
         WaveId = "stack-body-test", Squad = new[] { squad }, Wave = new[] { wave },
     };
-
-    [Fact]
-    public void Setup_without_count_serializes_absent()
-    {
-        var json = JsonSerializer.Serialize(Actor("squad:0", "squad", 100, 5));
-        Assert.DoesNotContain("UnitCount", json);
-        Assert.DoesNotContain("UnitHp", json);
-    }
-
-    [Fact]
-    public void Validation_rejects_pool_that_is_not_count_times_unit_hp()
-    {
-        var bad = Actor("squad:0", "squad", 99, 5, unitCount: 10, unitHp: 10);
-        var foe = Actor("wave:0", "wave", 10, 1);
-        var ex = Assert.Throws<ArgumentException>(() => BattleEngine.Resolve(Setup(bad, foe), 42));
-        Assert.Contains("UnitCount", ex.Message);
-    }
 
     [Fact]
     public void Stack_attacker_kills_in_fewer_rounds_than_the_same_single_unit()
@@ -83,7 +64,7 @@ public class StackBodyTests
         // damage is ×10, so the same defender falls in strictly fewer rounds.
         BattleReport Fight(bool stacked) => BattleEngine.Resolve(Setup(
             stacked
-                ? Actor("squad:0", "squad", 100, 10, unitCount: 10, unitHp: 10)
+                ? Actor("squad:0", "squad", 10, 10, count: 10)
                 : Actor("squad:0", "squad", 100, 10),
             Actor("wave:0", "wave", 300, 0)), 42);
 
@@ -105,7 +86,7 @@ public class StackBodyTests
         // Defender vastly out-damages the stack: result must satisfy
         // UnitsRemaining == ceil(HpRemaining / UnitHp) and never exceed the count.
         var report = BattleEngine.Resolve(Setup(
-            Actor("squad:0", "squad", 100, 0, unitCount: 10, unitHp: 10),
+            Actor("squad:0", "squad", 10, 0, count: 10),
             Actor("wave:0", "wave", 10_000, 50)), 7);
         var a = report.Actors.Single(x => x.Key == "squad:0");
         Assert.NotNull(a.UnitsRemaining);

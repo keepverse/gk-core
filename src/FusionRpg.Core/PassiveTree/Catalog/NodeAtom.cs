@@ -9,7 +9,7 @@ namespace FusionRpg.Core.PassiveTree.Catalog;
 /// <list type="bullet">
 /// <item><c>stat.modify</c> (primary) — <c>Flat | Increased | More</c> (`AtomKindRegistry.cs:517`).</item>
 /// <item><c>stat.derived</c> — <c>Flat | Increased | Replace | Flag</c>. There is **no `More`** on the
-/// derived side (§6 M3): `AtomDerivedSubsystem.TryParseOp` has no `<c>more</c>` arm, so a `More`-op
+/// derived side (§6 M3): `BoundDerivedAtom.TryParseOp` has no `<c>more</c>` arm, so a `More`-op
 /// derived atom would compose to nothing. M3 is enforced by a NAMED refusal at both the catalog loader
 /// and `TreeBinderRun.ParseOp` — never by the absence of this member.</item>
 /// </list>
