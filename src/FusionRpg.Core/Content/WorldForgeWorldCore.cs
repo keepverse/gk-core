@@ -15,8 +15,9 @@ public sealed class WorldForgeValidationException : Exception
 /// <summary>
 /// W11 T11.2j pure Studio world.mjs functions: publicFacts signature/validation,
 /// npcCard, forge request validation/carried aggregation/books/persona/npcs/rules
-/// and wfeWorldBooks. Host run callback/template content IO and RO6 gameSetup stay
-/// Studio shell. Error messages preserve snapshot parity.
+/// and wfeWorldBooks. Host run callback/template content IO stay Studio shell.
+/// RO6 split (T11.3): rating/pinIntimacyGm validation/fields are removed from
+/// the deterministic core and belong to the private mod/host overlay.
 /// </summary>
 public static class WorldForgeWorldCore
 {
@@ -151,11 +152,6 @@ public static class WorldForgeWorldCore
         Check(Truthy(seed) && factsNode is JsonArray, "Thiếu hồ sơ thế giới.");
         var seedObj = seed as JsonObject ?? new JsonObject();
         var facts = (JsonArray)factsNode!;
-        if (seedObj.ContainsKey("rating") && seedObj["rating"] is not null)
-        {
-            var ratingCheck = Str(seedObj["rating"]);
-            Check(ratingCheck is "sfw" or "nsfw", "Mức nội dung không hợp lệ.");
-        }
         var project = request.ContainsKey("project") ? request["project"] : null;
         var chapterNode = request.ContainsKey("chapter") ? request["chapter"] : null;
         var selected = new List<JsonObject>();
@@ -274,7 +270,6 @@ public static class WorldForgeWorldCore
             if (rulesNode is JsonObject rulesObj) rules = RulesCompilerCore.CompileRules(rulesObj, null);
             else throw new WorldForgeValidationException("Phiếu tùy chỉnh của Studio cần từ 1 đến 20 thuộc tính.");
         }
-        var ratingValue = seedObj.ContainsKey("rating") && seedObj["rating"] is not null ? Str(seedObj["rating"]) : null;
         var output = new JsonObject();
         if (request.ContainsKey("project")) output["project"] = Clone(project);
         output["chapter"] = Truthy(chapterNode) ? Clone(chapterNode) : null;
@@ -287,12 +282,6 @@ public static class WorldForgeWorldCore
         output["opening"] = opening;
         output["tension"] = tension;
         if (carried.Count > 0) output["carried"] = new JsonArray(carried.Select(c => (JsonNode?)c).ToArray());
-        if (ratingValue == "nsfw")
-        {
-            output["rating"] = ratingValue;
-            if (seedObj.ContainsKey("pinIntimacyGm") && seedObj["pinIntimacyGm"] is JsonValue pv && pv.TryGetValue<bool>(out var pin) && pin)
-                output["pinIntimacyGm"] = true;
-        }
         if (rules is not null) output["rules"] = rules;
         var sources = new JsonArray();
         foreach (var f in selected)

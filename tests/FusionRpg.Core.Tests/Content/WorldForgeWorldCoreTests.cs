@@ -103,14 +103,19 @@ public class WorldForgeWorldCoreTests
         var rulesInput = O("""{"attributes":[{"name":"A","value":0}]}""");
         var r2 = WorldForgeWorldCore.Forge(Run, Req(s3, null, rulesInput), Lore());
         var actuals = new[] { r0, r1, r2 };
-        for (var i = 0; i < ForgeSuccessExpected.Length; i++) Same(ForgeSuccessExpected[i], actuals[i]);
+        for (var i = 0; i < ForgeSuccessExpected.Length; i++)
+        {
+            var expected = (JsonObject)N(ForgeSuccessExpected[i]);
+            expected.Remove("rating"); // RO6 T11.3: rating/pin overlays live in private mod/host shell
+            expected.Remove("pinIntimacyGm");
+            Same(expected.ToJsonString(), actuals[i]);
+        }
 
         string Err(JsonObject seed, JsonNode? reqFacts = null) =>
             Assert.Throws<WorldForgeValidationException>(() => WorldForgeWorldCore.Forge(Run, Req(seed, reqFacts), Lore())).Message;
         var s = SeedBase();
         var errs = new List<string>();
         errs.Add(Assert.Throws<WorldForgeValidationException>(() => WorldForgeWorldCore.Forge(Run, new JsonObject { ["project"] = "p", ["chapter"] = 2, ["seed"] = null, ["facts"] = new JsonArray() }, Lore())).Message);
-        var badRating = SeedBase(); badRating["rating"] = "bad"; errs.Add(Err(badRating));
         errs.Add(Err(SeedBase(), new JsonArray { new JsonObject { ["id"] = "", ["signature"] = "x" } }));
         errs.Add(Err(SeedBase(), new JsonArray { new JsonObject { ["id"] = "f1", ["signature"] = "wrong" } }));
         errs.Add(Err(SeedBase(), new JsonArray(selected.DeepClone(), selected.DeepClone())));
@@ -122,7 +127,8 @@ public class WorldForgeWorldCoreTests
         var manyCarried = SeedBase(); manyCarried["carried"] = string.Join("\n", Enumerable.Range(0, 41).Select(i => "v" + i)); errs.Add(Err(manyCarried));
         var longName = SeedBase(); longName["name"] = new string('x', 129); errs.Add(Err(longName));
         var carriedNum = SeedBase(); carriedNum["carried"] = 5; errs.Add(Err(carriedNum));
-        Assert.Equal(ForgeErrorExpected.Length, errs.Count);
-        for (var i = 0; i < errs.Count; i++) Assert.Equal(ForgeErrorExpected[i], errs[i]);
+        var expectedErrors = ForgeErrorExpected.Where((_, idx) => idx != 1).ToArray();
+        Assert.Equal(expectedErrors.Length, errs.Count);
+        for (var i = 0; i < errs.Count; i++) Assert.Equal(expectedErrors[i], errs[i]);
     }
 }
