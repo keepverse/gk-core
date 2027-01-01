@@ -19,7 +19,7 @@ public sealed class EvidenceTests
     {
         var offer = GrownHero.Of("Ram", 6).Run(Seed).Offers.Single(o => o.Kind == "Even");
         _out.WriteLine($"Seed {Seed}: \"{offer.Title}\", contract {offer.Level}, {string.Join(", ", offer.Foes.Select(f => $"{f.Bodies} {f.Title ?? Pack.Content.NameOf(f.Unit)}{(f.Elite ? $" (elite {Pack.Content.NameOf(f.Unit)})" : "")}"))}"
-            + $"; twists: {string.Join(", ", offer.Twists.Select(Pack.Content.NameOf).DefaultIfEmpty("none"))}; ground: {string.Join(", ", offer.Ground.Select(g => Pack.Content.NameOf(g.Ground)).Distinct())}");
+            + $"; opening: {Pack.Content.NameOf(offer.Opening)}; twists: {string.Join(", ", offer.Twists.Select(Pack.Content.NameOf).DefaultIfEmpty("none"))}; ground: {string.Join(", ", offer.Ground.Select(g => Pack.Content.NameOf(g.Ground)).Distinct())}");
         var used = new[] { "Ram", "Kiln" }.Select(path => Tell(GrownHero.Of(path, 6), offer)).ToArray();
         Assert.NotEqual(used[0], used[1]);
     }
@@ -49,12 +49,12 @@ public sealed class EvidenceTests
     [Fact]
     public void One_item_and_one_node_change_the_sheet_and_the_hit_by_the_same_number()
     {
-        var plain = GrownHero.Of("Ram", 5) with { Nodes = "", Gear = new[] { Pack.Item("base.hook-axe", 5), Pack.Item("base.coat", 5) } };
+        var plain = GrownHero.Of("Vigour", 5) with { Nodes = Array.Empty<string>(), Gear = new[] { Pack.Item("base.hook-axe", 5), Pack.Item("base.coat", 5) } };
         var item = plain with { Gear = new[] { Pack.Item("base.hook-axe", 5, "affix.keen"), Pack.Item("base.coat", 5) } };
-        var node = plain with { Nodes = "heavy-hands" };
-        _out.WriteLine("Strike of a level 5 Ram on one Bowman of contract 5, who has no armour.");
+        var node = plain with { Nodes = new[] { "node.bone-to-blade" } };
+        _out.WriteLine("Strike of a level 5 hero of Vigour on one Bowman of contract 5, who has no armour.");
         _out.WriteLine($"{"",-34}{"sheet before",13}{"sheet after",13}{"hit before",13}{"hit after",13}  match");
-        foreach (var (name, after) in new[] { ("item: Keen on the Hook-axe", item), ("node: Heavy Hands", node) })
+        foreach (var (name, after) in new[] { ("item: Keen on the Hook-axe", item), ("node: Bone to Blade", node) })
         {
             var (a, b, c, d) = (Sheet(plain), Sheet(after), Hit(plain), Hit(after));
             _out.WriteLine(FormattableString.Invariant($"{name,-34}{a,13:0.00}{b,13:0.00}{c,13}{d,13}  {(Rounding.HalfUp(a) == c && Rounding.HalfUp(b) == d ? "yes" : "NO")}"));

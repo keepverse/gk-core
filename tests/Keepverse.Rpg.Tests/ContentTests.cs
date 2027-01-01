@@ -15,8 +15,8 @@ public sealed class ContentTests
     static Build Worked(int level) => level switch
     {
         1 => Hero(1, Pack.Scores(4, 1, 1, 3, 1), "", Pack.Item("base.hook-axe", 1), Pack.Item("base.coat", 1)),
-        5 => Hero(5, Pack.Scores(9, 1, 1, 5, 2), "heavy-hands thick-blood", Pack.Item("base.hook-axe", 5, "affix.keen"), Pack.Item("base.coat", 5)),
-        _ => Hero(10, Pack.Scores(12, 1, 1, 6, 8), "heavy-hands thick-blood", Pack.Item("base.hook-axe", 10, "affix.keen"), Pack.Item("base.coat", 10, "affix.stout")),
+        5 => Hero(5, Pack.Scores(9, 1, 1, 5, 2), "", Pack.Item("base.hook-axe", 5, "affix.keen"), Pack.Item("base.coat", 5)),
+        _ => Hero(10, Pack.Scores(12, 1, 1, 6, 8), "", Pack.Item("base.hook-axe", 10, "affix.keen"), Pack.Item("base.coat", 10, "affix.stout")),
     };
 
     static Build Hero(int level, IReadOnlyDictionary<string, int> scores, string nodes, params Item[] gear) => Build.Hero(Pack.Content, "H", "species.ashling", level, scores,
@@ -31,8 +31,8 @@ public sealed class ContentTests
 
     [Theory]
     [InlineData(1, 18.6, 32, 2, 17, 2, 68, 10, 7, 14, 20)]
-    [InlineData(5, 51.0, 82, 5.1, 46, 2, 148, 20, 8, 30, 44)]
-    [InlineData(10, 90.9, 188, 11.7, 79, 3, 287, 38, 8, 57, 86)]
+    [InlineData(5, 43.6, 74, 4.6, 39, 2, 123, 26, 5, 25, 37)]
+    [InlineData(10, 78.8, 146, 9.1, 70, 3, 249, 60, 5, 50, 75)]
     public void The_worked_numbers_hold(int level, double strike, int bodyHp, double armour, int total, int toKill, int heroHp, int bodyHit, int toDie, int ward, int thread)
     {
         var s = Duel(Worked(level), level);
@@ -52,15 +52,22 @@ public sealed class ContentTests
     }
 
     [Theory]
-    [InlineData(1, 4, "", 6)]
-    [InlineData(5, 9, "kindling-mind", 20)]
-    [InlineData(10, 12, "kindling-mind", 37)]
-    public void The_worked_burns_hold(int level, int wits, string nodes, int tick)
+    [InlineData(1, 4, 6)]
+    [InlineData(5, 9, 17)]
+    [InlineData(10, 12, 33)]
+    public void The_worked_burns_hold(int level, int wits, int tick)
     {
         var affixes = level == 1 ? Array.Empty<string>() : new[] { "affix.smouldering" };
-        var hero = Hero(level, Pack.Scores(1, 1, wits, 1, 1), nodes, Pack.Item("base.ember-staff", level, affixes), Pack.Item("base.coat", level));
+        var hero = Hero(level, Pack.Scores(1, 1, wits, 1, 1), "", Pack.Item("base.ember-staff", level, affixes), Pack.Item("base.coat", level));
         var s = Battle.Apply(Duel(hero, level), BattleCommand.Use("skill.strike", new(1, 0))).State;
         Assert.Equal(tick, Battle.Apply(s, BattleCommand.End).Events.OfType<Tick>().First().Amount);
+    }
+
+    [Fact]
+    public void A_first_node_does_something_to_see_in_the_next_fight()
+    {
+        foreach (var n in Pack.Content.Nodes.All.Where(n => n.Links.Contains(NodeEntry.Centre)))
+            Assert.True(n.Need.Scores.Count == 0 && n.Gifts.All(g => g.Rule is not null), n.Id);
     }
 
     [Fact]
@@ -78,7 +85,7 @@ public sealed class ContentTests
         var wanted = new Entry[][]
         {
             c.Species.All.ToArray(), c.Skills.All.ToArray(), c.Statuses.All.ToArray(), c.Grounds.All.ToArray(), c.Units.All.ToArray(), c.Bases.All.ToArray(),
-            c.Affixes.All.ToArray(), c.Fabled.All.ToArray(), c.Nodes.All.ToArray(), c.Twists.All.ToArray(),
+            c.Affixes.All.ToArray(), c.Fabled.All.ToArray(), c.Nodes.All.ToArray(), c.Twists.All.ToArray(), c.Openings.All.ToArray(),
         }.SelectMany(x => x).Select(e => e.Id).ToHashSet(StringComparer.Ordinal);
         // A record with a trigger counts when the trigger fires; the others when they are in force on someone fighting.
         var firing = c.Rules.Values.Select(r => r.Key[..r.Key.LastIndexOf('/')]).ToHashSet(StringComparer.Ordinal);
@@ -94,7 +101,7 @@ public sealed class ContentTests
             var step = Battle.Start(Pack.Rules, offer.Setup(c, run.Hero(c)));
             foreach (var g in offer.Ground) Use(g.Ground);
             Use("ground.open");
-            foreach (var t in offer.Twists) Use(t);
+            foreach (var t in offer.Twists.Append(offer.Opening)) Use(t);
             foreach (var f in step.State.Fighters.Where(f => f.Alive))
             {
                 Use(f.Build.Body);
@@ -125,7 +132,7 @@ public sealed class ContentTests
         var c = Pack.Content;
         return new Entry?[]
         {
-            c.Species.Find(id), c.Skills.Find(id), c.Statuses.Find(id), c.Grounds.Find(id), c.Units.Find(id), c.Bases.Find(id), c.Affixes.Find(id), c.Fabled.Find(id), c.Nodes.Find(id), c.Twists.Find(id),
+            c.Species.Find(id), c.Skills.Find(id), c.Statuses.Find(id), c.Grounds.Find(id), c.Units.Find(id), c.Bases.Find(id), c.Affixes.Find(id), c.Fabled.Find(id), c.Nodes.Find(id), c.Twists.Find(id), c.Openings.Find(id),
         }.First(e => e is not null)!;
     }
 
@@ -137,6 +144,7 @@ public sealed class ContentTests
         GroundEntry g => new[] { "ground", g.BlocksSight ? "sight" : "", g.BlocksMove ? "blocks" : "", g.Cover > 0 ? "cover" : "", g.Grants is not null ? "gives a status" : "", g.Cost > 1 ? "move cost" : "", g.Slides > 0 ? "push length" : "", g.SpreadsTo is not null ? "spreads" : "" },
         UnitEntry u => new[] { u.Melee ? "melee unit" : $"ranged unit, range {u.Range}" }.Concat(Gifts(u.Gifts)).Concat(u.Skills.Where(s => s != "skill.strike").Select(s => Pack.Content.NameOf(s))),
         TwistEntry t => new[] { "twist", t.Ring is not null ? "closing ring" : "", t.Late is not null ? "late stack" : "", t.Mirror ? "mirrored nodes" : "" }.Concat(Gifts(t.Gifts)),
+        OpeningEntry o => new[] { "opening", o.Cover is not null ? "ground under shooters" : "", o.Hold is not null ? "holds its ground" : "" },
         SpeciesEntry s => Gifts(s.Gifts),
         BaseEntry b => Gifts(b.Gifts),
         AffixEntry a => Gifts(a.Gifts),
