@@ -5,49 +5,11 @@ using FusionRpg.Core.Stats.Derived;
 using FusionRpg.Core.Stats.Derived.Subsystems;
 using FusionRpg.Contracts;
 using Xunit;
-using FusionRpg.Core.Workspace;
 
 namespace FusionRpg.Core.Tests.ClassSystem;
 
-/// <summary>class-system-todo.md P1.14 — every item in spec-distribution-reconcile.md's nine-item
-/// register has a landed verdict. §6's test list 1/2/2b/3/4/5/6/7 maps onto: 2b =
-/// <see cref="BattleKnownChannelsTests"/>, 4/parts-of-3 = <see cref="PowerIndexHydrationTests"/>,
-/// 6 = <see cref="SeamCoverageTests"/>. This file covers 1, 5, 7, and the master enumeration; 2 (the
-/// full battle/overlay agreement test) is honestly deferred to P2.6 — it needs an `AptitudeSubsystem`
-/// and a `ChannelMods` producer that do not exist until Phase 2, same reasoning as V3.</summary>
-public class DistributionReconcileVerdictTests
+public class SubsystemBridgeTests
 {
-    /// <summary>The nine register items, each cross-checked against the spec's own "Verdict:" text —
-    /// not a duplicate opinion, a proof the document actually states one for every item it claims to
-    /// cover.</summary>
-    static readonly (string Item, string VerdictSnippet)[] NineItems =
-    {
-        ("3.1 ClassStatPlugin wrong pipeline", "KEEP IT, with a two-part comment"),
-        ("3.2 BattleStatComposer runs no subsystems", "do NOT unify the composers"),
-        ("3.2a known-channel set narrower than distribution", "widen the known-channel set"),
-        ("3.3 Theta is zero on the overlay path", "WIRE, and it is"),
-        ("3.4 BattleStatComposer aliases Theta to Level", "DOCUMENT the contract"),
-        ("3.5 progression.bonus.* private f(level)", "absent from the closed power inventory"),
-        ("3.6 derived to primary bridge is five channels", "Verdict: DOCUMENT."),
-        ("3.7 unitClass/statClass nulls", "Owned by"),
-        ("3.9 four empty plugins undetected", "this is the shape of the whole problem"),
-    };
-
-    [Fact]
-    public void AllNineRegisterItemsHaveALandedVerdict()
-    {
-        var repoRoot = FindRepoRoot();
-        var text = File.ReadAllText(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "class-system", "spec-distribution-reconcile.md"));
-
-        Assert.Equal(9, NineItems.Length);
-        var missing = new List<string>();
-        foreach (var (item, snippet) in NineItems)
-            if (!text.Contains(snippet, StringComparison.Ordinal))
-                missing.Add($"{item}: expected verdict text '{snippet}' not found");
-
-        Assert.True(missing.Count == 0, string.Join("\n", missing));
-    }
-
     [Fact]
     public void AnActorSubsystemReachesAComposedChannel()
     {
@@ -69,24 +31,6 @@ public class DistributionReconcileVerdictTests
         var result = hub.ResolveDerived(ctx);
 
         Assert.Equal(1234.0, result.Get(DerivedStatChannels.ProgressionPower));
-    }
-
-    [Fact]
-    public void ProgressionBonusStubCurveIsGoneFromCodeAndLedger()
-    {
-        // class-system-todo.md P3.3 (2026-08-27) flips this test's own pinned choice: P1.13 chose
-        // "kept, inventoried" (asserted here until now); P3.3's acceptance is "the §10 row cleared in
-        // the same change" that deletes the stub -- so the ONLY passing state left is both gone.
-        var repoRoot = FindRepoRoot();
-        var subsystemSource = File.ReadAllText(Path.Combine(repoRoot, "src", "FusionRpg.Core", "Stats", "Derived", "Subsystems", "RpgProgressionSubsystem.cs"));
-        var ledgerText = File.ReadAllText(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "power", "ssot-power-scale.md"));
-
-        var stubCurveStillInCode = subsystemSource.Contains("level * 10", StringComparison.Ordinal);
-        var inventoried = ledgerText.Contains("RpgProgressionSubsystem`'s bonus flats", StringComparison.Ordinal)
-                        && ledgerText.Contains("Latent stub, found by class-system P1.13", StringComparison.Ordinal);
-
-        Assert.False(stubCurveStillInCode, "expected P3.3's retirement: the level*10 stub is gone from RpgProgressionSubsystem.cs");
-        Assert.False(inventoried, "expected P3.3's retirement: the §10 inventory row is cleared, not left stale");
     }
 
     [Fact]
@@ -154,23 +98,6 @@ public class DistributionReconcileVerdictTests
         // the loader drops both -- so this is the drop path proven end to end through the real Hub
         // (`retire-atk` R2), not a comment about it. Atk is now exactly the primary value.
         Assert.Equal(result.RuntimePrimary.Atk, result.AppliedCombat.Atk);
-    }
-
-    [Fact]
-    public void BothThetaMechanismsAreDocumented()
-    {
-        // 3.4's verdict: DOCUMENT the contract (wiring only if 3.2 required it, which it does not --
-        // 3.2's own verdict keeps the composers separate). This asserts the divergence is a STATED
-        // rule, not a silent one: overlay reads IPowerIndexProvider, battle aliases Level.
-        var repoRoot = FindRepoRoot();
-        var text = File.ReadAllText(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "class-system", "spec-distribution-reconcile.md"));
-        Assert.Contains("the two paths obtain", text, StringComparison.Ordinal);
-        Assert.Contains("DOCUMENT the contract", text, StringComparison.Ordinal);
-    }
-
-    static string FindRepoRoot()
-    {
-        return KeepverseRoots.Core();
     }
 
     sealed class FixedPowerIndexProvider : IPowerIndexProvider

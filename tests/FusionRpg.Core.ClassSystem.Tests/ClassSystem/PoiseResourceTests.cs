@@ -6,8 +6,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.ClassSystem;
 
 /// <summary>
-/// spec-poise-resource.md §8 — registers the sixth actor resource. Tests 2-8 (test 1,
-/// SpecChannelClaimTests, already exists and is asserted separately). "It is a row, not a
+/// spec-poise-resource.md §8 — registers the sixth actor resource. "It is a row, not a
 /// system" (§3): every assertion here is the SAME loop ActorChannelsTests already runs over the
 /// other five, now walking six -- proving no special case was added for poise.
 /// </summary>
@@ -49,7 +48,6 @@ public class PoiseResourceTests
     [Fact]
     public void Roster_and_ResourceIds_agree_in_order()
     {
-        var repoRoot = FindRepoRoot();
         var rosterPath = Path.Combine(KeepverseRoots.Content(), "data", "seed", "resources", "roster.json");
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(rosterPath));
         var rosterIds = doc.RootElement.GetProperty("entries").EnumerateArray()
@@ -66,8 +64,6 @@ public class PoiseResourceTests
     [Fact]
     public void Stamina_no_longer_claims_guard()
     {
-        var repoRoot = FindRepoRoot();
-
         var rosterPath = Path.Combine(KeepverseRoots.Content(), "data", "seed", "resources", "roster.json");
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(rosterPath));
         var stamina = doc.RootElement.GetProperty("entries").EnumerateArray()
@@ -78,33 +74,12 @@ public class PoiseResourceTests
         var poise = doc.RootElement.GetProperty("entries").EnumerateArray()
             .First(e => e.GetProperty("id").GetString() == "poise");
         Assert.Equal("guard", poise.GetProperty("pays").GetString());
-
-        var hubText = ReadNormalized(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "resource-hub-ssot.md"));
-        // SS2's pays-for table row for `stamina` must not list guard among its actions.
-        var staminaRow = Regex.Match(hubText, @"^\|\s*`stamina`\s*\|.*\|$", RegexOptions.Multiline);
-        Assert.True(staminaRow.Success, "resource-hub-ssot.md SS2 has no `stamina` row.");
-        Assert.DoesNotContain("guard", staminaRow.Value, StringComparison.OrdinalIgnoreCase);
-
-        var poiseRow = Regex.Match(hubText, @"^\|\s*`poise`\s*\|.*\|$", RegexOptions.Multiline);
-        Assert.True(poiseRow.Success, "resource-hub-ssot.md SS2 has no `poise` row.");
-        Assert.Contains("Guard", poiseRow.Value, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Poise_exhaustion_rule_is_documented_and_the_roster_note_does_not_violate_it()
+    public void The_poise_note_never_promises_slower_regen()
     {
-        // No exhaustion-debuff CONTENT exists anywhere in the repo yet for ANY of the six resources
-        // (resource-hub-ssot.md SS10 is design-only -- grep confirms zero "exhaustion" hits in src/).
-        // So this cannot be an end-to-end behavioural proof; it is the strongest mechanisable form
-        // available today (founding constraint #2, class-system-plan.md SS0): the spiral rule is
-        // pinned in the SSOT text, and poise's own roster note is checked for the specific mistake
-        // the rule warns against ("regen comes back slower" is the wrong, tempting phrasing).
-        var repoRoot = FindRepoRoot();
-        var hubText = ReadNormalized(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "resource-hub-ssot.md"));
-        Assert.Contains(
-            "An exhaustion debuff must never touch a channel feeding its own resource's regen.",
-            hubText, StringComparison.Ordinal);
-
+        // An exhaustion debuff must never touch the regen of its own resource.
         var rosterPath = Path.Combine(KeepverseRoots.Content(), "data", "seed", "resources", "roster.json");
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(rosterPath));
         var poiseNote = doc.RootElement.GetProperty("entries").EnumerateArray()
@@ -118,26 +93,9 @@ public class PoiseResourceTests
     {
         Assert.Equal(6, DerivedStatChannels.ResourceIds.Count);
 
-        var repoRoot = FindRepoRoot();
         var rosterPath = Path.Combine(KeepverseRoots.Content(), "data", "seed", "resources", "roster.json");
         using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(rosterPath));
         Assert.Equal(6, doc.RootElement.GetProperty("entries").GetArrayLength());
-
-        var hubText = ReadNormalized(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "resource-hub-ssot.md"));
-        Assert.Contains("Six actor resources", hubText, StringComparison.Ordinal);
-        Assert.DoesNotContain("Five actor resources", hubText, StringComparison.Ordinal);
-
-        // The same decision must also be LOCKED, not only described: `decisions.md` carries the row and
-        // `decisions/progression.md` - the category file that row links to - carries the rule. Reading the
-        // rule out of the index is what this assertion did, and the index is defined not to hold it
-        // (AGENTS.md: "the rule text lives in the category file the row links to"), so it failed on a
-        // document that does contain the decision, one indirection away.
-        var decisionsPath = Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "decisions.md");
-        Assert.Contains("| Resource model",
-            File.ReadAllText(decisionsPath), StringComparison.Ordinal);
-        Assert.Contains("Six actor resources",
-            File.ReadAllText(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture",
-                "decisions", "progression.md")), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -44,16 +44,17 @@ public class StatusStatPayloadTests
     }
 
     [Fact]
-    public void The_shipped_example_overlay_validates()
+    public void A_full_overlay_with_a_stat_block_validates()
     {
-        // docs/architecture/examples/status/expose-row.overlay.json — split out of blight-row's (E17
-        // originally carried the `stat` block there; C2 found blight never declares ModifyStat, so
-        // the block moved to a status that actually does).
-        var path = Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "examples", "status",
-            "expose-row.overlay.json");
-        using var doc = JsonDocument.Parse(File.ReadAllText(path));
+        using var doc = JsonDocument.Parse("""
+            {
+              "statusId": "expose", "amount": 0, "icd_ms": 0, "periodMs": 1000, "durationMs": 5000, "tickBudget": 5,
+              "stat": { "defense": { "more": -0.15 } },
+              "target": { "mode": "EventTarget", "filters": { "side": "zombie" } }
+            }
+            """);
 
-        var overlay = doc.RootElement.GetProperty("overlay")
+        var overlay = doc.RootElement
             .EnumerateObject()
             .ToDictionary(p => p.Name, p => (object?)p.Value.Clone());
 

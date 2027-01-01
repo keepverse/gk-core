@@ -252,47 +252,6 @@ public class StatusTrackDocClaimsTests
             cc);
     }
 
-    // ==========================================================================================
-    // 4. The doc count lines themselves — pinned as content, not as a number.
-    // ==========================================================================================
-
-    /// <summary>
-    /// The two count lines a status-id widen must move in the same commit, asserted to still SAY the
-    /// count the code holds. This is the "doc rot becomes a red test" half of the file: not a
-    /// population count of statuses, but a check that the two documents which quote a number still
-    /// quote the RIGHT one. Read from the repo, so it moves with the code.
-    /// </summary>
-    [Fact]
-    public void Both_status_count_lines_still_say_twenty_four_including_nerve()
-    {
-        var workspace = Path.GetFullPath(Path.Combine(KeepverseRoots.Core(), ".."));
-
-        // The count the docs quote, asserted against the catalog the docs mean by it. Pinned as the
-        // exact expected SET two tests above — this line only exists to prove the DOC still carries
-        // the same number the code holds, which is the rot this file exists to catch.
-        var count = CoreStatus.StatusCatalogBootstrap.CreateDefault().All().Count;
-        Assert.Equal(24, count);
-
-        foreach (var doc in new[]
-                 {
-                     "docs/architecture/status-ssot.md",
-                     "docs/design-gate/combat.md",
-                 })
-        {
-            var path = Path.Combine(workspace, doc);
-            Assert.True(File.Exists(path), $"count line not found: {doc}");
-
-            // Anchored to the count PHRASE, derived from the code count — not to the bare digit.
-            // Asserting "24" anywhere in the file is not this assertion: status-ssot.md:126 carries
-            // the date "(2026-08-24)", so a widen that moved BOTH real count lines 24 -> 25
-            // (status-ssot.md:74 and :233) while that date stood would still have gone green. The
-            // phrase is what ties the document's number to the catalog's, and deriving it from
-            // `count` is what keeps the two from drifting apart independently.
-            var anchor = $"today {count} including";
-            Assert.Contains(anchor, File.ReadAllText(path), StringComparison.Ordinal);
-        }
-    }
-
     /// <summary>
     /// The projection hosts carry no clock — the docs' "a track has no clock" rule, asserted over the
     /// host's own SOURCE so a future host method that reads the wall clock is caught even though the

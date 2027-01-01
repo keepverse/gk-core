@@ -148,17 +148,4 @@ public class ActionTimingTests
         var result = StructureBudgetGuard.Check(row, Array.Empty<ActionCostRow>(), Array.Empty<ActionScopeRow>(), rungTable);
         Assert.True(result.IsOk);
     }
-
-    /// <summary>M1 falsifier — a planted literal must redden `audit-magic-numbers.py`, proving the
-    /// gate actually catches one rather than passing vacuously. Not executed automatically; documented
-    /// here as the falsifier this task's evidence trail names.</summary>
-    [Fact]
-    public void NoTimingLiteralInCodeIsAssertedByTheAuditScriptNotHere()
-    {
-        // Deliberately a no-op assertion with a pointer -- audit-magic-numbers.py --summary is the
-        // real check (run as part of this task's verification, not as a unit test), because a magic
-        // number is a static-analysis property of the source text, not a runtime behavior this test
-        // could observe.
-        Assert.True(true);
-    }
 }

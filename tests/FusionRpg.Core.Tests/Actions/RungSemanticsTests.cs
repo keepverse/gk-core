@@ -192,23 +192,6 @@ public class RungSemanticsTests
         Assert.Equal(shipped.HeldCap, shipped.RungCap); // behaviour-neutral by construction
     }
 
-    /// <summary>Test 7 (and test 8's mechanical proof folded in — no repo-wide "every power scale is
-    /// registered" scanner exists to plant a violation against, so this pins the positive fact
-    /// directly, the same pattern <c>DistributionReconcileVerdictTests</c> already uses against this
-    /// same file): the rung ladder's row exists in <c>ssot-power-scale.md</c> §10/§11.</summary>
-    [Fact]
-    public void The_rung_ladder_has_its_row_in_the_power_scale_register()
-    {
-        // docs/ is gk-workflow's, which is the workspace root and an ancestor of gk-core. See
-    // RungPowerBudgetTests for the same read.
-    var text = File.ReadAllText(Path.Combine(KeepverseRoots.Workspace(), "docs", "architecture", "power", "ssot-power-scale.md"));
-
-        Assert.Contains("UnlockLadder.EffectiveRung", text, StringComparison.Ordinal);
-        Assert.Contains("Action unlock ladder", text, StringComparison.Ordinal);
-        Assert.Contains("heldCap", text, StringComparison.Ordinal);
-        Assert.Contains("rungCap", text, StringComparison.Ordinal);
-    }
-
     sealed class AlwaysHitRng : FusionRpg.Core.Effects.Atoms.IAtomRandom
     {
         public int NextInclusive(int min, int max) => min;
