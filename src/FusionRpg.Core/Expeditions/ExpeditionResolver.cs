@@ -286,7 +286,7 @@ public static class ExpeditionResolver
     /// as attributed <c>Flat</c> derived contributions on <c>combat.power.omni</c> (source
     /// <c>grant:injury:{actorKey}</c> through <see cref="ContributionSourceIds.Grant"/> — GG-49 has
     /// no injury family, and the plan's Ask-first default reuses families already in use).
-    /// <see cref="Derived.Subsystems.ExpeditionInjurySubsystem"/> contributes these on the Hub path;
+    /// <c>BattleGiver</c> contributes these on the Hub path;
     /// battles keep consuming <see cref="ApplyInjuries"/> until battle-hub-fuse.
     /// Re-home only: the per-injury magnitude below is byte-for-byte <see cref="ApplyInjuries"/>'s.
     /// </summary>
@@ -299,22 +299,8 @@ public static class ExpeditionResolver
             -Math.Max(1, atk / InjuryPowerDivisor), SourceId: source)).ToList();
     }
 
-    // battle-hub-fuse T5: injuries reach battle as Hub inputs (resolved through the
-    // ExpeditionInjurySubsystem twin), not pre-folded ChannelMods. The map is snapshotted — the
-    // plan keeps accumulating later ticks into `injuries`, and this battle must keep its own view.
-    // (The old BattleChannelMod append is retired with the composer in T6.)
+    /// <summary>An injury holds for the rest of the run.</summary>
     static IReadOnlyList<BattleActorSetup> ApplyInjuries(
-        IReadOnlyList<BattleActorSetup> squad, Dictionary<string, int> injuries)
-    {
-        if (injuries.Count == 0) return squad;
-        var snapshot = new Dictionary<string, int>(injuries, StringComparer.Ordinal);
-        return squad.Select(s =>
-        {
-            if (!snapshot.TryGetValue(s.Key, out var count) || count == 0) return s;
-            return s with
-            {
-                HubInputs = (s.HubInputs ?? new BattleHubInputs()) with { Injuries = snapshot }
-            };
-        }).ToList();
-    }
+        IReadOnlyList<BattleActorSetup> squad, IReadOnlyDictionary<string, int> injuries) =>
+        squad.Select(s => injuries.TryGetValue(s.Key, out var count) ? s.At(s.Actor.Moment with { Injuries = count }) : s).ToList();
 }

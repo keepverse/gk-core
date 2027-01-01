@@ -10,12 +10,12 @@ namespace FusionRpg.Core.Stats;
 ///
 /// <para><b>Scope, honestly narrower than the table's column list.</b> The table also carries
 /// <c>default_value</c>, <c>cap_milli</c> and <c>compose_kind</c> — none of which any code anywhere
-/// reads, for any channel, primary or derived (checked: <see cref="Derived.DerivedComposer"/> applies
+/// reads, for any channel, primary or derived (checked: <c>ActorHub</c> applies
 /// <see cref="Derived.DerivedStatDef.Cap"/> from the code-registered derived catalog, a different and
 /// already-consumed mechanism; <c>effect_channel_policy</c> is scoped to <c>StatChannels.All</c>, the
 /// primary channels, and cannot even name a derived resist channel). Direction is the one column with
 /// an existing, already-tested consumer (<see cref="StatChannels.IsLowerBetter"/>, read by
-/// <c>CostFunction</c>'s direction-aware pricing and <c>StatComposer</c>'s interval floor) — the one
+/// <c>CostFunction</c>'s direction-aware pricing and <c>LawnActorHost</c>'s interval floor) — the one
 /// honest claim this module can make is "direction is live"; a claim about the other three columns
 /// would be aspirational.</para>
 ///

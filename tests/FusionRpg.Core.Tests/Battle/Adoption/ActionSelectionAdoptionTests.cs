@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
@@ -15,12 +17,15 @@ namespace FusionRpg.Core.Tests.Battle.Adoption;
 /// </summary>
 public class ActionSelectionAdoptionTests
 {
-    static BattleActorSetup Actor(string key, string side, IReadOnlyList<string>? equipped = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "t35-species", TypeId = 10_003, Level = 3,
-        MaxHp = BattleRuleset.BaseHp(3), Atk = BattleRuleset.BaseAtk(3), Defense = BattleRuleset.BaseDefense(3),
-        EquippedActionIds = equipped,
-    };
+    static BattleActorSetup Actor(string key, string side, IReadOnlyList<string>? equipped = null) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "t35-species",
+        TypeId = 10_003,
+        Level = 3,
+        Hp = BattleRuleset.BaseHp(3),
+        Atk = BattleRuleset.BaseAtk(3),
+        Defense = BattleRuleset.BaseDefense(3),
+        ActionIds = (equipped) ?? Array.Empty<string>(),
+    });
 
     static CompiledAction Dummy(string actionId, params ActionTag[] tags) => new(
         // AE1.4: a SKILL must land on a real rung row (a skill whose effective rung has no row throws

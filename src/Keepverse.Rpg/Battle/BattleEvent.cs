@@ -1,0 +1,48 @@
+namespace Keepverse.Rpg;
+
+public sealed record StatusView(string Id, int Stacks, int? Left);
+
+/// <summary>One thing that happened, with the values it left behind, so a screen can play the list without a rule.</summary>
+public abstract record BattleEvent
+{
+    /// <summary>Events with the same beat happen at the same moment.</summary>
+    public int Beat { get; init; }
+
+    /// <summary>The content record, or rule, behind it.</summary>
+    public string Source { get; init; } = "";
+
+    public virtual string Type => GetType().Name;
+}
+
+public sealed record RoundStart(int Round) : BattleEvent;
+public sealed record Turn(string Actor) : BattleEvent;
+public sealed record Acted(string Actor, string Skill, IReadOnlyList<string> Tags, Hex At, IReadOnlyList<Hex> Area) : BattleEvent;
+
+/// <summary>A new actor is on the field.</summary>
+public sealed record Arrived(string Actor, Hex At) : BattleEvent;
+
+/// <param name="Path">The hexes entered, in order.</param>
+/// <param name="How">walk, fly, dash, leap or pushed.</param>
+public sealed record Moved(string Actor, IReadOnlyList<Hex> Path, string How) : BattleEvent;
+
+/// <param name="Amount">All of it, the part its Ward absorbed included.</param>
+/// <param name="Boosts">What made this hit bigger: pincer, momentum, statuses it used.</param>
+public sealed record Hit(string Actor, string? By, int Amount, int Hp, int Ward, IReadOnlyList<string> Tags, IReadOnlyList<string> Boosts) : BattleEvent;
+public sealed record Impact(string Actor, Hex Into, int Amount, int Hp, int Ward) : BattleEvent;
+public sealed record Tick(string Actor, string Status, int Amount, int Hp) : BattleEvent;
+
+/// <summary>The status as it stands now; when it is gone, as it was.</summary>
+public sealed record StatusChanged(string Actor, StatusView Status, bool Gone) : BattleEvent
+{
+    public override string Type => "Status";
+}
+public sealed record Ground(Hex At, [property: System.Text.Json.Serialization.JsonPropertyName("ground")] string Becomes) : BattleEvent;
+public sealed record Healed(string Actor, int Amount, int Hp, int Bodies) : BattleEvent;
+public sealed record WardChanged(string Actor, int Ward) : BattleEvent
+{
+    public override string Type => "Ward";
+}
+public sealed record Triggered(string Actor, string Name) : BattleEvent;
+public sealed record BodyFell(string Actor, int Bodies) : BattleEvent;
+public sealed record ActorFell(string Actor) : BattleEvent;
+public sealed record Ended(string Result) : BattleEvent;

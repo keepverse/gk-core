@@ -492,7 +492,7 @@ public class PassiveTreeEndpointsTests : IAsyncLifetime
     {
         // lawn-tree-hydrate (T13) -- the Injector has no store, so this HTTP round trip IS its only
         // path to these atoms; this proves the wire response is a lossless mirror of the same
-        // TreeBoundAtoms.ForPlayer the Server sheet itself already fans into Hub (UniqueActorHubCompose),
+        // OpenTreeNodes the Server sheet itself already fans into Hub (ActorHost),
         // not a second, drifting projection. Re-imports the "might" tree with a real stat.derived atom
         // (the shared TreeJson() fixture's own node atom is deliberately "stat.modify" -- an ignored
         // kind on this projection, per TreeAtomSource.BoundAtomsFor's own "magnitude-class only" gate --
@@ -510,16 +510,15 @@ public class PassiveTreeEndpointsTests : IAsyncLifetime
         Assert.NotNull(wire);
         Assert.NotEmpty(wire!);
 
-        var powerIndex = new FusionRpg.Server.Power.ServerPowerIndexProvider(_store, PowerTuningHub.Tuning);
-        var direct = FusionRpg.Server.TreeBoundAtoms.ForPlayer(_store, powerIndex, _playerId);
+        var direct = OpenTreeNodes.Of(_store, _playerId);
         Assert.Equal(direct.Count, wire!.Count);
         foreach (var atom in direct)
         {
             Assert.Contains(wire, w =>
                 w.Channel == atom.Channel
-                && w.Op == atom.Op.ToString()
+                && w.Op == atom.DerivedOp.ToString()
                 && Math.Abs(w.Amount - atom.Amount) < 0.0001
-                && w.SourceId == atom.SourceId);
+                && w.SourceId == atom.Source);
         }
     }
 

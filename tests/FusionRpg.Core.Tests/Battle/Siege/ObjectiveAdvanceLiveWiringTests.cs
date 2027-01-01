@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -51,14 +53,13 @@ public class ObjectiveAdvanceLiveWiringTests
         Costs: System.Array.Empty<CompiledActionCost>(),
         Scopes: System.Array.Empty<ActionScopeRow>());
 
-    static BattleActorSetup Mover(string key, long moveRange) => new()
-    {
-        Key = key, Side = "squad", MaxHp = 1000,
-        EquippedActionIds = new[] { "skill.move" },
-        ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.MoveRange, moveRange) },
-    };
+    static BattleActorSetup Mover(string key, long moveRange) => TestActors.Fighter(key, "squad", new ActorDefinition {
+        Hp = 1000,
+        ActionIds = new[] { "skill.move" },
+        Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.MoveRange, moveRange) }),
+    });
 
-    static BattleActorSetup Bystander(string key) => new() { Key = key, Side = "wave", MaxHp = 1000 };
+    static BattleActorSetup Bystander(string key) => TestActors.Fighter(key, "wave", new ActorDefinition { Hp = 1000 });
 
     static (GridSpec Spec, BoardState Board) Board()
     {
@@ -115,7 +116,7 @@ public class ObjectiveAdvanceLiveWiringTests
         var (spec, board) = Board();
         var setup = new BattleSetup
         {
-            Squad = new[] { new BattleActorSetup { Key = "squad:0", Side = "squad", MaxHp = 1000 } },
+            Squad = new[] { TestActors.Fighter("squad:0", "squad", new ActorDefinition { Hp = 1000 }) },
             Wave = new[] { Bystander("wave:0") },
         };
 

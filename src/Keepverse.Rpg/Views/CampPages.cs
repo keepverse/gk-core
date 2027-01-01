@@ -1,0 +1,130 @@
+using Keepverse.Actor;
+
+namespace Keepverse.Rpg;
+
+/// <summary>Every page but the battle, read from a run.</summary>
+internal sealed class CampPages
+{
+    readonly RpgRules _rules;
+    readonly RpgContent _content;
+    readonly Run _run;
+    readonly GearContributor _gear;
+
+    public CampPages(RpgRules rules, Run run) => (_rules, _content, _run, _gear) = (rules, rules.Content, run, new GearContributor(rules.Content));
+
+    public Sheet Sheet(RunState run) => new(_rules, run.Hero(_content));
+
+    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
+
+    public CreationView Creation()
+    {
+        var c = _content;
+        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.Name, s.Text, new(s.Troop, c.Units[s.Troop].Name))).ToArray(),
+            c.Attributes.All.Select(a => Attribute(a, 1)).ToArray(), c.Tuning.CreationPoints, c.Tuning.CreationMax,
+            c.Bases.All.Where(b => b.Slot == GearSlot.Weapon).Select(b => Item(Run.Plain(b.Id, b.Id), null)).ToArray(),
+            c.Presets.All.Select(p => new PresetView(p.Id, p.Name, p.Text, new HeroDraft("", p.Species, p.Weapon, p.Scores))).ToArray());
+    }
+
+    public CampView Camp(RunState run)
+    {
+        var troop = Build.Troop(_content, run.Hero(_content));
+        return new(Brief(run), new(troop.Body, troop.Name, _rules.Stats(troop).StartBodies), Notes(run), run.News);
+    }
+
+    IReadOnlyList<string> Notes(RunState run)
+    {
+        var (say, notes) = (_content.Words, new List<string>());
+        if (run.News is { } news)
+        {
+            notes.Add(say.Say(news.Won ? "camp.won" : "camp.lost", news.Xp));
+            if (news.Levelled) notes.Add(say.Say("camp.level", run.Level(_content)));
+        }
+        if (run.PointsLeft(_content) is var points and > 0) notes.Add(say.Say("camp.points", points));
+        if (run.NodesLeft(_content) is var nodes and > 0) notes.Add(say.Say("camp.nodes", nodes));
+        if (run.Won + 1 == _content.Tuning.Contract.FabledWin) notes.Add(say.Say("camp.fabled"));
+        if (run.Offers.Count > 0) notes.Add(say.Say("camp.board"));
+        return notes;
+    }
+
+    public IReadOnlyList<ContractView> Contracts(RunState run)
+    {
+        var now = Sheet(run);
+        return run.Offers.Select(o => Contract(run, now, o)).ToArray();
+    }
+
+    ContractView Contract(RunState run, Sheet now, Offer o)
+    {
+        var grounds = o.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
+        return new(o.Id, o.Kind, o.Level, o.Title, o.Foes.Select(f => Foe(f, null)).Concat(o.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
+            o.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
+            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[o.Opening]));
+    }
+
+    public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
+
+    FoeView Foe(Foe f, int? late) => new(f.Unit, f.Title ?? _content.Units[f.Unit].Name, f.Bodies, f.Elite, late);
+
+    IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
+
+    public DropView Drop(RunState run)
+    {
+        var now = Sheet(run);
+        return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Scores), Wearing(run, now, i))).ToArray(),
+            run.News?.Xp ?? 0, run.News?.Levelled ?? false);
+    }
+
+    public HeroView Hero(RunState run)
+    {
+        var sheet = Sheet(run);
+        ItemView? Worn(GearSlot slot) => run.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, run.Scores) : null;
+        return new(Brief(run), _content.Attributes.All.Select(a => Attribute(a, run.Scores[a.Id])).ToArray(), sheet.Numbers,
+            run.Hero(_content).Skills.Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
+                sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, run.Scores))).ToArray(),
+            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, run.Scores)).ToArray(), sheet.Locked);
+    }
+
+    public TreeView Tree(RunState run)
+    {
+        var nodes = _content.Nodes.All.Select(n => new NodeView(n.Id, n.Name, n.Text, n.X, n.Y,
+            run.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, run.Nodes, n) && Rpg.Tree.Earned(run.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, run.Scores)));
+        return new(run.NodesLeft(_content), RunState.MostNodes(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
+            _content.Nodes.All.SelectMany(n => n.Links.Select(l => (IReadOnlyList<string>)new[] { l, n.Id })).ToArray());
+    }
+
+    public HeroBrief Brief(RunState run)
+    {
+        var level = run.Level(_content);
+        return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content),
+            Outfit(_content, run.Worn), run.Save);
+    }
+
+    public static OutfitView Outfit(RpgContent c, IReadOnlyList<Item> worn)
+    {
+        PieceView? Piece(GearSlot slot) => worn.FirstOrDefault(i => c.Bases[i.Base].Slot == slot) is { } i ? new PieceView(i.Base, i.Fabled) : null;
+        return new(Piece(GearSlot.Weapon), Piece(GearSlot.Armour), Piece(GearSlot.Charm));
+    }
+
+    public ItemView Item(Item i, IReadOnlyDictionary<string, int>? scores)
+    {
+        var item = _content.Bases[i.Base];
+        var name = i.Fabled is { } f ? _content.Fabled[f].Name : string.Join(" ", i.Affixes.Select(a => _content.Affixes[a].Name).Take(1).Append(item.Name));
+        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, Gifts(i, scores), i.Fabled);
+    }
+
+    /// <summary>A fabled item's rule is one sentence. Its separate gifts, and a base gift they cancel, would only blur it.</summary>
+    IReadOnlyList<GiftView> Gifts(Item i, IReadOnlyDictionary<string, int>? scores)
+    {
+        var all = _gear.Of(i).ToArray();
+        var cancelled = all.Where(g => g.Source == i.Fabled).Select(g => g.Gives).OfType<Gift.Number>().Where(n => n.Op == Op.More && n.Amount <= -100).ToArray();
+        return all.Where(g => g.Source != i.Base || g.Gives is not Gift.Number n || !cancelled.Any(x => x.Channel == n.Channel && x.For.Covers(n.For)))
+            .Select(g => g.Source == i.Fabled ? new GiftView(g.Source, _content.NameOf(g.Source), _content.TextOf(g.Source), "tag", Array.Empty<string>(), Array.Empty<NeedView>()) : GiftText.Of(_content, g, scores))
+            .GroupBy(g => (g.From, g.Text)).Select(g => g.First()).ToArray();
+    }
+
+    AttributeView Attribute(AttributeEntry a, int score) => new(a.Id, a.Name, score,
+        _content.Words.Say("attribute.each", string.Join(", ", a.PerPoint.Select(p => GiftText.NumberText(_content, p.Channel, p.Op, p.Amount, p.For)))));
+
+    /// <summary>The tags it really has for this hero; a closed skill shows its own.</summary>
+    public static IReadOnlyList<string> SkillTags(Stats stats, SkillEntry s) =>
+        (stats.Actor.Actions.Contains(s.Id) ? stats.Ability(s.Id).Tags.Tags : s.Tags).Where(t => t is not ("Main" or "Quick")).ToArray();
+}

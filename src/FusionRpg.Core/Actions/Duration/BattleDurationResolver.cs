@@ -29,12 +29,7 @@ public sealed class BattleDurationResolver : IDurationResolver
         var rawSpeed = (long)snapshot.Get(DerivedTurnChannels.Speed);
         var rawHaste = (long)snapshot.Get(DerivedTurnChannels.Haste);
         // "Speed clamped before division" (spec-readiness-model.md boundaries) -- clamped to the
-        // REGISTERED DEFAULT, not an arbitrary 1: BattleStatComposer seeds only the channels its own
-        // level formulas compute, so an actor with no explicit turn.speed/turn.haste ChannelMod reads
-        // 0 here, not the registry's declared 100/1000 (confirmed directly,
-        // BattleStatComposerTests.ATurnDotChannelModThroughTheComposePathDoesNotThrow). The reader
-        // supplying the real default is the same established pattern this codebase already uses for
-        // other channels the composer does not universally seed.
+        // registered default, not an arbitrary 1, for a snapshot that carries neither channel.
         var speed = rawSpeed > 0 ? rawSpeed : DerivedStatPolicy.TurnDefaultSpeed;
         var haste = rawHaste > 0 ? rawHaste : DerivedTurnChannels.NominalHasteMilli;
 

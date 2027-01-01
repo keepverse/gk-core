@@ -240,7 +240,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
         });
         // Hub SSOT: resource.max.* channels appear on the derived sheet. `hp` is owned by the
         // absolute-attribute contributor (Vigor → 20 + 2×Vigor); the other pools keep the
-        // ResourceBaselineSubsystem seed.
+        // LevelGiver seed.
         Assert.All(FusionRpg.Core.Stats.Derived.DerivedStatChannels.ResourceIds, id =>
         {
             var ch = Assert.Single(sheet.Derived, c => c.ChannelId == $"resource.max.{id}");
@@ -290,8 +290,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
             c.Contributions.Any(x => x.SourceId == "attribute:Might" && (x.Label?.Contains("Attribute", StringComparison.Ordinal) ?? false)));
 
         Assert.NotNull(sheet.Primary);
-        // Primary bag is always projected; when contributions exist they use primary: grammar.
-        Assert.All(sheet.Primary, p => Assert.StartsWith("primary:", p.SourceId, StringComparison.Ordinal));
+        Assert.Empty(sheet.Primary); // the external game's own fields; no actor of a save has any
     }
 
     [Fact]
@@ -461,7 +460,7 @@ public class AuraDerivedEndpointsTests : IAsyncLifetime
             _store.GetContainer("item.hub-equip-attrib")!,
             _ => Array.Empty<string>(),
             rollSeed: 11, thetaContent: 20, tuning, owner,
-            slot: roleSlot, priority: 0, source: AtomBindingSources.EquipAssign,
+            slot: roleSlot, priority: 0, source: AtomBindingSources.UniqueEquip,
             out var producedInstanceId, out _);
         Assert.True(produce.IsOk, produce.ToString());
         Assert.NotNull(producedInstanceId);

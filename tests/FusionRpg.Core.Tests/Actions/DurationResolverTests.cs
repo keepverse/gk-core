@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -185,8 +186,7 @@ public class DurationResolverTests
     static ActorDerivedSnapshot TurnSnapshot(double speed, double haste)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             // turn.speed is FlatSum over its REGISTERED base, so the modifier is the delta from that
             // base — which is the configured default, not the readiness formula's scale unit.
@@ -226,7 +226,7 @@ public class DurationResolverTests
     [Fact]
     public void AZeroOrNegativeReadRateClampsToTheRegisteredDefaultRatherThanThrowingOrDividingByZero()
     {
-        // speed/haste read as <= 0 (an un-hydrated snapshot, or BattleStatComposer's own real gap --
+        // speed/haste read as <= 0 (an un-hydrated snapshot, or ActorHost's own real gap --
         // it seeds only its own level-formula channels, so an actor with no explicit ChannelMod reads
         // 0 for BOTH) clamps to the REGISTERED DEFAULT (100/1000), not an arbitrary 1 -- spec's own
         // "speed clamped before division" boundary rule, enforced at the resolver's own read site

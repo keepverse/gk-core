@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Effects.Atoms;
 using FusionRpg.Core.Effects.Atoms.Power;
 using FusionRpg.Core.Stats;
@@ -26,13 +27,7 @@ public class ChannelExtensionTests
     };
 
     static EntityFinal Compose(params StatModifier[] mods) =>
-        new StatComposer().Compose(Plant, new Bag(mods), applyStats: true);
-
-    sealed class Bag : IModifierBagReader
-    {
-        public Bag(IReadOnlyList<StatModifier> all) => All = all;
-        public IReadOnlyList<StatModifier> All { get; }
-    }
+        TestActors.Resolve(Plant, mods);
 
     static StatModifier Mod(string channel, ModifierOp op, double value) => new()
     {
@@ -79,9 +74,7 @@ public class ChannelExtensionTests
         // one out of nothing, and the writer reads zero as "leave the field alone".
         var zombie = new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10, ZombieSpeed = 1.5 };
 
-        var final = new StatComposer().Compose(
-            zombie, new Bag(new[] { Mod(StatChannels.ProduceInterval, ModifierOp.Flat, -5) }),
-            applyStats: true);
+        var final = TestActors.Resolve(zombie, new[] { Mod(StatChannels.ProduceInterval, ModifierOp.Flat, -5) });
 
         Assert.Equal(0, final.ProduceInterval);
         Assert.Equal(1.5, final.ZombieSpeed, 3);
@@ -111,9 +104,7 @@ public class ChannelExtensionTests
     [Fact]
     public void Scales_off_leaves_the_intervals_at_baseline()
     {
-        var final = new StatComposer().Compose(
-            Plant, new Bag(new[] { Mod(StatChannels.AttackInterval, ModifierOp.Flat, -1) }),
-            applyStats: false);
+        var final = TestActors.Resolve(Plant, new[] { Mod(StatChannels.AttackInterval, ModifierOp.Flat, -1) }, applyStats: false);
 
         Assert.Equal(2.0, final.AttackInterval, 3);
     }

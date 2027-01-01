@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Delve.Encounter;
 using Xunit;
@@ -10,7 +12,7 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 public class RankOrderTests
 {
     static BattleActorSetup Setup(string key, long maxHp, CombatantKind kind = CombatantKind.Animate) =>
-        new() { Key = key, Side = "wave", MaxHp = maxHp, Kind = kind };
+        TestActors.Fighter(key, "wave", new ActorDefinition { Hp = maxHp }) with { Kind = kind };
 
     // ---- ReachMask ----
 

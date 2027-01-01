@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Battle.Timeline;
@@ -23,7 +24,6 @@ public class CostLedgerTests
     static ActorDerivedSnapshot Snapshot(double theta, params (string resourceId, double max, double regen)[] resources)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
         var mods = new List<DerivedModifier>
         {
             new(DerivedStatChannels.ProgressionPower, DerivedModifierOp.Flat, theta, SourceId: "test"),
@@ -34,7 +34,7 @@ public class CostLedgerTests
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, max, SourceId: "test"));
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, regen, SourceId: "test"));
         }
-        return composer.Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 
     static CostLedger MakeLedger(

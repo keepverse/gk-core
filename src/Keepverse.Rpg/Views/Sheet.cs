@@ -1,0 +1,135 @@
+using System.Globalization;
+using Keepverse.Actor;
+
+namespace Keepverse.Rpg;
+
+/// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
+public sealed record NumberView(string Id, string Name, string Value, IReadOnlyList<GiftView> Gifts, string? Of);
+
+/// <summary>What a choice changes. Better is null when more is neither good nor bad.</summary>
+/// <param name="Of">What it is about: a skill, the troops' unit, or none for the hero.</param>
+public sealed record ChangeView(string Name, string Before, string After, bool? Better, string? Of);
+
+/// <summary>Every number, tag and rule a hero brings to battle, read from the same <see cref="Stats"/> the battle
+/// reads. A comparison is two sheets side by side; there is no second formula.</summary>
+public sealed class Sheet
+{
+    /// <param name="Amount">Null for text, such as tags or a rule.</param>
+    /// <param name="MoreIs">1 when more is better, -1 when less is.</param>
+    sealed record Line(string Id, string Name, string Text, decimal? Amount, int MoreIs, bool Shown, IReadOnlyList<Contribution> From, string? Of = null, GiftView? Also = null);
+
+    readonly RpgContent _content;
+    readonly Build _hero, _troop;
+    readonly List<Line> _lines = new();
+
+    public Sheet(RpgRules rules, Build hero)
+    {
+        (_content, _hero, _troop) = (rules.Content, hero, Build.Troop(rules.Content, hero));
+        Hero = rules.Stats(hero);
+        Troop = rules.Stats(_troop);
+        var say = _content.Words;
+        Actor(Hero, "hero", n => n);
+        Skills(Hero, "hero", n => n);
+        Number("hero/mains", say.Say("number.mains"), Hero.Mains, 1, Hero, shown: Hero.Mains != 1, "mains");
+        Number("hero/pincer", say.Say("number.pincer"), Pincer(Hero), 1, Hero, shown: false, "pincer");
+        Number("troop/bodies", say.Say("number.troop", say.Say("number.bodies")), Troop.StartBodies, 1, Troop, true, "bodies");
+        if (Troop.StartBodies > 0)
+        {
+            Actor(Troop, "troop", n => say.Say("number.troop", n));
+            Skills(Troop, "troop", n => say.Say("number.troop", n));
+        }
+        Rules(Hero);
+    }
+
+    public Stats Hero { get; }
+    public Stats Troop { get; }
+
+    public IReadOnlyList<NumberView> Numbers => _lines.Where(l => l.Shown)
+        .Select(l => new NumberView(l.Id, l.Name, l.Text, l.From.Select(g => GiftText.Of(_content, g, _hero.Scores)).Concat(l.Also is { } also ? new[] { also } : Array.Empty<GiftView>()).ToArray(), l.Of)).ToArray();
+
+    /// <summary>One number by its id, unrounded; null when this hero has no such line.</summary>
+    public decimal? ValueOf(string id) => _lines.Find(l => l.Id == id)?.Amount;
+
+    /// <summary>The gifts carried that do nothing yet, skills aside: the sheet lists those with their own needs.</summary>
+    public IReadOnlyList<GiftView> Locked => Hero.Actor.Locked.Where(c => c.Gives is not Gift.Action).Select(c => GiftText.Of(_content, c, _hero.Scores)).ToArray();
+
+    /// <summary>What is different on <paramref name="after"/>.</summary>
+    public IReadOnlyList<ChangeView> To(Sheet after)
+    {
+        var none = _content.Words.Say("change.none");
+        var changes = new List<ChangeView>();
+        foreach (var id in _lines.Concat(after._lines).Select(l => l.Id).Distinct())
+        {
+            var (was, now) = (_lines.Find(l => l.Id == id), after._lines.Find(l => l.Id == id));
+            if (was?.Text == now?.Text) continue;
+            var line = (now ?? was)!;
+            bool? better = line.MoreIs == 0 ? null : ((now?.Amount ?? 0) - (was?.Amount ?? 0)) * line.MoreIs > 0;
+            changes.Add(new ChangeView(line.Name, was?.Text ?? none, now?.Text ?? none, better, line.Of));
+        }
+        return changes;
+    }
+
+    void Actor(Stats s, string who, Func<string, string> name)
+    {
+        var say = _content.Words;
+        Number($"{who}/health", name(say.Say("number.health")), s.MaxHp, 1, s, true, who == "troop" ? new[] { "hp", "bodies" } : new[] { "hp" });
+        Number($"{who}/armour", name(say.Say("number.armour")), s.Armour, 1, s, true, "armour");
+        Number($"{who}/move", name(say.Say("number.move")), s.Move, 1, s, true, "move");
+        Number($"{who}/speed", name(say.Say("number.speed")), s.Speed, 1, s, true, "speed");
+    }
+
+    void Skills(Stats s, string who, Func<string, string> name)
+    {
+        var say = _content.Words;
+        // A stack strikes as one: its number is the whole stack's, as in the fight.
+        var crowd = Stats.Headcount(s.StartBodies);
+        var together = s.StartBodies == 1 ? null : new GiftView(_troop.Body, _troop.Name, say.Say("number.headcount", s.StartBodies, Plain(crowd)), "more", Array.Empty<string>(), Array.Empty<NeedView>());
+        foreach (var id in s.Actor.Actions)
+        {
+            var a = s.Ability(id);
+            void Of(string what, decimal amount, int moreIs, bool shown, params string[] channels)
+            {
+                if (amount != 0) _lines.Add(new($"{who}/{id}/{what}", name(say.Say("number." + what, a.Skill.Name)), Plain(amount), amount, moreIs, shown, Explain(s, a.Tags, channels), who == "troop" ? _troop.Body : id));
+            }
+            if (a.Damage > 0) _lines.Add(new($"{who}/{id}/damage", name(say.Say("number.damage", a.Skill.Name)), Plain(a.Damage * crowd), a.Damage * crowd, 1, true,
+                Explain(s, a.Tags, new[] { "power", "damage", "brawn", "bodies" }.Take(together is null ? 3 : 4)), who == "troop" ? _troop.Body : id, together));
+            Of("range", a.Range, 1, false, "range");
+            Of("radius", a.Tags.Has("Area") ? a.Radius : 0, 1, false, "radius");
+            Of("push", a.Pull > 0 ? 0 : a.Push, 1, false, "push");
+            Of("chains", a.Chains, 1, false, "chains");
+            Of("cooldown", a.Cooldown, -1, false, "cooldown");
+            Of("ward", a.Skill.Ward * s.MaxHp / 100, 1, false, "hp");
+            Of("heal", a.Skill.Heal * s.MaxHp / 100, 1, false, "hp");
+            if (a.Push > 0 && a.Pull == 0) Of("impact", a.ImpactStep * crowd, 1, false, "power", "damage");
+            if (a.Skill.Status is { } own && !_content.Statuses[own].Absorbs || _content.Elements.All.Any(e => e.Status is not null && a.Tags.Has(e.Id)))
+                Of("status", a.StatusFactor * 100, 1, false, "status");
+            if (a.Damage > 0) _lines.Add(new($"{who}/{id}/tags", name(say.Say("number.tags", a.Skill.Name)), string.Join(" ", a.Tags.Tags.Where(t => t is not ("Main" or "Quick" or "Strike"))), null, 0, false,
+                Explain(s, a.Tags, Words.ActionTags.Select(t => Words.GainsPrefix + t).ToArray()), who == "troop" ? _troop.Body : id));
+        }
+    }
+
+    /// <summary>Skills that open, tags and triggers: things without a number that a choice can still change.</summary>
+    void Rules(Stats s)
+    {
+        foreach (var c in s.Actor.Applied)
+            if (c.Gives is Gift.Trigger or Gift.Tag && c.Source != _hero.Body)
+                if ($"rule/{c.Source}/{c.Needs}" is var id && _lines.All(l => l.Id != id)) _lines.Add(new(id, _content.NameOf(c.Source), _content.TextOf(c.Source), null, 0, false, new[] { c }));
+        foreach (var skill in _hero.Skills)
+        {
+            var open = s.Actor.Actions.Contains(skill);
+            _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
+        }
+        foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" })
+            foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Body))
+                _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));
+    }
+
+    void Number(string id, string name, decimal amount, int moreIs, Stats s, bool shown, params string[] channels) =>
+        _lines.Add(new(id, name, Plain(amount), amount, moreIs, shown, Explain(s, TagSet.Any, channels), s == Troop ? _troop.Body : null));
+
+    static decimal Pincer(Stats s) => s.Strike is { } id ? s.Ability(id).Pincer : 0;
+
+    static IReadOnlyList<Contribution> Explain(Stats s, TagSet tags, IEnumerable<string> channels) => channels.SelectMany(c => s.Actor.Explain(c, tags)).ToArray();
+
+    static string Plain(decimal v) => Math.Round(v, 1, MidpointRounding.AwayFromZero).ToString("0.#", CultureInfo.InvariantCulture);
+}

@@ -1,3 +1,5 @@
+using FusionRpg.Core.Stats.Derived.Subsystems;
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -15,12 +17,10 @@ public class SpawnHpPinTests
 
     static EntityBaseline Baseline() => new() { Hp = 300, MaxHp = 300, Atk = 20 };
 
-    static FusionRpg.Core.Stats.Derived.ActorHub HubWithMaxHpBonus(double bonus)
+    static LawnActorHost HubWithMaxHpBonus(double bonus) => new TestLawnBoard
     {
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new MaxHpBonus(bonus));
-        return hub;
-    }
+        Granted = _ => bonus == 0 ? Array.Empty<BoundDerivedAtom>() : new[] { new BoundDerivedAtom(DerivedStatChannels.ProgressionBonusMaxHp, DerivedModifierOp.Flat, bonus, "test.maxhp-bonus") },
+    }.Host();
 
     static StatContext Ctx(IReadOnlyDictionary<string, int>? absolute) =>
         new() { Side = StatSide.Zombie, EntityKey = Ptr, Baseline = Baseline(), CheatAbsolute = absolute };
@@ -118,17 +118,5 @@ public class SpawnHpPinTests
         // preserves live current/max, rescaled onto the new composed max.
         var hp = StatSystem.CurrentHpForWrite("cheat.pushScales", liveHp: 150, previousMax: 300, composedHp: 300, newMax: 5000);
         Assert.Equal(2500, hp);
-    }
-
-    sealed class MaxHpBonus(double bonus) : IActorStatSubsystem
-    {
-        public string SubsystemId => "test.maxhp-bonus";
-        public int Order => 100;
-
-        public void ContributeDerived(StatContext ctx, ICollection<DerivedModifier> mods)
-        {
-            if (bonus != 0)
-                mods.Add(new DerivedModifier(DerivedStatChannels.ProgressionBonusMaxHp, DerivedModifierOp.Flat, bonus, SourceId: SubsystemId));
-        }
     }
 }

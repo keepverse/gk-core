@@ -154,7 +154,6 @@
         "Balance/**"
       ],
       "references": [
-        "$(GkForgeRoot)tools/DominanceBaseline/DominanceBaseline.csproj",
         "src/FusionRpg.Core/FusionRpg.Core.csproj",
         "tools/CombatSim/CombatSim.csproj",
         "tools/ProvePredictor/ProvePredictor.csproj",
@@ -196,8 +195,7 @@
       ],
       "references": [
         "src/FusionRpg.Core/FusionRpg.Core.csproj",
-        "tools/CombatSim/CombatSim.csproj",
-        "tools/ProveAptitude/ProveAptitude.csproj"
+        "tools/CombatSim/CombatSim.csproj"
       ],
       "links": [],
       "content": [],

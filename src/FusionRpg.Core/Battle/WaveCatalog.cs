@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Creatures;
 
@@ -29,7 +30,17 @@ namespace FusionRpg.Core.Battle;
 /// below need no edit. And like <paramref name="Profile"/> it **never reaches <c>BattleSetup</c>** —
 /// a field there would move all four expedition hashes for no gameplay reason, which both
 /// <c>battle-timeline-map.md</c> and <c>spec-mode-profiles.md</c> name as a "Never".</para></param>
-public sealed record WaveDef(string WaveId, string Name, int ContentIndex, IReadOnlyList<BattleActorSetup> Enemies, string? Profile = null, int? W = null);
+public sealed record WaveDef(string WaveId, string Name, int ContentIndex, IReadOnlyList<ActorDefinition> Roster, string? Profile = null, int? W = null)
+{
+    /// <summary>The wave as fighters, resolved for the fight that asks.</summary>
+    public IReadOnlyList<BattleActorSetup> Enemies => Field(Roster);
+
+    internal static IReadOnlyList<BattleActorSetup> Field(IReadOnlyList<ActorDefinition> roster)
+    {
+        var host = ActorHost.WithoutSaves();
+        return roster.Select((who, i) => new BattleActorSetup($"wave:{i}", "wave", host.Resolve(ActorRef.Authored(who)))).ToList();
+    }
+}
 
 /// <summary>One wave pick (species-gear-chain T6): a rarity WINDOW over admitted species, drawn
 /// without replacement under the same-species cap. Weights are RELATIVE rung weights (a bounded
@@ -142,16 +153,16 @@ public static class WaveCatalog
             // tier hash covers the expedition *plan*, not resolved battle reports. The joint 4 -> 5
             // re-bless this task once predicted -- shared with B26's scaled clock -- has no remaining
             // cause: B26 is injector-side and Core cannot observe it either.
-            new WaveDef("rift-skirmish", "Rift Skirmish", 1, Enemies(theta: 1, "rift-skirmish",
+            new WaveDef("rift-skirmish", "Rift Skirmish", 1, Roster(theta: 1, "rift-skirmish",
                 new WavePick(Band(CreatureRarity.Chaff, CreatureRarity.Fused), 4, FlatWeights(CreatureRarity.Chaff, CreatureRarity.Fused), 0)), Profile: Timeline.BattleModeProfileCatalog.HybridAtbId),
-            new WaveDef("rift-warband", "Rift Warband", 3, Enemies(theta: 3, "rift-warband",
+            new WaveDef("rift-warband", "Rift Warband", 3, Roster(theta: 3, "rift-warband",
                 new WavePick(Band(CreatureRarity.Chaff, CreatureRarity.Fused), 4, FlatWeights(CreatureRarity.Chaff, CreatureRarity.Fused), 0),
                 new WavePick(Band(CreatureRarity.Cultivated, CreatureRarity.Heirloom), 2, FlatWeights(CreatureRarity.Cultivated, CreatureRarity.Heirloom), 0)), Profile: Timeline.BattleModeProfileCatalog.HybridAtbId),
-            new WaveDef("rift-onslaught", "Rift Onslaught", 6, Enemies(theta: 6, "rift-onslaught",
+            new WaveDef("rift-onslaught", "Rift Onslaught", 6, Roster(theta: 6, "rift-onslaught",
                 new WavePick(Band(CreatureRarity.Chaff, CreatureRarity.Fused), 3, FlatWeights(CreatureRarity.Chaff, CreatureRarity.Fused), 0),
                 new WavePick(Band(CreatureRarity.Cultivated, CreatureRarity.Heirloom), 3, FlatWeights(CreatureRarity.Cultivated, CreatureRarity.Heirloom), 0),
                 new WavePick(Band(CreatureRarity.Heirloom, CreatureRarity.Almanac), 1, FlatWeights(CreatureRarity.Heirloom, CreatureRarity.Almanac), 0)), Profile: Timeline.BattleModeProfileCatalog.HybridAtbId),
-            new WaveDef("rift-tyrant", "Rift Tyrant", 10, Enemies(theta: 10, "rift-tyrant",
+            new WaveDef("rift-tyrant", "Rift Tyrant", 10, Roster(theta: 10, "rift-tyrant",
                 new WavePick(Band(CreatureRarity.Cultivated, CreatureRarity.Heirloom), 3, FlatWeights(CreatureRarity.Cultivated, CreatureRarity.Heirloom), 0),
                 new WavePick(Band(CreatureRarity.Heirloom, CreatureRarity.Almanac), 2, FlatWeights(CreatureRarity.Heirloom, CreatureRarity.Almanac), 0),
                 new WavePick(Band(CreatureRarity.Sunwoven, CreatureRarity.Almanac), 1, FlatWeights(CreatureRarity.Sunwoven, CreatureRarity.Almanac), 0)), Profile: Timeline.BattleModeProfileCatalog.HybridAtbId)
@@ -217,11 +228,10 @@ public static class WaveCatalog
     /// grows and shrinks, and a wave must never crash the game — the occupancy report (a reading,
     /// printed, never asserted) is what surfaces the gap. A pick that names MORE draws than its
     /// window holds distinct species IS a content error and throws, naming the wave and pick.</summary>
-    internal static IReadOnlyList<BattleActorSetup> Enemies(int theta, string waveId, params WavePick[] picks)
+    internal static IReadOnlyList<ActorDefinition> Roster(int theta, string waveId, params WavePick[] picks)
     {
         var seed = StableSeed(waveId);
-        var list = new List<BattleActorSetup>();
-        var n = 0;
+        var list = new List<ActorDefinition>();
         for (var k = 0; k < picks.Length; k++)
         {
             var pick = picks[k];
@@ -246,21 +256,7 @@ public static class WaveCatalog
                         $"wave '{waveId}' pick {k}: {pick.Count} draws need more distinct admissible species " +
                         "than the window holds — widen the window or lower the count, never repeat silently");
                 seats[species.SpeciesId] = seats.GetValueOrDefault(species.SpeciesId) + 1;
-                list.Add(new BattleActorSetup
-                {
-                    Key = $"wave:{n++}",
-                    Side = "wave",
-                    SpeciesId = species.SpeciesId,
-                    TypeId = species.CreatureTypeId,
-                    Level = theta,
-                    ElementPrimary = species.ElementPrimary,
-                    ElementSecondary = species.ElementSecondary,
-                    TraitIds = species.TraitPool,
-                    MaxHp = BattleRuleset.BaseHp(theta),
-                    Atk = BattleRuleset.BaseAtk(theta),
-                    Defense = BattleRuleset.BaseDefense(theta),
-                    AttackIntervalMs = species.AttackIntervalMs
-                });
+                list.Add(ActorDefinition.Creature(species, theta));
             }
         }
 
@@ -368,7 +364,7 @@ public static class WaveCatalogLoader
                     picks.Add(new WavePick(WaveCatalog.Band(from, to), count, weights, cap));
                 }
 
-                result.Add(new WaveDef(waveId, name, contentIndex, WaveCatalog.Enemies(contentIndex, waveId, picks.ToArray()), profile, width));
+                result.Add(new WaveDef(waveId, name, contentIndex, WaveCatalog.Roster(contentIndex, waveId, picks.ToArray()), profile, width));
             }
 
             return result;

@@ -1,0 +1,61 @@
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>A player who takes whatever looks best right now. It sees the board and its own options, and never
+/// looks at what the enemy will answer, so a thinking player should do better.</summary>
+static class Greedy
+{
+    public static BattleCommand Choose(BattleState s)
+    {
+        var (best, bestValue) = (BattleCommand.End, Value(s));
+        foreach (var c in Sensible(s, leaps: true))
+        {
+            var next = Battle.Apply(s, c).State;
+            var value = Value(next) + 0.01m;
+            if (c.Do == "move" && next.Outcome == Outcome.None && next.Current?.Id == s.Current!.Id)
+                foreach (var then in Sensible(next, leaps: false)) value = Math.Max(value, Value(Battle.Apply(next, then).State));
+            if (value > bestValue) (best, bestValue) = (c, value);
+        }
+        return best;
+    }
+
+    static IEnumerable<BattleCommand> Sensible(BattleState s, bool leaps) => Battle.Legal(s).Where(c => c.Do == "move" || c.Do == "skill" && Worth(s, c, leaps));
+
+    /// <summary>An area on nobody is legal and never worth a look. A leap is weighed on its own, not after every move.</summary>
+    static bool Worth(BattleState s, BattleCommand c, bool leaps) => s.Content.Skills[c.Skill!].Shape switch
+    {
+        Shape.Arc or Shape.Line => s.At(Field.IndexOf(c.At!.Value)) is { } f && f.Side == Side.Enemy,
+        Shape.Leap => leaps,
+        _ => true,
+    };
+
+    static decimal Value(BattleState s)
+    {
+        if (s.Outcome == Outcome.Won) return 1_000_000 + s.Living.Sum(f => f.Hp);
+        decimal value = 0;
+        var foes = s.Living.Where(f => f.Side == Side.Enemy).ToArray();
+        foreach (var f in s.Living)
+        {
+            var health = 100m * (f.Hp + f.Ward * 0.6m) / f.MaxHp;
+            var strength = Threat(f);
+            var worth = f.Side == Side.Enemy ? strength * 2 + 20 + f.Hp : f.Stats.Is("Hero") ? health * 2 + 60 : health + 20 * f.Bodies;
+            foreach (var x in f.Statuses.Where(x => x.Stacks > 0))
+            {
+                var e = s.Content.Statuses[x.Id];
+                var harm = e.StartTick > 0 ? Math.Min(f.Hp, x.Amount * x.Turns) : e.FreezeAt > 0 ? (x.Stacks >= e.FreezeAt ? strength * 2 : x.Stacks) : e.HitMore > 0 ? strength * x.Amount / 400 : e.Bad ? 3 : 0;
+                worth -= f.Side == Side.Enemy ? harm : harm * 100 / f.MaxHp * 2;
+            }
+            value += f.Side == Side.Enemy ? -worth : worth;
+            if (f.Side == Side.Warband && foes.Length > 0)
+            {
+                var reach = f.Stats.Strike is { } id ? f.Stats.Ability(id).Range : 1;
+                // Standing where many can strike next is a risk it can see without working out who will.
+                value -= foes.Where(o => o.Hex.DistanceTo(f.Hex) <= o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range).Sum(o => Threat(o)) * 40 / f.MaxHp * (f.Stats.Is("Hero") ? 2 : 1);
+                value -= 2 * Math.Max(0, foes.Min(o => o.Hex.DistanceTo(f.Hex)) - reach);
+                if (reach > 1) value -= 4 * foes.Count(o => o.Hex.DistanceTo(f.Hex) == 1);
+            }
+        }
+        return value;
+    }
+
+    static decimal Threat(Fighter f) => f.Stats.Power * (f.Bodies + 1) / 2;
+}

@@ -1,0 +1,5 @@
+[
+  { "id": "Fire", "name": "Fire", "text": "-", "status": "status.burn", "changes": { "ground.grass": "ground.coal", "ground.frost": "ground.lake" } },
+  { "id": "Frost", "name": "Frost", "text": "-", "status": "status.chill", "changes": { "ground.lake": "ground.frost", "ground.coal": "ground.bare" } },
+  { "id": "Storm", "name": "Storm", "text": "-", "status": "status.spark", "conducts": "ground.lake", "conductShare": 50 }
+]

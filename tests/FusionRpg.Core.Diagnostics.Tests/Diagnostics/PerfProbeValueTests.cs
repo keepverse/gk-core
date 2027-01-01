@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Balance.Analytic;
 using FusionRpg.Core.Combat;
@@ -104,7 +105,7 @@ public class PerfProbeValueTests
         // that detectable from emitted numbers rather than only from a debugger.
         PerfProbe.ResetAll();
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = ActorHubBootstrap.CreateDefault(stats, powerIndex: new FixedPowerIndexProvider(47));
+        var hub = new TestLawnBoard { Index = _ => 47 }.Host();
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         hub.ResolveDerived(ctx);
@@ -123,7 +124,7 @@ public class PerfProbeValueTests
         // exactly 0, not omit the key -- "Theta is zero" has to be a value the metric reports, not an
         // absence a consumer would misread as "not measured".
         PerfProbe.ResetAll();
-        var hub = ActorHubBootstrap.CreateDefault();
+        var hub = new TestLawnBoard().Host();
         var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         hub.ResolveDerived(ctx);
@@ -141,7 +142,7 @@ public class PerfProbeValueTests
         // residual-fit.md 2.2) must be observable from emitted metrics, matching progression.power's
         // own precedent exactly -- ActorHub.ResolveDerived's second RecordValue call site.
         PerfProbe.ResetAll();
-        var hub = ActorHubBootstrap.CreateDefault(powerIndex: new FixedPowerIndexProvider(100));
+        var hub = new TestLawnBoard { Index = _ => 100 }.Host();
         var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         hub.ResolveDerived(ctx);
@@ -162,7 +163,7 @@ public class PerfProbeValueTests
         // UnhydratedResolve_emitsZeroProgressionPower's own "present, not omitted" contract: "not fed
         // yet" is a value this metric reports, not a silently missing key.
         PerfProbe.ResetAll();
-        var hub = ActorHubBootstrap.CreateDefault(powerIndex: new FixedPowerIndexProvider(100));
+        var hub = new TestLawnBoard { Index = _ => 100 }.Host();
         var ctx = hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
 
         hub.ResolveDerived(ctx);
@@ -179,13 +180,13 @@ public class PerfProbeValueTests
     {
         // class-system-todo.md V5/P7.2: the other half of guard-economy's own r = poiseRegen /
         // peerDamage (spec-guard-economy.md 5d.3's own "regen sized against PEER DAMAGE" rule).
-        // ActorHubBootstrap.CreateDefault() needs no AptitudeTuningHub configuration (confirmed by the
+        // new TestLawnBoard().Host() needs no AptitudeTuningHub configuration (confirmed by the
         // sibling UnhydratedResolve_emitsZeroProgressionPower test above, already relying on exactly
         // this), so this test avoids the AptitudeTuningHub race hazard TerminationGuardTests/
         // DominanceGuardTests' own [Collection("AptitudeTuningHub")] exists for -- this file stays in
         // [Collection("PerfProbe")] instead, and xUnit allows only one collection per class.
         PerfProbe.ResetAll();
-        var hub = ActorHubBootstrap.CreateDefault(powerIndex: new FixedPowerIndexProvider(100));
+        var hub = new TestLawnBoard { Index = _ => 100 }.Host();
         var ctxA = hub.Stats.Contexts.ForPlant("A", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var ctxB = hub.Stats.Contexts.ForPlant("B", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var snapshotA = new CombatActorSnapshot(hub.ResolveDerived(ctxA), ActorElementTypes.Neutral);
@@ -205,15 +206,5 @@ public class PerfProbeValueTests
         // not zero, and not dependent on any aptitude-fed combat.power.omni edge existing.
         Assert.True((double)values["balance.peerDamagePerRoundAgainstA"] > 0);
         Assert.True((double)values["balance.peerDamagePerRoundAgainstB"] > 0);
-    }
-
-    sealed class FixedPowerIndexProvider : IPowerIndexProvider
-    {
-        readonly int _theta;
-        public FixedPowerIndexProvider(int theta) => _theta = theta;
-        public int ActorIndex(StatContext ctx) => _theta;
-        public int ContentIndex(ContentContext ctx) => _theta;
-        public PowerAxisReport Explain(StatContext ctx) => new(_theta, Array.Empty<PowerAxisContribution>());
-        public int ActorIndexFor(FusionRpg.Core.Saves.SaveId save, FusionRpg.Core.Commanders.EmpireId empire) => _theta;
     }
 }

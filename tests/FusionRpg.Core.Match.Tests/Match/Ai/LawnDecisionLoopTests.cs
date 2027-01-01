@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System;
 using System.Collections.Generic;
 using FusionRpg.Core.Actions;
@@ -86,7 +87,7 @@ public class LawnDecisionLoopTests
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, 0.0, SourceId: "test"));
         }
 
-        return new DerivedComposer(DerivedStatRegistry.CreateDefault()).Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 
     static ActorResourcePools Pools(long stamina, ActorDerivedSnapshot derived)

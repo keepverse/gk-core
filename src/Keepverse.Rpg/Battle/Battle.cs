@@ -1,0 +1,106 @@
+namespace Keepverse.Rpg;
+
+/// <summary>The outcome of a command: the next state and everything that happened, or why it is refused.</summary>
+public sealed record BattleStep(BattleState State, IReadOnlyList<BattleEvent> Events, string? Refusal = null);
+
+/// <summary>The whole battle as functions on values. A preview is the same call; the caller keeps the old state.</summary>
+public static class Battle
+{
+    public static BattleStep Start(RpgRules rules, BattleSetup setup)
+    {
+        var s = new BattleState(rules, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals };
+        s.Waiting = s.Opening?.Hold is not null;
+        foreach (var (hex, id) in setup.Ground.OrderBy(g => g.Key.Q).ThenBy(g => g.Key.R))
+        {
+            var i = Field.IndexOf(hex);
+            (s.Grounds[i], s.GroundLeft[i]) = (rules.Content.Grounds[id], rules.Content.Grounds[id].Lasts);
+        }
+        foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.All.Count, p.Build, Field.IndexOf(p.At), setup.Twists));
+        var r = new Resolver(s);
+        r.StartRound();
+        var from = s.Copy();
+        r.Advance();
+        s.Before = (from, r.Events);
+        return new BattleStep(s, r.Events);
+    }
+
+    /// <summary>Plays the command on a copy, then everyone who acts before the player's next choice.</summary>
+    public static BattleStep Apply(BattleState state, BattleCommand command)
+    {
+        if (Refuse(state, command) is { } why) return new BattleStep(state, Array.Empty<BattleEvent>(), why);
+        var r = new Resolver(state.Copy());
+        var f = r.S.Current!;
+        switch (command.Do)
+        {
+            case "move": r.Move(f, Paths.Of(r.S, f).To(Field.IndexOf(command.To!.Value))); break;
+            case "skill": r.Use(f, f.Stats.Ability(command.Skill!), Field.IndexOf(command.At!.Value)); break;
+            case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
+            case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
+        }
+        if (!r.Settled() && !f.Alive)
+        {
+            r.Finish(f);
+            r.Advance();
+        }
+        return new BattleStep(r.S, r.Events);
+    }
+
+    /// <summary>Null when the command is legal now.</summary>
+    public static string? Refuse(BattleState s, BattleCommand c)
+    {
+        if (s.Current is not { } f) return "The battle is over.";
+        switch (c.Do)
+        {
+            case "end": return null;
+            case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
+            case "move":
+                if (s.Moved) return "It has already moved.";
+                return c.To is { } to && Field.Has(to) && Paths.Of(s, f).Reaches(Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
+            case "skill":
+                if (c.Skill is null || !s.Content.Skills.Has(c.Skill) || !f.Build.Skills.Contains(c.Skill)) return "It does not know that skill.";
+                if (Unready(s, f, c.Skill) is { } unready) return unready;
+                return c.At is { } at && Field.Has(at) && Aim.Targets(s, f, f.Stats.Ability(c.Skill)).Contains(Field.IndexOf(at)) ? null : WhyNot.Aim(s, f, f.Stats.Ability(c.Skill), c.At);
+            default: return $"'{c.Do}' is not a battle command.";
+        }
+    }
+
+    /// <summary>Why the active fighter cannot use a skill at all now, or null.</summary>
+    public static string? Blocked(BattleState s, Fighter f, string skill) =>
+        Unready(s, f, skill) ?? (Aim.Targets(s, f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
+
+    /// <summary>The same, whatever it might be aimed at.</summary>
+    static string? Unready(BattleState s, Fighter f, string skill)
+    {
+        if (!f.Stats.Actor.Actions.Contains(skill))
+            return "Needs " + NeedText.Of(s.Content, s.Content.Skills[skill].Need) + ".";
+        var a = f.Stats.Ability(skill);
+        if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
+        return (a.Slot == Slot.Main ? s.Mains : s.Quicks) > 0 ? null : $"No {a.Slot} action left.";
+    }
+
+    /// <summary>Every legal command, in a fixed order.</summary>
+    public static IReadOnlyList<BattleCommand> Legal(BattleState s)
+    {
+        if (s.Current is not { } f) return Array.Empty<BattleCommand>();
+        var all = new List<BattleCommand>();
+        if (!s.Moved) all.AddRange(Moves(s).Select(BattleCommand.Move));
+        foreach (var id in f.Stats.Actor.Actions.Where(id => Blocked(s, f, id) is null))
+            all.AddRange(Targets(s, id).Select(at => BattleCommand.Use(id, at)));
+        if (CanHold(s)) all.Add(BattleCommand.Hold);
+        all.Add(BattleCommand.End);
+        return all;
+    }
+
+    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s, f).Reachable.Select(i => Field.Hexes[i]).ToArray();
+
+    public static IReadOnlyList<Hex> Targets(BattleState s, string skill) => s.Current is not { } f ? Array.Empty<Hex>()
+        : Aim.Targets(s, f, f.Stats.Ability(skill)).Select(i => Field.Hexes[i]).ToArray();
+
+    /// <summary>The hexes a skill would cover, for the active fighter.</summary>
+    public static IReadOnlyList<Hex> Area(BattleState s, string skill, Hex at) =>
+        Aim.Area(s, s.Current!.At, Field.IndexOf(at), s.Current.Stats.Ability(skill)).Select(i => Field.Hexes[i]).ToArray();
+
+    public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
+
+    static bool Untouched(BattleState s, Fighter f) => !s.Moved && s.Mains == f.Stats.Mains && s.Quicks == 1;
+}

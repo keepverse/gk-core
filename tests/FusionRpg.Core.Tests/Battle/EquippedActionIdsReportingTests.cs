@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -21,18 +23,15 @@ namespace FusionRpg.Core.Tests.Battle;
 /// </summary>
 public class EquippedActionIdsReportingTests
 {
-    static BattleActorSetup Actor(string key, string side, IReadOnlyList<string>? equipped = null) => new()
-    {
-        Key = key,
-        Side = side,
+    static BattleActorSetup Actor(string key, string side, IReadOnlyList<string>? equipped = null) => TestActors.Fighter(key, side, new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 10_001,
         Level = 3,
-        MaxHp = BattleRuleset.BaseHp(3),
+        Hp = BattleRuleset.BaseHp(3),
         Atk = BattleRuleset.BaseAtk(3),
         Defense = BattleRuleset.BaseDefense(3),
-        EquippedActionIds = equipped,
-    };
+        ActionIds = (equipped) ?? Array.Empty<string>(),
+    });
 
     /// <summary>A minimal, degenerate compiled action for an arbitrary id — enough to satisfy A17's
     /// loud loadout validation, carrying no real atoms/costs (this file tests reporting, not

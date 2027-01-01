@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
@@ -129,7 +131,7 @@ public class LawnActorResourcePoolsTests
     // `basic-attack-cost` T12a (spec-basic-attack-cost.md wire 2, the anti-silent-inert check):
     // `resource.max.stamina` is 0 for every lawn actor UNLESS the injector's Hub opts into
     // `seedResourceBaseline: true` (`ActorHub.cs:147`, sole prior `true` caller
-    // `UniqueActorHubCompose.cs:75`). CheatState.ActorHub is where the injector must now pass that
+    // `ActorHost.cs:75`). CheatState.ActorHub is where the injector must now pass that
     // flag too — these tests pin the SAME mechanism `ActorHubTests.SeedResourceBaseline_sets_
     // resource_max_for_all_six_ids` already proves generically, framed against T12's own falsifier
     // (a lawn-shaped plant AND zombie actor, through the real ambient tuning fixture this whole
@@ -138,8 +140,7 @@ public class LawnActorResourcePoolsTests
     [Fact]
     public void SeedResourceBaseline_gives_a_lawn_plant_a_non_zero_resource_max_stamina()
     {
-        var hub = ActorHubBootstrap.CreateDefault(
-            powerIndex: new FixedPowerIndexProvider(theta: 1), seedResourceBaseline: true);
+        var hub = new TestLawnBoard { Index = _ => 1 }.Host();
         var ctx = hub.Stats.Contexts.ForPlant(
             "0xP1", new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 20 }, typeId: 1);
 
@@ -164,8 +165,7 @@ public class LawnActorResourcePoolsTests
     [Fact]
     public void SeedResourceBaseline_gives_a_lawn_zombie_the_same_non_zero_resource_max_stamina()
     {
-        var hub = ActorHubBootstrap.CreateDefault(
-            powerIndex: new FixedPowerIndexProvider(theta: 1), seedResourceBaseline: true);
+        var hub = new TestLawnBoard { Index = _ => 1 }.Host();
         var plantCtx = hub.Stats.Contexts.ForPlant(
             "0xP2", new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 20 }, typeId: 1);
         var zombieCtx = hub.Stats.Contexts.ForZombie(
@@ -184,8 +184,7 @@ public class LawnActorResourcePoolsTests
     [Fact]
     public void A_lawn_zombie_pool_spends_stamina_and_refuses_an_unaffordable_cost()
     {
-        var hub = ActorHubBootstrap.CreateDefault(
-            powerIndex: new FixedPowerIndexProvider(theta: 1), seedResourceBaseline: true);
+        var hub = new TestLawnBoard { Index = _ => 1 }.Host();
         var zombieCtx = hub.Stats.Contexts.ForZombie(
             "0xZ2", new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 20 }, typeId: 1);
         var derived = hub.ResolveDerived(zombieCtx);
@@ -200,18 +199,4 @@ public class LawnActorResourcePoolsTests
         Assert.False(zombie.TrySpend("stamina", 1, nowTick: 0, derived));
     }
 
-    /// <summary>The negative control this whole feature exists to distinguish itself from: a bare
-    /// `CreateDefault` (no `seedResourceBaseline`) is exactly today's bug — max reads 0. Kept here,
-    /// alongside the two tests above, so a reader sees both sides of the "0 is the bug, non-zero is
-    /// the fix" contrast in one file.</summary>
-    [Fact]
-    public void Bare_CreateDefault_without_seedResourceBaseline_still_reads_zero_stamina_max()
-    {
-        var hub = ActorHubBootstrap.CreateDefault(powerIndex: new FixedPowerIndexProvider(theta: 1));
-        var ctx = hub.Stats.Contexts.ForPlant("0xP3", new EntityBaseline { Hp = 300, MaxHp = 300, Atk = 20 });
-
-        var max = ResourceChannelReader.Max(hub.ResolveDerived(ctx), "stamina");
-
-        Assert.Equal(0, max);
-    }
 }

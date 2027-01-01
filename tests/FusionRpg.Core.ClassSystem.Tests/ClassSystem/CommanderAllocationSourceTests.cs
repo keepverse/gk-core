@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Aptitudes;
 using FusionRpg.Core.Stats.Derived;
@@ -31,10 +32,13 @@ public class CommanderAllocationSourceTests
 
     // "ActorHub" bare would resolve ambiguously against the sibling FusionRpg.Core.Tests.ActorHub
     // namespace (AptitudeSubsystemTests.cs's own established workaround for the same clash).
-    static FusionRpg.Core.Stats.Derived.ActorHub Hub(CommanderAllocationSource source) =>
-        ActorHubBootstrap.CreateDefault(aptitudeTuning: MightToDefenseTuning(), aptitudeAllocation: source.Resolve);
+    static LawnActorHost Hub(CommanderAllocationSource source)
+    {
+        AptitudeTuningHub.Configure(MightToDefenseTuning());
+        return new TestLawnBoard { Points = source.Resolve }.Host();
+    }
 
-    static ActorDerivedSnapshot Resolve(FusionRpg.Core.Stats.Derived.ActorHub hub) =>
+    static ActorDerivedSnapshot Resolve(LawnActorHost hub) =>
         hub.ResolveDerived(hub.Stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 }));
 
     [Fact]

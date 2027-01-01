@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System;
 using System.Collections.Generic;
 using FusionRpg.Core.Actions;
@@ -58,7 +59,7 @@ public class LawnCastPlanTests
         var modifiers = new List<DerivedModifier>();
         foreach (var id in DerivedStatChannels.ResourceIds)
             modifiers.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, 1000.0, SourceId: "test"));
-        var derived = new DerivedComposer(DerivedStatRegistry.CreateDefault()).Compose(modifiers);
+        var derived = TestActors.Snapshot(modifiers);
 
         return new CostLedger(rows, _ => pools, _ => derived, (_, _) => 1, () => 0L);
     }

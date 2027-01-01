@@ -14,7 +14,7 @@ namespace FusionRpg.Data.Tests;
 ///
 /// <list type="bullet">
 /// <item><b><see cref="RpgStore.GetSpecimenLedgerRoll"/></b> (the sheet-compose seam,
-/// <c>UniqueActorHubCompose</c>) — a specimen's OWN empire's ledger instance for its species, and
+/// <c>ActorHost</c>) — a specimen's OWN empire's ledger instance for its species, and
 /// NOTHING else. A specimen whose species has no <c>rpg_player_species_mod</c> row (a non-fuser)
 /// composes no per-save roll at all (spec-species-mod-ledger.md ruling behaviour 1).</item>
 /// <item><b><see cref="RpgStore.PickSourceAtoms"/></b> (the fusion pick-source seam) — the empire's

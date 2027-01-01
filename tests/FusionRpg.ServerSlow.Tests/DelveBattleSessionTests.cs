@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Collections.Concurrent;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
@@ -26,17 +28,23 @@ public class DelveBattleSessionTests
     // so the fight cannot end early on its own -- it always runs the full MaxRounds horizon (50,
     // this test bootstrap's own DefaultBattle) unless a test explicitly freezes it first. The point
     // of every test here is the FREEZE mechanism, never real combat balance.
-    static BattleActorSetup SquadActor(string key, int? partyIndex = 0) => new()
-    {
-        Key = key, Side = "squad", PartyIndex = partyIndex, SpeciesId = "test-species", TypeId = 1,
-        Level = 30, MaxHp = 10_000_000, Atk = BattleRuleset.BaseAtk(30), Defense = BattleRuleset.BaseDefense(30),
-    };
+    static BattleActorSetup SquadActor(string key, int? partyIndex = 0) => TestActors.Fighter(key, "squad", new ActorDefinition {
+        SpeciesId = "test-species",
+        TypeId = 1,
+        Level = 30,
+        Hp = 10_000_000,
+        Atk = BattleRuleset.BaseAtk(30),
+        Defense = BattleRuleset.BaseDefense(30),
+    }) with { PartyIndex = partyIndex };
 
-    static BattleActorSetup WaveActor(string key) => new()
-    {
-        Key = key, Side = "wave", SpeciesId = "test-species", TypeId = 2,
-        Level = 1, MaxHp = 10_000_000, Atk = BattleRuleset.BaseAtk(1), Defense = BattleRuleset.BaseDefense(1),
-    };
+    static BattleActorSetup WaveActor(string key) => TestActors.Fighter(key, "wave", new ActorDefinition {
+        SpeciesId = "test-species",
+        TypeId = 2,
+        Level = 1,
+        Hp = 10_000_000,
+        Atk = BattleRuleset.BaseAtk(1),
+        Defense = BattleRuleset.BaseDefense(1),
+    });
 
     static BattleSetup Setup() => new()
     {

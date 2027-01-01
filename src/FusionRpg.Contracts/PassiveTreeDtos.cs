@@ -189,7 +189,7 @@ public sealed class PreviewTreeStateRequest
 /// lawn-tree-hydrate (T13) — the wire twin of <c>FusionRpg.Core.Stats.Derived.Subsystems.
 /// BoundDerivedAtom</c>. A plain field-for-field mirror (op as its enum name string, e.g. "Flat"),
 /// used only by <c>GET /api/passive-tree/bound-atoms/{playerId}</c> so the Injector can fan the
-/// SAME commander-scope shared-tree atoms <c>TreeBoundAtoms.ForPlayer</c> already gives the Server
+/// SAME commander-scope shared-tree atoms <c>OpenTreeNodes.Of</c> already gives the Server
 /// sheet into its own Hot ActorHub, without duplicating the SQL-backed resolve (tree state/catalog/
 /// allocation reads) client-side — the Injector has no store, only this HTTP round trip.
 /// </summary>

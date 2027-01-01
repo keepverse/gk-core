@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Collections.Generic;
 using System.Linq;
 using FusionRpg.Core.Actions;
@@ -49,13 +51,9 @@ public class ConstructionLiveWiringTests
         return ActionCatalog.Build(new[] { compiled! });
     }
 
-    static BattleActorSetup Builder(string key) => new()
-    {
-        Key = key, Side = "squad", MaxHp = 1000,
-        EquippedActionIds = new[] { ConstructionActions.BuiltActionId },
-    };
+    static BattleActorSetup Builder(string key) => TestActors.Fighter(key, "squad", new ActorDefinition { Hp = 1000, ActionIds = new[] { ConstructionActions.BuiltActionId } });
 
-    static BattleActorSetup Enemy(string key) => new() { Key = key, Side = "wave", MaxHp = 1000 };
+    static BattleActorSetup Enemy(string key) => TestActors.Fighter(key, "wave", new ActorDefinition { Hp = 1000 });
 
     static (BoardState Board, ConstructionBoardContext Ctx) Board(long sectorRubble, long sectorIronwork)
     {
@@ -139,11 +137,7 @@ public class ConstructionLiveWiringTests
         var moat = StructureCatalog.Get("moat");
         var (board, ctx) = Board(moat.ConstructRubbleCost, moat.ConstructIronworkCost);
 
-        var builder = new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", MaxHp = 1000,
-            AdditionalHeldActions = ConstructionActions.CompiledActionsForGrant,
-        };
+        var builder = TestActors.Fighter("squad:0", "squad", new ActorDefinition { Hp = 1000 }) with { AdditionalHeldActions = ConstructionActions.CompiledActionsForGrant };
         var setup = new BattleSetup { Squad = new[] { builder }, Wave = new[] { Enemy("wave:0") } };
         var report = FusionRpg.Core.Battle.BattleEngine.Resolve(
             setup, seed: 1,
@@ -193,19 +187,11 @@ public class ConstructionLiveWiringTests
             board, boardSide: 20, coreSideMilli: 400, rampartThickness: 1, slotByCell,
             sectorRubble: moat.ConstructRubbleCost, sectorIronwork: moat.ConstructIronworkCost);
 
-        var squad0 = new BattleActorSetup
-        {
-            Key = "squad:0", Side = "squad", MaxHp = 1000,
-            AdditionalHeldActions = ConstructionActions.CompiledActionsForGrant,
-        };
-        var squad1 = new BattleActorSetup
-        {
-            Key = "squad:1", Side = "squad", MaxHp = 1000,
-            AdditionalHeldActions = ConstructionActions.CompiledActionsForGrant,
-        };
+        var squad0 = TestActors.Fighter("squad:0", "squad", new ActorDefinition { Hp = 1000 }) with { AdditionalHeldActions = ConstructionActions.CompiledActionsForGrant };
+        var squad1 = TestActors.Fighter("squad:1", "squad", new ActorDefinition { Hp = 1000 }) with { AdditionalHeldActions = ConstructionActions.CompiledActionsForGrant };
         // MaxHp=1 -- any non-zero basic-attack damage is a guaranteed one-hit kill, so the ONLY enemy
         // is confirmed dead before squad:1's own turn can come (source order: squad:0 acts first).
-        var wave0 = new BattleActorSetup { Key = "wave:0", Side = "wave", MaxHp = 1 };
+        var wave0 = TestActors.Fighter("wave:0", "wave", new ActorDefinition { Hp = 1 });
 
         var setup = new BattleSetup { Squad = new[] { squad0, squad1 }, Wave = new[] { wave0 } };
         var report = FusionRpg.Core.Battle.BattleEngine.Resolve(

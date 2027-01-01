@@ -73,7 +73,7 @@ public sealed partial class RpgStore
     /// Every combination the host's fill fires, as bind targets — one per circuit it fired in, with
     /// its container instance ensured. Pure read + an idempotent instantiate; a combination that stops
     /// firing simply produces no target, which is how the projection withdraws its binding AND how the
-    /// read side (<c>EquippedBoundAtoms</c>, SSH4.7) recognises only a binding whose id is a CURRENT
+    /// read side (<c>WornContent</c>, SSH4.7) recognises only a binding whose id is a CURRENT
     /// target — a stale one contributes nothing.
     /// </summary>
     public IReadOnlyList<ComboBindTarget> ComboTargetsFor(

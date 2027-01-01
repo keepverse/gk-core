@@ -10,7 +10,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <summary>
 /// item-ideal.md, `equip-runtime` (module 5) — the DB half of the payoff: module 4's projection
 /// actually reaches `effect_binding` at `unique-actor:` scope, and `ResolveBindings` actually
-/// surfaces the atom a real caller (`EquipAtomSource.FromResolver`) would read.
+/// surfaces the atom a real caller (`WornContent`) would read.
 /// </summary>
 public class EquipRuntimeStoreTests : IDisposable
 {
@@ -68,17 +68,9 @@ public class EquipRuntimeStoreTests : IDisposable
 
         _store.ApplyEquipProjection("s42", ProjectFor("s42"));
 
-        // Exactly the shape EquipAtomSource.FromResolver's production caller would build.
-        var resolution = _store.ResolveBindings(
-            new OwnerScope(OwnerKind.UniqueActor, "s42"), new BindContext(RuntimeId.Battle));
-        var atoms = resolution.AtomsByBinding!.Values.SelectMany(a => a).ToList();
-
-        var source = EquipAtomSource.FromResolver(_ => atoms);
-        var mods = source.DerivedAtomsFor("s42");
-
-        var mod = Assert.Single(mods);
-        Assert.Equal("combat.power.fire", mod.Channel);
-        Assert.Equal(30, mod.Amount);
+        var line = Assert.Single(WornContent.Of(_store, "s42"));
+        Assert.Equal($"equip:{ItemRoles.Id(ItemRole.ArmamentPrimary)}:{instanceId}", line.SourceId);
+        Assert.Contains("\"combat.power.fire\"", line.Atom.ParamsJson);
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -38,11 +40,7 @@ public class MovementActionDispatchTests
         FusionRpg.Core.Tests.Battle.BattleGoldenTests.CloseSetup() with
         {
             Squad = FusionRpg.Core.Tests.Battle.BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-                ? a with
-                {
-                    EquippedActionIds = new[] { actionId },
-                    ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.MoveRange, moveRange) },
-                }
+                ? a.Authored(d => d with { ActionIds = new[] { actionId }, Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.MoveRange, moveRange) }) })
                 : a).ToArray(),
         };
 
@@ -75,7 +73,7 @@ public class MovementActionDispatchTests
         var setup = FusionRpg.Core.Tests.Battle.BattleGoldenTests.CloseSetup() with
         {
             Squad = FusionRpg.Core.Tests.Battle.BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-                ? a with { EquippedActionIds = new[] { "skill.move" } }
+                ? a.Authored(d => d with { ActionIds = new[] { "skill.move" } })
                 : a).ToArray(),
         };
 

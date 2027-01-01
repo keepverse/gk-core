@@ -14,10 +14,6 @@ public static class StatSystemBootstrap
 
     public static void RegisterDefaults(StatSystem sys)
     {
-        sys.Plugins.Register(new ClassStatPlugin());
-        sys.Plugins.Register(new AchievementStatPlugin());
-        sys.Plugins.Register(new ItemStatPlugin());
-        sys.Plugins.Register(new BuffStatPlugin());
         sys.Plugins.Register(new PvzStatsPlugin());
         sys.Plugins.Register(new CheatScaleStatPlugin());
         sys.Plugins.Register(new CheatAbsoluteStatPlugin());

@@ -1,0 +1,1 @@
+[{ "id": "kin.plain", "only": "-", "name": "Plain", "text": "-", "troop": "foe.post", "gifts": [] }, { "id": "kin.root", "only": "-", "name": "Root", "text": "-", "troop": "foe.post", "gifts": [{ "tag": "Rooted" }] }]

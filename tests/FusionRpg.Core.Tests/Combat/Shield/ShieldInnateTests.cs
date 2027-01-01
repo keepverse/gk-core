@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Combat.Shield;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -42,8 +43,7 @@ public class ShieldInnateTests
         var rt = new ShieldRuntime();
         rt.QueueInnate(Innate(baseHp: 200));
 
-        var composer = new DerivedComposer();
-        var buffed = composer.Compose(new[]
+        var buffed = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacityOmni, DerivedModifierOp.Flat, 100.0)
         });
@@ -110,8 +110,7 @@ public class ShieldInnateTests
     {
         var rt = new ShieldRuntime();
         rt.QueueInnate(Innate(baseHp: 50));
-        var composer = new DerivedComposer();
-        var debuffed = composer.Compose(new[]
+        var debuffed = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldCapacityOmni, DerivedModifierOp.Flat, -80.0)
         });

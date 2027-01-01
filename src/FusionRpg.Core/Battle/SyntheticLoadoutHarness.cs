@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Unlock;
 
@@ -18,8 +19,8 @@ public static class SyntheticLoadoutBuilder
     /// makes this true BY CONSTRUCTION (every other field is copied verbatim), rather than by manually
     /// listing fields that could drift out of sync with `BattleActorSetup` the next time it grows one.
     /// </summary>
-    public static BattleActorSetup Vary(BattleActorSetup template, IReadOnlyList<string> loadout) =>
-        template with { EquippedActionIds = loadout };
+    public static BattleActorSetup Vary(string key, string side, ActorDefinition template, IReadOnlyList<string> loadout) =>
+        new(key, side, ActorHost.WithoutSaves().Resolve(ActorRef.Authored(template with { ActionIds = loadout })));
 }
 
 /// <summary>

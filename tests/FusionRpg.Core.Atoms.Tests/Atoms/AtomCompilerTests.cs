@@ -177,7 +177,7 @@ public class AtomCompilerTests
         Assert.Equal(AtomPath.Compiled, Compilability.Classify(atom, RuntimeId.Sim).Path);
 
         // LAWN opened 2026-08-30 (decisions.md "Derived-write lawn executor") because it gained a real
-        // consumer -- `AtomDerivedSubsystem`.
+        // consumer -- `LawnActorHost`.
         //
         // COMPILED, not Runner, as of the same day (aura-skill-todo.md Phase 5 / TC2). This assertion
         // read `Runner` for a few hours, which was correct only while `stat.derived` had no opcode:

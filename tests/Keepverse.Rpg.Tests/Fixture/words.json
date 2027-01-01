@@ -1,0 +1,127 @@
+{
+ "channels": {
+  "hp": "hp",
+  "armour": "armour",
+  "power": "power",
+  "damage": "damage",
+  "taken": "taken",
+  "range": "range",
+  "radius": "radius",
+  "push": "push",
+  "pushed": "pushed",
+  "chains": "chains",
+  "cooldown": "cooldown",
+  "status": "status",
+  "move": "move",
+  "speed": "speed",
+  "bodies": "bodies",
+  "mains": "mains",
+  "pincer": "pincer",
+  "stacks": "stacks",
+  "cost": "cost",
+  "shelter": "shelter",
+  "momentum": "momentum",
+  "shared": "shared",
+  "spill": "spill",
+  "march": "march",
+  "brawn": "brawn"
+ },
+ "phrases": {
+  "gift.flat": "{0} {1}",
+  "gift.increased": "{0}% increased {1}",
+  "gift.reduced": "{0}% reduced {1}",
+  "gift.more": "{0}% more {1}",
+  "gift.less": "{0}% less {1}",
+  "gift.scoped": "{0} {1}",
+  "gift.troop": "troop {0}",
+  "number.health": "health",
+  "number.armour": "armour",
+  "number.move": "move",
+  "number.speed": "speed",
+  "number.mains": "mains",
+  "number.pincer": "pincer",
+  "number.troop": "Troops: {0}",
+  "number.bodies": "bodies",
+  "number.damage": "{0} damage",
+  "number.range": "{0} range",
+  "number.radius": "{0} width",
+  "number.push": "{0} push",
+  "number.chains": "{0} chain",
+  "number.cooldown": "{0} cooldown",
+  "number.status": "{0} status strength",
+  "number.impact": "{0} Impact, each hex left",
+  "number.tags": "{0} counts as",
+  "number.ward": "{0} Ward",
+  "number.heal": "{0} healing",
+  "change.none": "none",
+  "change.locked": "locked",
+  "change.open": "open",
+  "fact.strike": "strike",
+  "fact.strike.value": "{0} at range {1}",
+  "fact.special": "special",
+  "fact.carries": "carries",
+  "fact.nodes": "nodes",
+  "fact.about": "about",
+  "fact.speed": "speed",
+  "fact.armour": "armour",
+  "fact.move": "move",
+  "note.impact": "impact",
+  "note.frozen": "frozen",
+  "camp.points": "You have {0} attribute points to spend.",
+  "camp.nodes": "You can open {0} tree nodes.",
+  "camp.won": "Contract done. {0} experience.",
+  "camp.lost": "That contract is lost. {0} experience for what you broke.",
+  "camp.level": "You reached level {0}.",
+  "camp.fabled": "fabled",
+  "camp.board": "board",
+  "tree.centre": "centre",
+  "attribute.each": "{0} for each point",
+  "number.headcount": "{0} bodies {1}"
+ },
+ "titles": {
+  "first": [
+   "A"
+  ],
+  "second": [
+   "b"
+  ]
+ },
+ "rules": {
+  "pincer": {
+   "name": "pincer",
+   "text": "-"
+  },
+  "momentum": {
+   "name": "momentum",
+   "text": "-"
+  },
+  "parting-blow": {
+   "name": "parting-blow",
+   "text": "-"
+  },
+  "move": {
+   "name": "move",
+   "text": "-"
+  },
+  "turn": {
+   "name": "turn",
+   "text": "-"
+  },
+  "round": {
+   "name": "round",
+   "text": "-"
+  },
+  "rounds": {
+   "name": "rounds",
+   "text": "-"
+  },
+  "battle": {
+   "name": "battle",
+   "text": "-"
+  },
+  "elite": {
+   "name": "elite",
+   "text": "-"
+  }
+ }
+}

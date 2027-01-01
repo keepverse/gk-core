@@ -14,7 +14,7 @@ namespace FusionRpg.Core.Tests.Actions;
 /// A source scan, not a design assertion, because the whole point of the extraction is that a future
 /// caller (the injector) reaches for <see cref="FusionRpg.Core.Actions.BasicAttackFactory"/> instead
 /// of hand-building a second copy — the same dual-compose defect this repo has already overturned
-/// once for <c>ActorHub</c> vs <c>BattleStatComposer</c> (AGENTS.md "One ActorHub compose / one read").
+/// once for <c>ActorHub</c> vs <c>ActorHost</c> (AGENTS.md "One ActorHub compose / one read").
 /// </summary>
 public class BasicAttackFactoryConstructionSiteTests
 {

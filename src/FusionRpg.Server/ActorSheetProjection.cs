@@ -1,3 +1,5 @@
+using FusionRpg.Core.Actors;
+using Keepverse.Actor;
 using FusionRpg.Contracts;
 using FusionRpg.Core.ActorSurface;
 using FusionRpg.Core.Aura;
@@ -21,24 +23,22 @@ namespace FusionRpg.Server;
 
 /// <summary>
 /// Read projection for the unified unique character: assembles <see cref="ActorSheetDto"/> from the
-/// one compose gate (<see cref="UniqueActorHubCompose.Build"/>) plus the existing shared pricing
+/// one actor host (<see cref="RpgStore.Actors"/>) plus the existing shared pricing
 /// helpers. It never folds channels itself: Derived/Primary come from the Hub snapshot/bag, Standing
 /// uses the shared <c>ActorPowerCache</c> over membership-filtered contributions, and pools/live
-/// state are read-only projections. Extracted from UniqueActorHubCompose (AE-2.3) to separate the
-/// read model from the compose entry point.
+/// state are read-only projections. It is the read model of an actor, never
+/// a place where one is made.
 /// </summary>
 public static class ActorSheetProjection
 {
     public static ActorSheetDto ProjectSheet(
         RpgStore store, UniqueActorDto actor, IActorLiveStateStore? liveState = null)
     {
-        // One ServerPowerIndexProvider + one profile read for this whole projection (AC-2.3.2);
-        // the compose entry receives the same instances rather than opening its own.
-        var powerIndex = new Power.ServerPowerIndexProvider(store, PowerTuningHub.Tuning);
         var profile = store.GetCreatureProfile(actor.InstanceId);
-        var (hub, ctx) = UniqueActorHubCompose.Build(store, actor, powerIndex, profile);
-        var primaryFinal = hub.Stats.Resolve(ctx);
-        var (snapshot, contributions) = hub.ResolveDerivedWithContributions(ctx);
+        var host = store.Actors;
+        var who = host.Resolve(ActorRef.Saved(actor.InstanceId));
+        var snapshot = who.Derived;
+        var contributions = DerivedContributionBag.From(who.Resolved);
         var projectionRules = CharacterAttributeRulesHub.Rules;
         var projectionAttributes = store.EnsureUniqueActorAttributes(actor.InstanceId, projectionRules)
             ?? CharacterAttributeSheetEngine.Create(actor.InstanceId, (int)Math.Max(1, actor.Level), projectionRules);
@@ -54,8 +54,8 @@ public static class ActorSheetProjection
         if (string.IsNullOrWhiteSpace(displayName)) displayName = actor.InstanceId;
         var roleLabel = string.Equals(actor.Side, "zombie", StringComparison.OrdinalIgnoreCase) ? "Zombie" : "Plant";
         var xpToNext = CharacterXpTuningHub.Tuning.XpToNext((int)actor.Level);
-        var standing = ProjectStanding(store, actor, powerIndex, contributions);
-        var resourcePools = ProjectResourcePools(store, actor, snapshot, ctx, powerIndex, projectionAttributes);
+        var standing = ProjectStanding(contributions);
+        var resourcePools = ProjectResourcePools(store, actor, snapshot, projectionAttributes);
         var (liveStatuses, shieldLayers, shieldSummary) = ProjectHotLive(liveState, actor.InstanceId);
         var traits = ProjectTraits(profile);
         var auras = ProjectAuras(store, actor.InstanceId);
@@ -66,7 +66,7 @@ public static class ActorSheetProjection
         var equipment = ProjectEquipment(store, actor, contributions);
         var actions = new ActorActionsSectionDto
         {
-            ActionLoadout = ActorActionLoadout.EquippedActionIdsFor(actor.InstanceId, store),
+            ActionLoadout = who.Resolved.Actions,
             HeldActionIds = ActorActionLoadout.HeldActionIdsFor(actor.InstanceId, store),
         };
         var paths = ProjectPaths(store, actor, profile, speciesName);
@@ -93,7 +93,7 @@ public static class ActorSheetProjection
         try { surfaceEntries = DerivedStatSurfaceCatalogHub.Catalog.Entries; }
         catch (InvalidOperationException) { /* catalog optional until host configures */ }
 
-        var registry = hub.Composer.Registry;
+        var registry = host.Registry;
         var derived = snapshot.Channels
             .OrderBy(kv => kv.Key, StringComparer.Ordinal)
             .Select(kv =>
@@ -144,20 +144,6 @@ public static class ActorSheetProjection
             })
             .ToList();
 
-        var primary = primaryFinal.Contributions
-            .Select(m =>
-            {
-                var sid = ContributionSourceIds.Primary(m.SourceKind, m.SourceId);
-                return new ActorContributionDto
-                {
-                    SourceId = sid,
-                    Label = ContributionSourceIds.FictionLabel(sid),
-                    Op = m.Op.ToString(),
-                    Value = m.Value
-                };
-            })
-            .ToList();
-
         return new ActorSheetDto
         {
             InstanceId = actor.InstanceId,
@@ -179,7 +165,6 @@ public static class ActorSheetProjection
             },
             Standing = standing,
             Derived = derived,
-            Primary = primary,
             LiveStatuses = liveStatuses,
             ResourcePools = resourcePools,
             ShieldSummary = shieldSummary,
@@ -465,54 +450,17 @@ public static class ActorSheetProjection
             });
     }
 
-    /// <summary>
-    /// standing-compose (T9) — Standing = <see cref="PowerVector"/> from every Hub combat writer
-    /// <see cref="CombatPowerMembership"/> includes, not equip+tree atoms alone (the former
-    /// HF-standing gap: aptitude, star/loyalty, and any future non-atom Hub writer were completely
-    /// unpriced). No second composer, no private aptitude re-fold: <paramref name="contributions"/>
-    /// is the SAME <see cref="DerivedContributionBag"/> <see cref="ProjectSheet"/> already resolved
-    /// off the SAME Hub this method's caller built — this reads it, never recomputes it.
-    ///
-    /// <para><b>Residual, not a naive Hub-snapshot price.</b> Pricing every included channel's Hub
-    /// TOTAL would double-count equip/tree (already priced below as real <c>AtomRow</c>s / synthetics)
-    /// and would still exclude nothing extra, so instead: keep equip/tree exactly as they were, and
-    /// for every membership-included channel, synthesize ONE atom per contribution whose SourceId is
-    /// NOT already carried by an equip (<c>equip:</c>) or tree (<c>tree.</c>) atom — this is exactly
-    /// "the Hub total minus what equip/tree already contributed," computed per-contribution rather
-    /// than as a subtraction, so it can never go negative or hide a sign error. `progression.*` (Θ)
-    /// and resource pools are excluded by <see cref="CombatPowerMembership.Includes"/> itself before
-    /// any SourceId is even inspected — Θ genuinely cannot reach Standing through this path.</para>
-    /// </summary>
-    static ActorStandingDto ProjectStanding(
-        RpgStore store, UniqueActorDto actor, IPowerIndexProvider powerIndex,
-        DerivedContributionBag contributions)
+    /// <summary>The actor's standing, priced from every gift on a combat number. The power index and the pools
+    /// stay out of it.</summary>
+    static ActorStandingDto ProjectStanding(DerivedContributionBag contributions)
     {
-        var bound = new List<BoundDerivedAtom>();
-        bound.AddRange(EquippedBoundAtoms.DerivedFromStore(store, actor.InstanceId));
-        bound.AddRange(TreeBoundAtoms.ForPlayer(store, powerIndex, actor.PlayerId));
-
-        // P1 CP2/CP2B: skip every contribution whose source is ALREADY carried as a real bound atom
-        // above (equip/insert/combo/species-magnitude/aura/tree). The old two-prefix skip let the
-        // new species-magnitude and aura labels re-add the same contribution as a residual synthetic,
-        // double-pricing Standing; collecting carried sources is general and cannot drift again.
-        var carriedSources = new HashSet<string>(bound.Select(b => b.SourceId), StringComparer.Ordinal);
-        foreach (var channel in contributions.Channels)
+        // Priced in points: a percentage is worth its share of the flat gifts on the same number.
+        var atoms = contributions.Channels.Where(CombatPowerMembership.Includes).SelectMany(channel =>
         {
-            if (!CombatPowerMembership.Includes(channel)) continue;
-            foreach (var c in contributions.ContributionsFor(channel))
-            {
-                if (carriedSources.Contains(c.SourceId)) continue;
-                bound.Add(new BoundDerivedAtom(channel, c.Op, c.Value, c.SourceId));
-            }
-        }
-
-        // Equip/tree atoms are NOT pre-filtered above -- an equipped item or tree node can target a
-        // non-combat channel (e.g. resource.max.hp), and Standing must not price that, so every atom
-        // (equip, tree, and the residual synthetics alike) goes through the same membership filter
-        // here, once, per the spec's own locked algorithm.
-        var atoms = CombatPowerMembership.Filter(bound, b => b.Channel)
-            .Select(SyntheticStatDerived)
-            .ToList();
+            var gifts = contributions.ContributionsFor(channel);
+            var flat = gifts.Where(g => g.Op == Op.Flat).Sum(g => g.Value);
+            return gifts.Select(g => SyntheticStatDerived(channel, g.SourceId, g.Op == Op.Flat ? g.Value : flat * g.Value / 100));
+        }).ToList();
 
         var vector = ActorPowerCache.Compose(atoms);
         return new ActorStandingDto
@@ -526,7 +474,7 @@ public static class ActorSheetProjection
     }
 
     /// <summary>
-    /// Cold UniqueActor pools: Max from Hub (<see cref="ResourceBaselineSubsystem"/> + gear/tree).
+    /// Cold UniqueActor pools: Max from Hub (the level + gear/tree).
     /// Current from persisted subset or at-rest full. LiveStatuses/shield stay Hot-only.
     /// BattleRuleset floor is a last-resort guard only if Hub max is still 0 (should not happen
     /// when seedResourceBaseline is registered).
@@ -535,21 +483,14 @@ public static class ActorSheetProjection
         RpgStore store,
         UniqueActorDto actor,
         ActorDerivedSnapshot snapshot,
-        StatContext ctx,
-        IPowerIndexProvider powerIndex,
         CharacterAttributeState attributeState)
     {
-        var level = (int)Math.Max(1, actor.Level);
-        var theta = Math.Max(1, powerIndex.ActorIndex(ctx));
-        var baseHp = BattleRuleset.BaseHp(level);
         var persisted = store.GetUniqueActorPersistedPools(actor.InstanceId);
         var pools = new List<ActorResourcePoolDto>(DerivedStatChannels.ResourceIds.Count);
 
         foreach (var id in DerivedStatChannels.ResourceIds)
         {
             var max = ResourceChannelReader.Max(snapshot, id);
-            if (max <= 0)
-                max = BattleRuleset.BaseResourceMax(theta, id, baseHp); // overflow guard — Hub seed is SSOT
             long current;
             if (id == "hp")
                 current = Math.Clamp(attributeState.HpCurrent, 0, Math.Max(0, max));
@@ -568,17 +509,17 @@ public static class ActorSheetProjection
         return pools;
     }
 
-    static AtomRow SyntheticStatDerived(BoundDerivedAtom bound) =>
+    static AtomRow SyntheticStatDerived(string channel, string source, double amount) =>
         new()
         {
-            AtomId = $"sheet.standing.{bound.SourceId}",
+            AtomId = $"sheet.standing.{source}",
             KindId = "stat.derived",
             FamilyId = "sheet.standing",
-            Variant = bound.Channel.Replace('.', '-'),
+            Variant = channel.Replace('.', '-'),
             Tier = 1,
-            Name = bound.SourceId,
+            Name = source,
             ParamsJson =
-                $"{{\"channel\":\"{bound.Channel}\",\"op\":\"flat\",\"amount\":{bound.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}",
+                $"{{\"channel\":\"{channel}\",\"op\":\"flat\",\"amount\":{amount.ToString(System.Globalization.CultureInfo.InvariantCulture)}}}",
             Enabled = true
         };
 

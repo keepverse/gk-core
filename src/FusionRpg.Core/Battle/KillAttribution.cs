@@ -108,9 +108,9 @@ public static class KillAttribution
     /// (classic-round, galaxy-sync, hybrid-atb, siege, delve) builds its actors with these tokens, so
     /// this is the entry point "attribution in every mode" actually goes through.
     ///
-    /// <para>The squad/wave to side mapping is <c>BattleHubCompose</c>'s
+    /// <para>The squad/wave to side mapping is <c>ActorHost</c>'s
     /// (<c>"wave"</c> is the zombie side, squad is the plant side) rather than a second reading of the
-    /// same tokens. It differs in exactly one deliberate way: <c>BattleHubCompose</c> treats anything
+    /// same tokens. It differs in exactly one deliberate way: <c>ActorHost</c> treats anything
     /// that is not <c>"wave"</c> as squad, because a compose must produce a number; attribution
     /// <b>refuses</b> an unknown token instead, because crediting the wrong empire is worse than
     /// failing loudly — that is the whole shape of D9.</para>

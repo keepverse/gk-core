@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Unlock;
@@ -51,33 +52,21 @@ namespace FusionRpg.Core.World.Turn;
 /// </summary>
 public sealed class DistrictAssaultResolver : IBattleResolver
 {
-    /// <summary>The store-free resolver: every legion member fights on flat, level-derived stats.</summary>
-    public static readonly DistrictAssaultResolver Instance = new();
+    /// <summary>For worlds whose members all come from content: a saved hero cannot enter it.</summary>
+    public static DistrictAssaultResolver Instance => new(ActorHost.WithoutSaves());
 
-    /// <summary>
-    /// D4 (solid-remediation T3.3): supplies a legion member's real Hub inputs — aptitude allocation,
-    /// bound equip atoms, star/loyalty — so a siege composes the same specimen the same way a web match
-    /// does.
-    ///
-    /// <para><b>Why a delegate and not a store read.</b> This resolver is Core-only and
-    /// statics-constructible; `RpgStore` lives in `FusionRpg.Data` and reaching it from here would cross
-    /// the DAL boundary `guard-dal.ps1` exists to hold. So Core declares the need and the Data layer
-    /// injects the implementation at its own call site, which is dependency inversion rather than a
-    /// layering exception.</para>
-    ///
-    /// <para>Null keeps the previous behaviour exactly: a member with no provider composes from
-    /// level-derived baselines alone, which is what every siege did before this seam existed.</para>
-    /// </summary>
-    public Func<WorldEntityMember, Battle.BattleHubInputs?>? HubInputsFor { get; init; }
+    readonly ActorHost _actors;
+
+    public DistrictAssaultResolver(ActorHost actors) => _actors = actors ?? throw new ArgumentNullException(nameof(actors));
 
     /// <summary>
     /// T74/A33 (`spec-battle-holder-wiring.md` §2c): the member's own unlock state, keyed by
     /// `InstanceId`, so a siege prices a held action at its holder's real rung instead of the content's
     /// authored one.
     ///
-    /// <para><b>The same inversion as <see cref="HubInputsFor"/>, for the same reason</b>: this
+    /// <para><b>An inversion</b>: this
     /// resolver is Core-only and must never read a store, so the Data layer injects the store-backed
-    /// provider beside the Hub one. It takes an `InstanceId` rather than a whole
+    /// provider. It takes an `InstanceId` rather than a whole
     /// <see cref="WorldEntityMember"/> because the resolver, not the provider, is what knows each
     /// actor's generated key (`{entityId}:{index}` — see <see cref="BuildAnimateSetups"/>), and the
     /// provider should not have to re-derive it.</para>
@@ -109,7 +98,7 @@ public sealed class DistrictAssaultResolver : IBattleResolver
     /// <summary>
     /// The store half of <see cref="CommanderAway"/>: `true` when this member's specimen cannot fight
     /// here this turn. Core cannot know it — the specimen's phase is a store fact — so the Data layer
-    /// injects the predicate beside <see cref="HubInputsFor"/> and <see cref="UnlockStateFor"/>, the
+    /// injects the predicate beside <see cref="UnlockStateFor"/>, the
     /// same inversion rather than a layering exception.
     ///
     /// <para>Asked only for a <see cref="WorldEntityMemberRole.Commander"/> member, and expected to be
@@ -255,7 +244,7 @@ public sealed class DistrictAssaultResolver : IBattleResolver
                 // DeclareBasicAttack call site -- both remain reachable exactly as before.
                 aiTuning: SiegeTuningPolicy.Ai,
                 // T74/A33: a legion member holding a granted action prices it at its own effective
-                // rung, through the store-backed provider the Data layer injected beside HubInputsFor.
+                // rung, through the store-backed provider the Data layer injected.
                 unlockStateFor: unlockStateFor,
                 unlockTuning: UnlockTuning,
                 onEffectHostReady: host =>
@@ -292,10 +281,10 @@ public sealed class DistrictAssaultResolver : IBattleResolver
 
         var sides = new List<BattleSideOutcome>
         {
-            BuildSideOutcome(attacker, attackerKeys, resultByKey, routed: objective == SiegeOutcomeKind.AssaultBroken),
+            BuildSideOutcome(attacker, attackerSetups, resultByKey, routed: objective == SiegeOutcomeKind.AssaultBroken),
         };
         if (defender is not null)
-            sides.Add(BuildSideOutcome(defender, defenderKeys, resultByKey, routed: objective == SiegeOutcomeKind.CoreTaken));
+            sides.Add(BuildSideOutcome(defender, defenderSetups, resultByKey, routed: objective == SiegeOutcomeKind.CoreTaken));
 
         var winnerEntityId = objective switch
         {
@@ -383,7 +372,7 @@ public sealed class DistrictAssaultResolver : IBattleResolver
     /// excluding these cells from animate placement (<see cref="OpenCellsInZone"/> already does, by
     /// reading live board occupancy after this runs).
     /// </summary>
-    static List<BattleActorSetup> PlaceStructures(
+    List<BattleActorSetup> PlaceStructures(
         BoardProjection board, GridSpec spec, BoardState boardState,
         ulong districtSeed, GridPos coreCenter, int coreSideCells)
     {
@@ -396,21 +385,11 @@ public sealed class DistrictAssaultResolver : IBattleResolver
             var maxHp = StructureDef.MaxHpOf(def, board.DevelopmentLevel);
             var key = $"slot:{slot.SlotIndex}";
 
-            setups.Add(new BattleActorSetup
-            {
-                Key = key,
-                // Decision 4: a structure has no ownership. One fixed, reversible convention: every
-                // structure enters on the DEFENDER's side, so the attacker's own units may target and
-                // destroy it while the defender's own units never attack their own wall. See this
-                // class's own top comment for why this is named as a convention, not a deep rule.
-                Side = DefenderSide,
-                SpeciesId = structureId,
-                Level = 0,
-                MaxHp = slot.StructureHp ?? maxHp,
-                Atk = 0,
-                Defense = 0,
-                Kind = CombatantKind.Structure,
-            });
+            // A structure has no owner, so it always stands on the defender's side: the attacker may destroy
+            // it and the defender never hits its own wall.
+            var standing = slot.StructureHp ?? maxHp;
+            var who = ActorRef.Authored(new ActorDefinition { SpeciesId = structureId, Level = 0, Hp = Math.Max(maxHp, standing) });
+            setups.Add(new BattleActorSetup(key, DefenderSide, _actors.Resolve(who)) { CurrentHp = standing, Kind = CombatantKind.Structure });
 
             var cell = DistrictLayout.CellForSlot(districtSeed, slot.SlotIndex, spec, coreCenter, coreSideCells);
             boardState.Place(key, cell);
@@ -419,86 +398,24 @@ public sealed class DistrictAssaultResolver : IBattleResolver
         return setups;
     }
 
-    /// <summary>
-    /// One `BattleActorSetup` per LIVING member (`Math.Max(0, member.Hp - member.Wounds) > 0` — the
-    /// same effective-HP reading <see cref="Intel.ForceStrength.Of"/> uses for fog-of-war, unrelated
-    /// use of the same simple test), reusing the real, shipped, Core-only pattern
-    /// <see cref="Battle.WaveCatalog"/> already uses for AI-side content: species-derived
-    /// Element/Traits/AttackInterval, magnitudes from <see cref="BattleRuleset.BaseHp"/>/
-    /// <see cref="BattleRuleset.BaseAtk"/>/<see cref="BattleRuleset.BaseDefense"/>. Appends each built
-    /// key to <paramref name="keys"/> in the same order, so the caller can place and later read results
-    /// back by the exact same key list.
-    ///
-    /// <para><b>The gap this used to name, now closed by a seam (D4 / T3.3).</b> It read: "a
-    /// player-owned specimen's real loadout/aptitude/equipment bonuses are NOT read here — that
-    /// mechanism lives in `FusionRpg.Server` and needs a live `RpgStore`, which this Core-only,
-    /// statics-constructible resolver cannot reach." The diagnosis was right and so was the refusal to
-    /// reach across the layer. What was missing was the inversion: <see cref="HubInputsFor"/> lets the
-    /// Data layer inject the store-backed lookup at its own call site, so Core still never sees a store
-    /// and a legion member still composes from the same inputs a web-match specimen does.</para>
-    ///
-    /// <para>With no provider this behaves exactly as before — flat, level-derived stats, the same a
-    /// wave enemy gets.</para>
-    /// </summary>
-    /// <remarks>`internal` rather than `private` since solid-remediation T3.3: the D4 seam's own test
-    /// drives this directly, because reaching it through `Resolve` would need a whole world and would
-    /// then be testing turn resolution rather than the seam.</remarks>
+    /// <summary>One fighter per living member that is not away, in member order; its key joins
+    /// <paramref name="keys"/>. A member with a saved identity is that hero; the rest are their species at
+    /// their level. Wounds are part of the whole, so a wounded member stands with the same share of its health.</summary>
     internal List<BattleActorSetup> BuildAnimateSetups(WorldEntity entity, string side, List<string> keys)
     {
-        var setups = new List<BattleActorSetup>();
-        for (var i = 0; i < entity.Members.Count; i++)
+        var fielded = entity.Members.Select((member, i) => (member, key: $"{entity.EntityId}:{i}"))
+            .Where(m => !IsAway(m.member, MemberAway) && m.member.Hp - m.member.Wounds > 0)
+            .ToList();
+        keys.AddRange(fielded.Select(m => m.key));
+        var actors = _actors.ResolveSide(fielded.Select(m => string.IsNullOrWhiteSpace(m.member.InstanceId)
+            ? ActorRef.Authored(ActorDefinition.Creature(CreatureSpeciesCatalog.Get(m.member.SpeciesId), m.member.Level) with { Hp = m.member.Hp })
+            : ActorRef.Saved(m.member.InstanceId)).ToList());
+        return fielded.Select((m, i) => new BattleActorSetup(m.key, side, actors[i])
         {
-            var member = entity.Members[i];
-
-            // commander-roster EP3.11, checked first so an away commander is never priced, placed or
-            // fielded: its specimen is elsewhere this turn, so the rest of the legion fights without
-            // it. The member keeps its slot in `entity.Members` (and so its generated key is never
-            // reused by a later member) and is carried forward unchanged by `BuildSideOutcome`.
-            if (IsAway(member, MemberAway)) continue;
-
-            var effectiveHp = Math.Max(0, member.Hp - member.Wounds);
-            if (effectiveHp <= 0) continue; // already gone -- never fielded
-
-            var species = CreatureSpeciesCatalog.Get(member.SpeciesId);
-            var key = $"{entity.EntityId}:{i}";
-            keys.Add(key);
-
-            setups.Add(new BattleActorSetup
-            {
-                Key = key,
-                Side = side,
-                SpeciesId = member.SpeciesId,
-                TypeId = species.CreatureTypeId,
-                Level = member.Level,
-                ElementPrimary = species.ElementPrimary,
-                ElementSecondary = species.ElementSecondary,
-                TraitIds = species.TraitPool,
-                MaxHp = effectiveHp,
-                Atk = BattleRuleset.BaseAtk(member.Level),
-                Defense = BattleRuleset.BaseDefense(member.Level),
-                AttackIntervalMs = species.AttackIntervalMs,
-                // base-defense `siege-construction`/`siege-ai` (2026-09-07, MAJOR finding this
-                // session): this setup previously never granted ANY equipped action, so no real
-                // legion member could ever hold a construction action -- `Built`/`Assembled`/etc were
-                // structurally unreachable in every real siege, not just missing content. Attacker-only
-                // -- decision 27's own framing is "a besieging LEGION" acquiring structures as it
-                // advances; a defender already holds a base with structures via PlaceStructures above,
-                // and defender-side construction during an active siege is a separate, unspecced
-                // question this fix does not also decide. Purely additive (see
-                // BattleActorSetup.AdditionalHeldActions's own doc comment) -- this member's basic
-                // attack is completely unaffected.
-                AdditionalHeldActions = side == AttackerSide ? ConstructionActions.CompiledActionsForGrant : null,
-                // D4: the same Hub inputs a web match builds for the same specimen. Null provider, or a
-                // member the provider cannot resolve, leaves this null — the pre-seam behaviour.
-                SpecimenId = member.InstanceId,
-                // The InstanceId guard lives HERE, not in the provider: a member without one is a
-                // non-player force or a guard (its own field doc), so there is nothing to look up and
-                // no provider should have to remember that. Any future provider gets the rule free.
-                HubInputs = string.IsNullOrWhiteSpace(member.InstanceId) ? null : HubInputsFor?.Invoke(member),
-            });
-        }
-
-        return setups;
+            CurrentHp = Math.Max(1, checked(actors[i].MaxHp * (m.member.Hp - m.member.Wounds)) / m.member.Hp),
+            // Only a besieging legion builds as it advances; the defender already holds what stands.
+            AdditionalHeldActions = side == AttackerSide ? ConstructionActions.CompiledActionsForGrant : null,
+        }).ToList();
     }
 
     /// <summary>Every `Open` cell of the given zone, currently unoccupied, ordinal (row, then column)
@@ -537,37 +454,22 @@ public sealed class DistrictAssaultResolver : IBattleResolver
         }
     }
 
-    /// <summary>Translates this side's battle result back into world state — the same
-    /// entering-effective-hp / new-total-wounds composition the deleted wave-1 `PlaceholderBattleResolver`
-    /// once established: a member entered with `member.Hp - member.Wounds` effective HP; the battle
-    /// leaves it with `HpRemaining` of THAT; the new total wounds relative to the member's own full
-    /// `Hp` is `member.Hp - HpRemaining`.</summary>
+    /// <summary>Writes the fight back onto the members: the share of its health a fighter kept is the share the
+    /// member keeps. Whoever was not fielded, or was not touched, stays as it was.</summary>
     static BattleSideOutcome BuildSideOutcome(
-        WorldEntity entity, IReadOnlyList<string> keys,
+        WorldEntity entity, IReadOnlyList<BattleActorSetup> fielded,
         IReadOnlyDictionary<string, BattleActorResult> resultByKey, bool routed)
     {
+        var seats = fielded.ToDictionary(f => f.Key, StringComparer.Ordinal);
         var survivors = new List<WorldEntityMember>(entity.Members.Count);
         for (var i = 0; i < entity.Members.Count; i++)
         {
             var member = entity.Members[i];
             var key = $"{entity.EntityId}:{i}";
-            if (!keys.Contains(key))
-            {
-                // Never fielded (already at zero effective HP before this fight) -- carries forward
-                // unchanged rather than being silently dropped from the roster.
+            if (!seats.TryGetValue(key, out var seat) || !resultByKey.TryGetValue(key, out var result) || result.HpRemaining == seat.CurrentHp)
                 survivors.Add(member);
-                continue;
-            }
-
-            if (!resultByKey.TryGetValue(key, out var result))
-            {
-                // Fielded, but the fight never actually ran (unopposed) -- unchanged.
-                survivors.Add(member);
-                continue;
-            }
-
-            var newWounds = checked(member.Hp - result.HpRemaining);
-            if (newWounds < member.Hp) survivors.Add(member with { Wounds = checked((int)newWounds) });
+            else if (result.HpRemaining > 0)
+                survivors.Add(member with { Wounds = checked((int)(member.Hp - Math.Max(1, checked(result.HpRemaining * member.Hp) / seat.MaxHp))) });
         }
 
         return new BattleSideOutcome

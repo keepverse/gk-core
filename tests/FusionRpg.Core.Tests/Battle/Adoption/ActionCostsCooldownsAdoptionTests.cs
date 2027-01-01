@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -56,7 +58,7 @@ public class ActionCostsCooldownsAdoptionTests
     static BattleSetup EquipSquadZero(string actionId) => BattleGoldenTests.CloseSetup() with
     {
         Squad = BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-            ? a with { EquippedActionIds = new[] { actionId } }
+            ? a.Authored(d => d with { ActionIds = new[] { actionId } })
             : a).ToArray(),
     };
 
@@ -174,7 +176,7 @@ public class ActionCostsCooldownsAdoptionTests
         var setup = BattleGoldenTests.CloseSetup() with
         {
             Squad = BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-                ? a with { EquippedActionIds = new[] { "skill.pertick" }, ChannelMods = new[] { new BattleChannelMod(boostedChannel, 20_000) } }
+                ? a.Authored(d => d with { ActionIds = new[] { "skill.pertick" }, Lines = TestActors.Lines(new[] { new BattleChannelMod(boostedChannel, 20_000) }) })
                 : a).ToArray(),
         };
         var trace = new BattleTrace();

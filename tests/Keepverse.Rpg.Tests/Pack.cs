@@ -1,0 +1,14 @@
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>The real content of the game, for checks of the content itself.</summary>
+static class Pack
+{
+    public static readonly string Folder = Path.Combine(FusionRpg.TestSupport.KeepverseLayout.Find().Root, "gk-data", "packs", "fantasy", "data", "rpg");
+    public static readonly RpgRules Rules = new(RpgContent.Load(Folder));
+    public static RpgContent Content => Rules.Content;
+
+    public static IReadOnlyDictionary<string, int> Scores(int might, int finesse, int wits, int vigour, int command) =>
+        new Dictionary<string, int> { ["might"] = might, ["finesse"] = finesse, ["wits"] = wits, ["vigour"] = vigour, ["command"] = command };
+
+    public static Item Item(string id, int level, params string[] affixes) => new(id + level, id, Rarity.Plain, level, affixes);
+}

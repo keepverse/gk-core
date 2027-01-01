@@ -108,7 +108,7 @@ public sealed class FoundationHarness
     /// <summary>
     /// Folds one bound `stat.derived` contribution onto <paramref name="ptr"/>'s pinned snapshot —
     /// mechanism-wiring.md §4.3 step 1/2, the SIM-side analog of
-    /// <see cref="Stats.Derived.Subsystems.AtomDerivedSubsystem"/> on the lawn. Delegates entirely to
+    /// <c>LawnActorHost</c> on the lawn. Delegates entirely to
     /// <see cref="ActorDerivedLookup.AddContribution"/> so this host and <see cref="SimEffectHost"/>
     /// fold through the exact same logic — one function, two hosts. <c>gk-core/tools/CombatSim</c> drives
     /// THIS host, not <see cref="SimEffectHost"/> (Simulator.cs:66), which is why the fold had to

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -101,7 +103,7 @@ public class SkillChannelReaderTests
 
     static BattleSetup WithSquadChannel(BattleSetup setup, string channel, long amount) => setup with
     {
-        Squad = setup.Squad.Select(a => a with { ChannelMods = new[] { new BattleChannelMod(channel, amount) } }).ToArray()
+        Squad = setup.Squad.Select(a => a.Authored(d => d with { Lines = TestActors.Lines(new[] { new BattleChannelMod(channel, amount) }) })).ToArray()
     };
 
     /// <summary>

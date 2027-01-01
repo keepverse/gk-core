@@ -172,9 +172,7 @@ public sealed class DelveBattleSessionManager
         IReadOnlyDictionary<string, EncounterAnchor> encountersById,
         IReadOnlyList<ConcreteAnchor> corpus,
         EncounterTuning tuning,
-        CreatureThreatTuning threatTuning,
-        AptitudeTuning? aptitudeTuning = null,
-        PowerTuning? powerTuning = null)
+        CreatureThreatTuning threatTuning)
     {
         if (encounterRef is null) throw new ArgumentNullException(nameof(encounterRef));
         if (raid is null) throw new ArgumentNullException(nameof(raid));
@@ -198,8 +196,7 @@ public sealed class DelveBattleSessionManager
             .ToList();
 
         return Encounter.Build(
-            anchor, roomTheta, climate, raid, rung, seed, admitted, tuning, threatTuning,
-            aptitudeTuning, powerTuning);
+            anchor, roomTheta, climate, raid, rung, seed, admitted, tuning, threatTuning);
     }
 
     /// <summary>
@@ -260,9 +257,8 @@ public sealed class DelveBattleSessionManager
             trace = rehydrated ?? new DecisionTrace();
             replayCount = trace.Count; // a freshly-rehydrated trace's own cursor starts at 0 -- the
                                         // whole persisted prefix still needs replaying
-            var storedSetup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson);
-            if (storedSetup is null) return null;
-            effectiveSetup = storedSetup;
+            // A row written before actors were recorded names nobody: it continues with the party as it is now.
+            effectiveSetup = JsonSerializer.Deserialize<BattleSetup>(entry.SetupJson) ?? setup;
             effectiveSeed = entry.Seed;
         }
 

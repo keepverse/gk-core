@@ -27,7 +27,7 @@ public class TreeBinderResolverParityTests
     }
 
     [Fact]
-    public void A_binder_emitted_kind_the_resolver_drops_is_not_reported_as_contributing()
+    public void A_node_the_binder_emits_is_read_and_reported_as_contributing()
     {
         const string affixId = "affix.synthetic.primary";
         const string atomId = "atom.synthetic.primary.t1";
@@ -64,12 +64,10 @@ public class TreeBinderResolverParityTests
         var owned = new HashSet<string> { node.NodeId };
         var tuning = RealPowerTuning();
 
-        // The current resolver contract is explicit: only stat.derived reaches the shared Hub shape.
-        Assert.Empty(TreeAtomSource.BoundAtomsFor(tree, owned, 10, 100, tuning, 1000));
+        Assert.Single(TreeAtomSource.LinesFor(tree, owned, 10, 100, tuning, 1000));
 
-        // A report that calls this node "contributing" disagrees with the actual read seam.
         var report = TreeResolveReport.Build(tree, TreeGateState.Wired, 10, 45, owned,
             lenderTreeId: null, herfindahlMilli: 0, focusMilli: 1000);
-        Assert.DoesNotContain(node.NodeId, report.ContributingNodeIds);
+        Assert.Contains(node.NodeId, report.ContributingNodeIds);
     }
 }

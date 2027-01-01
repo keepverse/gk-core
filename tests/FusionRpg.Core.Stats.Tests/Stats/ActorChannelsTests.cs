@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Progression;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -40,7 +41,6 @@ public class ActorChannelsTests
         // combination for the first time. Two debuffs land on qi's efficiency specifically so the cap
         // is proven to still hold even while the other four pools are simultaneously debuffed.
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
 
         var mods = new List<DerivedModifier>();
         foreach (var id in ExhaustibleIds)
@@ -52,7 +52,7 @@ public class ActorChannelsTests
         mods.Add(new DerivedModifier(DerivedStatChannels.ResourceEfficiency("qi"), DerivedModifierOp.Increased, 0.7, SourceId: "exhaustion.qi.a"));
         mods.Add(new DerivedModifier(DerivedStatChannels.ResourceEfficiency("qi"), DerivedModifierOp.Increased, 0.7, SourceId: "exhaustion.qi.b"));
 
-        var snapshot = composer.Compose(mods);
+        var snapshot = TestActors.Snapshot(mods);
 
         foreach (var id in ExhaustibleIds)
         {
@@ -99,7 +99,6 @@ public class ActorChannelsTests
         // SumIncreased + Cap: ComposeChannel's FlatSum case never applies Cap at all, so this also
         // guards against the channel silently regressing back to an unenforced FlatSum registration.
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
 
         foreach (var id in DerivedStatChannels.ResourceIds)
         {
@@ -108,7 +107,7 @@ public class ActorChannelsTests
             Assert.Equal(DerivedStatPolicy.ResourceEfficiencyCap, def.Cap);
 
             var mods = new[] { new DerivedModifier(DerivedStatChannels.ResourceEfficiency(id), DerivedModifierOp.Increased, 5.0, SourceId: "test") };
-            var snapshot = composer.Compose(mods);
+            var snapshot = TestActors.Snapshot(mods);
             Assert.Equal(DerivedStatPolicy.ResourceEfficiencyCap, snapshot.Get(DerivedStatChannels.ResourceEfficiency(id)));
         }
     }
@@ -128,9 +127,8 @@ public class ActorChannelsTests
 
         // Scales past any literal, no silent clamp -- the catalog-level half of "overflow throws,
         // never clamps" (the long-arithmetic half is the future runtime consumer's job, not built here).
-        var composer = new DerivedComposer(registry);
         var mods = new[] { new DerivedModifier(DerivedStatChannels.ResourceMax("hp"), DerivedModifierOp.Flat, 999_999_999.0, SourceId: "test") };
-        Assert.Equal(999_999_999.0, composer.Compose(mods).Get(DerivedStatChannels.ResourceMax("hp")));
+        Assert.Equal(999_999_999.0, TestActors.Snapshot(mods).Get(DerivedStatChannels.ResourceMax("hp")));
     }
 
     [Fact]
@@ -139,7 +137,7 @@ public class ActorChannelsTests
         // action-map.md:573 -- "With no board, every range check passes", which is what keeps the
         // basic attack byte-identical while the grid itself stays deferred. No range-check consumer
         // exists yet (the grid is deferred) -- what's provable now is that move.range's OWN resolution
-        // is entirely board/grid-independent: DerivedComposer never receives or touches a board
+        // is entirely board/grid-independent: ActorHub never receives or touches a board
         // object, so a channel composed through it structurally cannot fail against a missing one.
         var registry = DerivedStatRegistry.CreateDefault();
         Assert.True(registry.TryGet(DerivedStatChannels.MoveRange, out var def));
@@ -147,9 +145,8 @@ public class ActorChannelsTests
         Assert.Equal(DerivedComposeKind.FlatSum, def.Compose);
         Assert.Null(def.Cap);
 
-        var composer = new DerivedComposer(registry);
         var mods = new[] { new DerivedModifier(DerivedStatChannels.MoveRange, DerivedModifierOp.Flat, 3.0, SourceId: "item.reach") };
-        Assert.Equal(3.0, composer.Compose(mods).Get(DerivedStatChannels.MoveRange));
+        Assert.Equal(3.0, TestActors.Snapshot(mods).Get(DerivedStatChannels.MoveRange));
     }
 
     [Fact]
@@ -206,8 +203,7 @@ public class ActorChannelsTests
         // separately) is the systemic proof; this is the direct, targeted one: composing with zero
         // modifiers reproduces every documented default exactly.
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        var snapshot = composer.Compose();
+        var snapshot = TestActors.Snapshot();
 
         foreach (var id in DerivedStatChannels.ResourceIds)
         {

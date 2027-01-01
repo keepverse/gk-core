@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Element;
 using FusionRpg.Core.Stats.Derived;
@@ -11,8 +12,7 @@ public class MinChipFloorTests
     static OverlayCombatRequest TankMatchup(CombatProfile profile, long baseDamage = 100,
         bool? forceHit = true, bool? forceCrit = false)
     {
-        var composer = new DerivedComposer();
-        var defender = composer.Compose(new[]
+        var defender = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatDefenseOmni, DerivedModifierOp.Flat, 10_000.0)
         });

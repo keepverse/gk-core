@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Status;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -16,8 +17,7 @@ public class CapConsolidationTests
     {
         using var _ = DerivedStatPolicy.UseScoped(new DerivedStatTuning(SchemaVersion: 1, Version: 1, CategoryResistCap: 0.99, TurnDefaultSpeed: 100));
 
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             // Stack well past both the old and the new cap so only the cap decides the outcome.
             new DerivedModifier(DerivedStatChannels.StatusResistDot, DerivedModifierOp.Increased, 5.0)
@@ -31,8 +31,7 @@ public class CapConsolidationTests
     {
         using var _ = DerivedStatPolicy.UseScoped(new DerivedStatTuning(SchemaVersion: 1, Version: 1, CategoryResistCap: 0.50, TurnDefaultSpeed: 100));
 
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.StatusResistDot, DerivedModifierOp.Increased, 5.0)
         });
@@ -57,8 +56,7 @@ public class CapConsolidationTests
         Assert.Equal(0.95, contagion.Cap);
         Assert.Null(omni.Cap); // omni stays the uncapped balance knob
 
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.StatusResistDot, DerivedModifierOp.Increased, 5.0)
         });
@@ -73,17 +71,11 @@ public class CapConsolidationTests
     [Fact]
     public void OneClampNotTwo()
     {
-        // Architecture test: the resist-cap clamp exists at exactly one site (DerivedComposer.Cap,
-        // compose time). ResistanceEvaluator must carry zero Math.Min calls against a resist term --
+        // Architecture test: the resist cap is clamped once, by the platform channel it is declared on. ResistanceEvaluator must carry zero Math.Min calls against a resist term --
         // that is precisely the second clamp this module deletes.
         var evaluatorPath = FindCoreFile("Status", "ResistanceEvaluator.cs");
         var evaluatorText = File.ReadAllText(evaluatorPath);
         Assert.DoesNotContain("Math.Min", evaluatorText, StringComparison.Ordinal);
-
-        var composerPath = FindCoreFile("Stats", "Derived", "DerivedComposer.cs");
-        var composerText = File.ReadAllText(composerPath);
-        var clampCount = CountOccurrences(composerText, "Math.Min(value, def.Cap.Value)");
-        Assert.Equal(1, clampCount);
     }
 
     [Fact]
@@ -92,18 +84,6 @@ public class CapConsolidationTests
         var ex = Assert.Throws<DerivedStatTuningRejection>(() =>
             DerivedStatTuningLoader.Parse("""{"schemaVersion":1,"version":1}"""));
         Assert.Contains("categoryResistCap", ex.Message, StringComparison.Ordinal);
-    }
-
-    static int CountOccurrences(string haystack, string needle)
-    {
-        var count = 0;
-        var idx = 0;
-        while ((idx = haystack.IndexOf(needle, idx, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            idx += needle.Length;
-        }
-        return count;
     }
 
     static string FindCoreFile(params string[] relativeUnderCore)

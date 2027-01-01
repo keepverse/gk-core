@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Actions.Defence;
 using FusionRpg.Core.Battle.Timeline;
@@ -19,8 +20,7 @@ public class PoiseTerminationTests
     static ActorDerivedSnapshot PoiseSnapshot(double max, double regenPerTick)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.ResourceMax("poise"), DerivedModifierOp.Flat, max, SourceId: "test"),
             new DerivedModifier(DerivedStatChannels.ResourceRegen("poise"), DerivedModifierOp.Flat, regenPerTick, SourceId: "test"),

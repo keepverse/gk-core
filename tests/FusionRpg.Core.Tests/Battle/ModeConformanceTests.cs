@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
@@ -38,17 +40,14 @@ public class ModeConformanceTests
         BattleModeProfileCatalog.Delve,
     };
 
-    static BattleActorSetup Actor(string key, string side) => new()
-    {
-        Key = key,
-        Side = side,
+    static BattleActorSetup Actor(string key, string side) => TestActors.Fighter(key, side, new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 10_001,
         Level = 6,
-        MaxHp = BattleRuleset.BaseHp(6),
+        Hp = BattleRuleset.BaseHp(6),
         Atk = BattleRuleset.BaseAtk(6),
         Defense = BattleRuleset.BaseDefense(6),
-    };
+    });
 
     static BattleSetup Setup() => new()
     {
@@ -68,7 +67,7 @@ public class ModeConformanceTests
         BattleEngine.Resolve(Setup(), seed: 4242, onEffectHostReady: h => host = h, profile: profile);
         Assert.NotNull(host);
 
-        var derived = BattleHubCompose.Compose(Actor("squad:0", "squad"));
+        var derived = Actor("squad:0", "squad").Actor.Derived;
 
         var facts = new List<string>
         {

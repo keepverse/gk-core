@@ -1,0 +1,92 @@
+using Xunit;
+
+namespace Keepverse.Rpg.Tests;
+
+public sealed class StatusTests
+{
+    [Fact]
+    public void Burning_ticks_at_two_starts_of_the_bearers_turn_through_armour()
+    {
+        var s = new Scene().Foe("tank", 2, 0).Use("fire", 2, 0);
+        Assert.Equal(97, s[1].Hp);
+        Assert.Equal(92, s.End()[1].Hp);
+        Assert.Equal(87, s.End()[1].Hp);
+        Assert.Equal((87, 0), (s.End()[1].Hp, s.Stacks(s[1], "burn")));
+    }
+
+    [Fact]
+    public void A_fourth_burn_replaces_the_weakest()
+    {
+        var s = new Scene(Small.Hero("mains mains mains mains")).Foe("post", 2, 0);
+        for (var i = 0; i < 4; i++) s.Use("fire", 2, 0);
+        Assert.Equal(3, s.Stacks(s[1], "burn"));
+    }
+
+    [Fact]
+    public void Three_chills_take_a_turn_then_leave_the_bearer_immune_for_one_more()
+    {
+        var s = new Scene().At(-4, 0).Foe("walker", 1, 0).Use("frost", 1, 0);
+        Assert.Equal(3, s.Stacks(s[1], "chill"));
+        Assert.Equal((new Hex(1, 0), 0), (s.End()[1].Hex, s.Stacks(s[1], "chill")));
+        Assert.Equal(0, s.Stacks(s.Use("frost", 1, 0)[1], "chill"));
+        Assert.NotEqual(new Hex(1, 0), s.End()[1].Hex);
+        Assert.Equal(3, s.Stacks(s.Use("frost", s[1].Hex.Q, s[1].Hex.R)[1], "chill"));
+    }
+
+    [Fact]
+    public void An_elite_is_never_frozen()
+    {
+        var s = new Scene().At(-4, 0).Foe(Build.EliteFoe(Small.Rules.Content, "foe.walker", 1, "E", null, Array.Empty<string>()), 1, 0).Use("frost", 1, 0);
+        Assert.Equal(2, s.Stacks(s[1], "chill"));
+        Assert.NotEqual(new Hex(1, 0), s.End()[1].Hex);
+        Assert.Equal(1, s.Stacks(s[1], "chill"));
+    }
+
+    [Fact]
+    public void A_charge_adds_to_the_next_hit_that_is_not_storm_and_is_spent()
+    {
+        var s = new Scene(Small.Hero("mains mains mains")).Foe("post", 2, 0).Use("storm", 2, 0).Use("storm", 2, 0);
+        Assert.Equal((80, 1), (s[1].Hp, s.Stacks(s[1], "spark")));
+        s.Use("line", 2, 0);
+        Assert.Equal((65, 0), (s[1].Hp, s.Stacks(s[1], "spark")));
+    }
+
+    [Fact]
+    public void Staggered_lasts_through_the_bearers_next_turn_and_stops_its_answers()
+    {
+        var s = new Scene(Small.Hero("mains")).At(3, 0).Foe("thorn", 4, 0).Use("shove", 4, 0);
+        Assert.Equal(1, s.Stacks(s[1], "stun"));
+        var hp = s.Hero.Hp;
+        Assert.Equal(hp, s.Use("hit", 4, 0).Hero.Hp);
+        Assert.Equal(0, s.Stacks(s.End()[1], "stun"));
+    }
+
+    [Fact]
+    public void Ward_absorbs_until_the_end_of_the_next_round_and_the_larger_one_stays()
+    {
+        var s = new Scene(Small.Hero("bulwark", red: 1)).At(-4, 0).Foe("post", 4, 0).Use("ward", -4, 0);
+        Assert.Equal(20, s.Hero.Ward);
+        Assert.Equal(20, s.End().Hero.Ward);
+        Assert.Equal(0, s.End().Hero.Ward);
+        var hit = new Scene().Foe("post", 1, 0).Use("ward", 0, 0).End();
+        Assert.Equal((100, 10), (hit.Hero.Hp, hit.Hero.Ward));
+    }
+
+    [Fact]
+    public void Healing_raises_bodies_but_not_past_the_start()
+    {
+        // Three bodies of 100 take 105 and are two; 30 more health is a third body again.
+        var s = new Scene().At(-4, 0).Troops(-2, 0).Foe("post", -1, 0, bodies: 20).End().End();
+        Assert.Equal((195, 2), (s.Troop.Hp, s.Troop.Bodies));
+        s.Use("mend", -2, 0);
+        Assert.Equal((225, 3), (s.Troop.Hp, s.Troop.Bodies));
+        Assert.Equal(100, new Scene().Foe("post", 4, 0).Use("mend", 0, 0).Hero.Hp);
+    }
+
+    [Fact]
+    public void Mending_clears_what_is_bad_and_keeps_what_is_good()
+    {
+        var s = new Scene(Small.Hero("quick")).Foe("post", 4, 0).Ground("coal", (-1, 0)).Move(-1, 0).Use("ward", -1, 0).Use("mend", -1, 0);
+        Assert.Equal((0, 20), (s.Stacks(s.Hero, "burn"), s.Hero.Ward));
+    }
+}

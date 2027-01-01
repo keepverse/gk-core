@@ -105,7 +105,7 @@ public class SocketedGemCombinationE2ETests : IAsyncLifetime
             $"four sockets hold exactly its four ingredient families");
         Assert.Equal("Active", row.GetProperty("state").GetString());
 
-        // 3. The store half of the BIND — the same call `EquippedBoundAtoms` makes per equipped host,
+        // 3. The store half of the BIND — the same call `WornContent` makes per equipped host,
         //    so the fired word reaches the actor's atoms rather than only the preview.
         var targets = _store.ComboTargetsFor(chassis, rows);
         var target = Assert.Single(targets);

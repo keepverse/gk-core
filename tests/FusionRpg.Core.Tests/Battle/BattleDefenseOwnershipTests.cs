@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using Xunit;
 
@@ -11,17 +13,14 @@ namespace FusionRpg.Core.Tests.Battle;
 /// </summary>
 public class BattleDefenseOwnershipTests
 {
-    static BattleActorSetup Actor(string key, string side, int level = 5) => new()
-    {
-        Key = key,
-        Side = side,
+    static BattleActorSetup Actor(string key, string side, int level = 5) => TestActors.Fighter(key, side, new ActorDefinition {
         SpeciesId = "test-species",
         TypeId = 10_001,
         Level = level,
-        MaxHp = BattleRuleset.BaseHp(level),
+        Hp = BattleRuleset.BaseHp(level),
         Atk = BattleRuleset.BaseAtk(level),
         Defense = BattleRuleset.BaseDefense(level),
-    };
+    });
 
     static BattleSetup Setup() => new()
     {
@@ -48,7 +47,7 @@ public class BattleDefenseOwnershipTests
     [Fact]
     public void A_status_mod_and_a_stat_modify_sum_and_survive_two_recomposes()
     {
-        // The status's own mod used to be stored in BattleStatModifierLedger and never read; the
+        // The status's own mod used to be stored in BattleGiver and never read; the
         // stat.modify push used to write the channel absolutely, so the two could not coexist. One
         // writer, one projection source: base + 10 + 20, twice recomposed.
         Assert.Equal(BaseDefense + 30,

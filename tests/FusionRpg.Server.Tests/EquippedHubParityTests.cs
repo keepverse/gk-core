@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Eligibility;
 using FusionRpg.Core.Actions.Rungs;
@@ -22,8 +23,8 @@ namespace FusionRpg.Server.Tests;
 
 /// <summary>
 /// cold-equip-one T3 parity — the sole Cold materialize path (rolled/atom bindings, shared by
-/// battle and sheet through <see cref="EquippedBoundAtoms"/>) reaches Hub Derived with GG-49
-/// SourceIds and honored ops, with no <c>BattleStatComposer</c> anywhere in the loop. The rolled
+/// battle and sheet through <c>WornContent</c>) reaches Hub Derived with GG-49
+/// SourceIds and honored ops, with no <c>ActorHost</c> anywhere in the loop. The rolled
 /// fixture shape (mint → assign → <c>BuildSquad</c> materialize) is
 /// <c>RolledItemEquipRuntimeTests</c>'s own established pattern.
 /// </summary>
@@ -132,20 +133,11 @@ public class EquippedHubParityTests : IDisposable
     [Fact]
     public void Fresh_actor_has_no_assignments_bindings_or_hub_derived()
     {
-        // T4: the equip API never defaults a stub (or any) row onto a new actor — everything
-        // equipped is an explicit Upsert, so a fresh actor is bare on all three reads.
-        var playerId = _store.GetCurrentPlayerId();
-        var actor = _store.CreateUniqueActor(playerId, "plant", 1);
+        var actor = _store.CreateUniqueActor(_store.GetCurrentPlayerId(), "plant", 1);
 
         Assert.Empty(_store.ListAssignments(actor.InstanceId));
         Assert.Empty(_store.ListBindings(new OwnerScope(OwnerKind.UniqueActor, actor.InstanceId)));
-        Assert.Empty(EquippedBoundAtoms.DerivedFromStore(_store, actor.InstanceId));
-
-        var hub = ActorHubBootstrap.CreateDefault(boundDerivedAtoms: _ =>
-            EquippedBoundAtoms.DerivedFromStore(_store, actor.InstanceId));
-        var (snapshot, _) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant(actor.InstanceId, new EntityBaseline()));
-        Assert.Equal(0.0, snapshot.Get(DerivedStatChannels.CombatPowerOmni, 0), 6);
+        Assert.Equal("wears nothing", _store.Actors.Resolve(ActorRef.Saved(actor.InstanceId)).Resolved.Nothing["items"]);
     }
 
     [Fact]
@@ -157,22 +149,13 @@ public class EquippedHubParityTests : IDisposable
         var (playerId, specimenId) = SummonOneSpecimen(_store, "hub-flat", rngSeed: 201);
         var itemInstanceId = EquipRolled(specimenId, playerId, "item.rolled-equip-hub", rngSeed: 201);
 
-        var (ok, reason, _, _) = _service.BuildSquad(playerId, new[] { specimenId });
+        var (ok, reason, squad, _) = _service.BuildSquad(playerId, new[] { specimenId });
         Assert.True(ok, reason);
 
-        var derived = EquippedBoundAtoms.DerivedFromStore(_store, specimenId);
-        var bound = Assert.Single(derived);
-        Assert.Equal(40L, bound.Amount);
-        Assert.StartsWith("equip:", bound.SourceId, StringComparison.Ordinal);
-        Assert.EndsWith(itemInstanceId, bound.SourceId);
-
-        var hub = ActorHubBootstrap.CreateDefault(boundDerivedAtoms: _ =>
-            EquippedBoundAtoms.DerivedFromStore(_store, specimenId));
-        var (snapshot, bag) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant(specimenId, new EntityBaseline()));
-        Assert.Equal(40.0, snapshot.Get(DerivedStatChannels.CombatPowerFire, 0), 6);
-        Assert.Contains(bound.SourceId,
-            bag.ContributionsFor(DerivedStatChannels.CombatPowerFire).Select(c => c.SourceId));
+        var gift = Assert.Single(DerivedContributionBag.From(Assert.Single(squad!).Actor.Resolved).ContributionsFor(DerivedStatChannels.CombatPowerFire),
+            g => g.SourceId.StartsWith("equip:", StringComparison.Ordinal));
+        Assert.Equal(40.0, gift.Value);
+        Assert.EndsWith(itemInstanceId, gift.SourceId);
     }
 
     [Fact]
@@ -188,19 +171,8 @@ public class EquippedHubParityTests : IDisposable
         var (playerId, specimenId) = SummonOneSpecimen(_store, "hub-ops", rngSeed: 202);
         EquipRolled(specimenId, playerId, "item.rolled-equip-hub-ops", rngSeed: 202);
 
-        var (ok, reason, _, _) = _service.BuildSquad(playerId, new[] { specimenId });
-        Assert.True(ok, reason);
-
-        var derived = EquippedBoundAtoms.DerivedFromStore(_store, specimenId);
-        Assert.Equal(2, derived.Count);
-        var inc = Assert.Single(derived, d => d.Channel == DerivedStatChannels.StatusPowerOmni);
-        Assert.Equal(DerivedModifierOp.Increased, inc.Op);
-
-        var hub = ActorHubBootstrap.CreateDefault(boundDerivedAtoms: _ =>
-            EquippedBoundAtoms.DerivedFromStore(_store, specimenId));
-        var (snapshot, _) = hub.ResolveDerivedWithContributions(
-            new StatContextFactory().ForPlant(specimenId, new EntityBaseline()));
-        Assert.Equal(40.0, snapshot.Get(DerivedStatChannels.CombatPowerFire, 0), 6);
-        Assert.Equal(250.0, snapshot.Get(DerivedStatChannels.StatusPowerOmni, 0), 6);
+        var actor = _store.Actors.Resolve(ActorRef.Saved(specimenId));
+        Assert.Equal(250.0, actor.Derived.Get(DerivedStatChannels.StatusPowerOmni), 6);
+        Assert.Contains(actor.Resolved.Applied, g => g.Gives == ActorChannels.Flat(DerivedStatChannels.CombatPowerFire, 40));
     }
 }

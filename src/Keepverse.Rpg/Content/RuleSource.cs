@@ -1,0 +1,17 @@
+namespace Keepverse.Rpg;
+
+/// <summary>What an event names as its source, or a hit as its boost, when no content record is behind it.</summary>
+internal static class RuleSource
+{
+    public const string Pincer = "pincer";
+    public const string Momentum = "momentum";
+    public const string PartingBlow = "parting-blow";
+    public const string Move = "move";
+    public const string Turn = "turn";
+    public const string Round = "round";
+    public const string Rounds = "rounds";
+    public const string Battle = "battle";
+    public const string Elite = "elite";
+
+    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, PartingBlow, Move, Turn, Round, Rounds, Battle, Elite };
+}

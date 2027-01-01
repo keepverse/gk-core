@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Board;
@@ -14,11 +16,7 @@ namespace FusionRpg.Core.Tests.Actions.Movement;
 /// </summary>
 public class NearestEnemyMovementTests
 {
-    static BattleActorSetup Actor(string key, string side, long hp = 1000) => new()
-    {
-        Key = key, Side = side, SpeciesId = "sp-species", TypeId = 30_001, Level = 3,
-        MaxHp = hp, CurrentHp = hp, Atk = 10, Defense = 0,
-    };
+    static BattleActorSetup Actor(string key, string side, long hp = 1000) => TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "sp-species", TypeId = 30_001, Level = 3, Hp = hp, Atk = 10, Defense = 0 }) with { CurrentHp = hp };
 
     [Fact]
     public void Moves_toward_the_nearer_of_two_enemies_not_the_farther_one()

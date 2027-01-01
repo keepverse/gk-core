@@ -89,7 +89,7 @@ public static partial class CreatureSpeciesCatalog
     /// with a roster parsed from the committed <c>gk-data/packs/sunpetal/data/generated/creatures/**</c> tree by
     /// <c>ConcreteSpeciesSeedReader</c>. The real callers here are
     /// <c>gk-forge/tools/CreatureCorpusEmit</c>, <c>gk-forge/tools/CreatureSpeciesGen</c>, <c>gk-forge/tools/CreatureSpeciesImport</c>,
-    /// <c>gk-forge/tools/ProveHubCombat</c>, <c>gk-core/tools/TurnOrderProbe</c>, <c>gk-core/tools/SquadHarness</c> and the
+    /// <c>gk-core/tools/TurnOrderProbe</c>, <c>gk-core/tools/SquadHarness</c> and the
     /// test bootstraps. (The historical reason for the claim still reads true: a store-backed snapshot
     /// CAN shrink a roster, which is why the flip was owner-gated — but it has since happened, so the
     /// sentence as written was a live misdirection about which path a player's roster takes.)</para>

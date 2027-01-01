@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Text.Json;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -78,13 +79,12 @@ public class SeedCatalogTests
         // (Combat_power_flat_modifier_sums, Composer_neutral_stub_defaults) as the "before" snapshot —
         // those tests are unmodified by T2 and still pass, which is the golden-stability half of this
         // claim; this test adds the "and a fresh actor pair, fully composed, also agrees" half.
-        var composer = new DerivedComposer();
-        var attacker = composer.Compose(new[]
+        var attacker = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatPowerFire, DerivedModifierOp.Flat, 12.0),
             new DerivedModifier(DerivedStatChannels.CombatCritRateOmni, DerivedModifierOp.Flat, 30.0)
         });
-        var defender = composer.Compose(new[]
+        var defender = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatDefenseFire, DerivedModifierOp.Flat, 5.0),
             new DerivedModifier(DerivedStatChannels.CombatDodgeOmni, DerivedModifierOp.Flat, 10.0)

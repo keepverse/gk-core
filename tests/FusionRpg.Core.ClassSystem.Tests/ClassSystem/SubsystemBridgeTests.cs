@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Aptitudes;
@@ -17,15 +18,14 @@ public class SubsystemBridgeTests
         // ClassStatPlugin does NOT sit on. Distinct from PowerIndexHydrationTests: this asserts the
         // SEAM works at all, independent of Theta hydration specifically.
         //
-        // class-system-todo.md P3.3 (2026-08-27): RpgProgressionSubsystem's level-gated bonus-flat
+        // class-system-todo.md P3.3 (2026-08-27): LevelGiver's level-gated bonus-flat
         // stub is retired, so this now proves the seam via progression.power/progression.realm --
         // the two channels that subsystem still owns -- rather than the retired bonus flats.
-        // AptitudeSubsystem (the OTHER subsystem shipping today, since P2.4) proves the SAME seam
+        // AttributesGiver (the OTHER subsystem shipping today, since P2.4) proves the SAME seam
         // property for progression.bonus.* in ActorHubTests.Applied_combat_includes_progression_
         // bonus_flats and throughout AptitudeSubsystemTests.cs -- not duplicated here.
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new RpgProgressionSubsystem(new FixedPowerIndexProvider(1234)));
+        var hub = new TestLawnBoard { Index = _ => 1234 }.Host(stats);
 
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var result = hub.ResolveDerived(ctx);
@@ -44,8 +44,8 @@ public class SubsystemBridgeTests
         // which `MergeAppliedCombat` no longer adds. The atk edge below is KEPT in this fixture on
         // purpose: it proves the loader drops it, so the bridge cannot silently regrow through it.
         //
-        // class-system-todo.md P3.3 (2026-08-27): the modifier source is AptitudeSubsystem now, not
-        // RpgProgressionSubsystem's retired stub -- four aptitudes, one edge each, funded equally so
+        // class-system-todo.md P3.3 (2026-08-27): the modifier source is AttributesGiver now, not
+        // LevelGiver's retired stub -- four aptitudes, one edge each, funded equally so
         // every one of the four bridge channels lands nonzero.
         var tuning = AptitudeTuningLoader.Parse("""
             {
@@ -73,11 +73,10 @@ public class SubsystemBridgeTests
                         + AptitudeAllocation.Single(AllocationScope.Commander, "Fortitude", 1)
                         + AptitudeAllocation.Single(AllocationScope.Commander, "Bulwark", 1)
                         + AptitudeAllocation.Single(AllocationScope.Commander, "Retribution", 1);
-        var ladder = new PowerLadder(PowerTuningHub.Tuning);
 
         var stats = StatSystemBootstrap.CreateDefault();
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(stats);
-        hub.Register(new AptitudeSubsystem(tuning, ladder, new FixedPowerIndexProvider(100), _ => allocation));
+        AptitudeTuningHub.Configure(tuning);
+        var hub = new TestLawnBoard { Index = _ => 100, Points = _ => allocation }.Host(stats);
 
         var ctx = stats.Contexts.ForPlant("P1", new EntityBaseline { Hp = 100, MaxHp = 100, Atk = 10 });
         var result = hub.Resolve(ctx);
@@ -98,15 +97,5 @@ public class SubsystemBridgeTests
         // the loader drops both -- so this is the drop path proven end to end through the real Hub
         // (`retire-atk` R2), not a comment about it. Atk is now exactly the primary value.
         Assert.Equal(result.RuntimePrimary.Atk, result.AppliedCombat.Atk);
-    }
-
-    sealed class FixedPowerIndexProvider : IPowerIndexProvider
-    {
-        readonly int _theta;
-        public FixedPowerIndexProvider(int theta) => _theta = theta;
-        public int ActorIndex(StatContext ctx) => _theta;
-        public int ContentIndex(ContentContext ctx) => _theta;
-        public PowerAxisReport Explain(StatContext ctx) => throw new NotSupportedException();
-        public int ActorIndexFor(FusionRpg.Core.Saves.SaveId save, FusionRpg.Core.Commanders.EmpireId empire) => _theta;
     }
 }

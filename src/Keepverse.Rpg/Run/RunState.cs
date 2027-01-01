@@ -1,0 +1,83 @@
+using System.Text.Json.Serialization;
+
+namespace Keepverse.Rpg;
+
+/// <summary>A battle as a save keeps it: which contract, and what the player ordered.</summary>
+public sealed record BattleLog(Offer Offer, IReadOnlyList<BattleCommand> Commands);
+
+/// <summary>Drops waiting for a choice.</summary>
+public sealed record Spoils(IReadOnlyList<Item> Items);
+
+/// <summary>How the last contract ended.</summary>
+public sealed record News(bool Won, int Xp, bool Levelled);
+
+/// <summary>A captain the last board showed, and how it would have met the hero.</summary>
+public sealed record Captain(string Unit, string Opening);
+
+/// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
+public sealed record RunState
+{
+    public const int CurrentVersion = 1;
+
+    public int Version { get; init; } = CurrentVersion;
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
+    public ulong Seed { get; init; }
+    public string Name { get; init; } = "";
+    public string Species { get; init; } = "";
+    public IReadOnlyDictionary<string, int> Scores { get; init; } = new Dictionary<string, int>();
+    public IReadOnlyList<string> Nodes { get; init; } = Array.Empty<string>();
+    public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
+    public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
+    public int Xp { get; init; }
+    public int Won { get; init; }
+    /// <summary>The highest contract won.</summary>
+    public int Best { get; init; }
+    /// <summary>Counts boards of offers; every random stream is numbered by it.</summary>
+    public int Contract { get; init; } = 1;
+    public IReadOnlyList<Offer> Offers { get; init; } = Array.Empty<Offer>();
+    /// <summary>Of the last board drawn, so that the next one is different.</summary>
+    public IReadOnlyList<Captain> Captains { get; init; } = Array.Empty<Captain>();
+    public BattleLog? Battle { get; init; }
+    public Spoils? Spoils { get; init; }
+    public News? News { get; init; }
+
+    /// <summary>The battle now, so that a command need not replay it. Never saved: the log is the truth.</summary>
+    [JsonIgnore]
+    public BattleState? Live { get; init; }
+
+    /// <summary>What the host keeps this run under, for pages to pass on.</summary>
+    [JsonIgnore]
+    public string? Save { get; init; }
+
+    public string Place => Battle is not null ? "battle" : Spoils is not null ? "drop" : "camp";
+
+    public int Level(RpgContent c) => Levels.Of(c, Xp);
+
+    public int PointsLeft(RpgContent c) => c.Attributes.All.Count + c.Tuning.CreationPoints + c.Tuning.PointsPerLevel * (Level(c) - 1) - Scores.Values.Sum();
+
+    public int NodesLeft(RpgContent c) => c.Tuning.NodesPerLevel * (Level(c) - 1) - Nodes.Count;
+
+    /// <summary>Nodes a hero owns at the last level, and never more.</summary>
+    public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
+
+    public Build Hero(RpgContent c) => Build.Hero(c, Name, Species, Level(c), Scores, Nodes, Worn);
+}
+
+internal static class Levels
+{
+    public static int ToNext(RpgContent c, int level) => level >= c.Tuning.LevelCap ? 0 : c.Tuning.LevelXp + c.Tuning.LevelXpStep * (level - 1);
+
+    public static int Of(RpgContent c, int xp)
+    {
+        var level = 1;
+        while (ToNext(c, level) is var next and > 0 && xp >= next) (xp, level) = (xp - next, level + 1);
+        return level;
+    }
+
+    /// <summary>Experience gathered since the last level.</summary>
+    public static int Within(RpgContent c, int xp)
+    {
+        for (var level = 1; ToNext(c, level) is var next and > 0 && xp >= next; level++) xp -= next;
+        return ToNext(c, Of(c, xp)) == 0 ? 0 : xp;
+    }
+}

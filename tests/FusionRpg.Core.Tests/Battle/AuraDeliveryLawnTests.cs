@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Aura;
 using FusionRpg.Core.Effects;
@@ -96,12 +98,8 @@ public class AuraDeliveryLawnTests
         },
     };
 
-    static FusionRpg.Core.Stats.Derived.ActorHub HubOver(IEffectGrantStore store)
-    {
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new AtomDerivedSubsystem(ctx => GrantedDerivedAtomReader.Read(store, ctx)));
-        return hub;
-    }
+    static LawnActorHost HubOver(IEffectGrantStore store) =>
+        new TestLawnBoard { Granted = ctx => GrantedDerivedAtomReader.Read(store, ctx) }.Host();
 
     static StatContext Plant(string entityKey = "0xPLANT") =>
         new() { Side = StatSide.Plant, TypeId = PlantType, EntityKey = entityKey };
@@ -308,8 +306,7 @@ public class AuraDeliveryLawnTests
             OwnerKey = EffectOwnerKeys.Entity("0xPLANT"),
         });
 
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new AtomDerivedSubsystem(ctx => GrantedDerivedAtomReader.Read(bag.Grants, bag.Catalog, ctx)));
+        var hub = new TestLawnBoard { Granted = ctx => GrantedDerivedAtomReader.Read(bag.Grants, bag.Catalog, ctx) }.Host();
 
         var result = hub.Resolve(Plant("0xPLANT"));
 

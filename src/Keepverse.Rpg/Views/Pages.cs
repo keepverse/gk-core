@@ -1,0 +1,56 @@
+namespace Keepverse.Rpg;
+
+// The pages of the client, field for field. The client's port is the contract; names here follow it.
+
+/// <summary>A worn piece, as far as it can be seen.</summary>
+public sealed record PieceView(string Base, string? Fabled);
+public sealed record OutfitView(
+    [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] PieceView? Weapon,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] PieceView? Armour,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] PieceView? Charm);
+
+/// <param name="Save">The id the host keeps this hero under.</param>
+public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save);
+public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
+public sealed record AttributeView(string Id, string Name, int Score, string Gives);
+public sealed record NamedKind(string Kind, string Name);
+
+public sealed record SaveView(string Id, HeroBrief Hero, string Note);
+/// <param name="Lost">Saves that are there but cannot be read any more.</param>
+public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, int Lost);
+
+public sealed record SpeciesView(string Id, string Name, string Gift, NamedKind Troop);
+public sealed record HeroDraft(string Name, string Species, string Weapon, IReadOnlyDictionary<string, int> Attributes);
+public sealed record PresetView(string Id, string Name, string Text, HeroDraft Draft);
+public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyList<AttributeView> Attributes, int Points, int Maximum,
+    IReadOnlyList<ItemView> Weapons, IReadOnlyList<PresetView> Presets);
+
+public sealed record TroopView(string Kind, string Name, int Bodies);
+/// <param name="News">How the last contract ended, until the next one is taken.</param>
+public sealed record CampView(HeroBrief Hero, TroopView Troop, IReadOnlyList<string> Notes, News? News);
+
+/// <param name="Late">The round it enters; none when it is there from the start.</param>
+public sealed record FoeView(string Kind, string Name, int Bodies, bool Elite, int? Late);
+public sealed record OpeningView(string Id, string Name, string Text);
+public sealed record TwistView(string Id, string Name, string Text);
+/// <param name="Words">For its grounds.</param>
+/// <param name="Changes">What wearing the promised item would change on this hero now.</param>
+public sealed record ContractView(string Id, string Offer, int Level, string Title, IReadOnlyList<FoeView> Foes, IReadOnlyList<string> Grounds,
+    IReadOnlyList<TwistView> Twists, ItemView Promised, int Xp, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<ChangeView> Changes, OpeningView Opening);
+
+public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
+public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled);
+
+public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing);
+public sealed record WornView(
+    [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] ItemView? Weapon,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] ItemView? Armour,
+    [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] ItemView? Charm);
+public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attributes, IReadOnlyList<NumberView> Numbers, IReadOnlyList<HeroSkill> Skills,
+    WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked);
+
+public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing);
+public sealed record TreeView(int Points, int Most, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
+
+/// <summary>Where the player stands after a command.</summary>
+public sealed record NowAt(string Place);

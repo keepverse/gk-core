@@ -23,7 +23,7 @@ namespace FusionRpg.Server;
 /// </summary>
 public sealed class AuraBindingProducer
 {
-    public const string Source = "aura";
+    public const string Source = FusionRpg.Core.Effects.Atoms.AtomBindingSources.Aura;
 
     readonly RpgStore _store;
     readonly UniqueActorService _uniqueActors;

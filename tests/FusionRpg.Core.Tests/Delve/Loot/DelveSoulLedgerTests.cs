@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Delve.Loot;
 using FusionRpg.Core.Creatures;
@@ -18,7 +20,7 @@ public class DelveSoulLedgerTests
     const int Pin = 20;
     static readonly PowerTuning Tuning = TuningAt(400);
 
-    static BattleActorSetup Setup(int level) => new() { Key = "e", Side = "wave", SpeciesId = "x", TypeId = 1, Level = level };
+    static BattleActorSetup Setup(int level) => TestActors.Fighter("e", "wave", new ActorDefinition { SpeciesId = "x", TypeId = 1, Level = level });
 
     static BattleActorResult Result(bool survived, bool retreated) =>
         new(Key: "e", Side: "wave", SpeciesId: "x", TypeId: 1, HpRemaining: 0, DamageDealt: 0,

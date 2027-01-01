@@ -1,3 +1,4 @@
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Balance.Analytic;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Combat.Element;
@@ -40,8 +41,7 @@ public readonly record struct TerminationVerdict(int PairsChecked, int OffenceLe
 /// exactly the opposite reason).
 ///
 /// <para><b>Bridges `aptitude-resolve` (Phase 2) into `deterministic-core` (Phase 4):</b> resolves each
-/// <see cref="AptitudeAllocation"/> through the real <see cref="ActorHub"/>/<see cref="AptitudeSubsystem"/>
-/// pipeline at the given Θ, then predicts every ordered pair with the real <see cref="Predictor"/> — no
+/// <see cref="AptitudeAllocation"/> through the real actor host at the given Θ, then predicts every ordered pair with the real <see cref="Predictor"/> — no
 /// combat or resolve math of its own, per spec-deterministic-core.md §2's standard carried up one
 /// layer.</para>
 ///
@@ -112,24 +112,8 @@ public static class TerminationGuard
         actor.Snapshot.Derived.Get(DerivedStatChannels.CombatPowerOmni) <= 0.0;
 
     /// <summary>Resolves one <see cref="AptitudeAllocation"/> through the real derived-stat pipeline at
-    /// <paramref name="theta"/> — the same <see cref="ActorHub"/>/<see cref="AptitudeSubsystem"/>/
-    /// <see cref="FixedPowerIndexProvider"/> composition <c>ActorHubTests.cs</c>'s own established
-    /// pattern uses, not a shortcut around it.
-    ///
-    /// <para><b><paramref name="gear"/> — item-todo.md P1.5, the geared corner run.</b> A build's
-    /// equipped `stat.derived` atoms, reaching this pipeline through the SHIPPED
-    /// <see cref="AtomDerivedSubsystem"/> at its reserved order-350 slot — the same
-    /// <c>boundDerivedAtoms</c> opt-in arm <c>ActorHubBootstrap.CreateDefault</c> has carried since
-    /// 2026-08-30. Deliberately NOT a new subsystem: that subsystem's own doc comment names "a second
-    /// delivery path for a value the composer already owns" as the thing to avoid, and equipment is
-    /// the same `stat.derived` kind it was built for.</para>
-    ///
-    /// <para><b>Additive by construction, not by arithmetic.</b> Null or empty gear passes
-    /// <c>boundDerivedAtoms: null</c>, so <c>CreateDefault</c> registers no subsystem at all — the hub
-    /// is not merely composed to the same numbers, it is the same hub, with the same
-    /// <c>Subsystems</c> list, that every existing caller has always built. This matters because
-    /// <see cref="ActorHub"/> is the shared derived-stat SSOT (`actor-hub-ssot.md`), not
-    /// class-system's private property, and its test suite asserts on that list.</para>
+    /// <paramref name="theta"/>. <paramref name="gear"/> is the `stat.derived` lines of a geared corner run;
+    /// without it the actor is the bare build.
     ///
     /// <para><b>Equipment does not feed Θ.</b> <paramref name="theta"/> stays the caller's, so a
     /// geared run compares gear at a FIXED power level rather than letting gear move the ladder — the
@@ -137,27 +121,10 @@ public static class TerminationGuard
     internal static Predictor.Actor ToActor(string name, AptitudeAllocation allocation, long theta,
         IReadOnlyList<BoundDerivedAtom>? gear = null)
     {
-        var powerIndex = new FixedPowerIndexProvider((int)theta);
-        var hub = ActorHubBootstrap.CreateDefault(
-            powerIndex: powerIndex,
-            aptitudeTuning: AptitudeTuningHub.Tuning,
-            aptitudeAllocation: _ => allocation,
-            boundDerivedAtoms: gear is null || gear.Count == 0 ? null : _ => gear);
-        var ctx = hub.Stats.Contexts.ForPlant(name, new EntityBaseline());
-        var derived = hub.ResolveDerived(ctx);
-        var snapshot = new CombatActorSnapshot(derived, ActorElementTypes.Neutral);
-
-        var hp = derived.Get(DerivedStatChannels.ResourceMax("hp"));
-        return new Predictor.Actor(name, snapshot, hp, BaseDamage: 0.0, ShieldMaxHp: 0);
-    }
-
-    sealed class FixedPowerIndexProvider : IPowerIndexProvider
-    {
-        readonly int _theta;
-        public FixedPowerIndexProvider(int theta) => _theta = theta;
-        public int ActorIndex(StatContext ctx) => _theta;
-        public int ContentIndex(ContentContext ctx) => _theta;
-        public PowerAxisReport Explain(StatContext ctx) => new(_theta, Array.Empty<PowerAxisContribution>());
-        public int ActorIndexFor(FusionRpg.Core.Saves.SaveId save, FusionRpg.Core.Commanders.EmpireId empire) => _theta;
+        var actor = ActorHost.WithoutSaves().Resolve(ActorRef.Authored(new ActorDefinition
+        {
+            SpeciesId = name, Level = checked((int)theta), Build = allocation, Lines = gear ?? Array.Empty<BoundDerivedAtom>(),
+        }));
+        return new Predictor.Actor(name, new CombatActorSnapshot(actor.Derived, actor.ElementTypes), actor.MaxHp, BaseDamage: 0.0, ShieldMaxHp: 0);
     }
 }

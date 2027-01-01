@@ -1,0 +1,62 @@
+namespace Keepverse.Rpg;
+
+/// <summary>Draws the ground of a contract.</summary>
+internal static class BoardMaker
+{
+    public static IReadOnlyList<GroundAt> Draw(RpgContent c, RunState run, string offer, IReadOnlyList<Foe> foes, OpeningEntry opening)
+    {
+        var t = c.Tuning.Board;
+        var draw = RandomStream.Of(run.Seed, "board", run.Contract, offer);
+        for (var tries = 1; ; tries++)
+        {
+            var board = Once(c, draw, opening, withStone: tries <= t.Tries);
+            if (tries <= t.Tries && !Connected(c, board, foes)) continue;
+            if (opening.Cover is { } cover)
+                foreach (var f in foes.Where(f => !c.Units[f.Unit].Melee)) board[Field.IndexOf(f.At)] = cover;
+            return board.OrderBy(g => g.Key).Select(g => new GroundAt(Field.Hexes[g.Key], g.Value)).ToArray();
+        }
+    }
+
+    static Dictionary<int, string> Once(RpgContent c, RandomStream draw, OpeningEntry opening, bool withStone)
+    {
+        var (t, starts) = (c.Tuning.Board, c.Tuning.Starts);
+        var board = new Dictionary<int, string>();
+        var kept = opening.Melee.Concat(opening.Ranged).Append(starts.Hero).Append(starts.Troop).ToHashSet();
+        bool Free(Hex h, string ground) => Field.IndexOf(h) is var i and >= 0 && !board.ContainsKey(i) && !kept.Contains(h)
+            && (c.Grounds[ground].Grants is null || kept.All(k => k.DistanceTo(h) > 1));
+        bool FreeTwice(Hex h, string ground) => Free(h, ground) && Free(-h, ground);
+        void Twice(Hex h, string ground) => board[Field.IndexOf(h)] = board[Field.IndexOf(-h)] = ground;
+
+        var grounds = draw.Pick(t.Grounds, 2);
+        if (withStone)
+            for (var n = draw.Between(t.Stones); n > 0; n--)
+                if (Field.Hexes.Where(h => Math.Abs(h.Q) <= t.StoneWithin && FreeTwice(h, t.Stone)).ToArray() is { Length: > 0 } spots) Twice(draw.Pick(spots), t.Stone);
+
+        foreach (var h in Patch(draw, draw.Between(t.First), h => h.Q <= 0 && FreeTwice(h, grounds[0]), _ => true)) Twice(h, grounds[0]);
+        foreach (var h in Patch(draw, draw.Between(t.Second), h => Free(h, grounds[1]), h => Math.Abs(h.Q) <= t.SecondWithin)) board[Field.IndexOf(h)] = grounds[1];
+        return board;
+    }
+
+    /// <summary>A start hex, then random free neighbours until it is large enough or boxed in.</summary>
+    static IReadOnlyList<Hex> Patch(RandomStream draw, int size, Func<Hex, bool> free, Func<Hex, bool> start)
+    {
+        var patch = new List<Hex>();
+        var next = Field.Hexes.Where(h => free(h) && start(h)).ToArray();
+        while (patch.Count < size && next.Length > 0)
+        {
+            patch.Add(draw.Pick(next));
+            next = Field.Hexes.Where(h => free(h) && !patch.Contains(h) && patch.Any(p => p.DistanceTo(h) == 1)).ToArray();
+        }
+        return patch;
+    }
+
+    static bool Connected(RpgContent c, Dictionary<int, string> board, IReadOnlyList<Foe> foes)
+    {
+        var seen = new HashSet<Hex> { c.Tuning.Starts.Hero };
+        var queue = new Queue<Hex>(seen);
+        while (queue.TryDequeue(out var h))
+            foreach (var n in Hex.Directions.Select(d => h + d))
+                if (Field.IndexOf(n) is var i and >= 0 && !(board.TryGetValue(i, out var g) && c.Grounds[g].BlocksMove) && seen.Add(n)) queue.Enqueue(n);
+        return foes.All(f => seen.Contains(f.At));
+    }
+}

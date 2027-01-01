@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Board;
@@ -14,11 +16,7 @@ namespace FusionRpg.Core.Tests.Battle.Board;
 /// </summary>
 public class SiegePositionsTests
 {
-    static BattleActorSetup Actor(string key, string side) => new()
-    {
-        Key = key, Side = side, SpeciesId = "sp-species", TypeId = 30_001, Level = 3,
-        MaxHp = 1000, Atk = 10, Defense = 0,
-    };
+    static BattleActorSetup Actor(string key, string side) => TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "sp-species", TypeId = 30_001, Level = 3, Hp = 1000, Atk = 10, Defense = 0 });
 
     static BattleSetup Setup() => new()
     {

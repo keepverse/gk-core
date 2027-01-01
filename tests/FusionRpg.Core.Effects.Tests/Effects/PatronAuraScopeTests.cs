@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Creatures.Patron;
 using FusionRpg.Core.Effects;
@@ -9,7 +10,6 @@ using Xunit;
 
 // `ActorHub` is also a namespace name under FusionRpg.Core.Tests (ActorHubTests' own), so the type
 // needs an alias here rather than a bare identifier.
-using ActorHubType = FusionRpg.Core.Stats.Derived.ActorHub;
 
 // Same namespace as the folder's other files (NOT `…Tests.Effects`: that name is already a
 // resolution path `TreeAtomSourceTests` and others depend on — see OverlayFilterInstakillTests' own
@@ -25,7 +25,7 @@ namespace FusionRpg.Core.Tests;
 /// grant is put in the production grant store (<see cref="InMemoryEffectGrantStore"/>) with a def
 /// compiled by <c>AtomCompiler</c> and converted by the same codec the injector receiver uses, then read
 /// back through <see cref="GrantedDerivedAtomReader"/> — the exact chain a live lawn actor's derived
-/// channel comes from (<c>GrantedDerivedAtoms.For</c> → <c>AtomDerivedSubsystem</c> → <c>ActorHub</c>).
+/// channel comes from (<c>GrantedDerivedAtoms.For</c> → <c>LawnActorHost</c> → <c>ActorHub</c>).
 /// A test against <c>StatApplyScope.Matches</c> alone would NOT have caught this defect: the aura never
 /// goes through that gate, it goes through the grant-store lookup.</para>
 /// </summary>
@@ -89,12 +89,8 @@ public class PatronAuraScopeTests
         return store;
     }
 
-    static ActorHubType Hub(InMemoryEffectGrantStore store, InMemoryEffectCatalog catalog)
-    {
-        var hub = new ActorHubType(StatSystemBootstrap.CreateDefault());
-        hub.Register(new AtomDerivedSubsystem(ctx => GrantedDerivedAtomReader.Read(store, catalog, ctx)));
-        return hub;
-    }
+    static LawnActorHost Hub(InMemoryEffectGrantStore store, InMemoryEffectCatalog catalog) =>
+        new TestLawnBoard { Granted = ctx => GrantedDerivedAtomReader.Read(store, catalog, ctx) }.Host();
 
     // ── the defect: plant-side only ──────────────────────────────────────────────────────────────
 

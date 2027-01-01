@@ -432,7 +432,7 @@ public sealed class DerivedStatRegistry
     /// <summary>
     /// ⚡ Cached, and invalidated by <see cref="Register"/>. This used to be
     /// <c>_defs.Values.ToList()</c> — a fresh ~261-element list on EVERY read, and
-    /// <c>DerivedComposer.Compose</c> reads it once per compose, which on the lawn is once per actor per
+    /// <c>ActorHub</c> reads it once per compose, which on the lawn is once per actor per
     /// hit. The registry is append-mostly (built once at bootstrap, then read), so caching the view and
     /// dropping it on a register is the whole fix.
     /// </summary>

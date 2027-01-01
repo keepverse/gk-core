@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
@@ -13,27 +15,24 @@ namespace FusionRpg.Core.Tests.Battle;
 public class WaveCDRegressionLockTests
 {
     static BattleActorSetup Actor(string key, string side, int level = 5,
-        IReadOnlyList<string>? traits = null) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "test-species",
-        TypeId = 10_001,
-        Level = level,
-        TraitIds = traits ?? Array.Empty<string>(),
-        MaxHp = BattleRuleset.BaseHp(level),
-        Atk = BattleRuleset.BaseAtk(level),
-        Defense = BattleRuleset.BaseDefense(level)
-    };
+        IReadOnlyList<string>? traits = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "test-species",
+            TypeId = 10_001,
+            Level = level,
+            TraitIds = traits ?? Array.Empty<string>(),
+            Hp = BattleRuleset.BaseHp(level),
+            Atk = BattleRuleset.BaseAtk(level),
+            Defense = BattleRuleset.BaseDefense(level),
+        });
 
     [Fact]
     public void Duplicate_trait_ids_apply_stat_mods_once()
     {
         // A doubled trait id (bad upstream data) must not double the crit-rate mod.
-        var doubled = BattleHubCompose.Compose(
-            Actor("squad:0", "squad", traits: new[] { "critical-hunter", "critical-hunter" }));
-        var single = BattleHubCompose.Compose(
-            Actor("squad:0", "squad", traits: new[] { "critical-hunter" }));
+        var doubled = 
+            Actor("squad:0", "squad", traits: new[] { "critical-hunter", "critical-hunter" }).Actor.Derived;
+        var single = 
+            Actor("squad:0", "squad", traits: new[] { "critical-hunter" }).Actor.Derived;
         Assert.Equal(
             CombatDerivedReader.CritRate(single, ElementTypeId.Fire),
             CombatDerivedReader.CritRate(doubled, ElementTypeId.Fire));
@@ -48,7 +47,7 @@ public class WaveCDRegressionLockTests
             WaveId = "immortal-once",
             Squad = new[] { Actor("squad:0", "squad", traits: new[] { "immortal" }) },
             // AE1.4: the lethal hit is the action's base x P(Theta); `atk` no longer feeds damage.
-            Wave = new[] { Actor("wave:0", "wave") with { ThetaActor = 100 } }
+            Wave = new[] { Actor("wave:0", "wave").Authored(d => d with { Theta = 100 }) }
         }, 12);
 
         Assert.Equal(BattleOutcome.Defeat, report.Outcome);
@@ -85,7 +84,7 @@ public class WaveCDRegressionLockTests
         Assert.Throws<ArgumentException>(() =>
             BattleEngine.Resolve(With(Actor("wave:0", "squad")), 1)); // duplicate across sides
         Assert.Throws<ArgumentException>(() =>
-            BattleEngine.Resolve(With(Actor("squad:0", "squad") with { MaxHp = 0 }), 1));
+            BattleEngine.Resolve(With(Actor("squad:0", "squad").Authored(d => d with { Hp = 0 })), 1));
     }
 
     [Fact]
@@ -97,10 +96,7 @@ public class WaveCDRegressionLockTests
             WaveId = "overflow",
             Squad = new[]
             {
-                Actor("squad:0", "squad") with
-                {
-                    ChannelMods = new[] { new BattleChannelMod(DerivedStatChannels.CombatPowerOmni, 500_000_000) }
-                }
+                Actor("squad:0", "squad").Authored(d => d with { Lines = TestActors.Lines(new[] { new BattleChannelMod(DerivedStatChannels.CombatPowerOmni, 500_000_000) }) })
             },
             Wave = new[] { Actor("wave:0", "wave") }
         }, 3);
@@ -134,7 +130,7 @@ public class WaveCDRegressionLockTests
     public void Greedy_multiplies_expedition_event_souls_in_the_manifest()
     {
         var plain = Enumerable.Range(0, 3).Select(i => Actor($"squad:{i}", "squad")).ToList();
-        var greedy = plain.Select(s => s with { TraitIds = new[] { "greedy" } }).ToList();
+        var greedy = plain.Select(s => s.Authored(d => d with { TraitIds = new[] { "greedy" } })).ToList();
         for (ulong seed = 0; seed < 40; seed++)
         {
             var baseSouls = ExpeditionResolver.Resolve("forage-4h", plain, seed, 8).Rewards.EventSouls;

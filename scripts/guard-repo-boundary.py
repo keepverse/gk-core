@@ -13,7 +13,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 GUARD_ID = "repo-boundary"
-VERDICT_OK = ("REPO BOUNDARY GUARD OK — the five standalone assemblies keep their pinned graph, "
+VERDICT_OK = ("REPO BOUNDARY GUARD OK — the standalone assemblies keep their pinned graph, "
               "no host references")
 VERDICT_FAILED = "REPO BOUNDARY GUARD FAILED:"
 EXIT_OK = 0
@@ -22,8 +22,12 @@ EXIT_FAILED = 1
 # B1: the pinned dependency graph, measured 2026-09-18 (spec-repo-boundary.md). A new edge is an
 # architecture change, and decisions.md comes first.
 ALLOWED_GRAPH: dict[str, tuple[str, ...]] = {
+    # The actor platform knows no game, and both games stand on it without knowing each other.
+    "Keepverse.Actor": (),
+    "Keepverse.Rpg": ("Keepverse.Actor",),
+    "Keepverse.Server": ("Keepverse.Rpg",),
     "FusionRpg.Contracts": (),
-    "FusionRpg.Core": ("FusionRpg.Contracts",),
+    "FusionRpg.Core": ("FusionRpg.Contracts", "Keepverse.Actor"),
     "FusionRpg.CheatCore": ("FusionRpg.Contracts",),
     "FusionRpg.Data": ("FusionRpg.Contracts", "FusionRpg.Core", "FusionRpg.CheatCore"),
     "FusionRpg.Server": ("FusionRpg.Contracts", "FusionRpg.Core", "FusionRpg.CheatCore",

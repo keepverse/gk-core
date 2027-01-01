@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Aptitudes;
@@ -134,14 +136,16 @@ public class ErosionTests
         Assert.Equal(one * 10, ten);
     }
 
-    // ---- pure-ish: ApplyStatic (one BattleHubCompose.Compose call, no BattleEngine) --------------
+    // ---- pure-ish: ApplyStatic (one ActorHost call, no BattleEngine) --------------
 
-    static BattleActorSetup MinimalSetup(IReadOnlyList<BattleChannelMod>? mods = null) => new()
-    {
-        Key = "test", Side = "wave", SpeciesId = "erosion-test", Level = 100,
-        MaxHp = 1000, Atk = 100, Defense = 500,
-        ChannelMods = mods ?? Array.Empty<BattleChannelMod>(),
-    };
+    static BattleActorSetup MinimalSetup(IReadOnlyList<BattleChannelMod>? mods = null) => TestActors.Fighter("test", "wave", new ActorDefinition {
+        SpeciesId = "erosion-test",
+        Level = 100,
+        Hp = 1000,
+        Atk = 100,
+        Defense = 500,
+        Lines = TestActors.Lines(mods ?? Array.Empty<BattleChannelMod>()),
+    });
 
     [Fact]
     public void ApplyStatic_throws_on_a_negative_amount()
@@ -163,7 +167,7 @@ public class ErosionTests
         var setup = MinimalSetup(); // Defense = 500
         var eroded = Erosion.ApplyStatic(setup, amount: 10_000); // far more than the 500 baseline
 
-        var snap = BattleHubCompose.Compose(eroded);
+        var snap = eroded.Actor.Derived;
         Assert.Equal(0.0, snap.Get(DerivedStatChannels.CombatDefenseOmni));
         // Every other defensive channel floors at (its own registered default) zero too, never negative.
         foreach (var channel in Erosion.DefensiveChannels)
@@ -174,11 +178,11 @@ public class ErosionTests
     public void ApplyStatic_a_small_amount_leaves_a_large_baseline_channel_only_partially_reduced()
     {
         var setup = MinimalSetup(); // Defense = 500
-        var baselineSnap = BattleHubCompose.Compose(setup);
+        var baselineSnap = setup.Actor.Derived;
         var baselineDefense = baselineSnap.Get(DerivedStatChannels.CombatDefenseOmni);
 
         var eroded = Erosion.ApplyStatic(setup, amount: 50);
-        var erodedSnap = BattleHubCompose.Compose(eroded);
+        var erodedSnap = eroded.Actor.Derived;
         Assert.Equal(baselineDefense - 50, erodedSnap.Get(DerivedStatChannels.CombatDefenseOmni));
     }
 
@@ -188,18 +192,17 @@ public class ErosionTests
         var existing = new BattleChannelMod(DerivedStatChannels.CombatAccuracyOmni, 77);
         var setup = MinimalSetup(new[] { existing });
         var eroded = Erosion.ApplyStatic(setup, amount: 10);
-        Assert.Contains(existing, eroded.ChannelMods);
+        Assert.Contains(eroded.Actor.Who.Definition!.Lines, l => l.Channel == existing.ChannelId && l.Amount == existing.Amount);
     }
 
     [Fact]
     public void ApplyStatic_throws_on_an_unknown_channel_id_through_the_shipped_composer_validation()
     {
-        // Not this class's own check -- BattleHubCompose.Compose's own "unknown channel -> throw"
+        // Not this class's own check -- ActorHost's own "unknown channel -> throw"
         // (spec §10.1's own citation). Proven here so a future edit to DefensiveChannels that
         // introduces a typo fails loudly rather than silently no-op'ing.
         var badMod = new BattleChannelMod("combat.not.a.real.channel", -1);
-        var setup = MinimalSetup(new[] { badMod });
-        Assert.Throws<ArgumentException>(() => BattleHubCompose.Compose(setup));
+        Assert.Throws<UnknownDerivedChannelException>(() => MinimalSetup(new[] { badMod }));
     }
 
     // ---- integration: real BattleEngine, trivial trial counts -------------------------------------
@@ -245,10 +248,10 @@ public class ErosionTests
         var mods = TraitAtomSource.Shipped().ModsFor("critical-hunter");
 
         var baseSetup = SquadMatch.ToActorSetup("squad:0", "squad", attacker, theta: 60);
-        var withSetup = baseSetup with { ChannelMods = baseSetup.ChannelMods.Concat(mods).ToList() };
+        var withSetup = baseSetup.WithLines(mods);
 
-        var baseline = BattleHubCompose.Compose(baseSetup).Get(DerivedStatChannels.CombatCritRateOmni);
-        var boosted = BattleHubCompose.Compose(withSetup).Get(DerivedStatChannels.CombatCritRateOmni);
+        var baseline = baseSetup.Actor.Derived.Get(DerivedStatChannels.CombatCritRateOmni);
+        var boosted = withSetup.Actor.Derived.Get(DerivedStatChannels.CombatCritRateOmni);
         Assert.Equal(baseline + 150.0, boosted);
     }
 

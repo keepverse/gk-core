@@ -11,6 +11,7 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
+    <Compile Include="$(MSBuildThisFileDirectory)..\Shared\TestActors.cs" Link="Shared\TestActors.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)AssemblyInfo.cs" Link="AssemblyInfo.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)ContractTuningTestBootstrap.cs" Link="ContractTuningTestBootstrap.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TestSupport\ExternalProcess.cs" Link="TestSupport\ExternalProcess.cs" />

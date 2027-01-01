@@ -1,6 +1,7 @@
 // battle-tempo forecast-rail FR2/FR3, executed standalone (Core.Tests blocked). Mirrors
 // gk-core/tests/FusionRpg.Core.Tests/Battle/Timeline/TurnOrderRecordTests.cs case-for-case.
 
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using FusionRpg.Core.Creatures;
@@ -15,11 +16,14 @@ void Check(string name, bool condition)
     failures++;
 }
 
+BattleActorSetup Fighter(string key, string species) => new(key, key.Split(':')[0],
+    ActorHost.WithoutSaves().Resolve(ActorRef.Authored(new ActorDefinition { SpeciesId = species, Hp = 100 })));
+
 BattleSetup Setup() => new()
 {
     WaveId = "probe",
-    Squad = new[] { new BattleActorSetup { Key = "squad:0", SpeciesId = "golden-species" } },
-    Wave = new[] { new BattleActorSetup { Key = "wave:0", SpeciesId = "golden-species" } },
+    Squad = new[] { Fighter("squad:0", "golden-species") },
+    Wave = new[] { Fighter("wave:0", "golden-species") },
 };
 
 {
@@ -46,7 +50,7 @@ BattleSetup Setup() => new()
     var setup = new BattleSetup
     {
         WaveId = "probe",
-        Squad = new[] { new BattleActorSetup { Key = "squad:0", SpeciesId = realSpeciesId } },
+        Squad = new[] { Fighter("squad:0", realSpeciesId) },
         Wave = Array.Empty<BattleActorSetup>(),
     };
     var trace = new BattleTrace();

@@ -27,7 +27,7 @@ public static class ProjectedLayerRowJson
     public static ProjectedLayerRow FromWire(ProjectedLayerRowDto dto)
     {
         if (dto is null) throw new ArgumentNullException(nameof(dto));
-        if (!AtomDerivedSubsystem.TryParseOp(dto.Op, out var op))
+        if (!BoundDerivedAtom.TryParseOp(dto.Op, out var op))
             throw new ArgumentException($"unknown op '{dto.Op}'", nameof(dto));
 
         LayerValue value = dto.Kind switch

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Cost;
@@ -42,7 +44,6 @@ public class HolderRungPricingTests
     static ActorDerivedSnapshot Snapshot(double theta, params (string resourceId, double max, double regen)[] resources)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
         var mods = new List<DerivedModifier>
         {
             new(DerivedStatChannels.ProgressionPower, DerivedModifierOp.Flat, theta, SourceId: "test"),
@@ -53,7 +54,7 @@ public class HolderRungPricingTests
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, max, SourceId: "test"));
             mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, regen, SourceId: "test"));
         }
-        return composer.Compose(mods);
+        return TestActors.Snapshot(mods);
     }
 
     /// <summary>Spec test 8: compile carries the authored amount, unscaled.</summary>
@@ -133,7 +134,7 @@ public class HolderRungPricingTests
         var setup = close with
         {
             Squad = close.Squad.Select((a, i) => i == 0
-                ? a with { EquippedActionIds = new[] { "skill.windowed" } }
+                ? a.Authored(d => d with { ActionIds = new[] { "skill.windowed" } })
                 : a).ToArray(),
         };
         var tuning = new UnlockTuning(P1Milli: 1000, DeltaMilli: 500, FloorMilli: 1, HeldCap: 10, RungCap: 10, DiscardTaxCoeffMilli: 100);

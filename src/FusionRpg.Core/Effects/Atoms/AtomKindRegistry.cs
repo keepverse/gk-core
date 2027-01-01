@@ -502,9 +502,8 @@ public static class AtomKindRegistry
                     new ParamDef("op", ParamKind.String, Required: true),
                     new ParamDef("amount", ParamKind.Value, Required: true)),
                 // A18e (spec-battle-live-stat-modifiers.md §4): Battle was None -- battle's sink
-                // ignored FA1 outright. A live, sourced/revertible-on-removal modifier ledger
-                // (BattleStatModifierLedger) now composes triggered stat.modify grants through the
-                // same PhasedComposeStrategy the overlay's own primary stat system uses. This
+                // ignored FA1 outright. A triggered stat.modify is now a live line of its holder, read by
+                // the battle contributor of ActorHost for as long as its source lasts. This
                 // module's own explicit call, not A18b's: widening AllTriggers here is a kind gaining
                 // trigger eligibility it never had, distinct from OnActivate existing at all.
                 // Permanent, no-trigger modifiers (definitions.md §14.2) keep working exactly as
@@ -536,58 +535,10 @@ public static class AtomKindRegistry
                 // mods only from TraitBattleCatalog. A bind would have been accepted and then done
                 // nothing forever, which is the exact failure this module exists to prevent.
                 //
-                // BATTLE re-opened 2026-08-23 by E12, which ships the first consumer:
-                // `BattleStatComposer` read bound stat.derived atoms at squad build, through
-                // `TraitAtomSource`. That composer's own additive-only ChannelMods loop made this
-                // claim thinner than it read, though — it summed every op the same way, so Full for
-                // Battle was really only true for Flat/Increased content, exactly the "Partial" defect
-                // the Sim note below names for itself. battle-hub-fuse (T6) + battle-ops-parity (T7)
-                // closed that gap for real: `BattleStatComposer` is deleted, `BattleHubCompose`
-                // composes through the SAME `ActorHub`/`DerivedComposer` every other surface uses, so
-                // Battle honours FlatReplace/MaxPriorityFlag/SumIncreased identically to Lawn now —
-                // Full is no longer a claim ahead of the code, it is what the code does.
-                //
-                // LAWN re-opened 2026-08-30 (decisions.md, "Derived-write lawn executor" — owner
-                // approved) now that it, too, has a real consumer: `AtomDerivedSubsystem`, an
-                // `IActorStatSubsystem` registered on the injector's `ActorHub` at the reserved
-                // order-350 `foundation.effect` slot, contributing bound stat.derived atoms into the
-                // same `DerivedComposer` fold every other derived producer already uses. The flip is
-                // deliberately the LAST step of that change, not the first: flipping before the
-                // executor existed would have re-created D6's exact state (binds accepted, nothing
-                // applied) inside the change meant to end it.
-                //
-                // SIM re-opened 2026-09-06 (mechanism-wiring E5, decisions.md "Derived-write lawn
-                // executor" owner decision 2) — the flip is the LAST step of that change, after the
-                // fold and the bind site both existed and were exercised, exactly the order the lawn
-                // cell itself moved in:
-                //   1. ActorDerivedLookup (ActorDerivedProfiles.cs) gained a contribution fold —
-                //      AddContribution/Resolve, folding bound stat.derived atoms onto the pinned base
-                //      via ActorDerivedSnapshot.OverlayAdd (E4).
-                //   2. SimEffectHost and FoundationHarness both wired it (ContributeDerived/
-                //      ResolveDerived, E4).
-                //   3. ActorDerivedLookup.TryBind constructs a real BindContext(RuntimeId.Sim) and
-                //      calls BindGate.Check, so a bind is genuinely attempted (E4).
-                //   4. That flip (2026-09-06, E5): decided from the built fold rather than up front,
-                //      Partial not Full. OverlayAdd was a plain sum with no notion of DerivedModifierOp
-                //      at all — it read only BoundDerivedAtom.Amount, never .Op.
-                //      The_four_derived_ops_decide_Full_versus_Partial (EffectOfflineKitTests.cs) proved,
-                //      against the real DerivedComposer, that a plain sum reproduces Flat (FlatSum:
-                //      default + Σflat) and Increased (SumIncreased: default + Σincreased) exactly,
-                //      because both of those channel-compose kinds ARE sums in the real composer too —
-                //      but it diverged for Replace (FlatReplace: the real composer picks the
-                //      highest-priority Replace OUTRIGHT, discarding the baseline and every other
-                //      contribution; the plain-sum fold summed all of them on top of the baseline
-                //      instead) and Flag (MaxPriorityFlag: the real composer takes the MAX of the
-                //      flag-ish contributions; the plain-sum fold summed them).
-                //   5. sim-hub-parity (T15, 2026-09-13) — THIS flip, Partial to Full. ActorDerivedLookup.
-                //      Resolve now folds per channel via the SAME DerivedComposer.
-                //      ComposeChannelWithBaseline every other runtime's composer uses, with the pinned
-                //      snapshot value standing in for DerivedStatDef.DefaultValue — Replace picks
-                //      highest-priority outright, Flag takes the max, matching Hub exactly (SourceId
-                //      tie-break when Priority is left default, same as every other real
-                //      BoundDerivedAtom-sourced producer already gets — BoundDerivedAtom itself still
-                //      carries no Priority field, so a Sim caller cannot express one). The SAME
-                //      EffectOfflineKitTests.cs test now proves parity instead of divergence.
+                // Every runtime reads it now, and all of them through the one actor platform: a fight and
+                // the sheet through ActorHost, the lawn through LawnActorHost, and scripted scenarios
+                // through ActorDerivedLookup (The_four_derived_ops_decide_Full_versus_Partial holds the
+                // last to the same numbers).
                 new RuntimeSupportMatrix(RuntimeState.Full, RuntimeState.Full, RuntimeState.Full),
                 AtomTriggers.None,
                 PowerCategory.Offense | PowerCategory.Survivability | PowerCategory.Control,
@@ -864,7 +815,7 @@ public static class AtomKindRegistry
             // effect, read as a resolved grant inside the EXISTING Bullet.InitData postfix
             // (CheatPrefixes.BulletInitCheat), never rewritten, via GrantedBulletModifyAtomReader — the
             // same resolved-read shape stat.derived's GrantedDerivedAtomReader uses at
-            // AtomDerivedSubsystem. Cheat state (D-DMG-SET) is applied AFTER this read, so it still
+            // LawnActorHost. Cheat state (D-DMG-SET) is applied AFTER this read, so it still
             // wins (§2b.1's mandatory permanentModifiers amendment in AtomKindRegistryTests.cs covers
             // the empty-Triggers guard this shape requires).
             new("bullet.modify", AttachPoint.Board, new ParamSchema(

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Text.Json;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -20,19 +22,26 @@ namespace FusionRpg.Core.Tests.Battle;
 public class CombatantKindTests
 {
     static BattleActorSetup Animate(string key, string side, long maxHp = 1000, long atk = 100, long defense = 0,
-        IReadOnlyList<string>? equipped = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "ck-species", TypeId = 20_001, Level = 3,
-        MaxHp = maxHp, Atk = atk, Defense = defense, EquippedActionIds = equipped,
-    };
+        IReadOnlyList<string>? equipped = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "ck-species",
+            TypeId = 20_001,
+            Level = 3,
+            Hp = maxHp,
+            Atk = atk,
+            Defense = defense,
+            ActionIds = (equipped) ?? Array.Empty<string>(),
+        });
 
     static BattleActorSetup Structure(string key, string side, long maxHp = 1000, string? garrisonedBy = null,
-        IReadOnlyList<string>? equipped = null) => new()
-    {
-        Key = key, Side = side, SpeciesId = "ck-structure", TypeId = 20_002, Level = 0,
-        MaxHp = maxHp, Atk = 0, Defense = 0,
-        Kind = CombatantKind.Structure, GarrisonedBy = garrisonedBy, EquippedActionIds = equipped,
-    };
+        IReadOnlyList<string>? equipped = null) => TestActors.Fighter(key, side, new ActorDefinition {
+            SpeciesId = "ck-structure",
+            TypeId = 20_002,
+            Level = 0,
+            Hp = maxHp,
+            Atk = 0,
+            Defense = 0,
+            ActionIds = (equipped) ?? Array.Empty<string>(),
+        }) with { Kind = CombatantKind.Structure, GarrisonedBy = garrisonedBy };
 
     static CompiledAction Dummy(string actionId) => new(
         // AE1.4: a SKILL must land on a real rung row (a skill whose effective rung has no row throws
@@ -46,11 +55,22 @@ public class CombatantKindTests
         Scopes: Array.Empty<ActionScopeRow>());
 
     [Fact]
-    public void Kind_is_not_serialized()
+    public void A_written_down_fight_reads_back_as_the_same_fighters()
     {
-        var json = JsonSerializer.Serialize(Structure("wave:wall", "wave"));
-        Assert.DoesNotContain("\"Kind\"", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"GarrisonedBy\"", json, StringComparison.Ordinal);
+        var setup = new BattleSetup
+        {
+            WaveId = "siege",
+            Squad = new[] { TestActors.Geared("squad:0", "squad", 4, TestActors.Item("maxHp", 45, kind: "stat.modify")) },
+            Wave = new[] { Structure("wave:wall", "wave", maxHp: 300, garrisonedBy: "wave:0") with { CurrentHp = 120 } },
+        };
+
+        var read = JsonSerializer.Deserialize<BattleSetup>(JsonSerializer.Serialize(setup))!;
+
+        Assert.Equal(setup.Squad[0].Actor.Derived.Channels, read.Squad[0].Actor.Derived.Channels);
+        Assert.Equal("hero.squad:0", read.Squad[0].SpecimenId);
+        Assert.Equal((CombatantKind.Structure, "wave:0", 120L, 300L), (read.Wave[0].Kind, read.Wave[0].GarrisonedBy, read.Wave[0].CurrentHp!.Value, read.Wave[0].MaxHp));
+        Assert.Equal(JsonSerializer.Serialize(setup), JsonSerializer.Serialize(read));
+        Assert.Null(JsonSerializer.Deserialize<BattleSetup>("""{"Squad":[{"Key":"squad:0","MaxHp":9}],"Wave":[],"WaveId":"old"}"""));
     }
 
     [Fact]
@@ -134,7 +154,7 @@ public class CombatantKindTests
             WaveId = "ck-wave",
             // AE1.4: damage is the ACTION's base x P(Theta), not `atk`; the strong attacker is
             // expressed as a high Theta so the wall is still killed on the first swing.
-            Squad = new[] { Animate("squad:0", "squad", maxHp: 5000, atk: 5000) with { ThetaActor = 100 } },
+            Squad = new[] { Animate("squad:0", "squad", maxHp: 5000, atk: 5000).Authored(d => d with { Theta = 100 }) },
             Wave = new[]
             {
                 Structure("wave:wall", "wave", maxHp: 1),

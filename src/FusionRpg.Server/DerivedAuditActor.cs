@@ -72,10 +72,7 @@ public static class DerivedAuditActor
         }
 
         var sheet = ActorSheetProjection.ProjectSheet(store, actor);
-        var treeAtoms = TreeBoundAtoms.ForPlayer(
-            store,
-            new Power.ServerPowerIndexProvider(store, PowerTuningHub.Tuning),
-            actor.PlayerId);
+        var treeAtoms = OpenTreeNodes.Of(store, actor.PlayerId);
         var registry = DerivedStatRegistry.CreateDefault();
         return DerivedAuditCoverage.Build(cook, registry, sheet, treeAtoms.Count > 0);
     }

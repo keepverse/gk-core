@@ -199,7 +199,7 @@ public static class DerivedAuditCoverage
     }
 
     /// <summary>
-    /// Status-derived mods are Injector Hot session only on UniqueActorHubCompose — cold sheet
+    /// Status-derived mods are Injector Hot session only on RpgStore.Actors — cold sheet
     /// cannot fill these without aptitude/equip/tree producers.
     /// </summary>
     public static bool IsStatusSessionChannel(string channelId) =>

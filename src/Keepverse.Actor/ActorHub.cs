@@ -1,0 +1,78 @@
+namespace Keepverse.Actor;
+
+/// <summary>
+/// The only place an actor is composed. Every system gives to it; every reader (battle, sheet, enemy mind,
+/// preview) sees only the <see cref="ResolvedActor"/> it returns.
+///
+/// <para>A host that forgets a system, or wires one twice, cannot build a hub. A caller names a subject and a
+/// count and has no way to pass gifts of its own.</para>
+/// </summary>
+public sealed class ActorHub<TSubject>
+{
+    readonly ActorRules _rules;
+    readonly IContributor<TSubject>[] _contributors;
+
+    public ActorHub(ActorRules rules, IEnumerable<IContributor<TSubject>> contributors)
+    {
+        _rules = rules;
+        _contributors = contributors.ToArray();
+        var given = _contributors.Select(c => c.Id).ToList();
+        var problems = rules.Contributors.Except(given).Select(id => $"'{id}' is missing")
+            .Concat(given.Except(rules.Contributors).Select(id => $"'{id}' is not in the rules"))
+            .Concat(given.GroupBy(id => id).Where(g => g.Count() > 1).Select(g => $"'{g.Key}' is given {g.Count()} times"))
+            .ToList();
+        if (problems.Count > 0) throw new ActorRuleException("actor contributors: " + string.Join("; ", problems));
+    }
+
+    public ActorRules Rules => _rules;
+
+    public ResolvedActor Resolve(TSubject subject, long count = 1)
+    {
+        if (count < 1) throw new ActorRuleException($"an actor needs a count of at least 1, not {count}");
+
+        var answers = _contributors.ToDictionary(c => c.Id,
+            c => c.From(subject) ?? throw new ActorRuleException($"contributor '{c.Id}' gave no answer"), StringComparer.Ordinal);
+        var all = answers.Values.SelectMany(a => a.Gifts).ToList();
+
+        // Scores first: gates read them, so nothing gated may feed them.
+        var scores = _rules.Scores.ToDictionary(s => s, s => Fold(_rules.Channel(s), all.Where(c => IsScoreGift(c, s))), StringComparer.Ordinal);
+
+        var applied = new List<Contribution>();
+        var locked = new List<Contribution>();
+        foreach (var c in all)
+        {
+            if (c.Gives is Gift.Number n) _rules.Channel(n.Channel);
+            var met = c.Needs.Scores.All(need => _rules.IsScore(need.Key)
+                ? scores[need.Key] >= need.Value
+                : throw new ActorRuleException($"'{c.Source}' needs '{need.Key}', which is not a score"));
+            (met ? applied : locked).Add(c);
+        }
+        foreach (var p in _rules.PerPoint)
+            if (scores[p.Score] != 0)
+                applied.Add(new Contribution(p.Score, new Gift.Number(p.Channel, p.Op, p.Amount * scores[p.Score], p.For), Need.None));
+
+        return new ResolvedActor(_rules, count, applied, locked,
+            answers.Where(a => a.Value.NothingBecause is not null).ToDictionary(a => a.Key, a => a.Value.NothingBecause!, StringComparer.Ordinal));
+    }
+
+    static bool IsScoreGift(Contribution c, string score)
+    {
+        if (c.Gives is not Gift.Number n || n.Channel != score) return false;
+        if (c.Needs.Scores.Count > 0 || !n.For.Equals(TagSet.Any))
+            throw new ActorRuleException($"'{c.Source}' raises score '{score}', so it cannot have a need or a scope");
+        return true;
+    }
+
+    internal static double Fold(Channel channel, IEnumerable<Contribution> numbers, double? start = null)
+    {
+        double flat = start ?? channel.Base, increased = 0, more = 1;
+        foreach (var n in numbers.Select(c => (Gift.Number)c.Gives))
+            switch (n.Op)
+            {
+                case Op.Flat: flat += n.Amount; break;
+                case Op.Increased: increased += n.Amount; break;
+                case Op.More: more *= 1 + n.Amount / 100; break;
+            }
+        return Math.Clamp(flat * (1 + increased / 100) * more, channel.Min, channel.Max);
+    }
+}

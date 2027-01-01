@@ -30,6 +30,8 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 /// </summary>
 public class EncounterSeedContentTests
 {
+    static EncounterSeedContentTests() => AptitudeTuningHub.Configure(RealAptitudes);
+
     static readonly CreatureThreatTuning ThreatTuning = RealAnchorCorpusFixture.ThreatTuning;
     static readonly EncounterTuning Tuning = EncounterTuningHub.Tuning;
     static readonly RaidModeTuning Solo = DungeonTuningHub.Tuning.RaidModes["solo"];
@@ -37,8 +39,6 @@ public class EncounterSeedContentTests
 
     static readonly AptitudeTuning RealAptitudes =
         AptitudeTuningLoader.Parse(File.ReadAllText(Path.Combine(DungeonTestFiles.RepoRoot(), "data", "tuning", "aptitudes.v2.json")));
-    static readonly PowerTuning RealPower =
-        PowerTuningLoader.Parse(File.ReadAllText(Path.Combine(DungeonTestFiles.RepoRoot(), "data", "tuning", "power-scale.v2.json")));
 
     /// <summary>`SlotFilter.Candidates`'s own documented contract: "A caller with a partially-
     /// classified corpus must pre-filter to the classified subset itself; this method will not do
@@ -117,7 +117,7 @@ public class EncounterSeedContentTests
             try
             {
                 Build(withBoss, roomTheta: 500, climate: null, Solo, Hard, seed: 1,
-                    ClassifiedCorpus, Tuning, ThreatTuning, RealAptitudes, RealPower);
+                    ClassifiedCorpus, Tuning, ThreatTuning);
                 built++;
             }
             catch (EncounterRefusal ex)

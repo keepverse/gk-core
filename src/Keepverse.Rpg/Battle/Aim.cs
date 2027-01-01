@@ -1,0 +1,105 @@
+namespace Keepverse.Rpg;
+
+/// <summary>Where a skill may be aimed, and which hexes it then covers.</summary>
+internal static class Aim
+{
+    public static IEnumerable<int> Targets(BattleState s, Fighter f, Ability a)
+    {
+        switch (a.Skill.Shape)
+        {
+            case Shape.Single:
+                return s.Living.Where(o => o.Side != f.Side && Reaches(s, f.At, o.At, a)).Select(o => o.At);
+            case Shape.Dash:
+                return s.Living.Where(o => o.Side != f.Side && DashPath(s, f, a, o.At) is not null).Select(o => o.At);
+            case Shape.Arc:
+                return Hexes(i => i != f.At && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
+            case Shape.Line:
+                return Hexes(i => f.Hex.StraightTo(Field.Hexes[i]) >= 0 && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
+            case Shape.Leap:
+                return Hexes(i => s.At(i) is null && !s.Grounds[i].BlocksMove && f.Hex.DistanceTo(Field.Hexes[i]) <= a.Range);
+            case Shape.Friend:
+                return s.Living.Where(o => o.Side == f.Side && f.Hex.DistanceTo(o.Hex) <= a.Range).Select(o => o.At);
+            case Shape.Order:
+                return Followers(s, f).SelectMany(t => s.Living.Where(o => o.Side != f.Side && Answer(s, f, t, o) is not null)).Select(o => o.At).Distinct();
+            default:
+                return Array.Empty<int>();
+        }
+    }
+
+    /// <summary>In range, and in sight when the skill is ranged.</summary>
+    public static bool Reaches(BattleState s, int from, int to, Ability a) =>
+        Field.Hexes[from].DistanceTo(Field.Hexes[to]) <= a.Range && (!a.Ranged || Field.Clear(from, to, i => s.Grounds[i].BlocksSight));
+
+    /// <summary>Every hex the skill covers when aimed there, in the order they are hit.</summary>
+    public static IReadOnlyList<int> Area(BattleState s, int from, int at, Ability a)
+    {
+        var (origin, target) = (Field.Hexes[from], Field.Hexes[at]);
+        switch (a.Skill.Shape)
+        {
+            case Shape.Arc:
+                var ring = Ring(origin, origin.DistanceTo(target));
+                var middle = ring.IndexOf(target);
+                var arc = new List<Hex> { target };
+                for (var i = 1; i <= a.Radius && arc.Count < ring.Count; i++)
+                {
+                    arc.Add(ring[(middle + i) % ring.Count]);
+                    if (arc.Count < ring.Count) arc.Add(ring[(middle - i + ring.Count) % ring.Count]);
+                }
+                return arc.Select(Field.IndexOf).Where(i => i >= 0).ToArray();
+            case Shape.Line:
+                var direction = Hex.Directions[origin.DirectionTo(target)];
+                var line = Enumerable.Range(1, origin.DistanceTo(target)).Select(i => Field.IndexOf(origin + direction * i));
+                return line.Concat(Within(target, a.Radius)).Where(i => i != from).Distinct().ToArray();
+            case Shape.Burst:
+                return Within(target, a.Radius).ToArray();
+            default:
+                return new[] { at };
+        }
+    }
+
+    /// <summary>The hexes a dash enters before it hits, or null when the way is not free.</summary>
+    public static IReadOnlyList<int>? DashPath(BattleState s, Fighter f, Ability a, int at)
+    {
+        var target = Field.Hexes[at];
+        var direction = f.Hex.StraightTo(target);
+        var distance = f.Hex.DistanceTo(target);
+        if (direction < 0 || distance > a.Range) return null;
+        var path = Enumerable.Range(1, distance - 1).Select(i => Field.IndexOf(f.Hex + Hex.Directions[direction] * i)).ToArray();
+        var flies = f.Stats.Is("Flying");
+        bool Free(int i) => s.At(i) is null && !s.Grounds[i].BlocksMove;
+        return path.Length == 0 || (flies ? Free(path[^1]) : path.All(Free)) ? path : null;
+    }
+
+    /// <summary>Who carries out this fighter's orders.</summary>
+    public static IEnumerable<Fighter> Followers(BattleState s, Fighter f) => f.Stats.Is("SelfOrder") ? new[] { f }
+        : s.Living.Where(o => o.Side == f.Side && o.Id != f.Id && o.Stats.Is("Troop"));
+
+    /// <summary>The way a follower takes before it can Strike the target: empty when it need not move, null when it cannot.</summary>
+    public static IReadOnlyList<int>? Answer(BattleState s, Fighter leader, Fighter follower, Fighter target)
+    {
+        if (follower.Stats.Strike is not { } id) return null;
+        var strike = follower.Stats.Ability(id);
+        if (Reaches(s, follower.At, target.At, strike)) return Array.Empty<int>();
+        var march = follower.Id == leader.Id ? 0 : Rounding.HalfUp(leader.Stats.Share("march"));
+        if (march == 0) return null;
+        var paths = Paths.Of(s, follower);
+        return paths.Reachable.Select(paths.To).Where(p => p.Count <= march && Reaches(s, p[^1], target.At, strike)).OrderBy(p => p.Count).FirstOrDefault();
+    }
+
+    static IEnumerable<int> Hexes(Func<int, bool> fits) => Enumerable.Range(0, Field.Count).Where(fits);
+
+    static IEnumerable<int> Within(Hex centre, int radius) => Hexes(i => Field.Hexes[i].DistanceTo(centre) <= radius).OrderBy(i => Field.Hexes[i].DistanceTo(centre)).ThenBy(i => i);
+
+    static List<Hex> Ring(Hex centre, int radius)
+    {
+        var ring = new List<Hex>();
+        var h = centre + Hex.Directions[4] * radius;
+        for (var d = 0; d < 6; d++)
+            for (var i = 0; i < radius; i++)
+            {
+                ring.Add(h);
+                h += Hex.Directions[d];
+            }
+        return ring;
+    }
+}

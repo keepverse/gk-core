@@ -42,7 +42,7 @@ public static class StatusStatPayload
     /// <c>Flat | Increased | Replace | Flag</c> and deliberately no <c>More</c>
     /// (<c>DerivedModifier.cs</c>), so a status authoring <c>more</c> against a derived channel is a
     /// content error, not a runtime detail. Refusing it here — at parse — is the earlier, stricter half
-    /// of the same rule <see cref="Stats.Derived.Subsystems.StatusDerivedSubsystem.TryParseOp"/> already
+    /// of the same rule <c>LawnActorHost</c> already
     /// enforces at resolve time by skipping rather than coercing: this stops the bad content from ever
     /// being stored as a withdrawable modifier in the first place.
     /// </summary>
@@ -57,7 +57,7 @@ public static class StatusStatPayload
     /// (<see cref="TryParse"/>, via <see cref="IsKnownChannel"/> and the <c>more</c> refusal below) and
     /// the runtime-side filter (<see cref="StatusDerivedModReader.Read(IReadOnlyList{StatusInstance}?)"/>)
     /// read this SAME predicate, so the two can never independently drift on what "derived" means —
-    /// exactly the drift <c>StatusDerivedSubsystem.ContributeDerived</c>'s own doc comment already
+    /// exactly the drift <c>LawnActorHost</c>'s own doc comment already
     /// warned would be invisible rather than a build error.</para>
     /// </summary>
     public static bool IsDerivedChannel(string channel) =>

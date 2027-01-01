@@ -28,7 +28,7 @@ public readonly record struct ClassifiedTreeNode(string NodeId, long SoulLevel, 
 /// `AptitudeAllocation.cs:39` throws per-row inside a reader loop today (unloadable at 1,560 node ids
 /// per actor). Classification happens exactly ONCE per load, over the already-loaded dictionary — pure,
 /// no I/O of its own; the catalog lookup is a caller-supplied delegate so this stays testable without a
-/// database (the same `boundFor`-delegate shape `AtomDerivedSubsystem` and `AptitudeSubsystem` already
+/// database (the same `boundFor`-delegate shape `LawnActorHost` and `AttributesGiver` already
 /// use for the identical reason: this module classifies, it does not own where the catalog lives).
 /// </summary>
 public static class TreeStateReconciler

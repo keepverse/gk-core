@@ -37,7 +37,7 @@ public static class TuningBootstrap
         string ReadPinned(string fileName) => File.ReadAllText(Path.Combine(tuningDir, fileName));
 
         // Same seven hubs gk-core/tools/HybridViability and gk-forge/tools/DominanceBaseline configure, for the same
-        // reason: AptitudeSubsystem (battle) and the shipped SSOT resolver (overlay) both read them
+        // reason: AttributesGiver (battle) and the shipped SSOT resolver (overlay) both read them
         // through the one shared AptitudeResolver.Resolve call (battle-hub-fuse T6).
         AptitudeTuningHub.Configure(AptitudeTuningLoader.Parse(Read("aptitudes")));
         CombatPolicy.Configure(CombatTuningLoader.Parse(Read("combat")));

@@ -3,18 +3,9 @@ using FusionRpg.Core.Stats;
 namespace FusionRpg.Core.Stats.Aptitudes;
 
 /// <summary>
-/// aura-skill T5 (W1): the commander-scope allocation delegate <c>ActorHubBootstrap.CreateDefault</c>'s
-/// <c>aptitudeAllocation</c> parameter needs, so the 486 aptitude-share edges resolve to something
-/// other than zero on a live lawn. <c>CheatState.cs</c> builds the hub with no allocation today —
-/// <c>AllocationStore</c>/<c>RpgStore.LoadAllocation</c> exist and are tested (point-economy) but have
-/// zero production callers (class-system-todo.md's own named gap); this is the first one.
-///
-/// <para><b>Never reads on the hot path.</b> <see cref="Resolve"/> is what
-/// <c>ActorHubBootstrap.CreateDefault</c> wires as <c>aptitudeAllocation</c> — <c>AptitudeSubsystem</c>
-/// calls it once per stat resolve, many times a frame in production. It is a bare field read. The
-/// actual read (an HTTP round trip to the Server in production) only happens inside
-/// <see cref="Refresh"/>, called from the injector's own slow poll loop — the same cadence
-/// <c>RefreshPvzStatsAsync</c> already polls at — never per stat resolve.</para>
+/// The commander's aptitude points for a live lawn: what an <c>ILawnBoard</c> answers from. <see cref="Resolve"/>
+/// is a bare field read, because a lawn asks many times a frame; the real read, a round trip to the server,
+/// happens only in <see cref="Refresh"/>, on the injector's own slow poll.
 /// </summary>
 public sealed class CommanderAllocationSource
 {

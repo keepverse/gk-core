@@ -1,3 +1,5 @@
+using FusionRpg.Core.Stats.Derived.Subsystems;
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Power;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Aptitudes;
@@ -113,9 +115,7 @@ public class AppliedCombatReachesWriterTests
     [Fact]
     public void A_brand_new_derived_producer_reaches_the_writer_input_without_any_gate_edit()
     {
-        // Fully qualified: the test tree has its own `FusionRpg.Core.Tests.ActorHub` namespace.
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new UnknownFutureProducer());
+        var hub = new TestLawnBoard { Granted = _ => new[] { new BoundDerivedAtom(DerivedStatChannels.ProgressionBonusMaxHp, DerivedModifierOp.Flat, 4242, "test.future") } }.Host();
 
         var y0 = Baseline();
         var ctx = new StatContext { Side = StatSide.Plant, EntityKey = "future", Baseline = y0 };
@@ -125,19 +125,5 @@ public class AppliedCombatReachesWriterTests
         Assert.NotEqual(resolved.RuntimePrimary.MaxHp, resolved.AppliedCombat.MaxHp);
         Assert.True(resolved.AppliedCombat.DiffersFrom(y0),
             "a producer EntityApply has never heard of must still reach the writer");
-    }
-
-    /// <summary>Stands in for every producer not yet written — auras, atoms, items, injuries.</summary>
-    sealed class UnknownFutureProducer : IActorStatSubsystem
-    {
-        public string SubsystemId => "test.unknown-future-producer";
-        public int Order => 100;
-
-        public void ContributeDerived(StatContext ctx, ICollection<DerivedModifier> mods) =>
-            mods.Add(new DerivedModifier(
-                DerivedStatChannels.ProgressionBonusMaxHp,
-                DerivedModifierOp.Flat,
-                4242,
-                SourceId: SubsystemId));
     }
 }

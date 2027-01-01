@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Battle;
@@ -47,7 +49,7 @@ public class ActionDispatchGeneralizationTests
         BattleGoldenTests.CloseSetup() with
         {
             Squad = BattleGoldenTests.CloseSetup().Squad.Select((a, i) => i == 0
-                ? a with { EquippedActionIds = new[] { actionId }, ChannelMods = channelMods }
+                ? a.Authored(d => d with { ActionIds = new[] { actionId }, Lines = TestActors.Lines(channelMods) })
                 : a).ToArray(),
         };
 

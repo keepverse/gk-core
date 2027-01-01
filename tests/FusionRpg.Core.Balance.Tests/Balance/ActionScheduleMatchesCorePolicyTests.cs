@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System;
 using System.Collections.Generic;
 using FusionRpg.Core.Actions;
@@ -60,7 +61,6 @@ public class ActionScheduleMatchesCorePolicyTests
 
         static ActorDerivedSnapshot BuildFull()
         {
-            var composer = new DerivedComposer(DerivedStatRegistry.CreateDefault());
             var mods = new List<DerivedModifier>
             {
                 new(DerivedStatChannels.ProgressionPower, DerivedModifierOp.Flat, 0.0, SourceId: "test"),
@@ -71,7 +71,7 @@ public class ActionScheduleMatchesCorePolicyTests
                 mods.Add(new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, 1000.0, SourceId: "test"));
                 mods.Add(new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, 0.0, SourceId: "test"));
             }
-            return composer.Compose(mods);
+            return TestActors.Snapshot(mods);
         }
 
         public IReadOnlyList<string> LiveActorKeys => Actors;

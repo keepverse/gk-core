@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat.Shield;
 using FusionRpg.Core.Delve.Encounter;
@@ -159,14 +161,10 @@ public class BossShieldPoolTests
     {
         var squad = new[]
         {
-            new BattleActorSetup { Key = "squad:0", Side = "squad", Level = 100, MaxHp = 4000, Atk = 400, Defense = 100, AttackIntervalMs = 1000 },
-            new BattleActorSetup { Key = "squad:1", Side = "squad", Level = 100, MaxHp = 4000, Atk = 400, Defense = 100, AttackIntervalMs = 1000 },
+            TestActors.Fighter("squad:0", "squad", new ActorDefinition { Level = 100, Hp = 4000, Atk = 400, Defense = 100, AttackIntervalMs = 1000 }),
+            TestActors.Fighter("squad:1", "squad", new ActorDefinition { Level = 100, Hp = 4000, Atk = 400, Defense = 100, AttackIntervalMs = 1000 }),
         };
-        BattleActorSetup Boss(BattleInnateShield? shield) => new()
-        {
-            Key = "wave:0", Side = "wave", Level = 100, MaxHp = 6000, Atk = 300, Defense = 100,
-            AttackIntervalMs = 1000, InnateShield = shield,
-        };
+        BattleActorSetup Boss(BattleInnateShield? shield) => TestActors.Fighter("wave:0", "wave", new ActorDefinition { Level = 100, Hp = 6000, Atk = 300, Defense = 100, AttackIntervalMs = 1000 }) with { InnateShield = shield };
 
         var withoutShield = DelveBattle.Run(new BattleSetup { Squad = squad, Wave = new[] { Boss(null) } }, seed: 2026);
         var pool = BossShieldPool.Resolve(100, parties: 2, bossShieldPerPartyMilli: 300, Ladder)!;

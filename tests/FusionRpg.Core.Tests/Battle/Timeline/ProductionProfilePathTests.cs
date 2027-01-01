@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Battle.Timeline;
 using Xunit;
@@ -16,17 +18,7 @@ namespace FusionRpg.Core.Tests.Battle.Timeline;
 /// </summary>
 public class ProductionProfilePathTests
 {
-    static BattleActorSetup Actor(string key, string side, params BattleChannelMod[] mods) => new()
-    {
-        Key = key,
-        Side = side,
-        SpeciesId = "probe",
-        Level = 5,
-        MaxHp = 400,
-        Atk = 40,
-        Defense = 10,
-        ChannelMods = mods
-    };
+    static BattleActorSetup Actor(string key, string side, params BattleChannelMod[] mods) => TestActors.Fighter(key, side, new ActorDefinition { SpeciesId = "probe", Level = 5, Hp = 400, Atk = 40, Defense = 10, Lines = TestActors.Lines(mods) });
 
     static BattleSetup Setup(string waveId, params BattleChannelMod[] squadMods) => new()
     {
@@ -191,7 +183,7 @@ public class ProductionProfilePathTests
     /// wholesale.
     ///
     /// <para>Two facts pin it. First, `turn.speed` is a <b>registered</b> channel — an unknown id
-    /// throws (`BattleStatComposer.cs:153`), so the test above proves the mod was accepted and written
+    /// throws (`ActorHost.cs:153`), so the test above proves the mod was accepted and written
     /// into the snapshot, not skipped. Second, a comparable mod on a channel the battle math <i>does</i>
     /// read changes the outcome, so the `ChannelMods` path is demonstrably live end to end.</para>
     ///

@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Runtime.CompilerServices;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Combat;
@@ -11,7 +13,7 @@ namespace FusionRpg.Core.Tests.Battle;
 
 /// <summary>
 /// lawn-combat-wire L-N28, owner decision 2026-09-15: battle stamina regen is ON. T11's stamina row
-/// reaches battle through the <c>ResourceBaselineSubsystem</c> that <c>BattleHubCompose</c> registers;
+/// reaches battle through the <c>LevelGiver</c> that <c>ActorHost</c> registers;
 /// <c>resource-hub-ssot.md</c> §11 is amended to say so. These tests read the real shipped
 /// the `battle-resources` revision <c>BattleResourceTuningFiles.Current</c> names through an explicit
 /// tuning instance (never the assembly's all-zero ambient fixture, never by mutating it), so the
@@ -26,22 +28,16 @@ public class BattleStaminaRegenTests
             Path.GetDirectoryName(here)!, "..", "..", "..", "data", "tuning",
             BattleResourceTuningFiles.Current))));
 
-    static ActorDerivedSnapshot BattleActorDerived(BattleResourceTuning tuning)
+    static ActorDerivedSnapshot BattleActorDerived(BattleResourceTuning tuning) => TestActors.Snapshot(DerivedStatChannels.ResourceIds.SelectMany(id => new[]
     {
-        var hub = new FusionRpg.Core.Stats.Derived.ActorHub(StatSystemBootstrap.CreateDefault());
-        hub.Register(new ResourceBaselineSubsystem(new FixedPowerIndexProvider(Theta), tuning));
-        return hub.ResolveDerived(new StatContext
-        {
-            Side = StatSide.Plant,
-            EntityKey = "squad-0",
-            Baseline = new EntityBaseline { Hp = BattleRuleset.BaseHp(Theta), MaxHp = BattleRuleset.BaseHp(Theta) },
-        });
-    }
+        new DerivedModifier(DerivedStatChannels.ResourceMax(id), DerivedModifierOp.Flat, BattleRuleset.BaseResourceMax(Theta, id, 680, tuning)),
+        new DerivedModifier(DerivedStatChannels.ResourceRegen(id), DerivedModifierOp.Flat, BattleRuleset.BaseResourceRegen(Theta, id, tuning)),
+    }));
 
     [Fact]
     public void Battle_compose_registers_the_shared_resource_baseline_seam()
     {
-        var derived = BattleHubCompose.Compose(new BattleActorSetup { Level = Theta, Atk = 10, Defense = 0, MaxHp = 680 });
+        var derived = TestActors.Fighter("", "", new ActorDefinition { Level = Theta, Atk = 10, Defense = 0, Hp = 680 }).Actor.Derived;
         Assert.True(ResourceChannelReader.Max(derived, "stamina") > 0,
             "battle must seed resource.max.stamina through ResourceBaselineSubsystem — the seam the regen row rides");
     }

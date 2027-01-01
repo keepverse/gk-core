@@ -62,7 +62,7 @@ MEASURED_FLAGGED = (
     f"{CORE}/Battle/OtherProducer.cs",
     f"{CORE}/Battle/Sub/TraitAtomSource.cs",
     f"{CORE}/Elsewhere/StrayComposer.cs",
-    f"{CORE}/SimEngine.cs",
+    f"{SERVER}/OwnHub.cs",
     f"{INJECTOR}/Bypass.cs",
     f"{INJECTOR}/LowerResolve.cs",
     f"{SERVER}/ServerProducer.cs",
@@ -70,23 +70,21 @@ MEASURED_FLAGGED = (
 MEASURED_CLEAN = (
     f"{CORE}/Battle/TraitAtomSource.cs",        # the one allowlisted ChannelMod producer
     f"{CORE}/PlainCompose.cs",                 # name lacks "Composer", so R2 never scans it
-    f"{CORE}/Stats/Derived/HubComposer.cs",    # allowlisted: where compose belongs
+    f"{CORE}/Actors/ActorHost.cs",             # a host definition
     f"{CORE}/Stats/PvzStatsSheetComposer.cs",   # allowlisted: orthogonal sheet
-    f"{CORE}/Stats/StatComposer.cs",            # allowlisted: orthogonal stat assembly
     f"{CORE}/obj/Debug/GenComposer.cs",         # build output is not source
     f"{INJECTOR}/obj/Debug/Gen.cs",             # build output is not source
     f"{INJECTOR}/NotABypass.cs",               # the lookbehind: MyStats is not Stats
     f"{INJECTOR}/GameHooks.cs",                # R4 satisfied
     f"{SERVER}/Unrelated.cs",                  # an unjudged server file
-    f"{CORE}/Stats/Derived/Subsystems/StatusDerivedSubsystem.cs",   # R8: absent
     f"{INJECTOR}/CheatCommandRunner.cs",       # R9: absent
 )
 MISSING_REQUIRED = "FusionRpg.Injector\\Stats\\EntityApply.cs"
 
 
 def _fixture() -> tuple[Path, tempfile.TemporaryDirectory]:
-    """EntityApply.cs, StatusDerivedSubsystem.cs and CheatCommandRunner.cs are absent: R4 requires the
-    first and reports it, R8 and R9 stay silent about the others."""
+    """EntityApply.cs and CheatCommandRunner.cs are absent: R4 requires the first and reports it, R9
+    stays silent about the other."""
     files = {
         f"{CORE}/Bad/CasingComposer.cs": _cs("APPLIEDCOMBAT = 1; derivedmodifier(2); BattleChannelMod(3);"),
         f"{CORE}/Bad/LowerCtor.cs": _cs("var m = new battlechannelmod(1);"),
@@ -96,16 +94,15 @@ def _fixture() -> tuple[Path, tempfile.TemporaryDirectory]:
         f"{SERVER}/ServerProducer.cs": _cs("var m = new BattleChannelMod();"),
         f"{CORE}/Elsewhere/StrayComposer.cs": _cs("AppliedCombat(1);"),
         f"{CORE}/PlainCompose.cs": _cs("AppliedCombat(1);"),
-        f"{CORE}/Stats/Derived/HubComposer.cs": _cs("AppliedCombat(1);"),
+        f"{CORE}/Actors/ActorHost.cs": _cs("var h = new ActorHub<int>(1);"),
         f"{CORE}/Stats/PvzStatsSheetComposer.cs": _cs("ContributeDerived(1);"),
-        f"{CORE}/Stats/StatComposer.cs": _cs("ActorDerivedSnapshot(1);"),
         f"{CORE}/obj/Debug/GenComposer.cs": _cs("AppliedCombat(1);"),
         f"{INJECTOR}/Bypass.cs": _cs("var r = Stats.Resolve(1);"),
         f"{INJECTOR}/LowerResolve.cs": _cs("stats.resolve(1);"),
         f"{INJECTOR}/NotABypass.cs": _cs("MyStats.Resolve(1);"),
         f"{INJECTOR}/obj/Debug/Gen.cs": _cs("Stats.Resolve(1);"),
         f"{INJECTOR}/GameHooks.cs": _cs("ActorHub.Resolve();"),
-        f"{CORE}/SimEngine.cs": _cs("Stats.Resolve(1);"),
+        f"{SERVER}/OwnHub.cs": _cs("var h = new ActorHub<int>(1);"),
         f"{SERVER}/Unrelated.cs": _cs(""),
         f"{SERVER}/AuraRuntimeEndpoints.cs": _cs('MapGroup("/api/actors/{instanceId}/auras");'),
         f"{SERVER}/AuraBindingProducer.cs": _cs(""),
@@ -188,7 +185,7 @@ class MatchingFoldsCase(_FixtureCase):
         # Asserted structurally as well as behaviourally: a future edit to one re.compile that
         # drops the flag shows up here even if no fixture happens to exercise that pattern.
         for pattern in (guard.COMPOSER_TOUCHES, guard.NEW_CHANNEL_MOD, guard.STATS_RESOLVE,
-                        guard.HUB_RESOLVE, guard.EMPTY_SOURCE_ID):
+                        guard.HUB_RESOLVE, guard.NEW_HUB):
             self.assertTrue(pattern.flags & guard.re.IGNORECASE,
                             f"{pattern.pattern} lost its case folding")
 
@@ -222,8 +219,7 @@ class MissingIsAFindingOnlyWhereItShouldBe(_FixtureCase):
         self.assertTrue([f for f in self.result["findings"] if f.get("missing")])
 
     def test_a_missing_optional_file_is_silent(self) -> None:
-        for absent in (f"{CORE}/Stats/Derived/Subsystems/StatusDerivedSubsystem.cs",
-                       f"{INJECTOR}/CheatCommandRunner.cs"):
+        for absent in (f"{INJECTOR}/CheatCommandRunner.cs",):
             self.assertFalse((self.root / absent).exists())
             self.assertNotIn(absent, self.flagged)
 
@@ -237,7 +233,7 @@ class TheAllowlistsAreLiterals(_FixtureCase):
     """
 
     def test_every_allowlist_entry_carries_its_reason(self) -> None:
-        for table in (guard.ALLOW_COMPOSER, guard.ALLOW_CHANNEL_MOD, guard.ALLOW_STATS_RESOLVE):
+        for table in (guard.HUB_HOSTS, guard.ALLOW_COMPOSER, guard.ALLOW_CHANNEL_MOD, guard.ALLOW_STATS_RESOLVE):
             for pattern, why in table:
                 self.assertTrue(why.strip(), f"allowlist entry {pattern!r} has no stated reason")
 
@@ -285,19 +281,6 @@ class CommentPolicyIsTheNarrowOne(_FixtureCase):
                       {f["file"] for f in guard.scan(root)["findings"]})
 
 
-class SimEngineCarriesTwoRules(_FixtureCase):
-    """R4 says SimEngine MUST call ActorHub.Resolve; R6 says it must NOT call Stats.Resolve.
-
-    A file carrying the second without the first is the exact regression the pair exists to catch,
-    so one path legitimately earns two findings. A port that deduplicated findings by file would
-    hide the second, and the regression would read as one ordinary miss.
-    """
-
-    def test_one_path_can_earn_two_findings_from_two_rules(self) -> None:
-        rules = {f["rule"] for f in self.result["findings"] if f["file"] == f"{CORE}/SimEngine.cs"}
-        self.assertEqual(rules, {"hub-required", "sim-engine-stats-resolve"})
-
-
 class ExitAndStreamContract(_FixtureCase):
     """Findings on stderr, a clean verdict on stdout.
 
@@ -326,13 +309,12 @@ class ExitAndStreamContract(_FixtureCase):
         (root / INJECTOR / "Stats").mkdir(parents=True, exist_ok=True)
         (root / INJECTOR / "Stats" / "EntityApply.cs").write_text(
             _cs("ActorHub.Resolve();"), encoding="utf-8")
-        (root / CORE / "SimEngine.cs").write_text(_cs("ActorHub.Resolve();"), encoding="utf-8")
         (root / INJECTOR / "Bypass.cs").unlink()
         (root / INJECTOR / "LowerResolve.cs").unlink()
-        (root / CORE / "SimEngine.cs").write_text(_cs("ActorHub.Resolve();"), encoding="utf-8")
         for rel in (f"{CORE}/Bad/CasingComposer.cs", f"{CORE}/Bad/LowerCtor.cs",
                     f"{CORE}/Battle/OtherProducer.cs", f"{CORE}/Battle/Sub/TraitAtomSource.cs",
-                    f"{CORE}/Elsewhere/StrayComposer.cs", f"{SERVER}/ServerProducer.cs"):
+                    f"{CORE}/Elsewhere/StrayComposer.cs", f"{SERVER}/ServerProducer.cs",
+                    f"{SERVER}/OwnHub.cs"):
             (root / rel).unlink()
         code, out, err = self._run(["--root", str(root)])
         self.assertEqual(code, guard.EXIT_OK, out + err)

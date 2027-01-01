@@ -5,10 +5,10 @@ namespace FusionRpg.Core.Status;
 
 /// <summary>
 /// Projects a host's live status instances into the <see cref="StatusDerivedMod"/> list
-/// <see cref="StatusDerivedSubsystem"/> composes — the Unity-free half of the injector's
+/// <c>LawnActorHost</c> composes — the Unity-free half of the injector's
 /// `StatusDerivedMods.For` adapter (mechanism-wiring G1's injector half, closing the gap named in
 /// spec-mechanism-wiring.md §4.1: a status's derived-channel write reaches
-/// <see cref="StatusDerivedSubsystem"/> only through a real production caller).
+/// <c>LawnActorHost</c> only through a real production caller).
 ///
 /// <para><b>Same split as <see cref="GrantedDerivedAtomReader"/> (aura-skill-todo.md Phase 5 / TC3).</b>
 /// Everything here is Unity-free by construction — <see cref="StatusRuntime"/>, <see cref="StatusInstance"/>
@@ -29,7 +29,7 @@ namespace FusionRpg.Core.Status;
 /// <c>WithdrawSource("status", StatusStatPayload.SourceIdOf(inst))</c>) — so two coexisting stacks of the
 /// same status (`ember`'s shipped Coexist stacking) withdraw independently.</para>
 ///
-/// <para><c>more</c> is refused, never coerced, via <see cref="StatusDerivedSubsystem.TryParseOp"/> —
+/// <para><c>more</c> is refused, never coerced, via <see cref="BoundDerivedAtom.TryParseOp"/> —
 /// the same op parser the subsystem itself uses, so the reader and the composer can never disagree about
 /// what a status op means.</para>
 /// </summary>
@@ -77,11 +77,11 @@ public static class StatusDerivedModReader
 
                 // There is no `More` on the derived side (definitions.md §14). Skipping rather than
                 // coercing to Flat is how a wrong number is refused instead of shipping looking correct
-                // — the same reasoning StatusDerivedSubsystem.TryParseOp itself gives. `more` against a
+                // — the same reasoning BoundDerivedAtom.TryParseOp itself gives. `more` against a
                 // derived channel is already refused at parse (StatusStatPayload.TryParse), so a live
                 // instance carrying one here would mean parse-time content validation was bypassed;
                 // this stays as defence in depth rather than an assumption that parse always ran.
-                if (!StatusDerivedSubsystem.TryParseOp(mod.Op, out var op)) continue;
+                if (!BoundDerivedAtom.TryParseOp(mod.Op, out var op)) continue;
 
                 (found ??= new List<StatusDerivedMod>()).Add(
                     new StatusDerivedMod(mod.ChannelId, op, mod.Value, sourceId));

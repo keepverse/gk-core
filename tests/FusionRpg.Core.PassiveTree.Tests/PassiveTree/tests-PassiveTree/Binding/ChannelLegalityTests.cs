@@ -273,7 +273,7 @@ public class ChannelLegalityTests
 
     /// <summary>P4.2's core hazard, proven directly: the whole point of the explicit M3 check is that a
     /// derived `More` must NOT reach the resolve path, where `TreeAtomSource.BoundAtomsFor` would skip
-    /// it silently (`AtomDerivedSubsystem.TryParseOp` has no "more" arm). This proves the refusal fires
+    /// it silently (`LawnActorHost.TryParseOp` has no "more" arm). This proves the refusal fires
     /// for EVERY kind spelling that could carry it, so no path lets it through to a silent drop.</summary>
     [Fact]
     public void A_derived_More_is_refused_but_a_primary_More_is_not_the_exact_P4_2_distinction()

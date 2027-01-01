@@ -8,8 +8,8 @@ using FusionRpg.Core.Stats.Derived;
 namespace FusionRpg.Core.Delve.Encounter;
 
 /// <summary>
-/// `encounter-generator` D2.4 (spec-encounter-generator.md §5) — the boss's kit (pattern → allocation
-/// → `ChannelMods`, `signatureAction`) and retinue count. `W` is D2.2's own (`raid.BossW + rung.BossWDelta`,
+/// `encounter-generator` D2.4 (spec-encounter-generator.md §5) — the boss's phases and retinue count; its
+/// pattern and signature action are part of its definition. `W` is D2.2's own (`raid.BossW + rung.BossWDelta`,
 /// already wired in `Encounter.Build`); this module never re-derives it.
 ///
 /// <para><b>Genuinely deferred, not fabricated: phase GRANTS.</b> §5's own text is explicit that "the
@@ -26,44 +26,11 @@ namespace FusionRpg.Core.Delve.Encounter;
 /// 2026-09-06: <c>DifficultyRungTuning</c> (`Dungeon/Tuning/DungeonTuning.cs:41-49`, the
 /// already-shipped, already-closed difficulty-ladder module) carries no `EliteSecondActionRow` field
 /// at all, and no "species' action rows" data source exists anywhere in `src/` either. This is a real
-/// tuning-schema gap in a CLOSED module, not this task's own field to invent — <see cref="ApplyKit"/>
-/// wires `signatureAction` alone, exactly what is buildable today.</para>
+/// tuning-schema gap in a CLOSED module, not this task's own field to invent — the definition
+/// carries `signatureAction` alone, exactly what is buildable today.</para>
 /// </summary>
 public static class BossBuild
 {
-    /// <summary>
-    /// battle-hub-fuse T5 — pattern → `AptitudeAllocation` (via <see cref="PointBudget.PointsFor"/> and
-    /// <see cref="ZombossPattern.ToAllocation"/>, `ZombossCommanderAllocation`'s own established
-    /// two-step), exposed so encounter builders attach it as <see cref="BattleHubInputs.Aptitude"/>
-    /// instead of pre-folded `ChannelMods` (battle-hub-fuse T6 deleted the old `ResolveKit`/
-    /// `AptitudeResolver.ResolveForBattle` pair this replaced — zero production callers by then).
-    /// <see cref="AllocationScope.Commander"/>, matching `ZombossCommanderAllocation`'s own doc: "the
-    /// two differ only in WHERE the allocation comes from... never in the shape the hot path
-    /// consumes" — a Zomboss pattern IS this scope, the same one a player's commander build reads.
-    /// </summary>
-    public static AptitudeAllocation ResolveKitAllocation(string patternId, int thetaBoss, AptitudeTuning aptitudeTuning)
-    {
-        if (string.IsNullOrEmpty(patternId)) throw new ArgumentException("patternId is required.", nameof(patternId));
-        if (aptitudeTuning is null) throw new ArgumentNullException(nameof(aptitudeTuning));
-
-        var commander = new ZombossCommanderAllocation(patternId); // throws if patternId is unknown -- ZombossPatterns.Resolve's own loud-over-silent
-        commander.Refresh(AllocationScope.Commander, thetaBoss, aptitudeTuning);
-        return commander.Resolve(null!); // the hot-path delegate shape -- the StatContext parameter is never read
-    }
-
-    /// <summary>Applies the kit's `signatureAction` (one id, from round 1 — §5: "`signatureAction` is
-    /// one action id in `EquippedActionIds`... from round 1") to an already-emitted boss setup. Every
-    /// other field on <paramref name="boss"/> is untouched. battle-hub-fuse T6 dropped the
-    /// `channelMods` parameter: the kit's aptitude reaches battle via <see cref="ResolveKitAllocation"/>
-    /// into <see cref="BattleHubInputs.Aptitude"/> (Encounter.cs), never through this method.</summary>
-    public static BattleActorSetup ApplyKit(BattleActorSetup boss, string signatureAction)
-    {
-        if (boss is null) throw new ArgumentNullException(nameof(boss));
-        if (string.IsNullOrEmpty(signatureAction)) throw new ArgumentException("signatureAction is required.", nameof(signatureAction));
-
-        return boss with { EquippedActionIds = new[] { signatureAction } };
-    }
-
     /// <summary>The HP-threshold list alone (per mille of max HP) for a phase kind — `none` is empty,
     /// `breakpoint` is `phase.breakpoint.hpThresholdMilli` (exactly one entry, `EncounterTuningLoader`
     /// already enforces this at parse time), `escalating` is `phase.escalating.hpThresholdMilli`

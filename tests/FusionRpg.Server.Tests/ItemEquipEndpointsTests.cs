@@ -1034,7 +1034,7 @@ public class ItemEquipEndpointsTests : IAsyncLifetime
         _store.MaterializeRolledEquipRuntime(_specimenId, level: 50);
 
         var combo = Assert.Single(
-            EquippedBoundAtoms.InputsFromStore(_store, _specimenId), i => i.ComboId is not null);
+            WornContent.Of(_store, _specimenId), i => i.ComboId is not null);
         Assert.Equal(comboId, combo.ComboId);
         Assert.Equal(0, combo.Circuit);
         Assert.Equal(ItemRoles.Id(ItemRole.ArmamentPrimary), combo.Role);
@@ -1044,7 +1044,7 @@ public class ItemEquipEndpointsTests : IAsyncLifetime
         // firing, so the read side refuses to recognise its binding even before the reaper withdraws it.
         _store.SetSockets(host, new List<SocketSlot> { new(0, "", false) });
         Assert.DoesNotContain(
-            EquippedBoundAtoms.InputsFromStore(_store, _specimenId), i => i.ComboId is not null);
+            WornContent.Of(_store, _specimenId), i => i.ComboId is not null);
     }
 
     /// <summary>A host whose <c>item_generation</c> row this test owns. `SeedItem` below reuses one

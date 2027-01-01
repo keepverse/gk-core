@@ -76,7 +76,7 @@ public static class AptitudeResolver
                 // The op a contribution composes with is a property of the TARGET CHANNEL's registered
                 // DerivedComposeKind, not of the read mode — these are independent axes (how the value is
                 // computed vs. how multiple sources combine). FlatSum/FlatReplace both take an additive
-                // Flat contribution (DerivedComposer.ComposeFlatReplace sums Flat as the baseline before any
+                // Flat contribution (ActorHub sums Flat as the baseline before any
                 // Replace wins); an aptitude point is additive by nature, never a hard override. No shipped
                 // edge targets a MaxPriorityFlag channel today; Flat is still the least-surprising fallback
                 // if one ever does, since Flag/Replace/Increased in that kind's "max of" set would let one

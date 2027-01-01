@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions.Cost;
 using FusionRpg.Core.Battle;
 using FusionRpg.Core.Stats.Derived;
@@ -38,8 +40,7 @@ public class ResourceSubTickRegenTests
     static ActorDerivedSnapshot PoiseSnapshot(double max, double regenPerTick)
     {
         var registry = DerivedStatRegistry.CreateDefault();
-        var composer = new DerivedComposer(registry);
-        return composer.Compose(new[]
+        return TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.ResourceMax("poise"), DerivedModifierOp.Flat, max, SourceId: "test"),
             new DerivedModifier(DerivedStatChannels.ResourceRegen("poise"), DerivedModifierOp.Flat, regenPerTick, SourceId: "test"),
@@ -251,18 +252,15 @@ public class ResourceSubTickRegenTests
             foreach (var id in DerivedStatChannels.ResourceIds)
                 Assert.Equal(0, BattleRuleset.BaseResourceRegen(theta, id));
 
-        var snap = BattleHubCompose.Compose(new BattleActorSetup
-        {
-            Key = "squad:0",
-            Side = "squad",
+        var snap = TestActors.Fighter("squad:0", "squad", new ActorDefinition {
             SpeciesId = "test-species",
             TypeId = 10_001,
             Level = 20,
-            MaxHp = BattleRuleset.BaseHp(20),
+            Hp = BattleRuleset.BaseHp(20),
             Atk = BattleRuleset.BaseAtk(20),
             Defense = BattleRuleset.BaseDefense(20),
-            ChannelMods = Array.Empty<BattleChannelMod>()
-        });
+            Lines = TestActors.Lines(Array.Empty<BattleChannelMod>()),
+        }).Actor.Derived;
 
         var pools = ActorResourcePools.CreateFull(snap, atTick: 0);
         foreach (var id in DerivedStatChannels.ResourceIds)

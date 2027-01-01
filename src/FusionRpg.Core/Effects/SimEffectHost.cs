@@ -157,7 +157,7 @@ public sealed class SimEffectHost
     /// <summary>
     /// Folds one bound `stat.derived` contribution onto <paramref name="ptr"/>'s pinned snapshot —
     /// mechanism-wiring.md §4.3 step 1/2, the SIM-side analog of
-    /// <see cref="Stats.Derived.Subsystems.AtomDerivedSubsystem"/> on the lawn. Delegates entirely to
+    /// <c>LawnActorHost</c> on the lawn. Delegates entirely to
     /// <see cref="ActorDerivedLookup.AddContribution"/> so this host and
     /// <see cref="FoundationHarness"/> fold through the exact same logic — one function, two hosts.
     /// </summary>

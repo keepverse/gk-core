@@ -11,6 +11,9 @@ balance numbers. This is the repo most gameplay work lands in.
 
 | Path | What it is |
 |---|---|
+| `src/Keepverse.Actor` | The actor platform: contributors in, one resolved actor out. No game words and no dependency, so any game can use it; `samples/Starport` is one that does. |
+| `src/Keepverse.Rpg` | The game's rules: builds, battle, loot, contracts. Same seed and same commands, same game. |
+| `src/Keepverse.Server` | The game's thin host: saves, and the client's files. Start here to play. |
 | `src/FusionRpg.Contracts` | DTOs shared by every process. Changing one is a wire change. |
 | `src/FusionRpg.Core` | The domain. Unity-free, and it must stay Unity-free. |
 | `src/FusionRpg.Data` | The only place SQL exists. |
@@ -18,7 +21,15 @@ balance numbers. This is the repo most gameplay work lands in.
 | `src/FusionRpg.CheatCore` | Cheat/plugin contracts. |
 | `data/tuning` | Balance numbers, Server-loaded. Config, not code. |
 | `tests/FusionRpg.Core.*` | Engine tests. |
+| `tests/Keepverse.*` | Rules, content and evidence tests; seconds to run. |
 | `scripts/guard-*.py` | Boundary guards. |
+
+## Play
+
+```bash
+(cd ../gk-web/web/keepverse-game && npm ci && npm run build)   # the client, once
+dotnet run --project src/Keepverse.Server                      # http://127.0.0.1:5090
+```
 
 ## What does NOT belong here
 
@@ -33,62 +44,3 @@ balance numbers. This is the repo most gameplay work lands in.
    reference in Core is a defect, not a dependency.
 2. **No magic numbers on the balance surface.** A number a balance pass would
    change lives in `data/tuning/<domain>.v{n}.json`, never as a `const`.
-
-## Status
-
-Staged and populated. The Keepverse split is applied here; this repository is
-the engine, not an empty landing place.
-
-### Gateway character/sheet surface (W10)
-
-The W4 Action Gateway owns character and canonical sheet writes; `GatewayRegistration`
-consumes the single canonical `RpgStore` registered by the host (no second store).
-
-- Tools: `create_character` (canonical `CharacterCreationEngine` + `CharacterPresetHub`,
-  then gateway `attach_character` / `manage_party`), `get_character_projection`
-  (bounded projection with canonical sheet summary), `allocate_attribute`, `get_party`.
-- HTTP: `POST /api/gateway/create-character`, `POST /api/gateway/allocate-attribute`,
-  plus `POST /api/gateway/tool` for the same proposals.
-- Actions: `create_character`, `allocate_character_attribute` over
-  `RpgStore.AllocateUniqueActorAttribute` revision CAS. Scopes fail closed against
-  the chat session/party/campaign context; absent ports refuse by name.
-
-### Building standalone
-
-This repository builds and tests with every sibling repository absent:
-
-```powershell
-dotnet build FusionRpg.slnx
-dotnet test tests/FusionRpg.Core.Tests
-```
-
-Verified in an isolated clone with no sibling checked out: `dotnet build
-FusionRpg.slnx` exits 0 with 0 errors.
-
-All seven `ProjectReference`s that point at `$(GkForgeRoot)` — across four test
-projects — carry `Condition="'$(GkForgeAvailable)' == 'true'"`, published once in
-`Directory.Build.props` from `Exists($(GkForgeRoot))`. So a clone never builds a
-tool it cannot run, and `-p:GkForgeRoot=` still outranks the default, so no
-machine path is committed. See that file's comment for what the residual
-dependency costs and which one project genuinely compiles against gk-forge's
-code.
-
-### Content packs
-
-The server loads the packs in `KEEPVERSE_PACKS`, in order; unset means `fantasy`. How they combine is in
-the `gk-data` README; the code is `ContentPackSelection` and `ContentPackComposer` in `FusionRpg.Data`.
-Tests run on the full corpus, `sunpetal`.
-
-### What is NOT here
-
-The generated corpus is **not** in this repository. `data/seed/**` and
-`data/generated/**` live in `gk-data/packs/sunpetal`, and `tools/seedsmith`,
-`tools/FamilyExpandGen` and `tools/ItemSeedValidator` live in `gk-forge`.
-
-Run the guards (`python scripts/run_guards.py`) from a workspace where the siblings
-are checked out beside this repository, or point the matching `KEEPVERSE_*_ROOT`
-overrides at them.
-
-## Contributing
-
-Issues and pull requests are welcome: [contributing guide](https://github.com/keepverse/gestatome-workspace/blob/main/CONTRIBUTING.md).

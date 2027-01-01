@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using System.Text.Json;
 using FusionRpg.Contracts;
 using FusionRpg.Core;
@@ -37,8 +38,7 @@ public class CombatUnificationGapTests
     {
         // U4 tested the omni path; lock the typed path: WEK matchup + heavy typed defense
         // drives powerAdjusted to 0 — battle profile still lands the chip.
-        var composer = new DerivedComposer();
-        var defender = composer.Compose(new[]
+        var defender = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatDefenseFire, DerivedModifierOp.Flat, 10_000.0)
         });

@@ -3,7 +3,7 @@ namespace FusionRpg.Core.Stats.Aptitudes;
 /// <summary>
 /// The one shared read formula (ssot-power-scale.md §4.6, Rule PS-3; class-system-map.md §SS2d) —
 /// every consumer that turns an aptitude point share into a channel value calls in here: the real
-/// resolver (<c>AptitudeSubsystem</c>, P2.4/P2.5) and the closed-form predictor (Phase 4) share this
+/// resolver (<c>AttributesGiver</c>, P2.4/P2.5) and the closed-form predictor (Phase 4) share this
 /// implementation rather than each carrying its own copy of the arithmetic.
 ///
 /// <para><b>Contest</b> is Θ-free: <c>k · share^γ · spanPoints</c>. Its result is a bounded contest

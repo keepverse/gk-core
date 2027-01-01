@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Core.Combat;
 using FusionRpg.Core.Stats.Derived;
 using Xunit;
@@ -64,8 +65,7 @@ public class ShieldChannelTests
     [Fact]
     public void Reader_applies_additive_omni_rule()
     {
-        var composer = new DerivedComposer();
-        var snap = composer.Compose(new[]
+        var snap = TestActors.Snapshot(new[]
         {
             new DerivedModifier(DerivedStatChannels.CombatShieldPenOmni, DerivedModifierOp.Flat, 5.0),
             new DerivedModifier(DerivedStatChannels.CombatShieldPen(ElementTypeId.Fire), DerivedModifierOp.Flat, 3.0)

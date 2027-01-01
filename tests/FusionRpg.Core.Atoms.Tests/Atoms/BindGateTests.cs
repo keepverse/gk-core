@@ -153,11 +153,11 @@ public class BindGateTests
     {
         // stat.derived was None/None/None under D6's quarantine. Each runtime has opened only on the
         // strength of its OWN consumer, never a sibling's — which is the rule this test exists to pin:
-        //   battle  — E12 (2026-08-23), `BattleStatComposer` reads bound atoms at squad build
-        //   lawn    — decisions.md "Derived-write lawn executor" (2026-08-30), `AtomDerivedSubsystem`
+        //   battle  — E12 (2026-08-23), `ActorHost` reads bound atoms at squad build
+        //   lawn    — decisions.md "Derived-write lawn executor" (2026-08-30), `LawnActorHost`
         //   sim     — mechanism-wiring E5 (2026-09-06), `ActorDerivedLookup`'s contribution fold —
         //             opened Partial (plain-sum fold, Replace/Flag silently wrong), sim-hub-parity
-        //             (T15, 2026-09-13) closed the gap to Full (op-aware fold via DerivedComposer.
+        //             (T15, 2026-09-13) closed the gap to Full (op-aware fold via ActorHub.
         //             ComposeChannelWithBaseline — EffectOfflineKitTests.
         //             The_four_derived_ops_decide_Full_versus_Partial). BindGate accepts Partial like
         //             Full either way — it only rejects None outright and PlanOnly on a non-planner host.

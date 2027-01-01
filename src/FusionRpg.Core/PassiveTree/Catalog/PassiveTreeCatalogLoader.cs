@@ -335,7 +335,7 @@ public static class PassiveTreeCatalogLoader
         // member now exists because `stat.modify` legitimately supports `more` (AtomKindRegistry.cs:517)
         // and the two kinds share this enum — so the derived-side refusal must be explicit, or a
         // `More`-op stat.derived row would load cleanly and then apply nothing forever
-        // (`AtomDerivedSubsystem.TryParseOp` has no "more" arm). Refused here BY NAME, at load, exactly
+        // (`BoundDerivedAtom.TryParseOp` has no "more" arm). Refused here BY NAME, at load, exactly
         // as the old structural failure did.
         if (op == NodeAtomOp.More && string.Equals(kindId, "stat.derived", StringComparison.Ordinal))
             refusals.Add($"node '{nodeId}': channel '{channelId}' op 'more' is not one of " +

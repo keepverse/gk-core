@@ -432,7 +432,7 @@ public class SpeciesLayerProjectorToContainerTests
     public void Reading_the_container_back_through_the_real_ValueSpec_parser_resolves_to_the_same_modifiers_as_Resolve()
     {
         // The load-bearing round trip: parse each atom's own ParamsJson through the SAME grammar
-        // parser (AtomJson.TryReadValueSpec) and op parser (AtomDerivedSubsystem.TryParseOp) every
+        // parser (AtomJson.TryReadValueSpec) and op parser (BoundDerivedAtom.TryParseOp) every
         // other stat.derived atom in the repo goes through, and prove the reconstructed values match
         // SpeciesLayerProjector.Resolve's own output exactly, at two different pTheta values (proving
         // a LadderMicro row's serialized kMicro survives the round trip, not merely its already-
@@ -457,7 +457,7 @@ public class SpeciesLayerProjectorToContainerTests
                 using var doc = JsonDocument.Parse(atom.ParamsJson);
                 var root = doc.RootElement;
                 var channel = root.GetProperty("channel").GetString()!;
-                var opCheck = AtomDerivedSubsystem.TryParseOp(root.GetProperty("op").GetString(), out var op);
+                var opCheck = BoundDerivedAtom.TryParseOp(root.GetProperty("op").GetString(), out var op);
                 Assert.True(opCheck);
 
                 var valueCheck = AtomJson.TryReadValueSpec(root.GetProperty("amount"), out var spec);

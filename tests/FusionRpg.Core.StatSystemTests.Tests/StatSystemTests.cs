@@ -1,3 +1,4 @@
+using FusionRpg.Tests.Shared;
 using FusionRpg.Contracts;
 using FusionRpg.Core.Stats;
 using FusionRpg.Core.Stats.Plugins;
@@ -23,7 +24,6 @@ public class StatSystemTests
     public void Two_plugins_stack_increased_then_more()
     {
         var sys = new StatSystem();
-        sys.Plugins.Register(new ClassStatPlugin());
         sys.Plugins.Register(new TestIncreasedPlugin());
         sys.Plugins.Register(new CheatScaleStatPlugin());
 
@@ -198,13 +198,9 @@ public class StatSystemTests
     }
 
     [Fact]
-    public void Plugin_order_bands_class_before_cheat()
+    public void Plugin_order_puts_scales_before_absolutes()
     {
-        var sys = StatSystemBootstrap.CreateDefault();
-        var ordered = sys.Plugins.Ordered().Select(p => p.PluginId).ToList();
-        Assert.Equal(ClassStatPlugin.Id, ordered[0]);
-        Assert.Contains(CheatScaleStatPlugin.Id, ordered);
-        Assert.True(ordered.IndexOf(ClassStatPlugin.Id) < ordered.IndexOf(CheatScaleStatPlugin.Id));
+        var ordered = StatSystemBootstrap.CreateDefault().Plugins.Ordered().Select(p => p.PluginId).ToList();
         Assert.True(ordered.IndexOf(CheatScaleStatPlugin.Id) < ordered.IndexOf(CheatAbsoluteStatPlugin.Id));
     }
 
@@ -229,7 +225,7 @@ public class StatSystemTests
         foreach (var m in bag.All) sys.Upsert(m);
         // Clear dirty noise
         sys.ConsumeDirty(out _);
-        var y = sys.Composer.Compose(ctx.Baseline, bag, applyStats: true);
+        var y = sys.Resolve(ctx);
         Assert.Equal(120, y.Hp); // +10 twice with distinct keys
     }
 

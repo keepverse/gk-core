@@ -1,3 +1,5 @@
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using System.Linq;
 using System.Text.Json;
 using FusionRpg.Contracts;
@@ -13,11 +15,14 @@ namespace FusionRpg.Core.Tests.Power;
 /// </summary>
 public class ContentIndexTests
 {
-    static BattleActorSetup Actor(string key, string side, int level = 5) => new()
-    {
-        Key = key, Side = side, SpeciesId = "test-species", TypeId = 10_001, Level = level,
-        MaxHp = BattleRuleset.BaseHp(level), Atk = BattleRuleset.BaseAtk(level), Defense = BattleRuleset.BaseDefense(level)
-    };
+    static BattleActorSetup Actor(string key, string side, int level = 5) => TestActors.Fighter(key, side, new ActorDefinition {
+        SpeciesId = "test-species",
+        TypeId = 10_001,
+        Level = level,
+        Hp = BattleRuleset.BaseHp(level),
+        Atk = BattleRuleset.BaseAtk(level),
+        Defense = BattleRuleset.BaseDefense(level),
+    });
 
     // ---- values unchanged, unit renamed --------------------------------------------------------
 
@@ -29,14 +34,6 @@ public class ContentIndexTests
     public void Wave_ContentIndex_ValuesUnchanged(string waveId, int expected)
     {
         Assert.Equal(expected, WaveCatalog.Get(waveId).ContentIndex);
-    }
-
-    [Fact]
-    public void EveryWaveEnemy_IndexAliasMatchesLevel()
-    {
-        foreach (var wave in WaveCatalog.All)
-            foreach (var enemy in wave.Enemies)
-                Assert.Equal(enemy.Level, enemy.Index);
     }
 
     // ---- expedition inheritance — load-bearing, previously undocumented -------------------------
@@ -52,7 +49,7 @@ public class ContentIndexTests
         var battle = Assert.Single(resolution.Battles);
         Assert.False(battle.Boss);
         Assert.Equal("rift-skirmish", battle.Setup.WaveId);
-        Assert.All(battle.Setup.Wave, enemy => Assert.Equal(1, enemy.Index));
+        Assert.All(battle.Setup.Wave, enemy => Assert.Equal(1, enemy.Level));
     }
 
     [Fact]
@@ -64,25 +61,10 @@ public class ContentIndexTests
         var boss = Assert.Single(resolution.Battles, b => b.Boss);
         Assert.Equal("rift-tyrant", boss.Setup.WaveId);
         Assert.Equal(10, WaveCatalog.Get(boss.Setup.WaveId).ContentIndex);
-        Assert.All(boss.Setup.Wave, enemy => Assert.Equal(10, enemy.Index));
+        Assert.All(boss.Setup.Wave, enemy => Assert.Equal(10, enemy.Level));
     }
 
     // ---- serialization safety — F7, decisions.md:42 --------------------------------------------
-
-    [Fact]
-    public void BattleActorSetup_SerializesAsLevelOnly_IndexNeverAppears()
-    {
-        // This is the regression T2.3 actually hit while being built: a first draft's Index alias had
-        // no [JsonIgnore] and System.Text.Json serialized it anyway, moving
-        // ExpeditionResolverTests.Tier_goldens_are_locked's hash. Asserted directly, not just implied
-        // by "the golden test still passes" — so a future edit that reintroduces the leak fails here
-        // with a message that says why, not as a cryptic hash diff three files away.
-        var actor = Actor("wave:0", "wave", level: 7);
-        var json = JsonSerializer.Serialize(actor);
-
-        Assert.Contains("\"Level\":7", json);
-        Assert.DoesNotContain("Index", json);
-    }
 
     [Fact]
     public void BattleSetup_HashesByteIdentical_ClampedVsExactElapsed()

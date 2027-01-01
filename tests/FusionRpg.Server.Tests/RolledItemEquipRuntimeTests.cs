@@ -1,3 +1,6 @@
+using FusionRpg.Core.Stats.Derived;
+using FusionRpg.Tests.Shared;
+using FusionRpg.Core.Actors;
 using FusionRpg.Core.Actions;
 using FusionRpg.Core.Actions.Eligibility;
 using FusionRpg.Core.Actions.Rungs;
@@ -247,7 +250,7 @@ public class RolledItemEquipRuntimeTests : IDisposable
         var (ok, reason, squad, _) = _service.BuildSquad(playerId, new[] { specimenId });
         Assert.True(ok, reason);
         var mySetup = Assert.Single(squad!);
-        Assert.Equal(specimenId, mySetup.SpecimenId);
+        Assert.Equal(specimenId, mySetup.Actor.Who.SavedId);
 
         // Confirms ResolveBindings itself already sees the equip atom before blaming the battle wiring
         // — the same diagnostic-first discipline BuildSquadEquippedActionsTests' own stat.derived proof
@@ -258,29 +261,8 @@ public class RolledItemEquipRuntimeTests : IDisposable
             .Single(a => a.AtomId == "atom.stat-modify-equip-proof.t1");
         Assert.Equal("stat.modify", diagAtom.KindId);
 
-        var (equipDefs, equipEffectIdsFor) = ActionContainerEffectResolverFactory.BuildEquip(_store, new[] { specimenId });
-        var equipEffectId = Assert.Single(equipEffectIdsFor(specimenId));
-        Assert.NotEmpty(equipDefs);
-
-        var setup = new BattleSetup
-        {
-            Squad = new[] { mySetup with { Key = "squad:0" } },
-            Wave = new[] { new BattleActorSetup { Key = "wave:0", Side = "wave", MaxHp = 1_000_000, Level = 1 } },
-        };
-
-        BattleEffectHost? capturedHost = null;
-        var report = BattleEngine.Resolve(setup, seed: 9003,
-            onEffectHostReady: host =>
-            {
-                capturedHost = host;
-                ActionContainerEffectResolverFactory.RegisterInto(host, equipDefs);
-            },
-            equipEffectIdsFor: equipEffectIdsFor);
-
-        Assert.NotNull(report);
-        Assert.NotNull(capturedHost);
-        Assert.True(capturedHost!.Bag.HasGrantForEffect(equipEffectId),
-            "BindEquip should have granted the compiled equip effect into the same battle's Bag");
+        var gift = Assert.Single(mySetup.Actor.Resolved.Applied, g => g.Source.StartsWith("equip:", StringComparison.Ordinal));
+        Assert.Equal(ActorChannels.Flat(DerivedStatChannels.CombatPowerOmni, 250), gift.Gives);
     }
 
     /// <summary>

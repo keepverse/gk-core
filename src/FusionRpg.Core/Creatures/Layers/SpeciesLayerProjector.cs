@@ -156,7 +156,7 @@ public static class SpeciesLayerProjector
     }
 
     /// <summary>Channel is required; a ValueSpec-object amount, an unreadable amount, or an unknown op
-    /// (<see cref="AtomDerivedSubsystem.TryParseOp"/>) are each a SKIP, never a coercion.</summary>
+    /// (<see cref="BoundDerivedAtom.TryParseOp"/>) are each a SKIP, never a coercion.</summary>
     static bool TryChannelOpAmount(
         IReadOnlyDictionary<string, JsonElement> values, IReadOnlyDictionary<string, JsonElement> pars,
         out string channel, out DerivedModifierOp op, out double amount)
@@ -168,7 +168,7 @@ public static class SpeciesLayerProjector
         amount = longAmount;
 
         var opText = TryString(values, pars, "op", out var opStr) ? opStr : null;
-        return AtomDerivedSubsystem.TryParseOp(opText, out op);
+        return BoundDerivedAtom.TryParseOp(opText, out op);
     }
 
     static bool TryString(
