@@ -35,7 +35,13 @@ static string? BuiltForPacks() =>
         .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(PackFeatureGate).Assembly)
         .FirstOrDefault(a => a.Key == "KeepversePacks")?.Value;
 
-var builder = WebApplication.CreateBuilder(args);
+// A published server carries its web client and may be started from any directory. Under `dotnet run` the
+// client is in the project directory, which is already the default root.
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot")) ? AppContext.BaseDirectory : null,
+});
 OptionalBridges.LoadInto(builder.WebHost, OptionalBridges.Directory(), Console.WriteLine);
 var urls = Environment.GetEnvironmentVariable("FUSIONRPG_URLS");
 var listenUrl = string.IsNullOrWhiteSpace(urls) ? "http://127.0.0.1:5088" : urls.Trim();
@@ -45,8 +51,6 @@ var listenUrl = string.IsNullOrWhiteSpace(urls) ? "http://127.0.0.1:5088" : urls
 // fallback, which is the same defect one verb narrower.
 var MissingApiMethods = new[] { "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS" };
 builder.WebHost.UseUrls(listenUrl);
-if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FUSIONRPG_DATA")))
-    builder.WebHost.UseContentRoot(AppContext.BaseDirectory);
 
 builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
     p.SetIsOriginAllowed(origin =>
