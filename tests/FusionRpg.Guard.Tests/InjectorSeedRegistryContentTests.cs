@@ -75,7 +75,7 @@ public class InjectorSeedRegistryContentTests
     /// <c>&lt;Content Include="..\..\data\seed\dungeon\_registry</c> — the PRE-SPLIT spelling, in which
     /// the registry sat two directories up inside one repository. Post-split the registries live in
     /// gk-data's pack, so every host now writes
-    /// <c>&lt;Content Include="$(GkDataRoot)packs\fusion\data\seed\dungeon\_registry\*.json"</c>.
+    /// <c>&lt;Content Include="$(GkDataRoot)packs\sunpetal\data\seed\dungeon\_registry\*.json"</c>.
     /// That is a legitimate root change, not a defect: the path is now owned by a different repository,
     /// and <c>gk-fusion/Directory.Build.props:11</c> declares <c>GkDataRoot</c> for exactly this. All
     /// three theories failed here once the owner was corrected, on this assertion and no other.</para>

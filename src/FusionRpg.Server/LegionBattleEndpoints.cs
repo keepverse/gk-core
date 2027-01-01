@@ -127,17 +127,18 @@ public static class LegionBattleEndpoints
         return steps;
     }
 
-    static string ResolvePackId(string? requested) =>
-        !string.IsNullOrWhiteSpace(requested) ? requested
-        : !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FUSIONRPG_PACK"))
-            ? Environment.GetEnvironmentVariable("FUSIONRPG_PACK")!
-            : "fantasy";
+    const string LegionCorpus = "data/seed/legion";
 
-    static (LegionUnitCatalog? Catalog, string? Error) LoadCatalog(string? requestedPack)
+    // No pack named means the legion content of every loaded pack; a named one must be loaded.
+    static (LegionUnitCatalog? Catalog, string? Error) LoadCatalog(ContentPackSelection packs, string? requestedPack)
     {
-        var packId = ResolvePackId(requestedPack);
-        var packRoot = SeedImportRunner.FindPackRoot(AppContext.BaseDirectory, packId);
-        if (packRoot is null) return (null, $"pack '{packId}' not found (no pack.json)");
+        var named = string.IsNullOrWhiteSpace(requestedPack) ? null : packs.Packs.FirstOrDefault(p => p.Id == requestedPack);
+        if (named is null && !string.IsNullOrWhiteSpace(requestedPack))
+            return (null, $"pack '{requestedPack}' is not loaded ({packs.Label})");
+        var packId = named?.Id ?? packs.Label;
+        if (!(named?.Declares(LegionCorpus) ?? packs.Declares(LegionCorpus)))
+            return (null, $"pack '{packId}' declares no {LegionCorpus}");
+        var packRoot = named?.Root ?? packs.Root;
         var legion = Path.Combine(packRoot, "data", "seed", "legion");
         try
         {
@@ -154,26 +155,27 @@ public static class LegionBattleEndpoints
         }
     }
 
-    public static void MapLegionBattle(this WebApplication app)
+    public static void MapLegionBattle(this WebApplication app, ContentPackSelection packs)
     {
         // Pack battlefield declaration (terrain + streamed background raw path).
         // The pack manifest owns it; this surface only reads it back.
         app.MapGet("/api/legion/battlefield", (string? pack) =>
         {
-            var packId = ResolvePackId(pack);
-            var packRoot = SeedImportRunner.FindPackRoot(AppContext.BaseDirectory, packId);
-            if (packRoot is null) return Results.NotFound(new { error = $"pack '{packId}' not found" });
             try
             {
-                using var doc = System.Text.Json.JsonDocument.Parse(
-                    File.ReadAllText(Path.Combine(packRoot, "pack.json")));
-                if (!doc.RootElement.TryGetProperty("battlefield", out var bf))
-                    return Results.NotFound(new { error = $"pack '{packId}' declares no battlefield" });
-                return Results.Ok(new
+                // One battle has one field: the named pack's, else the first loaded pack that declares one.
+                foreach (var loaded in packs.Packs.Where(p => string.IsNullOrWhiteSpace(pack) || p.Id == pack))
                 {
-                    Terrain = bf.TryGetProperty("terrain", out var t) ? t.GetString() : null,
-                    Background = bf.TryGetProperty("background", out var b) ? b.GetString() : null,
-                });
+                    using var doc = System.Text.Json.JsonDocument.Parse(
+                        File.ReadAllText(Path.Combine(loaded.Root, "pack.json")));
+                    if (!doc.RootElement.TryGetProperty("battlefield", out var bf)) continue;
+                    return Results.Ok(new
+                    {
+                        Terrain = bf.TryGetProperty("terrain", out var t) ? t.GetString() : null,
+                        Background = bf.TryGetProperty("background", out var b) ? b.GetString() : null,
+                    });
+                }
+                return Results.NotFound(new { error = $"no battlefield is declared by '{(string.IsNullOrWhiteSpace(pack) ? packs.Label : pack)}'" });
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException)
             {
@@ -183,7 +185,7 @@ public static class LegionBattleEndpoints
 
         app.MapGet("/api/legion/units", (string? pack) =>
         {
-            var (catalog, error) = LoadCatalog(pack);
+            var (catalog, error) = LoadCatalog(packs, pack);
             if (catalog is null) return Results.BadRequest(new { error });
             return Results.Ok(catalog.Units.Select(u => new
             {
@@ -216,7 +218,7 @@ public static class LegionBattleEndpoints
         {
             if (req.Squad is null || req.Wave is null)
                 return Results.BadRequest(new { error = "squad and wave are required" });
-            var (catalog, error) = LoadCatalog(req.Pack);
+            var (catalog, error) = LoadCatalog(packs, req.Pack);
             if (catalog is null) return Results.BadRequest(new { error });
             try
             {
@@ -245,7 +247,7 @@ public static class LegionBattleEndpoints
         {
             if (req.Squad is null || req.Wave is null)
                 return Results.BadRequest(new { error = "squad and wave are required" });
-            var (catalog, error) = LoadCatalog(req.Pack);
+            var (catalog, error) = LoadCatalog(packs, req.Pack);
             if (catalog is null) return Results.BadRequest(new { error });
             try
             {

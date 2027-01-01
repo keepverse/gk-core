@@ -25,9 +25,9 @@ namespace FusionRpg.Server.Tests;
 [Trait("VerificationId", "server.lead-names")]
 public class LeadNamesBootTests
 {
-    /// <summary>The path <c>Program.cs</c> names, relative to the server's own directory.</summary>
+    /// <summary>The path <c>Program.cs</c> names, relative to the pack root.</summary>
     static string PublishedPath() => Path.Combine(
-        AppContext.BaseDirectory, "data", "seed", "narrative", "_registry", "names.en.v1.json");
+        FusionRpg.TestSupport.ContentRoot.Path, "data", "seed", "narrative", "_registry", "names.en.v1.json");
 
     static LeadNames RegistryAt(string path) => LeadNames.Parse(File.ReadAllText(path));
 
@@ -36,8 +36,7 @@ public class LeadNamesBootTests
     {
         var path = PublishedPath();
         Assert.True(File.Exists(path),
-            "the copy rule in FusionRpg.Server.csproj did not put the lead names registry next to the "
-            + "server, so a published server cannot boot: " + path);
+            "the pack does not ship the lead names registry, so a server cannot boot on it: " + path);
 
         LeadNamesBoot.Configure(path);
 

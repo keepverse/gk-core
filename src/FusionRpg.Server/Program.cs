@@ -14,26 +14,26 @@ using FusionRpg.Server.Gates;
 using Microsoft.AspNetCore.SignalR;
 using FusionRpg.Core.Time;
 
-// Which content pack this host runs on. Unset means the default pack copied beside the exe, unchanged.
+// The content packs this host runs on, in order. KEEPVERSE_PACKS is the list; the two single-pack names
+// predate it and are still read. Nothing set means the list this build was published with, then the default.
 var contentPack = ContentPackSelection.Resolve(AppContext.BaseDirectory,
+    Path.Combine(AppContext.BaseDirectory, "data", "composed-packs"),
+    Environment.GetEnvironmentVariable("KEEPVERSE_PACKS"),
     Environment.GetEnvironmentVariable("FUSIONRPG_PACK"),
     Environment.GetEnvironmentVariable("KEEPVERSE_PACK"),
-    BuiltForPack());
-if (!contentPack.IsDefault)
-{
-    // Every shared resolver (KeepverseRoots, SeedImportRunner.FindUp) asks this override first. Without
-    // it they detect the workspace and hand back the default pack's files.
-    Environment.SetEnvironmentVariable("KEEPVERSE_CONTENT_ROOT", contentPack.Root);
-    Console.WriteLine($"[pack] '{contentPack.Id}' from {contentPack.Root}");
-    foreach (var off in PackFeatureGate.Missing(contentPack))
-        Console.WriteLine($"[pack] {off.Id} is OFF — the pack does not declare {off.Corpus}");
-}
+    BuiltForPacks());
+// Every shared resolver (KeepverseRoots, SeedImportRunner.FindUp) asks this override first. Without it
+// they detect the workspace and hand back the files of a pack this host did not load.
+Environment.SetEnvironmentVariable("KEEPVERSE_CONTENT_ROOT", contentPack.Root);
+Console.WriteLine($"[pack] {contentPack.Label} from {contentPack.Root}");
+foreach (var off in PackFeatureGate.Missing(contentPack))
+    Console.WriteLine($"[pack] {off.Id} is OFF — no loaded pack declares {off.Corpus}");
 
-// The pack a standalone build was made for (-p:KeepversePack=<id>); null in an ordinary build.
-static string? BuiltForPack() =>
+// The packs a build was published with (-p:KeepversePacks=<id>+<id>); null in an ordinary build.
+static string? BuiltForPacks() =>
     System.Reflection.CustomAttributeExtensions
         .GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(PackFeatureGate).Assembly)
-        .FirstOrDefault(a => a.Key == "KeepversePack")?.Value;
+        .FirstOrDefault(a => a.Key == "KeepversePacks")?.Value;
 
 var builder = WebApplication.CreateBuilder(args);
 OptionalBridges.LoadInto(builder.WebHost, OptionalBridges.Directory(), Console.WriteLine);
@@ -607,10 +607,11 @@ FusionRpg.Core.Notify.NotificationTuningHub.Configure(
 // Default: {ServerExeDir}/data/{rpg-hot,rpg-media}.sqlite — override with FUSIONRPG_DATA only for tests/special runs.
 var dataDir = Environment.GetEnvironmentVariable("FUSIONRPG_DATA");
 if (string.IsNullOrWhiteSpace(dataDir))
-    // A save holds the ids of the pack it was made on, so each non-default pack keeps its own.
-    dataDir = contentPack.IsDefault
+    // A save belongs to the primary pack, so packs appended to the list later join the same save. The
+    // sunpetal pack keeps data/ itself: that is where its saves are on every existing install.
+    dataDir = contentPack.Primary.Id == "sunpetal"
         ? Path.Combine(AppContext.BaseDirectory, "data")
-        : Path.Combine(AppContext.BaseDirectory, "data", "packs", contentPack.Id);
+        : Path.Combine(AppContext.BaseDirectory, "data", "packs", contentPack.Primary.Id);
 
 // memory-storage-plan: FUSIONRPG_DATA may also be a shared-memory URI
 // (`file:{name}?mode=memory&cache=shared`, SqliteConnectionFactory.MemoryUri) instead of a directory.
@@ -780,6 +781,12 @@ FusionRpg.Server.Narrative.LeadNamesBoot.Configure(Path.Combine(
     contentPack.Root, "data", "seed", "narrative", "_registry", "names.en.v1.json"));
 
 store.Init();
+// The imports below run once per save. A pack that joined the list since then still has to reach the
+// store. A save from before packs were recorded was made on its primary.
+var importedPacks = store.ListImportedContentPacks();
+var packAdded = contentPack.Ids
+    .Except(importedPacks.Count > 0 ? importedPacks : new[] { contentPack.Primary.Id }, StringComparer.Ordinal)
+    .Any();
 // AE-5.4: one-off legacy Studio sheet → unified actor migration (no-op once the legacy table is
 // empty/absent; dry-run report available via MigrateLegacyStudioSheets(true)).
 var studioSheetMigration = store.MigrateLegacyStudioSheets(dryRun: false);
@@ -822,11 +829,11 @@ FusionRpg.Core.Commanders.CommanderDirectoryHub.Configure(
 // success" defect E46 exists to kill.
 if (packHasCreatures)
 {
-    var speciesBoot = FusionRpg.Data.Seed.SpeciesImportRunner.RunSelfHealing(store, AppContext.BaseDirectory);
+    var speciesBoot = FusionRpg.Data.Seed.SpeciesImportRunner.RunSelfHealing(store, AppContext.BaseDirectory, packAdded);
     Console.WriteLine(speciesBoot switch
     {
         { Status: FusionRpg.Data.Seed.SpeciesImportStatus.Imported } =>
-            $"[species] imported the roster — {speciesBoot.Outcome!.Written} written, {speciesBoot.Outcome.Unchanged} unchanged, from data/generated/creatures beside the exe",
+            $"[species] imported the roster — {speciesBoot.Outcome!.Written} written, {speciesBoot.Outcome.Unchanged} unchanged, from data/generated/creatures of {contentPack.Label}",
         { Status: FusionRpg.Data.Seed.SpeciesImportStatus.AlreadyCurrent } =>
             "[species] the roster is already imported; no import needed",
         _ =>
@@ -1304,16 +1311,13 @@ if (contentPack.Declares("data/seed/loot"))
 // E46 (player-content-boot): AtomImporter was only ever invoked from a dev script
 // (gk-fusion/scripts/deploy-play.py), never from a player's own install — so a real player's content tables
 // were never populated and the server ran forever on the shipped code fallback with nothing saying
-// so. Self-heal here, gated on catalog_revision so a normal relaunch never re-imports (that would
-// bump the revision and make every already-rolled effect_instance unbindable,
-// spec-player-content-boot.md §4): revision 0 means this is the first launch since unzip (or a
+// so. Self-heal here, gated on catalog_revision so a normal relaunch never re-imports
+// (spec-player-content-boot.md §4): revision 0 means this is the first launch since unzip (or a
 // corrupted/skipped install), so this is also the "first-run repair" the spec's own §3.1 asks for —
 // for this launcher there is no separate install step, so both happen at the same moment, in the
 // same code path. RunSelfHealing never throws: a broken or missing seed tree must not take the
 // server down with it (§3.2, §4) — the fallback stays playable either way.
-// The default pack keeps the original walk-up; any other pack imports only its own atom corpora.
-var contentBoot = SeedImportRunner.RunSelfHealing(store, AppContext.BaseDirectory,
-    contentPack.IsDefault ? null : contentPack.Id);
+var contentBoot = SeedImportRunner.RunSelfHealing(store, AppContext.BaseDirectory, packAdded);
 store.RecordContentBootOutcome(contentBoot.ContentSource, contentBoot.Detail);
 
 // The eager roster roll that used to sit here is GONE (species-progression SP0.4, owner ruling
@@ -1341,9 +1345,12 @@ Console.WriteLine(contentBoot.Status switch
 // partial, and a tree-catalog import finding nothing (or failing) must never slow or block anything
 // else in content boot. Never throws, for the identical reason SeedImportRunner.RunSelfHealing doesn't.
 var treeBoot = contentPack.Declares("data/generated/passive-tree")
-    ? PassiveTreeImportRunner.RunSelfHealing(store, AppContext.BaseDirectory)
+    ? PassiveTreeImportRunner.RunSelfHealing(store, AppContext.BaseDirectory, packAdded)
     : new PassiveTreeImportResult(PassiveTreeImportStatus.TreeNotFound,
-        $"pack '{contentPack.Id}' does not declare data/generated/passive-tree", null);
+        $"no loaded pack declares data/generated/passive-tree ({contentPack.Label})", null);
+// Recorded only when nothing failed, so a broken import is tried again on the next start.
+if (contentBoot.Status != SeedImportStatus.Failed && treeBoot.Status != PassiveTreeImportStatus.Failed)
+    store.RecordImportedContentPacks(contentPack.Ids);
 
 if (packHasItems)
 {
@@ -1372,8 +1379,8 @@ if (packHasItems)
 
     FusionRpg.Server.CombinationBoot.Seed(
         store, socketTuning, strainSpliceTuning,
-        FusionRpg.Server.CombinationBoot.ReadArchetypes(AppContext.BaseDirectory),
-        Path.Combine(AppContext.BaseDirectory,
+        FusionRpg.Server.CombinationBoot.ReadArchetypes(contentPack.Root),
+        Path.Combine(contentPack.Root,
             FusionRpg.Server.CombinationBoot.CombinationsRelativeDir),
         comboContainerLookups,
         Console.WriteLine);
@@ -1386,7 +1393,7 @@ if (packHasItems)
 // all (one rung, nothing to bind against), so this boots exactly as it did before the check existed.
 if (packHasItems)
 {
-    var combinationsDir = Path.Combine(AppContext.BaseDirectory,
+    var combinationsDir = Path.Combine(contentPack.Root,
         FusionRpg.Server.CombinationBoot.CombinationsRelativeDir);
     var grantsById = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
     if (Directory.Exists(combinationsDir))
@@ -1571,7 +1578,7 @@ app.MapOverlay();
 // and salvaging already have owners (modules 4, 16, 14), and a second write path through the
 // presentation layer is the "second surface" this module exists to prevent.
 app.MapItemSurfaces(itemSurfaceTuning, socketTuning, gemInserts, itemBaseTypes, socketMaxForBaseType);
-app.MapLegionBattle();
+app.MapLegionBattle(contentPack);
 // ⭐ item modules 14/15/16 — the WRITE half, and the production caller all three named as their
 // shared blocker. Mapped only when the recipe corpus loaded: a workbench with no prices could only
 // ever refuse, and a route that always refuses is worse than an absent one because it looks wired.

@@ -42,7 +42,7 @@ class Tree:
     leak invisible.
     """
 
-    def __init__(self, kind: str, pack: str | None = "fusion") -> None:
+    def __init__(self, kind: str, pack: str | None = "sunpetal") -> None:
         import tempfile
         self._tmp = tempfile.TemporaryDirectory(prefix="kr-contract-")
         self.root = Path(self._tmp.name)
@@ -170,10 +170,10 @@ class TheWorkspaceLayout(unittest.TestCase):
         self.assertEqual(kr.core_root(tree.start), (tree.root / "gk-core").resolve())
         self.assertEqual(kr.workspace_root(tree.start), tree.root.resolve())
         self.assertEqual(kr.content_root(tree.start),
-                         (tree.root / "gk-data" / "packs" / "fusion").resolve())
+                         (tree.root / "gk-data" / "packs" / "sunpetal").resolve())
 
-    def test_the_DEFAULT_pack_is_fusion_and_is_STRUCTURAL(self) -> None:
-        self.assertEqual(kr.DEFAULT_PACK, "fusion")
+    def test_the_CORPUS_pack_is_sunpetal_and_is_STRUCTURAL(self) -> None:
+        self.assertEqual(kr.CORPUS_PACK, "sunpetal")
         self.assertEqual(kr.PACK_ENV, "KEEPVERSE_PACK")
 
     def test_KEEPVERSE_PACK_selects_a_different_pack(self) -> None:
@@ -184,7 +184,7 @@ class TheWorkspaceLayout(unittest.TestCase):
                              (tree.root / "gk-data" / "packs" / "vanilla").resolve())
 
     def test_a_MISSING_pack_FAILS_rather_than_falling_back(self) -> None:
-        """The contract is "a root is never guessed". Falling back to `fusion` when the requested pack is
+        """The contract is "a root is never guessed". Falling back to `sunpetal` when the requested pack is
         absent would resolve content into a pack the caller did not ask for, and every seed read from
         there would be quietly the wrong corpus."""
         tree = Tree("workspace", pack="vanilla")
@@ -199,7 +199,7 @@ class TheWorkspaceLayout(unittest.TestCase):
         pack existing, and a resolver that refused all three would make one missing directory look like
         a broken repository.
 
-        `pack=None` is PASSED EXPLICITLY. `Tree`'s own default is `"fusion"`, so naming the kind
+        `pack=None` is PASSED EXPLICITLY. `Tree`'s own default is `"sunpetal"`, so naming the kind
         `workspace-no-pack` and leaving the default alone built a tree that DID have a pack -- and the
         case passed for the wrong reason until it failed. A fixture whose name contradicts what it sets
         up teaches the wrong lesson in both directions, and this program has now paid for it twice.
@@ -235,7 +235,7 @@ class NothingToResolve(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="kr-nested2-") as tmp:
             outer = Path(tmp)
             (outer / "gk-core").mkdir(parents=True)
-            (outer / "gk-data" / "packs" / "fusion").mkdir(parents=True)
+            (outer / "gk-data" / "packs" / "sunpetal").mkdir(parents=True)
             inner = outer / "inner"
             (inner / "data" / "seed").mkdir(parents=True)
             (inner / "data" / "tuning").mkdir(parents=True)   # both markers - see the Tree builder

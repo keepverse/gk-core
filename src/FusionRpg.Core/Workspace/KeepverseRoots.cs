@@ -29,8 +29,13 @@ namespace FusionRpg.Core.Workspace;
 /// </summary>
 public static class KeepverseRoots
 {
-    /// <summary>Structural: the pack the current corpus ships as (decision D7), not a balance number.</summary>
-    public const string DefaultPack = "sunpetal";
+    /// <summary>The packs a host loads when nothing selects others, in order. Growing the game by a pack
+    /// means appending it here or naming it in <c>KEEPVERSE_PACKS</c>.</summary>
+    public static readonly IReadOnlyList<string> DefaultPacks = new[] { "fantasy" };
+
+    /// <summary>The pack that generators write and engine tests read: the full corpus. One pack by
+    /// nature, and not what a host loads (<see cref="DefaultPacks"/>).</summary>
+    public const string CorpusPack = "sunpetal";
 
     /// <summary>The detected layout, or <see langword="null"/> when neither shape is above
     /// <paramref name="start"/>. <see langword="false"/> means a Keepverse workspace.</summary>
@@ -124,7 +129,7 @@ public static class KeepverseRoots
         if (Env("KEEPVERSE_CONTENT_ROOT") is { } env) return env;
         var (legacy, root) = Detected(start);
         if (legacy) return root;
-        var pack = Path.Combine(root, "gk-data", "packs", Env("KEEPVERSE_PACK") ?? DefaultPack);
+        var pack = Path.Combine(root, "gk-data", "packs", Env("KEEPVERSE_PACK") ?? CorpusPack);
         if (!Directory.Exists(pack))
             throw new DirectoryNotFoundException(
                 $"Content pack '{pack}' does not exist. The workspace was detected at '{root}' but the " +
@@ -344,7 +349,7 @@ public static class KeepverseRoots
         // Authored content first: it is a distinct repository, and a caller asking for "content"
         // must not be handed the derived pack that happens to share the word.
         Add(Path.Combine(detected.Root, "gk-content"));
-        Add(Path.Combine(detected.Root, "gk-data", "packs", Env("KEEPVERSE_PACK") ?? DefaultPack));
+        Add(Path.Combine(detected.Root, "gk-data", "packs", Env("KEEPVERSE_PACK") ?? CorpusPack));
         Add(Path.Combine(detected.Root, "gk-core"));
         return found;
     }

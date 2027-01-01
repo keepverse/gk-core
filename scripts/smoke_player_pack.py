@@ -5,7 +5,7 @@ Runs the pack's own probe (`gk-fusion/tools/FusionRpg.PackSmoke`) over the pack 
 skip — boots the PACKAGED server on its own port against a private data directory and asserts the three
 properties a player pack must hold:
 
-  * `/health` reports `contentSource == "imported"`. A pack that does not ship `Server/data/seed` beside
+  * `/health` reports `contentSource == "imported"`. A pack that does not ship `Server/packs/<id>` beside
     the exe runs its whole content layer on the code fallback, and the server says so itself — so this
     reads the real boot rather than the presence of a directory.
   * `simEnabled` is NOT true. A player pack must leave SIM off.
@@ -289,7 +289,7 @@ def assert_pack_properties(url: str, health_body: str) -> ServerStep:
         return ServerStep(
             ok=False,
             message=f"Health reports contentSource='{content_source}' (expected 'imported'): the pack "
-                    f"does not ship Server\\data\\seed beside the exe, so the whole content layer runs "
+                    f"does not ship its content under Server\\packs, so the whole content layer runs "
                     f"on the code fallback.")
     status, body, content_type = http_get(f"{url}/api/test/snapshot", HEALTH_POLL_TIMEOUT)
     looks_like_sim = '"eventCount"' in body or '"simEnabled"' in body

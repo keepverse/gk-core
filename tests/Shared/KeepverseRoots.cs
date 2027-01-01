@@ -10,13 +10,14 @@
 
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 
 namespace FusionRpg.TestSupport;
 
 internal static class KeepverseLayout
 {
-    // Structural: the pack the current corpus ships as (decision D7), not a balance number.
-    internal const string DefaultPack = "sunpetal";
+    // The full corpus engine tests read; the same value as KeepverseRoots.CorpusPack.
+    internal const string CorpusPack = "sunpetal";
 
     internal static (bool Legacy, string Root) Find(string? start = null)
     {
@@ -51,6 +52,18 @@ internal static class KeepverseLayout
         Environment.GetEnvironmentVariable(name) is { Length: > 0 } v ? v : null;
 }
 
+/// <summary>A server booted inside a test runs on the corpus the tests read, not on the packs a player
+/// gets by default.</summary>
+internal static class TestHostPacks
+{
+    [ModuleInitializer]
+    internal static void Select()
+    {
+        if (KeepverseLayout.Env("KEEPVERSE_PACKS") is null)
+            Environment.SetEnvironmentVariable("KEEPVERSE_PACKS", KeepverseLayout.CorpusPack);
+    }
+}
+
 /// <summary>Root that repo-relative content paths (gk-data/packs/sunpetal/data/seed, gk-data/packs/sunpetal/data/generated, content) resolve from.</summary>
 internal static class ContentRoot
 {
@@ -61,7 +74,7 @@ internal static class ContentRoot
         if (KeepverseLayout.Env("KEEPVERSE_CONTENT_ROOT") is { } env) return env;
         var (legacy, root) = KeepverseLayout.Find(start);
         if (legacy) return root;
-        var pack = System.IO.Path.Combine(root, "gk-data", "packs", KeepverseLayout.Env("KEEPVERSE_PACK") ?? KeepverseLayout.DefaultPack);
+        var pack = System.IO.Path.Combine(root, "gk-data", "packs", KeepverseLayout.Env("KEEPVERSE_PACK") ?? KeepverseLayout.CorpusPack);
         if (!Directory.Exists(pack)) throw new DirectoryNotFoundException($"Content pack '{pack}' does not exist.");
         return pack;
     }

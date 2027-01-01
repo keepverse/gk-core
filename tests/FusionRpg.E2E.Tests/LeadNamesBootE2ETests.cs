@@ -31,7 +31,7 @@ public class LeadNamesBootE2ETests : IClassFixture<RpgApiFactory>
             "the server boot did not configure the lead names hub from its shipped registry");
 
         var registry = LeadNames.Parse(File.ReadAllText(Path.Combine(
-            AppContext.BaseDirectory, "data", "seed", "narrative", "_registry", "names.en.v1.json")));
+            FusionRpg.TestSupport.ContentRoot.Path, "data", "seed", "narrative", "_registry", "names.en.v1.json")));
 
         // Against the registry's own value, never a literal: a lead rename is one row edit and this
         // assertion follows it.

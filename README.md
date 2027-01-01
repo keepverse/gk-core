@@ -86,6 +86,12 @@ machine path is committed. See that file's comment for what the residual
 dependency costs and which one project genuinely compiles against gk-forge's
 code.
 
+### Content packs
+
+The server loads the packs in `KEEPVERSE_PACKS`, in order; unset means `fantasy`. How they combine is in
+the `gk-data` README; the code is `ContentPackSelection` and `ContentPackComposer` in `FusionRpg.Data`.
+Tests run on the full corpus, `sunpetal`.
+
 ### What is NOT here
 
 The generated corpus is **not** in this repository. `data/seed/**` and

@@ -58,9 +58,9 @@ public static class PassiveTreeImportRunner
     /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/sunpetal/data/generated/passive-tree</c>
     /// and <c>gk-core/data/tuning</c> — the server passes its own <c>AppContext.BaseDirectory</c>, the same
     /// root <see cref="SeedImportRunner.RunSelfHealing"/> already resolves against.</param>
-    public static PassiveTreeImportResult RunSelfHealing(RpgStore store, string searchStartDir)
+    public static PassiveTreeImportResult RunSelfHealing(RpgStore store, string searchStartDir, bool packAdded = false)
     {
-        if (store.GetTreeCatalogRevision() != 0)
+        if (store.GetTreeCatalogRevision() != 0 && !packAdded)
             return new PassiveTreeImportResult(PassiveTreeImportStatus.AlreadyCurrent, null, null);
 
         try

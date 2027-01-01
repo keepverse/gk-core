@@ -43,8 +43,8 @@ public sealed class SeedImportRunnerFindUpTests
     {
         var ws = Directory.CreateTempSubdirectory("kv-findup-ws-").FullName;
         Directory.CreateDirectory(Path.Combine(ws, "gk-core", "data", "tuning"));
-        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "fusion", "data", "seed"));
-        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "fusion", "data", "generated"));
+        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "seed"));
+        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "generated"));
         return ws;
     }
 
@@ -65,7 +65,7 @@ public sealed class SeedImportRunnerFindUpTests
             // The exact failure: the upward walk from gk-core/.../bin stops at the gk-core checkout and
             // the seed tree is in a sibling pack.
             Assert.Equal(
-                Path.Combine(ws, "gk-data", "packs", "fusion", "data", "seed"),
+                Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "seed"),
                 SeedImportRunner.FindUp(Bin(ws), "data", "seed"));
         }
         finally
@@ -100,7 +100,7 @@ public sealed class SeedImportRunnerFindUpTests
         try
         {
             Assert.Equal(
-                Path.Combine(ws, "gk-data", "packs", "fusion", "data", "generated"),
+                Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "generated"),
                 SeedImportRunner.FindUp(Bin(ws), "data", "generated"));
         }
         finally

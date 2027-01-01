@@ -85,6 +85,33 @@ public class SeedImportRunnerTests : IDisposable
         }
     }
 
+    [Fact]
+    public void A_pack_added_to_an_existing_save_is_imported_and_an_unchanged_list_is_not()
+    {
+        var searchStart = MakeValidSeedTree(_dir + "-grown");
+        try
+        {
+            SeedImportRunner.RunSelfHealing(_store, searchStart);
+            _store.RecordImportedContentPacks(new[] { "base" });
+            File.WriteAllText(Path.Combine(searchStart, "data", "seed", "atoms", "added.json"),
+                ValidAtomFile.Replace("selfheal-vitality", "added-vitality"));
+
+            Assert.Equal(SeedImportStatus.AlreadyCurrent, SeedImportRunner.RunSelfHealing(_store, searchStart).Status);
+            Assert.Null(_store.GetAtom("atom.added-vitality.t1"));
+
+            Assert.Equal(SeedImportStatus.Imported, SeedImportRunner.RunSelfHealing(_store, searchStart, packAdded: true).Status);
+            Assert.NotNull(_store.GetAtom("atom.added-vitality.t1"));
+            Assert.NotNull(_store.GetAtom("atom.selfheal-vitality.t1"));
+
+            _store.RecordImportedContentPacks(new[] { "base", "added" });
+            Assert.Equal(new[] { "added", "base" }, _store.ListImportedContentPacks());
+        }
+        finally
+        {
+            Directory.Delete(searchStart, recursive: true);
+        }
+    }
+
     // ---- test 2: import skipped (no seed tree reachable) reports the fallback -------------------
 
     [Fact]

@@ -1568,7 +1568,7 @@ public static class DebugEndpoints
     /// base type.</summary>
     static (string Frame, ItemRole Role, string Family, int SocketMax)? ShippedBaseTypeFor(string baseTypeId)
     {
-        var root = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "base-types");
+        var root = Path.Combine(FusionRpg.Core.Workspace.KeepverseRoots.Content(), "data", "seed", "items", "base-types");
         if (!Directory.Exists(root)) return null;
         foreach (var file in Directory.EnumerateFiles(root, "*.json", SearchOption.AllDirectories))
         {
@@ -1596,7 +1596,7 @@ public static class DebugEndpoints
     /// real container the insert path can resolve and mint.</summary>
     static bool ShippedGemContains(string containerId)
     {
-        var dir = Path.Combine(AppContext.BaseDirectory, "data", "seed", "items", "gems");
+        var dir = Path.Combine(FusionRpg.Core.Workspace.KeepverseRoots.Content(), "data", "seed", "items", "gems");
         if (!Directory.Exists(dir)) return false;
         foreach (var file in Directory.EnumerateFiles(dir, "*.json", SearchOption.AllDirectories))
         {

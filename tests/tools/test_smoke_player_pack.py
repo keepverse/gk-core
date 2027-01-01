@@ -183,7 +183,7 @@ class TheServerStep(SeamGuard):
         self.assertFalse(step.ok)
         self.assertIn("contentSource=''", step.message)
         self.assertIn("expected 'imported'", step.message)
-        self.assertIn("Server\\data\\seed", step.message)
+        self.assertIn("Server\\packs", step.message)
 
     def test_SIM_left_ON_is_a_failure(self) -> None:
         step = smoke.assert_pack_properties("http://127.0.0.1:1", HEALTH_SIM_ON)

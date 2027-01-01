@@ -68,9 +68,9 @@ public static class SpeciesImportRunner
     /// server passes its own <c>AppContext.BaseDirectory</c>, the same root <c>gk-core/data/tuning</c> and
     /// <c>gk-data/packs/sunpetal/data/seed</c> already resolve against, so the import reads the tree relative to wherever this
     /// process actually runs.</param>
-    public static SpeciesImportRunResult RunSelfHealing(RpgStore store, string searchStartDir)
+    public static SpeciesImportRunResult RunSelfHealing(RpgStore store, string searchStartDir, bool packAdded = false)
     {
-        if (store.ListSpeciesIds().Count > 0)
+        if (store.ListSpeciesIds().Count > 0 && !packAdded)
             return new SpeciesImportRunResult(SpeciesImportStatus.AlreadyCurrent, null, null);
 
         try

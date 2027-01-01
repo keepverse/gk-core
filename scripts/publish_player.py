@@ -215,6 +215,10 @@ WEB_PACKAGE_MARKERS = ("package.json", "package-lock.json")
 SERVER_PUBLISH_EXE = "FusionRpg.Server.exe"
 SERVER_CONTENT_DIR = "data"
 
+#: The content packs the player pack ships. This is the PvZ Fusion build, whose host game supplies
+#: sunpetal's creatures, so it names its pack instead of taking the server's default list.
+PLAYER_PACKS = "sunpetal"
+
 # ------------------------------------------------------------------------------------------------
 # What the split moved OUT of this repository, relative to the repository that now owns it
 # ------------------------------------------------------------------------------------------------
@@ -292,7 +296,8 @@ def resolved_argv(argv: list[str]) -> list[str]:
     return [resolved, *argv[1:]] if resolved else list(argv)
 
 
-def run(argv: list[str], cwd: Path, timeout: int, stage: str) -> str:
+def run(argv: list[str], cwd: Path, timeout: int, stage: str,
+        env: dict[str, str] | None = None) -> str:
     """The ONLY place an external command is invoked. Raises unless it exited 0.
 
     STRUCTURAL, NOT A CONVENTION. The original read `$LASTEXITCODE` after each command, so whether a
@@ -307,7 +312,7 @@ def run(argv: list[str], cwd: Path, timeout: int, stage: str) -> str:
     """
     try:
         proc = subprocess.run(resolved_argv(argv), capture_output=True, text=True, timeout=timeout,
-                              cwd=str(cwd))
+                              cwd=str(cwd), **({"env": {**os.environ, **env}} if env else {}))
     except subprocess.TimeoutExpired as exc:
         raise Refusal(stage, "TIMEOUT",
                       f"{' '.join(argv)} did not exit within {timeout}s") from exc
@@ -843,12 +848,13 @@ def stage_web(layout: Layout, timeout: int) -> None:
         raise Refusal("web", "NO-LOCKFILE",
                       "web/package-lock.json is required for a reproducible player pack")
     run([npm, "ci"], layout.web, timeout, "web")
-    run([npm, "run", "build"], layout.web, timeout, "web")
+    run([npm, "run", "build"], layout.web, timeout, "web", env={"KEEPVERSE_PACKS": PLAYER_PACKS})
 
 
 def stage_publish_server(layout: Layout, version: str, timeout: int) -> None:
     run(["dotnet", "publish", str(layout.root / "src" / "FusionRpg.Server" / "FusionRpg.Server.csproj"),
          "-c", "Release", "-r", "win-x64", "--self-contained", "true",
+         "-p:KeepversePacks=" + PLAYER_PACKS,
          "-p:PublishSingleFile=false", "-p:PublishTrimmed=false",
          "-p:Version=" + version, "-p:InformationalVersion=" + version,
          "-o", str(layout.server_out)], layout.root, timeout, "publish-server")

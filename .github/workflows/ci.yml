@@ -46,7 +46,7 @@ jobs:
     # that happens to hold on one machine.
     env:
       KEEPVERSE_CORE_ROOT: ${{ github.workspace }}/gk-core
-      KEEPVERSE_CONTENT_ROOT: ${{ github.workspace }}/gk-data/packs/fusion
+      KEEPVERSE_CONTENT_ROOT: ${{ github.workspace }}/gk-data/packs/sunpetal
     defaults:
       run:
         # This repository is checked out into gk-core/ (see the first checkout step), so a step
@@ -100,7 +100,7 @@ jobs:
         run: |
           if ([string]::IsNullOrWhiteSpace($env:DATA_KEY)) {
             throw ("gk-core CI needs secrets.KEEPVERSE_DATA_SSH_KEY to check out the private gk-data " +
-                   "pack. The content gates read gk-data/packs/fusion/data/** - the generated-seed " +
+                   "pack. The content gates read gk-data/packs/sunpetal/data/** - the generated-seed " +
                    "staleness guards, the item and creature validators, the corpus dump --verify and " +
                    "every seedsmith audit - and they walk up to find it next to gk-core. This gate " +
                    "fails closed rather than skipping them.")
@@ -210,7 +210,7 @@ jobs:
         shell: pwsh
         run: |
           # species-generator (creature-seed module 12) commits its generated tree
-          # (gk-data/packs/fusion/data/generated/creatures/**) to the repo — --check regenerates every real classified
+          # (gk-data/packs/sunpetal/data/generated/creatures/**) to the repo — --check regenerates every real classified
           # anchor and fails if any file on disk differs, catching a hand-edited generated file or a
           # tuning change nobody re-ran the generator for (spec-species-generator.md §7).
           dotnet run --project ../gk-forge/tools/CreatureSpeciesGen -- --check
@@ -219,7 +219,7 @@ jobs:
       - name: family-expand staleness guard (E43, spec-family-expand.md §3.1/§5 test 2)
         shell: pwsh
         run: |
-          # FamilyExpandGen commits its generated tree (gk-data/packs/fusion/data/seed/atoms/generated/**) to the repo,
+          # FamilyExpandGen commits its generated tree (gk-data/packs/sunpetal/data/seed/atoms/generated/**) to the repo,
           # same CreatureSpeciesGen --check pattern above — --check regenerates every atom row from the
           # 98 authored affix families + tier-bands.v1.json and fails if any generated file on disk
           # differs, or if a generated file's source family no longer exists.
@@ -230,7 +230,7 @@ jobs:
         shell: pwsh
         run: |
           # redistribution-plan (species-build module 4) commits its generated plan
-          # (gk-data/packs/fusion/data/generated/creatures/_species-build-plan.json) to the repo, same CreatureSpeciesGen
+          # (gk-data/packs/sunpetal/data/generated/creatures/_species-build-plan.json) to the repo, same CreatureSpeciesGen
           # --check pattern above — --check replans the whole real corpus and fails if the committed
           # file differs, OR if the replanned corpus falls outside the shipped parity band (Phase 3's
           # own refusal, exit 1) — a near-miss never ships silently.
@@ -240,7 +240,7 @@ jobs:
       - name: passive-tree catalog staleness guard (H9, spec-tree-binder.md §"Commands")
         shell: pwsh
         run: |
-          # gk-forge/tools/TreeBinder commits its generated catalog (gk-data/packs/fusion/data/generated/passive-tree/**) to the
+          # gk-forge/tools/TreeBinder commits its generated catalog (gk-data/packs/sunpetal/data/generated/passive-tree/**) to the
           # repo, same CreatureSpeciesGen/FamilyExpandGen --check pattern above — --check rebinds every
           # committed plan+seed pair and fails if any generated file on disk differs. Distinct from
           # `seedsmith trees plan --check` (the PLAN's own byte-identity check, Python side, not yet
@@ -460,7 +460,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "FusionRpg.Guard.Tests failed" }
           # Wired in 2026-09-06 (seed-to-concrete) -- found never in CI via CiWiringGuardTests, verified
           # green in isolation before adding (FusionRpg.PassiveTreeRosterGen.Tests held back: one
-          # pre-existing, unrelated content-drift failure at the time -- gk-data/packs/fusion/data/seed/statuses/roster.json
+          # pre-existing, unrelated content-drift failure at the time -- gk-data/packs/sunpetal/data/seed/statuses/roster.json
           # is stale against a "nerve" status family another stream added; not this program's to fix).
           dotnet test tests/FusionRpg.SquadHarness.Tests/FusionRpg.SquadHarness.Tests.csproj -c Release --verbosity minimal --blame-hang --blame-hang-timeout 10min
           if ($LASTEXITCODE -ne 0) { throw "FusionRpg.SquadHarness.Tests failed" }
@@ -564,7 +564,7 @@ jobs:
         run: |
           # Closes E24's B4 half (spec-validate-gate-ci.md) — AtomImporter --validate existed with
           # no CI caller, so ContentValidation.Lint/.Drift ran over the real shipped atom corpus in
-          # nobody's pipeline. Runs against the REAL gk-data/packs/fusion/data/seed/ tree, never a fixture (§3.1) — a
+          # nobody's pipeline. Runs against the REAL gk-data/packs/sunpetal/data/seed/ tree, never a fixture (§3.1) — a
           # gate over a fixture proves the gate works and nothing about the content.
           #
           # --db <scratch>: without it the tool resolves $FUSIONRPG_DATA, then walks up for
@@ -593,14 +593,14 @@ jobs:
           # here. This re-hashes the committed payload files on disk and checks them against
           # _manifest.json's declared hash and counts — it catches a hand-edit or a bad merge, not
           # drift against the live game (that is the owner-run `--check` against a real database).
-          dotnet run --project ../gk-forge/tools/CreatureCorpusDump -c Release -- --verify ../gk-data/packs/fusion/data/seed/creatures/_dump
+          dotnet run --project ../gk-forge/tools/CreatureCorpusDump -c Release -- --verify ../gk-data/packs/sunpetal/data/seed/creatures/_dump
           if ($LASTEXITCODE -ne 0) { throw "creature corpus dump under data/seed/creatures/_dump is not self-consistent with its own manifest — see output above" }
 
       - name: Validate item seed corpus
         shell: pwsh
         run: |
-          dotnet run --project ../gk-forge/tools/ItemSeedValidator -c Release -- ../gk-data/packs/fusion/data/seed/items
-          if ($LASTEXITCODE -ne 0) { throw "item seed corpus failed validation. The seed root is passed explicitly because the tool usage is `[seed root]`; left to its own walk it exits 2 with 'could not locate data/seed/items', which after the split is gk-data/packs/fusion/data/seed/items rather than <repo>/data/seed/items." }
+          dotnet run --project ../gk-forge/tools/ItemSeedValidator -c Release -- ../gk-data/packs/sunpetal/data/seed/items
+          if ($LASTEXITCODE -ne 0) { throw "item seed corpus failed validation. The seed root is passed explicitly because the tool usage is `[seed root]`; left to its own walk it exits 2 with 'could not locate data/seed/items', which after the split is gk-data/packs/sunpetal/data/seed/items rather than <repo>/data/seed/items." }
 
       - name: Install seedsmith from the lockfile (reproducible env)
         shell: pwsh
@@ -698,7 +698,7 @@ jobs:
           # Cutover complete (tasks/seedsmith-todo.md, S10, 2026-08-23): `seedsmith` replaces
           # `seed_graph` as the reachability gate. Parity was proven byte-identical across every
           # distinct state this corpus has ever had — not one snapshot but all four: the current
-          # HEAD and three earlier commits reachable via `git log -- gk-data/packs/fusion/data/seed/items/`, spanning
+          # HEAD and three earlier commits reachable via `git log -- gk-data/packs/sunpetal/data/seed/items/`, spanning
           # the corpus's growth from 102 files to its current size, extracted read-only via
           # `git archive` and diffed with test_parity_seed_graph.py's own comparison. That is the
           # evidence step 2's planned one-week soak period existed to gather — real drift the
@@ -712,7 +712,7 @@ jobs:
           # measure-only, per spec-metrics.md §4's normal calibration discipline.
           python -m pytest tests -q --continue-on-collection-errors
           if ($LASTEXITCODE -ne 0) { throw "seedsmith's own test suite failed" }
-          python -m seedsmith check --adapter items --gate ../../../gk-data/packs/fusion/data/seed/items
+          python -m seedsmith check --adapter items --gate ../../../gk-data/packs/sunpetal/data/seed/items
           if ($LASTEXITCODE -ne 0) { throw "item seed corpus has reachability gaps" }
         working-directory: gk-forge/tools/seedsmith
 
@@ -742,7 +742,7 @@ jobs:
           # --creature-dump only (no --corpus): isolates the two creature-dump metrics from the item
           # corpus's own EmptyPartition/Balance/Distribution families, which need a real --corpus
           # to mean anything and would otherwise report noise here.
-          python -m seedsmith report --gate --creature-dump ../../../gk-data/packs/fusion/data/seed/creatures/_dump
+          python -m seedsmith report --gate --creature-dump ../../../gk-data/packs/sunpetal/data/seed/creatures/_dump
           if ($LASTEXITCODE -ne 0) { throw "creature corpus-coverage metrics found a gated finding — see output above" }
         working-directory: gk-forge/tools/seedsmith
 
@@ -750,7 +750,7 @@ jobs:
         shell: pwsh
         run: |
           # T2.12's own original note said this would "break CI with no anchor tree yet" — stale as
-          # of 2026-09-06: the real anchor tree (gk-data/packs/fusion/data/seed/creatures/species/**, 504 tracked files,
+          # of 2026-09-06: the real anchor tree (gk-data/packs/sunpetal/data/seed/creatures/species/**, 504 tracked files,
           # 829-840 real classified species depending on which run) has been committed for a while
           # now, and this command needs no model call and no network access, only the committed
           # tree + gk-core/data/tuning/creature-roster-targets.v1.json. Verified directly before wiring it in,
@@ -767,7 +767,7 @@ jobs:
         run: |
           # Same CreatureSpeciesGen/CreatureBuildPlanGen --check pattern above, for the one link in this
           # chain that did NOT have its own explicit gate until 2026-09-07: fusion-recipe-reconcile
-          # commits gk-data/packs/fusion/data/generated/creatures/_fusion-recipes.json to the repo, and growing the species
+          # commits gk-data/packs/sunpetal/data/generated/creatures/_fusion-recipes.json to the repo, and growing the species
           # corpus (a new anchor, a self-heal fallback resolving a field, a tuning change) can shift
           # which species are eligible fusion outputs/inputs without anyone touching this file by
           # hand. Found live the hard way: creature-corpus-self-heal Phase I's aptitudePrimary fallback
@@ -784,9 +784,9 @@ jobs:
       - name: Trophy id registry staleness guard (species-gear-chain T34, spec-species-materials.md § Design 4)
         shell: pwsh
         run: |
-          # gk-data/packs/fusion/data/seed/items/materials/trophy-registry.json is generated: the deterministic trophyplan
+          # gk-data/packs/sunpetal/data/seed/items/materials/trophy-registry.json is generated: the deterministic trophyplan
           # module mints it from the species seed tree (skipping speciesKind: "excluded"),
-          # gk-data/packs/fusion/data/seed/actions/_generated/family-map.json, and gk-core/data/tuning/species-material-run.v1.json
+          # gk-data/packs/sunpetal/data/seed/actions/_generated/family-map.json, and gk-core/data/tuning/species-material-run.v1.json
           # (perSpecies/perFamily). Same CreatureSpeciesGen/FamilyExpandGen --check pattern above:
           # --check replans in memory (no model call) and fails if the committed registry is missing
           # rows the current roster/tuning would mint — never on its own initiative removes a row,

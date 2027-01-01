@@ -112,7 +112,7 @@ public sealed class PackOnlyBootTests : IAsyncLifetime
                      k.StartsWith("KEEPVERSE_", StringComparison.Ordinal)
                      || k.StartsWith("FUSIONRPG_", StringComparison.Ordinal)).ToList())
             start.Environment.Remove(key);
-        start.Environment["FUSIONRPG_PACK"] = "fantasy";
+        // No pack is named on purpose: fantasy is what a server with no configuration loads.
         start.Environment["FUSIONRPG_NO_BROWSER"] = "1";
         start.Environment["FUSIONRPG_URLS"] = url;
 

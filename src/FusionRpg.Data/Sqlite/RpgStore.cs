@@ -941,6 +941,8 @@ public sealed partial class RpgStore : IRpgDb, IDisposable
         EnsureCurveSchemaUnlocked(db);
         // effect_atom + content_meta (spec-atom-schema.md, E4).
         EnsureAtomSchemaUnlocked(db);
+        // content_pack — which packs this save has imported.
+        EnsureContentPackSchemaUnlocked(db);
         // effect_container + its atom/pool children + rarity (spec-container-schema.md, E5).
         EnsureContainerSchemaUnlocked(db);
         // effect_instance / effect_instance_atom / effect_binding (spec-instance-and-binding.md, E6).

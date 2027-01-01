@@ -168,8 +168,7 @@ public static class SeedImportRunner
 
     /// <summary>
     /// The player-content-boot (E46) entry point. Gated on <c>catalog_revision</c> so a normal
-    /// relaunch is a true no-op (spec §4: importing on every launch would bump the revision and make
-    /// every rolled instance unbindable), and never throws — every failure becomes
+    /// relaunch is a true no-op, and never throws — every failure becomes
     /// <see cref="SeedImportStatus.Failed"/> or <see cref="SeedImportStatus.SeedTreeNotFound"/> instead
     /// of an exception, because a broken seed tree must never take the server down with it (§3.2, §4).
     /// </summary>
@@ -177,46 +176,21 @@ public static class SeedImportRunner
     /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/sunpetal/data/seed</c> — the server passes
     /// its own <c>AppContext.BaseDirectory</c>, the same root <c>gk-core/data/tuning</c> already resolves
     /// against, so the import reads the seed tree relative to wherever this process actually runs.</param>
-    public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir) =>
-        RunSelfHealing(store, searchStartDir, packId: null);
-
-    /// <summary>Pack-generic entry point (fantasy legion slice, Wave 2): when
-    /// <paramref name="packId"/> names a pack, the seed tree is that pack's
-    /// `data/seed` resolved through its manifest — every declared corpus must exist
-    /// before anything is imported, and nothing is taken from any other pack. A null/empty
-    /// pack id is the original walk-up behaviour, unchanged; fusion remains the default.</summary>
-    public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir, string? packId)
+    /// <param name="packAdded">A pack joined the list since this save last imported. Import again even
+    /// though the catalog is not empty: unchanged rows are not rewritten, and a rolled instance stays
+    /// bindable because compatibility is judged per atom (D32), not by the revision.</param>
+    public static SeedImportRunResult RunSelfHealing(RpgStore store, string searchStartDir, bool packAdded = false)
     {
-        if (store.GetCatalogRevision() != 0)
+        if (store.GetCatalogRevision() != 0 && !packAdded)
             return new SeedImportRunResult(SeedImportStatus.AlreadyCurrent, null, null);
 
         try
         {
-            string? seedRoot;
-            if (string.IsNullOrWhiteSpace(packId))
-            {
-                seedRoot = FindUp(searchStartDir, "data", "seed");
-                if (seedRoot is null)
-                    return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
-                        $"no data/seed found walking up from {searchStartDir}", null);
-            }
-            else
-            {
-                var packRoot = FindPackRoot(searchStartDir, packId);
-                if (packRoot is null)
-                    return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
-                        $"no pack '{packId}' (with pack.json) found walking up from {searchStartDir}", null);
-                var manifest = PackManifestLoader.LoadText(File.ReadAllText(Path.Combine(packRoot, "pack.json")));
-                PackManifestLoader.RequireAll(manifest, packRoot);
-                seedRoot = Path.Combine(packRoot, "data", "seed");
-                if (!Directory.Exists(seedRoot))
-                    return new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
-                        $"pack '{packId}' at {packRoot} has no data/seed tree", null);
-                // A pack with no atom corpora imports none. It never borrows another pack's tree:
-                // RunImport reports SeedTreeNotFound and the code fallback stays in place.
-            }
-
-            return RunImport(store, seedRoot);
+            var seedRoot = FindUp(searchStartDir, "data", "seed");
+            return seedRoot is null
+                ? new SeedImportRunResult(SeedImportStatus.SeedTreeNotFound,
+                    $"no data/seed found walking up from {searchStartDir}", null)
+                : RunImport(store, seedRoot);
         }
         catch (Exception ex)
         {

@@ -3,9 +3,9 @@ using FusionRpg.Data.Seed;
 namespace FusionRpg.Server.ContentPacks;
 
 /// <summary>
-/// Answers for the features the selected pack does not ship. Their catalogs were never configured, so
+/// Answers for the features no loaded pack ships. Their catalogs were never configured, so
 /// without this a request would fail inside whichever catalog it touched first; with it the caller gets
-/// one 404 that names the feature, the pack and the missing corpus.
+/// one 404 that names the feature, the loaded packs and the missing corpus.
 /// </summary>
 public static class PackFeatureGate
 {
@@ -46,7 +46,7 @@ public static class PackFeatureGate
             {
                 error = "feature-not-in-pack",
                 feature = feature.Id,
-                pack = pack.Id,
+                pack = pack.Label,
                 needs = feature.Corpus,
             });
         });

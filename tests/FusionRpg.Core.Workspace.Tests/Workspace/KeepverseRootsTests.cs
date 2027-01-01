@@ -47,8 +47,8 @@ public sealed class KeepverseRootsTests
         var ws = Directory.CreateTempSubdirectory("kv-ws-").FullName;
         cleanup = ws;
         Directory.CreateDirectory(Path.Combine(ws, "gk-core", "data", "tuning"));
-        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "fusion", "data", "seed"));
-        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "fusion", "data", "generated"));
+        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "seed"));
+        Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "generated"));
         // gk-content holds the authored content/ tree. It is easy to leave out of a fixture, and
         // leaving it out is exactly how the fourth root went missing from this resolver in the
         // first place: the repository has one file in it, so nothing else refers to it.
@@ -100,7 +100,7 @@ public sealed class KeepverseRootsTests
         try
         {
             var start = Directory.CreateDirectory(Path.Combine(ws, "gk-core", "tests")).FullName;
-            var pack = Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "fusion", "data", "seed")).Parent!.Parent!.FullName;
+            var pack = Directory.CreateDirectory(Path.Combine(ws, "gk-data", "packs", "sunpetal", "data", "seed")).Parent!.Parent!.FullName;
 
             Assert.Equal(Path.Combine(ws, "gk-core"), CoreRoot.Resolve(start));
             Assert.Equal(ws, WorkspaceRoot.Resolve(start));
@@ -166,7 +166,7 @@ public sealed class KeepverseRootsTests
             Assert.Equal(CoreRoot.Resolve(start), KeepverseRoots.Core(start));
             Assert.Equal(WorkspaceRoot.Resolve(start), KeepverseRoots.Workspace(start));
 
-            var pack = Path.Combine(ws, "gk-data", "packs", "fusion");
+            var pack = Path.Combine(ws, "gk-data", "packs", "sunpetal");
             Assert.True(Directory.Exists(Path.Combine(KeepverseRoots.Content(start), "data", "seed")),
                 "the content root is the pack, so a data/seed literal still resolves");
         }
@@ -190,7 +190,7 @@ public sealed class KeepverseRootsTests
             // inside the gk-data pack, despite sharing the word.
             Assert.Equal(3, roots.Count);
             Assert.Contains(Path.Combine(ws, "gk-content"), roots);
-            Assert.Contains(Path.Combine(ws, "gk-data", "packs", "fusion"), roots);
+            Assert.Contains(Path.Combine(ws, "gk-data", "packs", "sunpetal"), roots);
             Assert.Contains(Path.Combine(ws, "gk-core"), roots);
             // Authored content is offered BEFORE the derived pack, so a caller asking for "content"
             // is handed the authored tree rather than the corpus that shares the word.
