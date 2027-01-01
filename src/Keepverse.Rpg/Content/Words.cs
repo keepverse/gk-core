@@ -21,6 +21,7 @@ public static class Words
             new("spill"),     // % of Ward and healing received that also reaches the troops
             new("march"),     // hexes the troops may move before answering an order
             new("brawn"),     // % of max health added to a hit as flat damage
+            new("flees"),     // % of its starting health below which it runs for the rim
         },
         tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water" },
         actorTags: new[]
@@ -53,7 +54,7 @@ public enum Limit { Activation, Round, None }
 
 public enum Slot { Main, Quick }
 
-public enum Shape { Single, Arc, Line, Dash, Leap, Friend, Order, Burst }
+public enum Shape { Single, Arc, Line, Dash, Leap, Friend, Order, Burst, Charge }
 
 public enum Stacking { Separate, Stronger, Count }
 

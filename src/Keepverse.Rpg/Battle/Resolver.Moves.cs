@@ -49,4 +49,35 @@ internal sealed partial class Resolver
         if (then is null)
             foreach (var h in mine) Fire(h);
     }
+
+    /// <summary>Goes over the rim if it gets there with a step to spare, and as near to it as it can otherwise.</summary>
+    public void Leave(Fighter f)
+    {
+        var paths = Paths.Of(S, f);
+        var way = WayOut(S, f, paths);
+        if (way is null)
+        {
+            if (S.Moved) return;
+            int ToRim(int hex) => S.Radius - S.Field.Hexes[hex].DistanceTo(default);
+            var nearest = paths.Reachable.Prepend(f.At).OrderBy(ToRim).ThenBy(paths.CostOf).ThenBy(i => i).First();
+            if (nearest != f.At) Move(f, paths.To(nearest));
+            return;
+        }
+        if (way != f.At) Move(f, paths.To(way.Value));
+        if (!f.Alive) return;
+        S.Moved = true;
+        f.Left = true;
+        S.Marks = S.Marks.Where(m => m.Owner != f.Id).ToArray();
+        Beat();
+        Emit(RuleSource.Leaving, new Left(f.Name, f.Bodies));
+    }
+
+    /// <summary>The hex of the rim it can go over this turn, itself included, or null.</summary>
+    public static int? WayOut(BattleState s, Fighter f, Paths paths)
+    {
+        if (s.Moved) return null;
+        var move = f.Stats.Move;
+        var rim = paths.Reachable.Prepend(f.At).Where(i => s.Field.Hexes[i].DistanceTo(default) == s.Radius && paths.CostOf(i) + 1 <= move).OrderBy(paths.CostOf).ThenBy(i => i);
+        return rim.Select(i => (int?)i).FirstOrDefault();
+    }
 }

@@ -73,13 +73,13 @@ public sealed class StatusTests
     }
 
     [Fact]
-    public void Healing_raises_bodies_but_not_past_the_start()
+    public void Healing_mends_the_wounded_body_and_never_raises_the_dead()
     {
-        // Three bodies of 100 take 105 and are two; 30 more health is a third body again.
+        // Three bodies of 100 take 105 and are two, one of them hurt by 5. Of 30 more health it takes the 5.
         var s = new Scene().At(-4, 0).Troops(-2, 0).Foe("post", -1, 0, bodies: 20).End().End();
         Assert.Equal((195, 2), (s.Troop.Hp, s.Troop.Bodies));
         s.Use("mend", -2, 0);
-        Assert.Equal((225, 3), (s.Troop.Hp, s.Troop.Bodies));
+        Assert.Equal((200, 2), (s.Troop.Hp, s.Troop.Bodies));
         Assert.Equal(100, new Scene().Foe("post", 4, 0).Use("mend", 0, 0).Hero.Hp);
     }
 

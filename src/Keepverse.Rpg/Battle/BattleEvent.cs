@@ -18,11 +18,17 @@ public sealed record RoundStart(int Round) : BattleEvent;
 public sealed record Turn(string Actor) : BattleEvent;
 public sealed record Acted(string Actor, string Skill, IReadOnlyList<string> Tags, Hex At, IReadOnlyList<Hex> Area) : BattleEvent;
 
+/// <summary>Someone gets ready for a blow that lands on these hexes when it acts again.</summary>
+public sealed record Prepared(string Actor, string Skill, IReadOnlyList<string> Tags, IReadOnlyList<Hex> Area) : BattleEvent;
+
+/// <summary>An actor went over the rim, alive.</summary>
+public sealed record Left(string Actor, int Bodies) : BattleEvent;
+
 /// <summary>A new actor is on the field.</summary>
 public sealed record Arrived(string Actor, Hex At) : BattleEvent;
 
 /// <param name="Path">The hexes entered, in order.</param>
-/// <param name="How">walk, fly, dash, leap or pushed.</param>
+/// <param name="How">walk, fly, dash, leap, pushed or charge.</param>
 public sealed record Moved(string Actor, IReadOnlyList<Hex> Path, string How) : BattleEvent;
 
 /// <param name="Amount">All of it, the part its Ward absorbed included.</param>

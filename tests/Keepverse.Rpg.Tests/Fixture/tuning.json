@@ -9,7 +9,7 @@
   "push": { "impactCoef": 0.5, "impactSteps": 4, "maxHexes": 8, "status": "status.stun" },
   "cooldown": { "main": 0, "quick": 1 },
   "rounds": 10, "chainReach": 2,
-  "mind": { "ownLoss": 1, "distance": 3, "alone": 60 },
+  "mind": { "ownLoss": 1, "distance": 3, "alone": 60, "prepared": 0.8 },
   "level": { "cap": 3, "xp": 100, "xpStep": 0, "points": 1, "nodes": 1 },
   "creation": { "points": 2, "max": 3 },
   "contract": {

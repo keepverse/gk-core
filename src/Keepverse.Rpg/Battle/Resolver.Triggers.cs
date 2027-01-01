@@ -56,7 +56,7 @@ internal sealed partial class Resolver
                 break;
             case Effect.Heal:
                 var healed = Rounding.HalfUp((r.OfDamage ? h.Damage : owner.MaxHp) * ready.Amount / 100);
-                foreach (var f in on.Where(f => healed > 0 && f.Hp < f.MaxHp))
+                foreach (var f in on.Where(f => healed > 0 && f.Wound > 0))
                     if (Once()) Heal(f, healed, ready.Source);
                 break;
             case Effect.ApplyStatus:

@@ -26,7 +26,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, StartBodies, Statuses, Cooldowns, Begun, Held) = (f.At, f.Hp, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held);
+        (At, Hp, Left, StartBodies, Statuses, Cooldowns, Begun, Held) = (f.At, f.Hp, f.Left, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held);
     }
 
     internal Fighter Copy() => new(this);
@@ -54,9 +54,16 @@ public sealed class Fighter
     public bool Held { get; internal set; }
 
     public Hex Hex => _field.Hexes[At];
-    public bool Alive => Hp > 0;
+    /// <summary>Dead to the last body.</summary>
+    public bool Fell => Hp <= 0;
+    /// <summary>It went over the rim alive.</summary>
+    public bool Left { get; internal set; }
+    /// <summary>It stands on the field.</summary>
+    public bool Alive => !Fell && !Left;
     public int MaxHp => Stats.BodyHp * StartBodies;
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;
+    /// <summary>What can be healed: whoever stands in front may be hurt, the others are whole or dead.</summary>
+    public int Wound => Bodies * Stats.BodyHp - Hp;
     public int Ward => Statuses.Where(s => _rules.Content.Statuses[s.Id].Absorbs).Sum(s => (int)s.Amount);
 
     public Stats Stats => _stats ??= _resolved.GetOrAdd(string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists)));
