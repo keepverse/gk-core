@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Keepverse.Rpg;
 
 public readonly record struct Cooldown(string Skill, int Left, bool Fresh);
@@ -8,18 +10,21 @@ public sealed class Fighter
 {
     readonly RpgRules _rules;
     readonly IReadOnlyList<string> _twists;
+    // Trials by enemy minds meet the same few sets of statuses again and again, so copies share what was resolved.
+    readonly ConcurrentDictionary<string, Stats> _resolved;
     Stats? _stats;
 
     internal Fighter(RpgRules rules, int id, Build build, int at, IReadOnlyList<string> twists)
     {
         (_rules, Id, Build, At, _twists) = (rules, id, build, at, twists);
+        _resolved = new();
         Hp = Stats.MaxHp;
         StartBodies = Stats.StartBodies;
     }
 
     Fighter(Fighter f)
     {
-        (_rules, _twists, _stats, Id, Build) = (f._rules, f._twists, f._stats, f.Id, f.Build);
+        (_rules, _twists, _resolved, _stats, Id, Build) = (f._rules, f._twists, f._resolved, f._stats, f.Id, f.Build);
         (At, Hp, StartBodies, Statuses, Cooldowns, Begun, Held) = (f.At, f.Hp, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held);
     }
 
@@ -47,7 +52,10 @@ public sealed class Fighter
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;
     public int Ward => Statuses.Where(s => _rules.Content.Statuses[s.Id].Absorbs).Sum(s => (int)s.Amount);
 
-    public Stats Stats => _stats ??= _rules.Stats(new Subject(Build, Statuses, _twists));
+    public Stats Stats => _stats ??= _resolved.GetOrAdd(string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists)));
+
+    /// <summary>The statuses that change what the fighter is, not only what happens to it.</summary>
+    IEnumerable<(string, int)> Giving(IReadOnlyList<Status> statuses) => statuses.Where(s => s.Stacks > 0 && _rules.Content.Statuses[s.Id].Gifts.Count > 0).Select(s => (s.Id, s.Stacks));
 
     public int CooldownOf(string skill)
     {
@@ -58,7 +66,7 @@ public sealed class Fighter
 
     internal void SetStatuses(IReadOnlyList<Status> statuses)
     {
-        var changed = !statuses.Select(s => (s.Id, s.Stacks)).SequenceEqual(Statuses.Select(s => (s.Id, s.Stacks)));
+        var changed = !Giving(statuses).SequenceEqual(Giving(Statuses));
         Statuses = statuses;
         if (changed) _stats = null;
     }

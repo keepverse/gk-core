@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
@@ -21,8 +22,8 @@ public sealed record Ready(TriggerRule Rule, decimal Amount, TagSet For, string 
 public sealed class Stats
 {
     readonly RpgContent _content;
-    readonly Dictionary<string, Ability> _abilities = new(StringComparer.Ordinal);
-    readonly Dictionary<TagSet, decimal> _taken = new();
+    readonly ConcurrentDictionary<string, Ability> _abilities = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<TagSet, decimal> _taken = new();
 
     internal Stats(RpgContent content, ResolvedActor actor)
     {
