@@ -105,7 +105,7 @@ internal sealed partial class Resolver
         {
             Emit(source, new BodyFell(target.Name, target.Bodies));
             for (var i = target.Bodies; i < bodies; i++) CoolStilled();
-            if (!target.Alive)
+            if (target.Fell)
             {
                 Emit(source, new ActorFell(target.Name));
                 S.Marks = S.Marks.Where(m => m.Owner != target.Id).ToArray();
@@ -123,9 +123,10 @@ internal sealed partial class Resolver
         return lost + absorbed;
     }
 
+    /// <summary>It mends the wounded body of a stack and never raises the dead.</summary>
     void Heal(Fighter f, int amount, string source, bool spill = true)
     {
-        var healed = Math.Min(amount, f.MaxHp - f.Hp);
+        var healed = Math.Min(amount, f.Wound);
         if (f.Alive && healed > 0)
         {
             f.Hp += healed;

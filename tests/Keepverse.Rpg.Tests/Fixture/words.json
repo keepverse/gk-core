@@ -24,7 +24,8 @@
   "shared": "shared",
   "spill": "spill",
   "march": "march",
-  "brawn": "brawn"
+  "brawn": "brawn",
+  "flees": "flees"
  },
  "phrases": {
   "gift.flat": "{0} {1}",
@@ -121,6 +122,14 @@
   },
   "elite": {
    "name": "elite",
+   "text": "-"
+  },
+  "leaving": {
+   "name": "leaving",
+   "text": "-"
+  },
+  "thwarted": {
+   "name": "thwarted",
    "text": "-"
   }
  }

@@ -15,6 +15,8 @@ internal static class Aim
                 return Hexes(s, i => i != f.At && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
             case Shape.Line:
                 return Hexes(s, i => f.Hex.StraightTo(s.Field.Hexes[i]) >= 0 && Reaches(s, f.At, i, a) && !s.Grounds[i].BlocksMove);
+            case Shape.Charge:
+                return s.Living.Where(o => o.Side != f.Side && ChargePath(s, f.At, f.Hex.StraightTo(o.Hex), a).Contains(o.At)).Select(o => o.At);
             case Shape.Leap:
                 return Hexes(s, i => s.At(i) is null && !s.Grounds[i].BlocksMove && f.Hex.DistanceTo(s.Field.Hexes[i]) <= a.Range);
             case Shape.Friend:
@@ -50,6 +52,8 @@ internal static class Aim
                 var direction = Hex.Directions[origin.DirectionTo(target)];
                 var line = Enumerable.Range(1, origin.DistanceTo(target)).Select(i => s.Field.IndexOf(origin + direction * i));
                 return line.Concat(Within(s, target, a.Radius)).Where(i => i != from).Distinct().ToArray();
+            case Shape.Charge:
+                return ChargePath(s, from, origin.StraightTo(target), a);
             case Shape.Burst:
                 return Within(s, target, a.Radius).ToArray();
             default:
@@ -69,6 +73,23 @@ internal static class Aim
         bool Free(int i) => s.At(i) is null && !s.Grounds[i].BlocksMove;
         return path.Length == 0 || (flies ? Free(path[^1]) : path.All(Free)) ? path : null;
     }
+
+    /// <summary>The hexes of a charge that way: to the end of its run, or to the first thing that does not move out of the
+    /// way, which is the last of them.</summary>
+    public static IReadOnlyList<int> ChargePath(BattleState s, int from, int direction, Ability a)
+    {
+        var path = new List<int>();
+        for (var (hex, n) = (from, 0); direction >= 0 && n < a.Range && (hex = s.Field.Neighbour(hex, direction)) >= 0; n++)
+        {
+            path.Add(hex);
+            if (s.Grounds[hex].BlocksMove) break;
+        }
+        return path;
+    }
+
+    /// <summary>Where a mark will land as the field is now: stone may have fallen into the way of a charge, or out of it.</summary>
+    public static IReadOnlyList<int> Covered(BattleState s, Mark m) => s.All[m.Owner].Stats.Ability(m.Skill) is { Skill.Shape: Shape.Charge } a
+        ? ChargePath(s, m.From, s.Field.Hexes[m.From].StraightTo(s.Field.Hexes[m.Hexes[0]]), a) : m.Hexes;
 
     /// <summary>Who carries out this fighter's orders.</summary>
     public static IEnumerable<Fighter> Followers(BattleState s, Fighter f) => f.Stats.Is("SelfOrder") ? new[] { f }

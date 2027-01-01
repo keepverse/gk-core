@@ -36,11 +36,13 @@ public static class Forecast
     {
         // The first use after its own move is the choice; what landed before belongs to marks it made earlier.
         var turn = events.SkipWhile(e => e is not Turn).Skip(1).TakeWhile(e => e is not Turn).ToArray();
-        var path = turn.OfType<Moved>().Where(m => m.Actor == f.Name && m.How is "walk" or "fly" or "dash").SelectMany(m => m.Path).ToArray();
+        var path = turn.OfType<Moved>().Where(m => m.Actor == f.Name && m.How is "walk" or "fly" or "dash" or "charge").SelectMany(m => m.Path).ToArray();
         var act = turn.OfType<Acted>().LastOrDefault(a => a.Actor == f.Name);
         var hits = turn.SkipWhile(e => e != act).OfType<Hit>().Where(h => h.By == f.Name).ToArray();
         var healed = turn.SkipWhile(e => e != act).OfType<Healed>().FirstOrDefault(h => h.Source == act?.Skill);
         var target = hits.FirstOrDefault()?.Actor ?? healed?.Actor;
-        return new(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? hits.Where(h => h.Actor == target).Sum(h => h.Amount) : healed!.Amount, sure);
+        var (ready, leaves) = (turn.OfType<Prepared>().LastOrDefault(p => p.Actor == f.Name), turn.OfType<Left>().Any(l => l.Actor == f.Name));
+        if (ready is not null && target is null) return new(f.Name, path, null, ready.Skill, 0, sure) { Marks = ready.Area };
+        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? hits.Where(h => h.Actor == target).Sum(h => h.Amount) : healed!.Amount, sure) { Leaves = leaves };
     }
 }

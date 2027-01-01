@@ -10,18 +10,26 @@ internal static class Minds
     {
         var s = real.S;
         real.Rouse(f);
+        if (Runs(s, f))
+        {
+            real.Leave(f);
+            return;
+        }
         var paths = Paths.Of(s, f);
         var best = Options(s, f, paths).OrderByDescending(o => o.Score).ThenBy(o => o.Action).ThenBy(o => o.Target).ThenBy(o => o.Hex).First();
         if (best.Hex != f.At) real.Move(f, paths.To(best.Hex));
         if (best.Skill is { } skill) real.Use(f, f.Stats.Ability(skill), best.At);
     }
 
+    /// <summary>It has had enough.</summary>
+    static bool Runs(BattleState s, Fighter f) => !s.Waiting && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
+
     static IEnumerable<Option> Options(BattleState s, Fighter f, Paths paths)
     {
         // Whoever holds its ground fights from there: it neither walks nor charges.
         var skills = f.Stats.Actor.Actions.Where(a => !s.Waiting || f.Stats.Ability(a).Skill.Shape != Shape.Dash).ToArray();
         var alone = Alone(s, f);
-        foreach (var hex in s.Waiting ? new[] { f.At } : paths.Reachable.Prepend(f.At))
+        foreach (var hex in s.Waiting || s.Moved ? new[] { f.At } : paths.Reachable.Prepend(f.At))
         {
             var moved = new Resolver(s.Copy());
             var me = moved.S.All[f.Id];
@@ -31,17 +39,27 @@ internal static class Minds
             for (var i = 0; i < skills.Length; i++)
             {
                 var a = me.Stats.Ability(skills[i]);
-                if (me.CooldownOf(a.Id) > 0) continue;
+                if (me.CooldownOf(a.Id) > 0 || (a.Slot == Slot.Main ? moved.S.Mains : moved.S.Quicks) <= 0) continue;
                 foreach (var at in Aim.Targets(moved.S, me, a))
                 {
                     var target = moved.S.At(at);
                     if (target is null) continue;
                     var tried = new Resolver(moved.S.Copy());
                     tried.Use(tried.S.All[f.Id], a, at);
-                    yield return new Option(Score(s, tried.S, f.Id, alone), i, target.Id, hex, a.Id, at);
+                    yield return new Option(Worth(s, tried, f, a, alone), i, target.Id, hex, a.Id, at);
                 }
             }
         }
+    }
+
+    /// <summary>A prepared blow is worth a part of what it would do if nobody moved. That somebody will is no thought of theirs.</summary>
+    static decimal Worth(BattleState before, Resolver tried, Fighter f, Ability a, bool alone)
+    {
+        var now = Score(before, tried.S, f.Id, alone);
+        if (!a.Skill.Prepared) return now;
+        var landed = new Resolver(tried.S.Copy());
+        landed.LandMarks(landed.S.All[f.Id]);
+        return now + (Score(before, landed.S, f.Id, alone) - now) * before.Content.Tuning.MindPrepared;
     }
 
     static decimal Score(BattleState before, BattleState after, int id, bool alone)

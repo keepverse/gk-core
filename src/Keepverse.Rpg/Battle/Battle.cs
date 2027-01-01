@@ -34,6 +34,7 @@ public static class Battle
         {
             case "move": r.Move(f, Paths.Of(r.S, f).To(r.S.Field.IndexOf(command.To!.Value))); break;
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
+            case "leave": r.Leave(f); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
         }
@@ -53,6 +54,7 @@ public static class Battle
         {
             case "end": return null;
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
+            case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
             case "move":
                 if (s.Moved) return "It has already moved.";
                 return c.To is { } to && s.Field.Has(to) && Paths.Of(s, f).Reaches(s.Field.IndexOf(to)) ? null : WhyNot.Move(s, f, c.To);
@@ -99,6 +101,8 @@ public static class Battle
     /// <summary>The hexes a skill would cover, for the active fighter.</summary>
     public static IReadOnlyList<Hex> Area(BattleState s, string skill, Hex at) =>
         Aim.Area(s, s.Current!.At, s.Field.IndexOf(at), s.Current.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
+
+    public static bool CanLeave(BattleState s) => s.Current is { } f && Resolver.WayOut(s, f, Paths.Of(s, f)) is not null;
 
     public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
 

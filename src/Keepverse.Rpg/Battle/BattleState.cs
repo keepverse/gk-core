@@ -3,7 +3,8 @@ namespace Keepverse.Rpg;
 public enum Outcome { None, Won, Lost }
 
 /// <summary>Hexes that will be hit when their owner acts again.</summary>
-public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes);
+/// <param name="From">Where its owner stood when it prepared this blow; -1 for a mark that needs no preparing.</param>
+public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes, int From = -1);
 
 /// <summary>A battle at one moment. Callers treat it as a value: every command gives a new one.</summary>
 public sealed class BattleState
