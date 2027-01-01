@@ -90,7 +90,7 @@ public class SeedImportRunnerTests : IDisposable
     [Fact]
     public void An_install_with_no_reachable_seed_tree_is_skipped_and_reports_the_fallback()
     {
-        // Planted violation (spec §5 test 2): a search start with no gk-data/packs/fusion/data/seed anywhere above it —
+        // Planted violation (spec §5 test 2): a search start with no gk-data/packs/sunpetal/data/seed anywhere above it —
         // an isolated temp directory, never the repo tree.
         var isolated = Path.Combine(Path.GetTempPath(), "fusionrpg-no-seed-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(isolated);

@@ -38,9 +38,9 @@ from keepverse_roots import content_root, forge_root, workspace_root  # noqa: E4
 # COLLECTION - which is why this file was one of the nine dark suites, and why a collection error
 # aborting the run could hide the other 76 files entirely.
 _FORGE = forge_root(REPO_ROOT)
-# `content_root()` is the PACK root (gk-data/packs/fusion), not its data/seed - verified by measuring
+# `content_root()` is the PACK root (gk-data/packs/sunpetal), not its data/seed - verified by measuring
 # both: `<pack>/data/seed/items` is a directory and `<pack>/items` is not. I got this wrong first and
-# it showed up as `.../gk-data/packs/fusion/items/materials/materials.json` in two failures, which is
+# it showed up as `.../gk-data/packs/sunpetal/items/materials/materials.json` in two failures, which is
 # the same slip as ladders.py earlier in this program: a resolver accessor that returns the pack, used
 # as though it returned the seed tree.
 _ITEMS = content_root(REPO_ROOT) / "data" / "seed" / "items"
@@ -993,8 +993,8 @@ class CrossCorpusSkipPathTests(unittest.TestCase):
 
     `other_corpus_names(items_dir, skip)` skips exactly ONE path, by `resolve()` equality. The call site
     passed `items_root / DEFAULT_CORPUS_IN_REF`, but `DEFAULT_CORPUS_IN_REF` is
-    `"gk-data/packs/fusion/data/seed/items/materials/materials.json"` - a REPO-RELATIVE path that already contains
-    `gk-data/packs/fusion/data/seed/items/materials`. Joining it onto the items root built
+    `"gk-data/packs/sunpetal/data/seed/items/materials/materials.json"` - a REPO-RELATIVE path that already contains
+    `gk-data/packs/sunpetal/data/seed/items/materials`. Joining it onto the items root built
 
         .../data/seed/items/materials/data/seed/items/materials/materials.json
 
@@ -1026,7 +1026,7 @@ class CrossCorpusSkipPathTests(unittest.TestCase):
         # items root builds a doubled path that cannot exist and the exclusion becomes a silent no-op.
         # What changed is only WHICH root, because after the split the path no longer hangs off the
         # repository this file lives in. `REPO_ROOT` here is gk-core, which would build
-        # `gk-core/gk-data/packs/fusion/...` - and that is the exact failure the assertion exists to
+        # `gk-core/gk-data/packs/sunpetal/...` - and that is the exact failure the assertion exists to
         # catch, now wearing a different prefix.
         self.assertEqual(
             (_WORKSPACE / reemit.DEFAULT_CORPUS_IN_REF), items / "materials" / "materials.json",

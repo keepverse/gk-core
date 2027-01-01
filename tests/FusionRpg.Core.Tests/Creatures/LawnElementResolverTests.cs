@@ -94,7 +94,7 @@ public class LawnElementResolverTests
     [Fact]
     public void A_species_at_gameTypeId_zero_resolves_normally_typeId_zero_is_not_a_sentinel()
     {
-        // Real live incident (2026-09-14): gk-data/packs/fusion/data/generated/creatures/Peashooter.json and
+        // Real live incident (2026-09-14): gk-data/packs/sunpetal/data/generated/creatures/Peashooter.json and
         // NormalZombie.json are both "gameTypeId": 0 -- real, ordinary, commonly-spawned creatures, not
         // this codebase's "no entity" sentinel. A resolver that treated typeId == 0 as "board miss"
         // (the original, wrong shape of the 2026-09-14 fix) would degrade every Peashooter and every

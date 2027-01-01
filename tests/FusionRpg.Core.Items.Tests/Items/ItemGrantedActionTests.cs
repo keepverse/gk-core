@@ -19,7 +19,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// <summary>
 /// `granted-actions` (item module 19) — the item side of the grant seam, against the SHIPPED action
 /// runtime (`ActionSetAssembler`, `CapPolicy`, `CooldownLedger`, `TurnState`, `InterruptCause`) and
-/// the SHIPPED base-type corpus (`gk-data/packs/fusion/data/seed/items/base-types/**`, 740 rows).
+/// the SHIPPED base-type corpus (`gk-data/packs/sunpetal/data/seed/items/base-types/**`, 740 rows).
 ///
 /// <para>Nothing here rebuilds the assembler, the cap or the freeze. Every merge assertion runs
 /// through <see cref="ActionSetAssembler"/> itself, which is what "the item layer must not implement
@@ -903,7 +903,7 @@ public class ItemGrantedActionTests
     //
     // Corrected same day as X3 itself: `rpg_action` is NOT empty in a real, freshly-booted server —
     // `Program.cs`'s `ActionCorpusImporter.Import` call is real, wired, default-on, and loads 24 real
-    // briefs (`gk-data/packs/fusion/data/seed/actions/committed-round-1.json` + `committed-round-2.json`). GA3/GA4 were
+    // briefs (`gk-data/packs/sunpetal/data/seed/actions/committed-round-1.json` + `committed-round-2.json`). GA3/GA4 were
     // held specifically because "with no rpg_action row, both would be a fixture pretending to be a
     // proof" — every test above this point, including `Skill(...)`, IS exactly that fixture. These
     // two compose a REAL row from a REAL brief through the REAL, pure `ActionCorpusComposer` (no
@@ -1002,7 +1002,7 @@ public class ItemGrantedActionTests
     public void GA3_the_real_action_reaches_a_real_assembled_action_set_through_a_real_weapon_grant()
     {
         // "One weapon base type with a real action driven through a battle" -- `item.humanoid-main-
-        // hand-a-005` is a real, shipped armament-primary base type (`gk-data/packs/fusion/data/seed/items/base-types/
+        // hand-a-005` is a real, shipped armament-primary base type (`gk-data/packs/sunpetal/data/seed/items/base-types/
         // humanoid-main-hand-a.json`); the grant reaches `ActionSetAssembler`'s real, shipped output --
         // the exact structure a real battle turn consults for what an actor may do, matching this
         // file's own established proof shape (`A_unique_grants_an_action`, same mechanism).

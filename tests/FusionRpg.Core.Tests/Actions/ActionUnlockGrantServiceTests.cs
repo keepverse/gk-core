@@ -27,7 +27,7 @@ public class ActionUnlockGrantServiceTests
         Grantable = true,
     };
 
-    /// <summary>The shape `gk-data/packs/fusion/data/seed/actions/authored-basics.json` imports as: `Kind = Basic` while
+    /// <summary>The shape `gk-data/packs/sunpetal/data/seed/actions/authored-basics.json` imports as: `Kind = Basic` while
     /// the corpus composer still stamps `grantable = true` (ADG-F5). Both halves matter -- a filter
     /// keyed on the flag alone would still offer this row.</summary>
     static ActionRow BasicRow(string id) => Row(id) with { Kind = ActionKind.Basic };

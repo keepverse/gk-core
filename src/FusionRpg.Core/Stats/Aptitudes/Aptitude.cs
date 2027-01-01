@@ -19,7 +19,7 @@ public sealed record AptitudeRow(string Id, Posture Posture, int Ordinal, string
 
 /// <summary>
 /// The twelve aptitudes, shipped in code exactly like <see cref="FusionRpg.Core.Combat.Element.ElementTable"/>
-/// ships its six elements — <c>gk-data/packs/fusion/data/seed/aptitudes/roster.json</c> is the checked-in mirror for tooling
+/// ships its six elements — <c>gk-data/packs/sunpetal/data/seed/aptitudes/roster.json</c> is the checked-in mirror for tooling
 /// that cannot reference this assembly, not the load source (tunables-ssot.md §7.2: Core reads no
 /// file). Ids and postures are ported verbatim from gk-core/tools/CombatSim's POC — `AptitudeTuning`'s edges
 /// already name these twelve as `source` values, and residual-fit compares this program's output

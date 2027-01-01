@@ -532,7 +532,7 @@ public class EventDeckPreflightTests
     {
         // Proves the check resolves to the real AtomRow's own KindId/ParamsJson, never a substring
         // match on an id -- the exact real collision this program found while scoping this rule:
-        // gk-data/packs/fusion/data/seed/passive-tree/nodes/nerve.unsettled.json is a real, unrelated, legitimate tree whose
+        // gk-data/packs/sunpetal/data/seed/passive-tree/nodes/nerve.unsettled.json is a real, unrelated, legitimate tree whose
         // own affixIds are ordinary stat.modify atoms, none of them status.apply, none targeting nerve.*.
         var lookalike = Atom("atom.nerve-brace.t1", "stat.modify", "{\"channel\":\"maxHp\",\"amount\":10}");
         var container = Container("item.nerve-guard", atoms: new[] { new ContainerAtomRow(0, lookalike.AtomId) });

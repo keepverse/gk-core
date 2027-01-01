@@ -7,7 +7,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Delve.Loot;
 
 /// <summary>
-/// D3.15 — the REAL, committed <c>gk-data/packs/fusion/data/seed/loot/tables-dungeon.json</c> (`DungeonLootTableGen.Build`
+/// D3.15 — the REAL, committed <c>gk-data/packs/sunpetal/data/seed/loot/tables-dungeon.json</c> (`DungeonLootTableGen.Build`
 /// over the six real first-ship climates, `DungeonLootTableGen.ToJson`). This is the file
 /// `FusionRpg.Server/Program.cs`'s own boot import already reads via
 /// <c>Directory.EnumerateFiles(lootDir, "tables*.json")</c> — the prefix-wildcard glob matches this
@@ -61,7 +61,7 @@ public class DungeonLootTableSeedFileTests
         Assert.True(rejection.IsOk, rejection.Detail);
     }
 
-    /// <summary>The real boot-import shape: merges every `tables*.json` under `gk-data/packs/fusion/data/seed/loot/`, then
+    /// <summary>The real boot-import shape: merges every `tables*.json` under `gk-data/packs/sunpetal/data/seed/loot/`, then
     /// validates the WHOLE merged corpus — the only way a cross-file id collision would ever surface,
     /// matching `Program.cs:510-512`'s own `LootCorpusReader.Merge(Directory.EnumerateFiles(...))` call.</summary>
     [Fact]

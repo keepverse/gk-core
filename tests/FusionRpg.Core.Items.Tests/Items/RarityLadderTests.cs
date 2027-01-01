@@ -6,8 +6,8 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
-/// `rarity-bands` (item module 7) against the REAL, shipped `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` and the
-/// frozen `gk-data/packs/fusion/data/seed/items/_registry/core.v1.json` — never a copy, for the same reason
+/// `rarity-bands` (item module 7) against the REAL, shipped `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` and the
+/// frozen `gk-data/packs/sunpetal/data/seed/items/_registry/core.v1.json` — never a copy, for the same reason
 /// <c>SlotRolesTests</c> reads the real `core.v1.json`: a fixture cannot catch a seed file drifting
 /// from the registry it must match.
 /// </summary>

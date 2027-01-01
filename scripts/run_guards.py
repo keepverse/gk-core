@@ -105,7 +105,7 @@ GUARD_REPOSITORIES: dict[str, str] = {
 # The rows this field was added for, and WHY each one names the repository it does. A schema field with no
 # stated owner is a field nobody fills in next time, and the failure it fixes recurs silently.
 #
-# `gk-data` is a REPOSITORY whose scan root is the PACK (`gk-data/packs/fusion`), not the repository root
+# `gk-data` is a REPOSITORY whose scan root is the PACK (`gk-data/packs/sunpetal`), not the repository root
 # itself — `content_root()` is what answers that, and it is why the field resolves through the shared
 # resolver rather than joining a directory name onto a sibling path.
 REPOSITORY_OWNERS: dict[str, str] = {

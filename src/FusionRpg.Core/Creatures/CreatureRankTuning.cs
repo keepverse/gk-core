@@ -90,7 +90,7 @@ public sealed record CreatureRankTuning(
 
 /// <summary>Pure parser, no file I/O (tunables-ssot.md §7.2). The two axis vocabularies are READ from
 /// their declaring files and passed in — <c>CreatureThreatTuning.RungIds</c> from
-/// <c>creature-threat.v1.json</c> and the rarity ladder's ids from <c>gk-data/packs/fusion/data/seed/rarity/ladder.v1.json</c>
+/// <c>creature-threat.v1.json</c> and the rarity ladder's ids from <c>gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json</c>
 /// (via the <see cref="CreatureRarity"/> declaring enum, tier-propagation-contract T-2) — never
 /// restated here.</summary>
 public static class CreatureRankTuningLoader

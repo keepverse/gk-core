@@ -2,7 +2,7 @@ namespace FusionRpg.Server.Narrative;
 
 /// <summary>
 /// identity-rename T2: the boot read of the authored lead-names registry
-/// (<c>gk-data/packs/fusion/data/seed/narrative/_registry/names.en.v1.json</c>). The host owns the path — Core never
+/// (<c>gk-data/packs/sunpetal/data/seed/narrative/_registry/names.en.v1.json</c>). The host owns the path — Core never
 /// touches one — and this is the one place that turns the file into the process-wide
 /// <see cref="FusionRpg.Core.Narrative.LeadNamesHub"/>.
 ///

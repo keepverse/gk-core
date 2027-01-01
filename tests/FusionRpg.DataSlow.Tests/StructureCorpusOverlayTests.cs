@@ -9,7 +9,7 @@ namespace FusionRpg.Data.Tests;
 /// are the corpus's **in-memory entrance**, and this is the contract the six fixtures in this project
 /// depend on. Before it existed the ctor was private and <see cref="StructureCorpus.Load"/> was the only
 /// way in, so a fixture that needed the shipped rows plus one row of its own had to copy
-/// `gk-data/packs/fusion/data/seed/**` into a temp directory and load the copy (BU6). The entrance is pinned here, not in
+/// `gk-data/packs/sunpetal/data/seed/**` into a temp directory and load the copy (BU6). The entrance is pinned here, not in
 /// the fixtures, so a future change to the corpus cannot silently reopen that hole.
 ///
 /// <para>Joins the <c>StructureCatalogSwap</c> collection because one case replaces the static

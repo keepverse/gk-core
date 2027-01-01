@@ -27,7 +27,7 @@ public class EncounterTests
     static readonly DifficultyRungTuning Hard = DungeonTuningHub.Tuning.Rungs["hard"]; // the identity row -- every delta 0
 
     // A small, HAND-CONTROLLED fixture corpus, independent of the real (growing) species corpus, so
-    // goldens stay byte-stable regardless of what other work adds to gk-data/packs/fusion/data/seed/creatures/species/.
+    // goldens stay byte-stable regardless of what other work adds to gk-data/packs/sunpetal/data/seed/creatures/species/.
     static ConcreteAnchor A(string id, string threatBand, string aptitude, string reach, string tp, ElementTypeId element) => new()
     {
         SpeciesId = id,

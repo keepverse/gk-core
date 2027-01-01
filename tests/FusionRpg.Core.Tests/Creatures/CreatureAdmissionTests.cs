@@ -113,7 +113,7 @@ public class CreatureAdmissionTests
     static string RepoRoot()
     {
         // Resolver contract (tasks/keepverse-split-plan.md "Resolver contract"; gk-core/tests/Shared/KeepverseRoots.cs):
-        // the content root, so the `gk-data/packs/fusion/data/generated` read above stays valid once content moves to the
+        // the content root, so the `gk-data/packs/sunpetal/data/generated` read above stays valid once content moves to the
         // gk-data pack. Hunting for that directory was a private, split-fragile root signal.
         return FusionRpg.TestSupport.ContentRoot.Path;
     }

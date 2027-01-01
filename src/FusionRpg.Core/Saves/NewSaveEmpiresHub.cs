@@ -2,7 +2,7 @@ namespace FusionRpg.Core.Saves;
 
 /// <summary>
 /// The one process-wide new-save registries, configured by the host that read the authored file
-/// (<c>gk-data/packs/fusion/data/seed/saves/_registry/new-save-empires.v1.json</c>) — Core never touches a path, the same
+/// (<c>gk-data/packs/sunpetal/data/seed/saves/_registry/new-save-empires.v1.json</c>) — Core never touches a path, the same
 /// rule every other Core catalog hub follows. The store seeds a save's empires from here; a reader
 /// with nothing configured throws rather than invent them.
 /// </summary>

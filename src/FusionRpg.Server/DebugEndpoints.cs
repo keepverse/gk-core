@@ -1563,7 +1563,7 @@ public static class DebugEndpoints
     const int CyclingBoardEndMinCount = 3;
     const int CyclingWindowSec = 10;
 
-    /// <summary>SSH4.9-P2: one entry of the SHIPPED `gk-data/packs/fusion/data/seed/items/base-types/**` corpus — the same
+    /// <summary>SSH4.9-P2: one entry of the SHIPPED `gk-data/packs/sunpetal/data/seed/items/base-types/**` corpus — the same
     /// tree the card resolves a base type from. A miss is a named refusal at the route, never a guessed
     /// base type.</summary>
     static (string Frame, ItemRole Role, string Family, int SocketMax)? ShippedBaseTypeFor(string baseTypeId)

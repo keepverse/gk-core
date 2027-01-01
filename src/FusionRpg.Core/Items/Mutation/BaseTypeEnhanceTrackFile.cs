@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Items.Mutation;
 
 /// <summary>
-/// Reads the authored <c>enhanceTrack</c> off <c>gk-data/packs/fusion/data/seed/items/base-types/**/*.json</c> — the
+/// Reads the authored <c>enhanceTrack</c> off <c>gk-data/packs/sunpetal/data/seed/items/base-types/**/*.json</c> — the
 /// per-base-type <c>[{atLevel, family}]</c> list species-gear-chain T13's milestone append reads, and
 /// the one input <c>ItemWorkbench</c>'s <c>baseTypeEnhanceTrack</c> delegate needs.
 ///

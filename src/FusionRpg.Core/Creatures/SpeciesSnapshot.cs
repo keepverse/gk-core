@@ -86,7 +86,7 @@ public static partial class CreatureSpeciesCatalog
     /// `Injector/Host/RpgHost.cs`)", and that had been false since `catalog-runtime`'s own flip:
     /// <c>Server/Program.cs:618</c> calls <see cref="Configure"/> with
     /// <c>store.BuildCreatureSpeciesSnapshot()</c>, and <c>Injector/Host/RpgHost.cs:145</c> calls it
-    /// with a roster parsed from the committed <c>gk-data/packs/fusion/data/generated/creatures/**</c> tree by
+    /// with a roster parsed from the committed <c>gk-data/packs/sunpetal/data/generated/creatures/**</c> tree by
     /// <c>ConcreteSpeciesSeedReader</c>. The real callers here are
     /// <c>gk-forge/tools/CreatureCorpusEmit</c>, <c>gk-forge/tools/CreatureSpeciesGen</c>, <c>gk-forge/tools/CreatureSpeciesImport</c>,
     /// <c>gk-forge/tools/ProveHubCombat</c>, <c>gk-core/tools/TurnOrderProbe</c>, <c>gk-core/tools/SquadHarness</c> and the

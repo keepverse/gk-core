@@ -8,10 +8,10 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
-/// `drop-volume` (item module 11) against the REAL shipped corpora — `gk-data/packs/fusion/data/seed/loot/**`,
-/// `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`, `gk-core/data/tuning/item-rarity.v1.json`,
-/// `gk-data/packs/fusion/data/seed/items/base-types/**`, and the 40-table seedsmith corpus at
-/// `gk-data/packs/fusion/data/seed/items/drop-tables/`. Nothing here is synthetic.
+/// `drop-volume` (item module 11) against the REAL shipped corpora — `gk-data/packs/sunpetal/data/seed/loot/**`,
+/// `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`, `gk-core/data/tuning/item-rarity.v1.json`,
+/// `gk-data/packs/sunpetal/data/seed/items/base-types/**`, and the 40-table seedsmith corpus at
+/// `gk-data/packs/sunpetal/data/seed/items/drop-tables/`. Nothing here is synthetic.
 /// </summary>
 [Trait("VerificationId", "core.drop-tables")]
 public class DropVolumeCorpusTests
@@ -27,7 +27,7 @@ public class DropVolumeCorpusTests
 
     /// <summary>
     /// The ten rungs, joined from the two REAL files module 7 shipped: the seeded ladder rows
-    /// (`gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`) and the re-derived drop weights
+    /// (`gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`) and the re-derived drop weights
     /// (`gk-core/data/tuning/item-rarity.v1.json` → the `drop_weight_default` budget key).
     /// </summary>
     internal static IReadOnlyList<RarityRung> Ladder()
@@ -257,7 +257,7 @@ public class DropVolumeCorpusTests
             .ToHashSet(StringComparer.Ordinal);
         Assert.NotEmpty(grants);
 
-        // The grant container lives in gk-data/packs/fusion/data/seed/containers/ — an OWNED folder of SeedScanner — so
+        // The grant container lives in gk-data/packs/sunpetal/data/seed/containers/ — an OWNED folder of SeedScanner — so
         // it imports through the standard AtomSeedFile path like every other container, rather than
         // through a second writer beside the drop tables.
         var containerDir = Path.Combine(KeepverseRoots.Content(), "data", "seed", "containers");
@@ -283,7 +283,7 @@ public class DropVolumeCorpusTests
         Assert.Contains(grants, g => rarities.TryGetValue(g, out var rung) && rung == "almanac");
         Assert.All(grants, g => Assert.Contains(g, noRolls));
 
-        // This is also the FIRST shipped container to name a rarity at all — gk-data/packs/fusion/data/seed/rarity's own
+        // This is also the FIRST shipped container to name a rarity at all — gk-data/packs/sunpetal/data/seed/rarity's own
         // README records that none did, which makes it the first live exercise of the
         // effect_container.rarity FK module 7 wired.
         Assert.Contains("almanac", rarities.Values);
@@ -322,7 +322,7 @@ public class DropVolumeCorpusTests
     public void The_seedsmith_drop_table_corpus_uses_kinds_this_build_cannot_yet_resolve()
     {
         // ⛔ Not a synthetic probe: this is the REAL 40-table corpus at
-        // gk-data/packs/fusion/data/seed/items/drop-tables/, and it holds 315 entries of four kinds whose payload
+        // gk-data/packs/sunpetal/data/seed/items/drop-tables/, and it holds 315 entries of four kinds whose payload
         // machinery does not exist. The refusal must be BY NAME, per kind, naming the owning module
         // — never a silent drop.
         var dir = Path.Combine(KeepverseRoots.Content(), "data", "seed", "items", "drop-tables");

@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace FusionRpg.Core.Items.Drops;
 
-/// <summary>One `gk-data/packs/fusion/data/seed/items/base-types/**/*.json` entry's `(id, frame, role)` — the three fields
+/// <summary>One `gk-data/packs/sunpetal/data/seed/items/base-types/**/*.json` entry's `(id, frame, role)` — the three fields
 /// <see cref="LootContentView.BaseTypesFor"/>'s forward query (`(frame, role) -&gt; [ids]`) and an
 /// `item_generation` stamp's reverse one (`id -&gt; (frame, role)`) both need. Every other authored field
 /// (`class`, `band`, `implicit`, `socketMax`, `tags`, `flavor*`, `iconKey`) already has its own reader
@@ -12,7 +12,7 @@ namespace FusionRpg.Core.Items.Drops;
 public sealed record BaseTypeSeedRow(string Id, string Frame, string Role);
 
 /// <summary>
-/// Reads `gk-data/packs/fusion/data/seed/items/base-types/**/*.json` into <see cref="BaseTypeSeedRow"/> rows.
+/// Reads `gk-data/packs/sunpetal/data/seed/items/base-types/**/*.json` into <see cref="BaseTypeSeedRow"/> rows.
 ///
 /// <para>⚠ <b>Confirmed a real, already-shipped reader of this exact content already exists —
 /// `FusionRpg.Server.ItemBaseTypeCorpus.Load` (`ItemCardEndpoints.cs`) — but it lives in

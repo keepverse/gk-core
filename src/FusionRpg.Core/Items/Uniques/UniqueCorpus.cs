@@ -23,7 +23,7 @@ public sealed record UniqueCounterPressureSeed(
     UniqueCounterPressure Kind, string? SeverityBand, string? Condition, string? Family, string? Channel);
 
 /// <summary>
-/// One row of `gk-data/packs/fusion/data/seed/items/uniques/*.json` — the authored <b>seed</b>, not the shipped container.
+/// One row of `gk-data/packs/sunpetal/data/seed/items/uniques/*.json` — the authored <b>seed</b>, not the shipped container.
 /// Per the seed-to-concrete rule the corpus emits bands and families; a runtime generator rolls the
 /// concrete atoms. This module validates the seed and prices it; it does not roll it.
 /// </summary>
@@ -103,7 +103,7 @@ public static class UniqueRules
 }
 
 /// <summary>
-/// `gk-data/packs/fusion/data/seed/items/uniques/*.json`, parsed. Pure — the caller supplies the JSON text; Core never
+/// `gk-data/packs/sunpetal/data/seed/items/uniques/*.json`, parsed. Pure — the caller supplies the JSON text; Core never
 /// opens a file.
 ///
 /// <para>The <b>container id is derived</b> (<see cref="UniqueContainerIds"/>), never authored: the

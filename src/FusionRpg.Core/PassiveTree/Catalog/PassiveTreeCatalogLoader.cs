@@ -34,7 +34,7 @@ public static class PassiveTreeCatalogLoader
         @"^skill\.(?<tree>[a-z][a-z0-9]*)-(?<branch>off|def)-t(?<tier>[0-9]+)-(?<key>[a-z0-9]+)$",
         RegexOptions.Compiled);
 
-    // R6's "classes.v2.json trap" (spec-tree-catalog.md §4): `gk-data/packs/fusion/data/seed/items/_registry/classes.v2.json`
+    // R6's "classes.v2.json trap" (spec-tree-catalog.md §4): `gk-data/packs/sunpetal/data/seed/items/_registry/classes.v2.json`
     // carries `"registryVersion": 4` internally -- its filename and its own internal version number
     // disagree, and nothing catches it. This module refuses to ship the same trap: a committed tree
     // file's name and its `catalogVersion` field must be the same number.

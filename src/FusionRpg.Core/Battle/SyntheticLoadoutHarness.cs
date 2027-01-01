@@ -5,7 +5,7 @@ namespace FusionRpg.Core.Battle;
 
 /// <summary>
 /// A20 (spec-synthetic-loadout-harness.md). Gives balance work a code-level way to compare two
-/// loadouts on the same actor template across many seeds. Never touches `gk-data/packs/fusion/data/seed`, never persists
+/// loadouts on the same actor template across many seeds. Never touches `gk-data/packs/sunpetal/data/seed`, never persists
 /// a loadout, never runs through a shipped golden fixture — every actor/battle it builds lives exactly
 /// as long as the comparison call, the same synthetic-construction discipline the rest of this
 /// codebase's balance tooling already uses.

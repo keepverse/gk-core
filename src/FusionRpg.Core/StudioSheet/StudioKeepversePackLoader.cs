@@ -91,7 +91,7 @@ public static class StudioKeepversePackLoader
         }
 
         throw new StudioKeepversePackMissingException(
-            "keepverse pack was not found. Set KEEPVERSE_STUDIO_PACK_ROOT. The loader does not fall back to packs/fusion or PF2e.");
+            "keepverse pack was not found. Set KEEPVERSE_STUDIO_PACK_ROOT. The loader does not fall back to packs/sunpetal or PF2e.");
     }
 
     static JsonElement Read(string path)

@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Items.Gems;
 
 /// <summary>
-/// One row of <c>gk-data/packs/fusion/data/seed/items/gems/*.json</c> — the authored seed (`docs/architecture/item/
+/// One row of <c>gk-data/packs/sunpetal/data/seed/items/gems/*.json</c> — the authored seed (`docs/architecture/item/
 /// entry-shapes.md` §1), never a magnitude. <c>Family</c>/<c>Element</c>/<c>PowerBand</c> are what a
 /// gem's fixed atom resolves from, mirroring <c>ConsumableSeed</c>'s identical three-field shape
 /// (`ConsumableCorpus.cs`) — the same seed-contract discipline applies here: this module parses and
@@ -25,7 +25,7 @@ public sealed class GemCorpusRejection : Exception
 }
 
 /// <summary>
-/// <c>gk-data/packs/fusion/data/seed/items/gems/*.json</c>, parsed. Pure — the caller supplies the JSON text; Core never
+/// <c>gk-data/packs/sunpetal/data/seed/items/gems/*.json</c>, parsed. Pure — the caller supplies the JSON text; Core never
 /// opens a file, matching every other corpus reader in this program (`ConsumableCorpus`, `AffixFamilyFile`).
 /// </summary>
 public static class GemCorpus

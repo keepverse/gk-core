@@ -231,7 +231,7 @@ public static class GemInsertCorpus
 /// and that import never shipped — no table, no loader, and therefore no production caller for
 /// <c>ItemNameComposer</c> (item-content T1, 2026-09-06).
 ///
-/// <para>This walks <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> once at boot and keys each family's
+/// <para>This walks <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> once at boot and keys each family's
 /// authored rows by <c>family_id</c>. Core still opens no file: <see cref="AffixNameTable.ParseSlot"/>
 /// takes the already-loaded JSON, exactly as it was written to. The day the projection table lands,
 /// this class is deleted and the delegate reads the table.</para>
@@ -301,7 +301,7 @@ public static class AffixNameWordCorpus
 
 /// <summary>
 /// The head/tail table a RARE item's two-word name is drawn from
-/// (<c>gk-data/packs/fusion/data/seed/items/rare-names/rare-names.json</c>), and the seeded draw over it.
+/// (<c>gk-data/packs/sunpetal/data/seed/items/rare-names/rare-names.json</c>), and the seeded draw over it.
 ///
 /// <para>⏸ Nothing in the seed tree carried these words before 2026-09-06 — the corpus was searched
 /// for <c>rareName</c>/<c>rarePrefix</c>/<c>rareSuffix</c> and had none — which is the third and last

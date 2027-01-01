@@ -13,12 +13,12 @@ namespace FusionRpg.Data.Tests.Actions;
 /// <summary>
 /// T59.5 (spec-action-instance-and-grant.md, criterion 2): the REAL shipped
 /// `data/seed/actions/committed-round-{1,2}.json` (24 rows), imported through T59.4's real importer
-/// against a real atom catalog seeded from the REAL `gk-data/packs/fusion/data/seed/atoms/` files — not a hand-built
+/// against a real atom catalog seeded from the REAL `gk-data/packs/sunpetal/data/seed/atoms/` files — not a hand-built
 /// fixture, matching `AuthoredEligibilityResolvesTests.cs`'s own precedent of reading real files.
 ///
 /// <para><b>Real, measured finding (2026-09-06), not assumed</b>: only 2 of the 30 unique
 /// `atomFamilies` the real corpus names (`atom.fortitude`, `atom.vitality`) exist anywhere under
-/// `gk-data/packs/fusion/data/seed/atoms/` — 28 do not (`atom.sporing`, `atom.volley`, `atom.cherry-bloom`, etc.), confirmed
+/// `gk-data/packs/sunpetal/data/seed/atoms/` — 28 do not (`atom.sporing`, `atom.volley`, `atom.cherry-bloom`, etc.), confirmed
 /// by a direct cross-check of every seed file. This mirrors the already-documented item-unique-corpus
 /// atom-family gap (144 anchors name 68 families, only 28 real) — the SAME small, early-stage atom
 /// catalog, a different content type hitting the identical wall. Exactly 3 of 24 briefs reference at

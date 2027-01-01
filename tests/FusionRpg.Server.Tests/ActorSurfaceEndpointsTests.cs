@@ -163,7 +163,7 @@ public sealed class ActorSurfaceEndpointsTests : IAsyncLifetime
     /// Only <c>//</c> is stripped, and deliberately so. A <c>/* */</c> regex looks like the obvious
     /// completion and is actively wrong on this file: <c>Program.cs</c> holds 15 <c>/*</c> against 3
     /// <c>*/</c> because <c>/*</c> occurs inside string literals (e.g.
-    /// <c>"gk-data/packs/fusion/data/seed/dungeon/layouts/*.json"</c>), so a lazy block regex pairs a string's opener with
+    /// <c>"gk-data/packs/sunpetal/data/seed/dungeon/layouts/*.json"</c>), so a lazy block regex pairs a string's opener with
     /// some unrelated closer and deletes a large span of real code — which is exactly what happened
     /// the first time this ran, silently un-registering the very call under test.
     /// <para>

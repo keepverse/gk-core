@@ -27,7 +27,7 @@ namespace FusionRpg.Core.Creatures.Generation;
 /// so this reader stays a pure JSON-shape mirror with no enum-parsing failure mode of its own.</param>
 /// <param name="TargetPreference">party-dungeon `encounter-generator` (D2.1) — required, unlike
 /// <see cref="ThreatBand"/>: a corpus-wide scan (2026-09-06, all 841 real anchors under
-/// `gk-data/packs/fusion/data/seed/creatures/species/`) found zero missing, against six real values (`frontline 221 ·
+/// `gk-data/packs/sunpetal/data/seed/creatures/species/`) found zero missing, against six real values (`frontline 221 ·
 /// backline 344 · swarm 193 · elite 17 · structure 50 · indiscriminate 16`) — so this stays a plain
 /// required string, matching <see cref="Reach"/>/<see cref="AttackTempo"/>'s own treatment, not
 /// <see cref="ThreatBand"/>'s nullable one.</param>
@@ -62,7 +62,7 @@ public sealed class AnchorRowRejection : Exception
 }
 
 /// <summary>Pure parser, no file I/O — reads the real classified-anchor JSON shape (a top-level
-/// array of anchor objects, `gk-data/packs/fusion/data/seed/creatures/species/**.json`).</summary>
+/// array of anchor objects, `gk-data/packs/sunpetal/data/seed/creatures/species/**.json`).</summary>
 public static class AnchorRowReader
 {
     /// <summary>

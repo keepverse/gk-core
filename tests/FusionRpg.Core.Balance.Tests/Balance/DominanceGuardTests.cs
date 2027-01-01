@@ -187,7 +187,7 @@ public class DominanceGuardTests
         // matching the corner COUNT spec-balance-guard.md §2.2 names: "spike each of the twelve...
         // play every spike against every other: 144 closed-form evaluations, instant").
         ConfigureShippedTuning();
-        // The real roster's own 12 (gk-data/packs/fusion/data/seed/aptitudes/roster.json), confirmed this session --
+        // The real roster's own 12 (gk-data/packs/sunpetal/data/seed/aptitudes/roster.json), confirmed this session --
         // "the twelve" spec-balance-guard.md §2.2 refers to, not an invented count.
         var aptitudeIds = new[]
         {

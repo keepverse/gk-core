@@ -26,7 +26,7 @@ public class TerminationGuardTests
 {
     // A synthetic tuning, mirroring ActorHubTests.cs's own inline-JSON pattern. Edge sources must be
     // REAL, roster-registered aptitude ids -- AptitudeAllocation.Single validates against
-    // gk-data/packs/fusion/data/seed/aptitudes/roster.json, so invented names ("Offense"/"Vitality") are rejected; "Might"
+    // gk-data/packs/sunpetal/data/seed/aptitudes/roster.json, so invented names ("Offense"/"Vitality") are rejected; "Might"
     // and "Vigor" are reused here only as label sources for these edges' own kMilli values, unrelated
     // to whatever the shipped config points them at. "Might" feeds combat.power.omni (real, nonzero --
     // so IsOffenceLess is false and this pair is NOT filtered); "Vigor" feeds resource.max.hp and, at
@@ -57,7 +57,7 @@ public class TerminationGuardTests
     // offence) but plants a `resource.regen.poise` edge at an absurd rate, mirroring
     // PlantedUnkillableTuning's own "absurd Vigor hp-regen" idiom exactly. "Bulwark" is reused as the
     // poise-regen source, matching its real roster role ("guard — parry/block rate and strength" --
-    // gk-data/packs/fusion/data/seed/aptitudes/roster.json) even though the coefficient itself is synthetic.
+    // gk-data/packs/sunpetal/data/seed/aptitudes/roster.json) even though the coefficient itself is synthetic.
     static AptitudeTuning PlantedPoiseLiveTuning() => AptitudeTuningLoader.Parse("""
         {
           "schemaVersion": 1,

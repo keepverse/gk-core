@@ -131,7 +131,7 @@ WHAT THIS SCRIPT MUST NOT DO
 **`Server\\data` STAYS.** It was deleted here until 2026-09-23 -- a line from the initial commit, with no
 comment and no caller that ever needed it -- and the deletion was the whole defect. `dotnet publish` has
 just put every `<Content Link="data\\...">` item from `gk-core/src/FusionRpg.Server/FusionRpg.Server.csproj`
-there: `gk-core/data/tuning/**`, which `Program.cs` reads beside the exe, and the whole `gk-data/packs/fusion/data/seed/**` tree, which
+there: `gk-core/data/tuning/**`, which `Program.cs` reads beside the exe, and the whole `gk-data/packs/sunpetal/data/seed/**` tree, which
 `SeedImportRunner.RunSelfHealing` imports. With it gone, a player install answers `SeedTreeNotFound`
 forever and `/health` reports `contentSource: "codeFallback"` -- the entire content layer, every atom,
 container, curve, rarity, element row and channel policy, runs on the code fallback (E46

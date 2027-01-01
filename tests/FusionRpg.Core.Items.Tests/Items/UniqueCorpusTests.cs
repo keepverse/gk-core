@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
 /// The cross-row half of module 17, run against the <b>real shipped corpus</b> —
-/// <c>gk-data/packs/fusion/data/seed/items/uniques/*.json</c>, 154 rows across 18 partitions (144 + 10 D4.29 anchors,
+/// <c>gk-data/packs/sunpetal/data/seed/items/uniques/*.json</c>, 154 rows across 18 partitions (144 + 10 D4.29 anchors,
 /// 2026-09-06, appended to the three ordinal-70 partitions), the block module 11 found
 /// *"referentially perfect and unobtainable"* and refused by name.
 ///

@@ -6,7 +6,7 @@ namespace FusionRpg.Core.Tests.Delve.Events;
 
 /// <summary>D3.5 (spec-event-deck.md §5): the severity band-shift and the weighted `:outcome` draw.
 /// `dropBandOrder`/`weightTable` mirror the real, shipped item-registry content
-/// (`gk-data/packs/fusion/data/seed/items/_registry/bands.v1.json:453-459,463-479`: `staple·frequent·occasional·seldom·
+/// (`gk-data/packs/sunpetal/data/seed/items/_registry/bands.v1.json:453-459,463-479`: `staple·frequent·occasional·seldom·
 /// exceptional`, weights `1000/300/90/25/7`) as LOCAL test fixtures — this module never reads that
 /// registry itself (D3.1's own citation: "this module has no business owning" the item registry), so
 /// every real caller supplies its own copy the same way these tests do.</summary>

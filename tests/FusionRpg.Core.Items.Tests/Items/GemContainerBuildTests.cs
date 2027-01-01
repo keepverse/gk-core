@@ -7,10 +7,10 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
-/// `GemContainerBuild` against the REAL shipped gem corpus (`gk-data/packs/fusion/data/seed/items/gems/*.json`, 60 entries)
-/// and the REAL production atom catalog — `gk-data/packs/fusion/data/seed/items/affix-families/*.json` expanded through
+/// `GemContainerBuild` against the REAL shipped gem corpus (`gk-data/packs/sunpetal/data/seed/items/gems/*.json`, 60 entries)
+/// and the REAL production atom catalog — `gk-data/packs/sunpetal/data/seed/items/affix-families/*.json` expanded through
 /// <see cref="FamilyExpansion.Expand"/>, the exact pipeline `AtomImporter` runs at server boot
-/// (`Server/Program.cs:810`), not the separate, partial `gk-data/packs/fusion/data/seed/atoms/generated/*.json` snapshot
+/// (`Server/Program.cs:810`), not the separate, partial `gk-data/packs/sunpetal/data/seed/atoms/generated/*.json` snapshot
 /// (which only 3 partitions ever populated and is not read anywhere in the boot path).
 /// </summary>
 public class GemContainerBuildTests

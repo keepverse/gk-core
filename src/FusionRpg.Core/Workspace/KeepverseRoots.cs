@@ -6,8 +6,8 @@ namespace FusionRpg.Core.Workspace;
 /// The three roots a path resolves from: content, core, workspace.
 ///
 /// <para><b>Why this exists in production and not only in tests.</b> Before the Keepverse split all
-/// three were the legacy repository root, so "walk up looking for <c>gk-data/packs/fusion/data/seed</c>" was a complete
-/// answer. After the split it is not: <c>gk-data/packs/fusion/data/seed</c> and <c>gk-data/packs/fusion/data/generated</c> live in a
+/// three were the legacy repository root, so "walk up looking for <c>gk-data/packs/sunpetal/data/seed</c>" was a complete
+/// answer. After the split it is not: <c>gk-data/packs/sunpetal/data/seed</c> and <c>gk-data/packs/sunpetal/data/generated</c> live in a
 /// <c>gk-data</c> pack and <c>gk-core/data/tuning</c> lives in <c>gk-core</c>, and a program running from
 /// <c>gk-core/tests/.../bin</c> cannot reach either by walking up. The split gave MSBuild knowledge
 /// of the roots — <c>GkDataRoot</c> and friends in <c>Directory.Build.props</c> — and left the running
@@ -17,7 +17,7 @@ namespace FusionRpg.Core.Workspace;
 /// <para><b>The contract, unchanged from the Python resolver.</b> Same rules as
 /// <c>gk-forge/tools/seedsmith/seedsmith/workspace_roots.py</c> and <c>gk-core/scripts/lib/keepverse_roots.py</c>: the
 /// <c>KEEPVERSE_*_ROOT</c> environment override wins; otherwise walk up from <paramref name="start"/>
-/// to the first legacy repository (<c>FusionRpg.slnx</c> next to <c>gk-data/packs/fusion/data/seed/</c>) or Keepverse
+/// to the first legacy repository (<c>FusionRpg.slnx</c> next to <c>gk-data/packs/sunpetal/data/seed/</c>) or Keepverse
 /// workspace (<c>gk-core/</c> next to <c>gk-data/</c>). Nothing found throws here; a root is never
 /// guessed. Keeping the three implementations in step is the whole point — see
 /// <see cref="Roots"/> for the one behavioural difference, and why it is deliberate.
@@ -30,7 +30,7 @@ namespace FusionRpg.Core.Workspace;
 public static class KeepverseRoots
 {
     /// <summary>Structural: the pack the current corpus ships as (decision D7), not a balance number.</summary>
-    public const string DefaultPack = "fusion";
+    public const string DefaultPack = "sunpetal";
 
     /// <summary>The detected layout, or <see langword="null"/> when neither shape is above
     /// <paramref name="start"/>. <see langword="false"/> means a Keepverse workspace.</summary>
@@ -116,7 +116,7 @@ public static class KeepverseRoots
         return null;
     }
 
-    /// <summary>Root that repo-relative content paths (<c>gk-data/packs/fusion/data/seed</c>, <c>gk-data/packs/fusion/data/generated</c>,
+    /// <summary>Root that repo-relative content paths (<c>gk-data/packs/sunpetal/data/seed</c>, <c>gk-data/packs/sunpetal/data/generated</c>,
     /// <c>data/packs</c>) resolve from. Throws when no layout is detectable, because a caller asking
     /// for a named root has already decided it needs one.</summary>
     public static string Content(string? start = null)
@@ -172,7 +172,7 @@ public static class KeepverseRoots
     /// <para>Worth stating plainly because it is a contract error rather than only a missing method:
     /// <c>workspace_roots.py</c> lists <c>content</c> among the paths that
     /// <c>content_root()</c> resolves, which was true before the split and is false after it. The
-    /// Python resolver is not wrong in practice — seedsmith reads <c>gk-data/packs/fusion/data/seed</c>, not
+    /// Python resolver is not wrong in practice — seedsmith reads <c>gk-data/packs/sunpetal/data/seed</c>, not
     /// <c>content/</c> — but its docstring names a path the split moved out from under it, and that
     /// is the same sentence a future reader would trust.
     /// </para></summary>
@@ -296,15 +296,15 @@ public static class KeepverseRoots
     ///
     /// <para><b>This is the one deliberate difference from the Python resolver, and it exists because
     /// these are answers to a different question.</b> <c>workspace_roots.py</c> is asked "where does
-    /// <c>gk-data/packs/fusion/data/seed</c> live", and it is entitled to one answer. <see cref="Roots"/> is asked "which
+    /// <c>gk-data/packs/sunpetal/data/seed</c> live", and it is entitled to one answer. <see cref="Roots"/> is asked "which
     /// roots should I try before falling back to walking up", because the caller passes a path whose
     /// owning root is not always knowable from the call site — <c>SeedImportRunner.FindUp</c> is handed
-    /// <c>gk-data/packs/fusion/data/seed</c> and <c>gk-core/data/tuning</c> by different callers and cannot tell them apart, and the
+    /// <c>gk-data/packs/sunpetal/data/seed</c> and <c>gk-core/data/tuning</c> by different callers and cannot tell them apart, and the
     /// two live in different repositories after the split.
     ///
     /// <para>So it returns both, and lets the filesystem decide by trying them. That is why no
     /// convention is hardcoded here: <c>gk-core/data/tuning</c> exists only under the core root and
-    /// <c>gk-data/packs/fusion/data/seed</c> only under the content pack, so trying content then core gives the right answer
+    /// <c>gk-data/packs/sunpetal/data/seed</c> only under the content pack, so trying content then core gives the right answer
     /// for both without the resolver encoding which is which. In a legacy checkout all three roots are
     /// the same directory, so this collapses to one entry and behaves exactly as the old walk did.
     ///

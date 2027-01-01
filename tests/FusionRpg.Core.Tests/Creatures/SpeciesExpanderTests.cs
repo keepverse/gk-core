@@ -14,7 +14,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// <see cref="AptitudeReadFunctions.Magnitude"/> reading one <c>P(Θ)</c>, never a private `f(level)`.
 /// Exercised against the REAL shipped tuning files (`aptitudes.v2.json`, `creature-shape.v1.json`,
 /// `creature-threat.v2.json`) and the two real classified anchors on disk
-/// (`gk-data/packs/fusion/data/seed/creatures/species/plant/{pea,sunflower}.json`), not synthetic fixtures — the same
+/// (`gk-data/packs/sunpetal/data/seed/creatures/species/plant/{pea,sunflower}.json`), not synthetic fixtures — the same
 /// discipline `AptitudeMatrixTests.cs` already established for reading the shipped aptitude file.
 /// </summary>
 [Trait("Category", "ContentVerdict")]

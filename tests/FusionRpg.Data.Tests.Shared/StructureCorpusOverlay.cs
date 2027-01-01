@@ -12,7 +12,7 @@ namespace FusionRpg.Data.Tests;
 /// <c>docs/contributing/testing-standard.md</c> exists).
 ///
 /// <para><b>What this replaced.</b> Six fixtures in this project copied all 28 files of
-/// <c>gk-data/packs/fusion/data/seed/structures</c> into <c>%TEMP%/&lt;suite&gt;-test-{guid}</c>, wrote one hand-authored
+/// <c>gk-data/packs/sunpetal/data/seed/structures</c> into <c>%TEMP%/&lt;suite&gt;-test-{guid}</c>, wrote one hand-authored
 /// row beside the copy, and pointed <see cref="StructureCorpus.Load"/> at the copy — because the
 /// loader took a directory and the shipped 25 rows carry no <c>ItemStorage</c> capacity. The copy is
 /// gone: <see cref="LoadWithRows"/> is <see cref="StructureCorpus.Load"/> plus

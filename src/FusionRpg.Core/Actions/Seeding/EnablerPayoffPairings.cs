@@ -8,7 +8,7 @@ public sealed class EnablerPayoffPairingRejection : Exception
 }
 
 /// <summary>
-/// T32 (spec-action-seeding.md §5): authored data — <c>gk-data/packs/fusion/data/seed/actions/pairings.json</c> — mapping
+/// T32 (spec-action-seeding.md §5): authored data — <c>gk-data/packs/sunpetal/data/seed/actions/pairings.json</c> — mapping
 /// a conditional-payoff atom family to the enabler atom family (or families — any ONE suffices) that
 /// must ride in the same pool for the payoff to ever fire against something the pool itself can
 /// create. "The pair is the unit, not the action."

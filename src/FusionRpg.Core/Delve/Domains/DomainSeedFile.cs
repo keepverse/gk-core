@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace FusionRpg.Core.Delve.Domains;
 
 /// <summary>
-/// Reads `gk-data/packs/fusion/data/seed/dungeon/domains/*.json` into <see cref="DomainRow"/> rows — the same
+/// Reads `gk-data/packs/sunpetal/data/seed/dungeon/domains/*.json` into <see cref="DomainRow"/> rows — the same
 /// direct-file-read shape `Events.EventSeedFile`/`Roll.LayoutSeedFile` already use for committed
 /// dungeon seed content. This is a Core-side reader only: it feeds `DomainCatalog.Load` and the
 /// D4.17 row-4 bridge (`Roll.DomainAnchorBuilder`) for testing against real content — it is NOT the

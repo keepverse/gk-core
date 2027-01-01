@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Actions;
 /// <summary>
 /// T7 (basic-attack-seed, spec-basic-attack-seed.md): `kindHint` parsing. Before this task the parser
 /// read the field into nothing — real shipped briefs already author `"kindHint": "innate"`
-/// (`gk-data/packs/fusion/data/seed/actions/committed-round-2.json`'s `action.species.cabbagepult.002`, among 84 others
+/// (`gk-data/packs/sunpetal/data/seed/actions/committed-round-2.json`'s `action.species.cabbagepult.002`, among 84 others
 /// across the full corpus) and it was silently discarded. That was the defect; this is the fix.
 /// </summary>
 public class ActionCorpusBriefJsonTests

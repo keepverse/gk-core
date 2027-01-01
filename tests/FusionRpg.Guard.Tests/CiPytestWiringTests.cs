@@ -187,7 +187,7 @@ public class CiPytestWiringTests
     }
 
     /// <summary>Falsifier for the content-pack entry. The pack is a directory INSIDE gk-data
-    /// (gk-data/packs/fusion), so the plain <c>gk-data</c> entry cannot resolve a <c>data/...</c> path,
+    /// (gk-data/packs/sunpetal), so the plain <c>gk-data</c> entry cannot resolve a <c>data/...</c> path,
     /// and without the pack entry every content path resolves to nothing. Pinned so that entry cannot be
     /// deleted silently.</summary>
     [Fact]

@@ -523,7 +523,7 @@ var materialTuningFileName = FusionRpg.Core.Items.Sockets.SocketTuningFiles.Mate
 var materialTuning = FusionRpg.Core.Items.Materials.MaterialTuning.Parse(
     File.ReadAllText(Path.Combine(tuningDir, materialTuningFileName)));
 // species-gear-chain T34b: the trophy id registry is GENERATED content (species-gear-chain T34's own
-// deterministic seedsmith planner, gk-data/packs/fusion/data/seed/items/materials/trophy-registry.json), not tuning — but
+// deterministic seedsmith planner, gk-data/packs/sunpetal/data/seed/items/materials/trophy-registry.json), not tuning — but
 // it is injected the same way (Core never reads a file, tunables-ssot §7.2). MaterialCatalog.ClassOf
 // resolves a concrete trophy.* id only if this set holds it, and still throws on anything else.
 var packHasItems = contentPack.Declares("data/seed/items");
@@ -805,7 +805,7 @@ FusionRpg.Core.Commanders.CommanderDirectoryHub.Configure(
     authoredCommanders.WithSource(new FusionRpg.Core.Commanders.UniqueCommanderSource(
         authoredCommanders, store)));
 // catalog-runtime (creature-seed module 13, spec-catalog-runtime.md §7 step 5) — THE FLIP, 2026-09-05:
-// species now load from the store `species-import` writes (gk-data/packs/fusion/data/generated/creatures/**.json, imported
+// species now load from the store `species-import` writes (gk-data/packs/sunpetal/data/generated/creatures/**.json, imported
 // via `gk-forge/tools/CreatureSpeciesImport`), not the compiled `CreatureSpeciesCatalog.Generated.cs` snapshot.
 // Owner decision (2026-09-05): the classification/generation pipeline is real and current
 // (829 species, up from 84); further review happens against the real, running roster, not by
@@ -814,7 +814,7 @@ FusionRpg.Core.Commanders.CommanderDirectoryHub.Configure(
 //
 // E46 / CS-F3 (OWNER RULING 2026-09-23): the roster is store-backed, so an EMPTY store used to be a
 // hard startup failure -- a fresh player install had no writer for these tables (`gk-forge/tools/CreatureSpeciesImport`
-// is a developer CLI), so it died here. The shipped `gk-data/packs/fusion/data/generated/creatures/**` tree is now read once
+// is a developer CLI), so it died here. The shipped `gk-data/packs/sunpetal/data/generated/creatures/**` tree is now read once
 // beside the exe by `SpeciesImportRunner.RunSelfHealing` when the tables are empty. It never throws and
 // never runs twice: a non-empty roster is a true no-op (the same gate `SeedImportRunner.RunSelfHealing`
 // uses), and a missing or broken tree is logged loudly here and then left to `Configure`'s own refusal
@@ -917,7 +917,7 @@ if (Environment.GetEnvironmentVariable("FUSIONRPG_ACTION_CORPUS_IMPORT") != "0"
 // one-acceptance-set rule needs.
 
 // item-ideal.md, salvage-craft (module 14): the authored recipe corpus
-// (gk-data/packs/fusion/data/seed/items/recipes/*.json) resolved against the reference cost table. Never fatal, same rule
+// (gk-data/packs/sunpetal/data/seed/items/recipes/*.json) resolved against the reference cost table. Never fatal, same rule
 // as the loot corpus below. ⛔ Entries this build cannot resolve are refused BY NAME with the module
 // that unblocks them — never silently dropped — and the count is printed so a corpus regression is
 // visible at boot.
@@ -1054,7 +1054,7 @@ var milestoneAtomFor = FusionRpg.Server.MilestoneAtomLookup.Load(store.GetAtom, 
 if (recipeCatalog is { } workbenchRecipes)
 {
     // species-gear-chain T37: Rule 1's production input — each affix family's own `roles` allow-list,
-    // read from the same `gk-data/packs/fusion/data/seed/items/affix-families/**` corpus `forgeMintCells` derives from.
+    // read from the same `gk-data/packs/sunpetal/data/seed/items/affix-families/**` corpus `forgeMintCells` derives from.
     // Hoisted into a local (P8.1): `RoleFamilyTable.Derive` needs the SAME loaded rows, and a second
     // read of the same directory would be two chances to disagree.
     var affixFamilySources = FusionRpg.Core.Items.AffixFamilySeedFile
@@ -1179,7 +1179,7 @@ if (recipeCatalog is { } workbenchRecipes)
         baseTypeImplicitFamily: baseTypeImplicitFamily);
 }
 // item-ideal.md, item-card (module 10): N1's item_display_template, seeded from the already-shipped
-// gk-data/packs/fusion/data/seed/items/display-templates/*.json (98 rows, one per affix family) -- never re-authored here.
+// gk-data/packs/sunpetal/data/seed/items/display-templates/*.json (98 rows, one per affix family) -- never re-authored here.
 {
     var displayTemplatesDir = Path.Combine(contentPack.Root, "data", "seed", "items", "display-templates");
     if (Directory.Exists(displayTemplatesDir))
@@ -1229,7 +1229,7 @@ if (contentPack.Declares("data/seed/loot"))
 }
 
 // item-ideal.md, threshold-grants (module 12): the authored set catalog
-// (gk-data/packs/fusion/data/seed/items/sets/*.json) into ssot-sets.md §4.2's three tables. Never fatal, same rule as the
+// (gk-data/packs/sunpetal/data/seed/items/sets/*.json) into ssot-sets.md §4.2's three tables. Never fatal, same rule as the
 // loot corpus above. ⛔ The tier CONTAINERS these ids name cannot be bound yet — ContainerKind ships
 // six values and D27's `set` is not one of them (X7, effect-atom's own ask) — so this populates the
 // breakpoint table the evaluator reads and stops there. A wiring gap, named, not a silent drop.
@@ -1256,7 +1256,7 @@ if (contentPack.Declares("data/seed/loot"))
     }
 }
 
-// item-ideal.md, charm-carry (module 22): the authored charm catalog (gk-data/packs/fusion/data/seed/items/charms/*.json)
+// item-ideal.md, charm-carry (module 22): the authored charm catalog (gk-data/packs/sunpetal/data/seed/items/charms/*.json)
 // into ssot-charms.md §4.2's charm_def and charm_resonance. Never fatal, same rule as the two corpus
 // imports above. `resonance.json` is a SEPARATE population and is deliberately imported only into
 // charm_resonance — §4.2: "a `charm.` container with no charm_def row is not attunable", which is how
@@ -1335,7 +1335,7 @@ Console.WriteLine(contentBoot.Status switch
 
 // H9's own "committed" acceptance bullet (passive-tree-todo.md, found 2026-09-07): ImportTreeCatalog/
 // ImportTreeCatalogFiles (task C4/C5) had no production caller anywhere — a bound
-// gk-data/packs/fusion/data/generated/passive-tree/*.json catalog never reached the store on its own. Independent of the
+// gk-data/packs/sunpetal/data/generated/passive-tree/*.json catalog never reached the store on its own. Independent of the
 // atom-content self-heal above and never gating it or being gated by it, matching this codebase's own
 // established "a lint, never a gate" pattern for boot-time content checks: H9's corpus is still
 // partial, and a tree-catalog import finding nothing (or failing) must never slow or block anything
@@ -1348,7 +1348,7 @@ var treeBoot = contentPack.Declares("data/generated/passive-tree")
 if (packHasItems)
 {
     // item-ideal.md, strain-splice-gen (module 21) + recipe-import (module 3): read the authored
-    // `gk-data/packs/fusion/data/seed/items/combinations/*.json` corpus, validate every recipe against the DERIVED grid,
+    // `gk-data/packs/sunpetal/data/seed/items/combinations/*.json` corpus, validate every recipe against the DERIVED grid,
     // seed the accepted ones beside the 25 generated resonances, and retire any authored row this
     // boot no longer accepts. ⛔ "Print and skip", never "print and seed": a row the grid refuses is
     // content no cell asked for, and the CI contract (`the_shipped_corpus_has_no_refusal`) is what
@@ -1592,7 +1592,7 @@ app.MapItemLoadouts();
 // ⏸ The two corpora are the same boot-time stopgap `BaseTypeSocketMaxCorpus` already is — module 6
 // shipped the base-type corpus and module 16 the gem corpus as seed JSON, neither as a table.
 // item-lore T6: N2's string catalog (ssot-presentation.md §5.3), copied next to the exe the same way
-// gk-core/data/tuning and gk-data/packs/fusion/data/seed/items already are. Absent degrades to "no sentence resolved" — the card's
+// gk-core/data/tuning and gk-data/packs/sunpetal/data/seed/items already are. Absent degrades to "no sentence resolved" — the card's
 // flavour line still carries its key and nothing is invented, which is the same
 // absence-degrades-never-guesses rule DisplayCheck applies to the very same file.
 var displayStrings = FusionRpg.Server.DisplayStringCatalogFile.Load(
@@ -2082,7 +2082,7 @@ const string ALMANAC_ENRICHMENT_EXPORT_RELATIVE =
 // than the walk this used to do: it asked each ancestor of the app directory for
 // `data/seed/external-reference/...`, which passes through `<workspace>/data` (absent) and keeps going
 // to the drive root. So the endpoint answered 404 "file not found" for an export that is committed at
-// `gk-data/packs/fusion/data/seed/external-reference/almanac-enrichment/pvz-fusion-almanac-3.6.1.json`
+// `gk-data/packs/sunpetal/data/seed/external-reference/almanac-enrichment/pvz-fusion-almanac-3.6.1.json`
 // — and the E2E test that proves enrichment works could never have passed. The pack is asked FIRST
 // through KeepverseRoots; the walk stays as the fallback so a legacy single-tree layout is unchanged.
 static string? AlmanacEnrichmentExportPath()

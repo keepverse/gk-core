@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// <summary>
 /// I1 §3.5's overlap invariant, claimed by `rarity-bands` (item module 7) because the only
 /// would-be consumer (`spec-uniques.md`) declined to build a second simulator. Re-run against the
-/// REAL, shipped `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` tier windows and count-band floors
+/// REAL, shipped `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` tier windows and count-band floors
 /// (E3-corrected), seed 20260822, 2x10^5 rolls per rung.
 ///
 /// <para><b>`chaff` is excluded from every pooled rate.</b> Its count band is 0-0 ("the only rung with

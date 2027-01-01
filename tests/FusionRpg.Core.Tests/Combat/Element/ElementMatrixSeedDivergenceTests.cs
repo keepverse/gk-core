@@ -7,7 +7,7 @@ namespace FusionRpg.Core.Tests.Combat.Element;
 
 /// <summary>
 /// combat-math-dedup audit §2.1c/§4. The `combat` and `shield` blocks in
-/// `gk-data/packs/fusion/data/seed/elements/matrices.json` are duplicated <b>on purpose</b>: the two tables are
+/// `gk-data/packs/sunpetal/data/seed/elements/matrices.json` are duplicated <b>on purpose</b>: the two tables are
 /// independently editable, and diverging them is an Ask-first balance decision. What the file lacked
 /// was a way to tell an intended divergence from a typo.
 ///

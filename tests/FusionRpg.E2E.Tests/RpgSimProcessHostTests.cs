@@ -210,7 +210,7 @@ public class RpgSimProcessHostTests
     }
 
     /// <summary>The real server the E2E project already references; MSBuild copies the apphost and the
-    /// content trees (gk-core/data/tuning, gk-data/packs/fusion/data/seed/**, ...) next to it, so the process boots on its own
+    /// content trees (gk-core/data/tuning, gk-data/packs/sunpetal/data/seed/**, ...) next to it, so the process boots on its own
     /// output directory exactly as a published install does.</summary>
     static string ServerExe()
     {

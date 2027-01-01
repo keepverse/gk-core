@@ -541,7 +541,7 @@ public static class DerivedStatChannels
     public static string ResourceEfficiency(string resourceId) => $"{ResourceEfficiencyPrefix}.{resourceId}";
     public static string ResourceRestore(string resourceId) => $"{ResourceRestorePrefix}.{resourceId}";
 
-    /// <summary>The six actor resource ids — gk-data/packs/fusion/data/seed/resources/roster.json is the authored mirror;
+    /// <summary>The six actor resource ids — gk-data/packs/sunpetal/data/seed/resources/roster.json is the authored mirror;
     /// this is the code-side list registration walks. Kept in ordinal order to match that file's
     /// <c>ordinal</c> field. <c>poise</c> appended 2026-08-26 (class-system, module `poise-resource`,
     /// decisions.md "Resource model") — append-only, never reorder: the ordinal coupling is a comment,

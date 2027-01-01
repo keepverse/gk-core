@@ -5,7 +5,7 @@ namespace FusionRpg.Core.Items.Display;
 
 /// <summary>
 /// N1's one row per family (spec-item-card.md) — a projection over the ALREADY-authored
-/// `gk-data/packs/fusion/data/seed/items/display-templates/*.json` (98 rows, one per shipped affix family, authored
+/// `gk-data/packs/sunpetal/data/seed/items/display-templates/*.json` (98 rows, one per shipped affix family, authored
 /// 2026-08-22 and never wired to a renderer before this module — the same "authored, never
 /// consumed" shape `nameWords` had before module 8). `Name`/`PlantOverrideName` carry the template
 /// text directly (`{placeholder}` tokens); `gk-content/content/display/en.json` (N2) is generated from these

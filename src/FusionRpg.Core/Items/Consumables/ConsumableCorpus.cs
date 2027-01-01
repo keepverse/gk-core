@@ -4,7 +4,7 @@ using FusionRpg.Core.Effects.Atoms;
 namespace FusionRpg.Core.Items.Consumables;
 
 /// <summary>
-/// One row of <c>gk-data/packs/fusion/data/seed/items/consumables/*.json</c> — the authored <b>seed</b>, not the shipped
+/// One row of <c>gk-data/packs/sunpetal/data/seed/items/consumables/*.json</c> — the authored <b>seed</b>, not the shipped
 /// container. Per the binding seed-to-concrete rule the corpus emits a family and a <c>powerBand</c>,
 /// never a magnitude (seed-contract.md §3); a runtime generator rolls the concrete atom. This module
 /// validates the seed, grades it and gates it; it does not roll it.
@@ -57,7 +57,7 @@ public sealed class ConsumableCorpusRejection : Exception
 }
 
 /// <summary>
-/// <c>gk-data/packs/fusion/data/seed/items/consumables/*.json</c>, parsed. Pure — the caller supplies the JSON text; Core
+/// <c>gk-data/packs/sunpetal/data/seed/items/consumables/*.json</c>, parsed. Pure — the caller supplies the JSON text; Core
 /// never opens a file.
 ///
 /// <para>⭐ <b>The 60-row corpus was AUTHORED 2026-08-22 AND NEVER WIRED</b> — the same pattern as

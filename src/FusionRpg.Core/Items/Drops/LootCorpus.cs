@@ -13,9 +13,9 @@ public sealed record LootCorpus(
     IReadOnlyList<DropTableRow> Tables);
 
 /// <summary>
-/// Pure parser for <c>gk-data/packs/fusion/data/seed/loot/*.json</c> — the RUNTIME drop-table corpus.
+/// Pure parser for <c>gk-data/packs/sunpetal/data/seed/loot/*.json</c> — the RUNTIME drop-table corpus.
 ///
-/// <para>⚠ <b>This is a different corpus from <c>gk-data/packs/fusion/data/seed/items/drop-tables/</c>, on purpose.</b>
+/// <para>⚠ <b>This is a different corpus from <c>gk-data/packs/sunpetal/data/seed/items/drop-tables/</c>, on purpose.</b>
 /// That one is the seedsmith's AUTHORED input (entry-shapes.md §9): it writes a <c>dropBand</c> where
 /// a weight belongs and a <c>qtyCurve</c> where a count belongs, because seed-contract.md §1 forbids
 /// an author from typing a magnitude. The generator that resolves those bands into rows is stage-1b

@@ -30,7 +30,7 @@ namespace FusionRpg.Server.Tests;
 /// ssot-presentation.md §8.6's named failure — <i>a second renderer appears and the two drift</i>.</para>
 ///
 /// <para>⛔ <b>Nothing here is a fixture atom.</b> The catalog is the REAL
-/// <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> corpus through the REAL <c>FamilyExpansion</c> and
+/// <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> corpus through the REAL <c>FamilyExpansion</c> and
 /// <c>AffixLibraryGenerator</c>, and the display templates are the REAL shipped rows.</para>
 /// </summary>
 public class ItemPreviewEndpointsTests : IAsyncLifetime

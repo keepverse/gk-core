@@ -12,7 +12,7 @@ public sealed class PackRejection : Exception
 }
 
 /// <summary>One base-type corpus row, the minimal shape <see cref="PackFootprintTable.Build"/> needs
-/// — `gk-data/packs/fusion/data/seed/items/base-types/*.json`'s own `entries[]`, most fields unread here (item-program
+/// — `gk-data/packs/sunpetal/data/seed/items/base-types/*.json`'s own `entries[]`, most fields unread here (item-program
 /// concerns, not this module's).</summary>
 public sealed record BaseTypeEntry(string Id, string Role, IReadOnlyList<string> Tags, bool Enabled = true);
 

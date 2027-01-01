@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// <summary>
 /// species-gear-chain T46 (`craft-assurance` h) — the gamble-vs-assurance report, driven against the
 /// REAL shipped `enhancement.v1.json`, the REAL shipped `craft-assurance.v1.json` and the REAL shipped
-/// loot corpus (`gk-data/packs/fusion/data/seed/loot/**`, the same one `DropVolumeCorpusTests` reads). Per the task's own
+/// loot corpus (`gk-data/packs/sunpetal/data/seed/loot/**`, the same one `DropVolumeCorpusTests` reads). Per the task's own
 /// acceptance criteria, <b>no test here asserts a ratio, a drop count or a stock level</b> — the right
 /// number is a balance judgement (validation-ssot.md), and every assertion below is either "it ran
 /// without throwing" or a check against a CLOSED vocabulary (the three assurance ids, a fixed set the

@@ -12,7 +12,7 @@ public enum SpeciesImportStatus
     /// true no-op, exactly like <see cref="SeedImportRunner.RunSelfHealing"/>'s own gate.</summary>
     AlreadyCurrent,
 
-    /// <summary>The tables were empty and no <c>gk-data/packs/fusion/data/generated/creatures</c> tree was reachable from the
+    /// <summary>The tables were empty and no <c>gk-data/packs/sunpetal/data/generated/creatures</c> tree was reachable from the
     /// search start directory. Not fatal here — the caller decides, and the server's own decision is to
     /// fail loudly at <c>CreatureSpeciesCatalog.Configure</c> rather than run a stale roster.</summary>
     SpeciesTreeNotFound,
@@ -45,12 +45,12 @@ public sealed record SpeciesImportRunResult(SpeciesImportStatus Status, string? 
 /// player install died at startup with an empty-roster exception. This runner is that write path, called
 /// by the boot when the tables are empty.</para>
 ///
-/// <para><b>It reads the committed CONCRETE tree, not the anchors.</b> <c>gk-data/packs/fusion/data/generated/creatures/*.json</c>
+/// <para><b>It reads the committed CONCRETE tree, not the anchors.</b> <c>gk-data/packs/sunpetal/data/generated/creatures/*.json</c>
 /// are already the expanded, reviewable species rows, parsed by the same
 /// <see cref="ConcreteSpeciesSeedReader"/> and mapped by the same
 /// <see cref="ConcreteSpeciesMapper"/> that <c>RpgStore.BuildCreatureSpeciesSnapshot</c> uses — the
 /// Injector's own host already loads its roster exactly this way (<c>RpgHost</c>). Re-deriving from
-/// <c>gk-data/packs/fusion/data/seed/creatures/species</c> at boot would put the whole classification/expansion pipeline in a
+/// <c>gk-data/packs/sunpetal/data/seed/creatures/species</c> at boot would put the whole classification/expansion pipeline in a
 /// player's startup path, and its staleness refusal (which the CLI needs before it writes) would refuse a
 /// shipped install rather than repair it.</para>
 ///
@@ -64,9 +64,9 @@ public static class SpeciesImportRunner
     public static readonly string[] TreeSegments = { "data", "generated", "creatures" };
 
     /// <param name="store">Already constructed and <c>Init()</c>-ed — this never opens its own store.</param>
-    /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/fusion/data/generated/creatures</c> — the
+    /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/sunpetal/data/generated/creatures</c> — the
     /// server passes its own <c>AppContext.BaseDirectory</c>, the same root <c>gk-core/data/tuning</c> and
-    /// <c>gk-data/packs/fusion/data/seed</c> already resolve against, so the import reads the tree relative to wherever this
+    /// <c>gk-data/packs/sunpetal/data/seed</c> already resolve against, so the import reads the tree relative to wherever this
     /// process actually runs.</param>
     public static SpeciesImportRunResult RunSelfHealing(RpgStore store, string searchStartDir)
     {

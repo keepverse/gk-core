@@ -130,7 +130,7 @@ class TheLegacyLayout(unittest.TestCase):
         gk-forge owns its own `FusionRpg.slnx` and its own `data/seed/creatures/{_generated,_registry}` -
         generator inputs, left where the generator is. With a one-marker probe a walk upward from
         `gk-forge/tools/seedsmith/seedsmith` matched "legacy" AT gk-forge and stopped one directory short
-        of the workspace root, so `content_root()` returned gk-forge instead of `gk-data/packs/fusion`,
+        of the workspace root, so `content_root()` returned gk-forge instead of `gk-data/packs/sunpetal`,
         `core_root()` returned gk-forge instead of gk-core, and `workspace_root()` returned gk-forge,
         which holds neither `docs/` nor `tasks/`. Measured: of the split repositories carrying the
         solution file - gk-forge, gk-core, gk-fusion - `data/tuning` is in gk-core alone, so no split
@@ -152,7 +152,7 @@ class TheLegacyLayout(unittest.TestCase):
                 kr.workspace_root(root)
 
     def test_a_GYML_file_alone_is_NOT_a_layout(self) -> None:
-        """`FusionRpg.slnx` is a FILE, and `gk-data/packs/fusion/data/seed` must be a DIRECTORY beside it. A solution-shaped
+        """`FusionRpg.slnx` is a FILE, and `gk-data/packs/sunpetal/data/seed` must be a DIRECTORY beside it. A solution-shaped
         FILE without the content directory is not a repo, and a check that accepted it would resolve a
         root into a directory that cannot serve one."""
         import tempfile

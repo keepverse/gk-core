@@ -28,7 +28,7 @@ namespace FusionRpg.Data.Tests.Items;
 /// <c>item_set_member</c> join under the wearer's assignments, and module 4's gate.</para>
 ///
 /// <para>⛔ <b>Nothing here is a fixture atom.</b> The catalog is the REAL
-/// <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> corpus through the REAL <c>FamilyExpansion</c> and
+/// <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> corpus through the REAL <c>FamilyExpansion</c> and
 /// <c>AffixLibraryGenerator</c>, the item is minted by the REAL <c>Instantiator</c>, the sockets go
 /// in through <c>SetSockets</c>, the enhancement through <c>AppendMutationOp</c>, and the set through
 /// <c>ImportSetCorpus</c> + <c>SaveAssignment</c>. Against a real SQLite store, not a mock.</para>

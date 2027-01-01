@@ -42,7 +42,7 @@ public static class UniqueCorpusReporter
 {
     /// <summary>
     /// <paramref name="familyKind"/> resolves an affix family id to its <c>kindId</c>
-    /// (`gk-data/packs/fusion/data/seed/items/affix-families/*.json`), which is how a raw stat is told from a capability
+    /// (`gk-data/packs/sunpetal/data/seed/items/affix-families/*.json`), which is how a raw stat is told from a capability
     /// rider. A family that does not resolve contributes to the total and <b>not</b> to the raw-stat
     /// subtotal, because guessing it into `narrow`'s ceiling would make an unresolved reference look
     /// like a balance failure.

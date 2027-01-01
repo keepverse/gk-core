@@ -2086,7 +2086,7 @@ public sealed class VerificationBoundaryWorkflowTests
         Assert.Contains("guard: magic-numbers", stdout, StringComparison.Ordinal);
     }
 
-    /// <summary>S-T8 (TVB4.6): the real registry plans a file under `gk-data/packs/fusion/data/generated/creatures/` -
+    /// <summary>S-T8 (TVB4.6): the real registry plans a file under `gk-data/packs/sunpetal/data/generated/creatures/` -
     /// the `gen-creature-species` script check plus the `generated-seed` guard, both real (map §3.4:
     /// a seam never replaces the owner's own guards; `generated-seed` attaches to every generated
     /// tree).</summary>

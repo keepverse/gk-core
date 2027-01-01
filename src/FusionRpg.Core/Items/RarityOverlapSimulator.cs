@@ -17,7 +17,7 @@ public readonly record struct RarityRungWindow(string RarityId, int MinTier, int
 ///
 /// All three variances act, at the precision the shipped schema allows: count uses the seeded FLOOR
 /// only (`prefix_rolls + suffix_rolls`), never the true range, because `pool_rolls_max` does not exist
-/// on the shipped schema yet (an ask-first, not decided — see `gk-data/packs/fusion/data/seed/rarity/README.md`). Using the
+/// on the shipped schema yet (an ask-first, not decided — see `gk-data/packs/sunpetal/data/seed/rarity/README.md`). Using the
 /// floor is the documented fallback (§5.3) and understates count separation, never overstates it.
 /// Dropping count instead of flooring it is not a smaller version of the same measurement: two
 /// `window`-step rungs share an identical tier window by design (`grafted`/`cultivated`,

@@ -610,7 +610,7 @@ class Plan:
 # which is not derivable from a path.
 _CARRIER_NAMES = (
     ("gk-workflow (workspace root)", "workspace_root"),
-    ("gk-data (packs/fusion)", "content_root"),
+    ("gk-data (packs/sunpetal)", "content_root"),
     ("gk-content", "authored_content_root"),
     ("gk-core", "core_root"),
     ("gk-forge", "forge_root"),

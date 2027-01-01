@@ -19,7 +19,7 @@ namespace FusionRpg.Core.Items.Drops;
 /// <para>⛔ <b>The row is resolved, never authored, and that is forced by the idempotency gate.</b>
 /// <c>LootCorrelation.Derive("world-sector", sourceId)</c> is <c>loot:sector:{sourceId}</c>, and the
 /// pipeline keys step 1 on <c>(player_id, correlation_id)</c>. Authoring eight static rows in
-/// <c>gk-data/packs/fusion/data/seed/loot/tables.v1.json</c> — one per SECTOR TYPE, the shape the other eight sources use —
+/// <c>gk-data/packs/sunpetal/data/seed/loot/tables.v1.json</c> — one per SECTOR TYPE, the shape the other eight sources use —
 /// would make every sector of a type share one correlation id, so the second <c>boss-lair</c> a player
 /// cleared would replay the first and mint nothing. The sector's own id has to be the key, and a
 /// sector id is generated per world, so no seed file can hold it. The danger band is live state

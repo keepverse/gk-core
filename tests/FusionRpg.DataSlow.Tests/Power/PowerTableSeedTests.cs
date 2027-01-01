@@ -8,7 +8,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Data.Tests.Power;
 
 /// <summary>
-/// ST4.5c (manager ruling on the ST4.5a diagnosis): the shipped <c>gk-data/packs/fusion/data/seed/power</c> tree carries the
+/// ST4.5c (manager ruling on the ST4.5a diagnosis): the shipped <c>gk-data/packs/sunpetal/data/seed/power</c> tree carries the
 /// trigger frequencies as seed data, and importing it is what stops
 /// <c>CostFunction.Conditionality</c> multiplying every triggered atom by zero.
 ///
@@ -141,7 +141,7 @@ public class PowerTableSeedTests : IDisposable
         _store.GetPowerTables().Frequencies.ToDictionary(f => f.Trigger, f => f.PerMinute, StringComparer.Ordinal);
 
     /// <summary>The real authored atom corpus, read through the real seed reader — every file the boot
-    /// sweep reaches under <c>gk-data/packs/fusion/data/seed/atoms</c>.</summary>
+    /// sweep reaches under <c>gk-data/packs/sunpetal/data/seed/atoms</c>.</summary>
     static SeedContent ShippedAtomCorpus()
     {
         var root = Path.Combine(KeepverseRoots.Content(), "data", "seed", "atoms");

@@ -195,7 +195,7 @@ public sealed class ItemWorkbench
     /// ⭐ <b>The gem catalog, by container id</b> — the same <see cref="GemInsertCorpus"/> delegate
     /// <see cref="ItemCardEndpoints"/> and <see cref="ItemSurfaceEndpoints"/> read. <c>socket-insert</c>
     /// used to describe the insert by its container id alone with a hardcoded <c>Element: ""</c>;
-    /// the corpus carries the real element (<c>gk-data/packs/fusion/data/seed/items/gems/*.json</c>), so it is read rather
+    /// the corpus carries the real element (<c>gk-data/packs/sunpetal/data/seed/items/gems/*.json</c>), so it is read rather
     /// than assumed. A container the corpus does not carry keeps <c>""</c> — the honest "no element",
     /// and also what a genuinely element-free insert authors (<c>SocketModel.cs:72</c>).
     /// </param>
@@ -241,7 +241,7 @@ public sealed class ItemWorkbench
         Func<string, IReadOnlyList<string>>? familiesForSpecies = null,
         /// <summary>
         /// species-gear-chain T37 — each affix family id to the roles that may roll it, from the shipped
-        /// `gk-data/packs/fusion/data/seed/items/affix-families/**` corpus. Rule 1's production input
+        /// `gk-data/packs/sunpetal/data/seed/items/affix-families/**` corpus. Rule 1's production input
         /// (<see cref="RoleAllowListLegality"/>); NULL refuses every upgrade by name rather than letting
         /// an unevaluated legality rule pass.
         /// </summary>

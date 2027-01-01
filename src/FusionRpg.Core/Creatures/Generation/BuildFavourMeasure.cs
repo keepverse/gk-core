@@ -143,7 +143,7 @@ public static class BuildFavourMeasurer
 
 /// <summary>
 /// The committed measure's canonical form
-/// (`gk-data/packs/fusion/data/generated/creatures/_species-build-measure.json`) — sorted keys at every level and LF line
+/// (`gk-data/packs/sunpetal/data/generated/creatures/_species-build-measure.json`) — sorted keys at every level and LF line
 /// endings, so a rerun over the same corpus is byte-identical and the `--check` byte-compare means
 /// something (same discipline as <see cref="SpeciesBuildPlanSerializer"/>).
 /// </summary>

@@ -9,13 +9,13 @@ namespace FusionRpg.Data.Tests.Seed;
 /// <c>SeedImportRunner.FindUp</c> in both repository layouts.
 ///
 /// <para><b>The defect these pin.</b> Before the Keepverse split every root was the repository root, so
-/// "walk up looking for <c>gk-data/packs/fusion/data/seed</c>" was a complete answer. After the split
-/// <c>gk-data/packs/fusion/data/seed</c> and <c>gk-data/packs/fusion/data/generated</c> live in a <c>gk-data</c> pack while
+/// "walk up looking for <c>gk-data/packs/sunpetal/data/seed</c>" was a complete answer. After the split
+/// <c>gk-data/packs/sunpetal/data/seed</c> and <c>gk-data/packs/sunpetal/data/generated</c> live in a <c>gk-data</c> pack while
 /// <c>gk-core/data/tuning</c> lives in <c>gk-core</c>, so a program under <c>gk-core/tests/.../bin</c> reached
-/// <c>gk-core/data/tuning</c> by luck and <c>gk-data/packs/fusion/data/seed</c> not at all. Measured against the applied workspace
+/// <c>gk-core/data/tuning</c> by luck and <c>gk-data/packs/sunpetal/data/seed</c> not at all. Measured against the applied workspace
 /// with the private siblings absent: the solution built with 0 errors and
 /// <c>FusionRpg.E2E.Tests</c> then failed 296 of 296 with
-/// <c>FileNotFoundException: gk-data/packs/fusion/data/seed/saves/_registry/new-save-empires.v1.json not found</c>, and all
+/// <c>FileNotFoundException: gk-data/packs/sunpetal/data/seed/saves/_registry/new-save-empires.v1.json not found</c>, and all
 /// four generators exited 2 with "could not locate gk-core/data/tuning".
 ///
 /// <para><b>Why the fix is a pre-pass and not a rewrite.</b> The original upward walk is still there,

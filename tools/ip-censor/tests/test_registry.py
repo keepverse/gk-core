@@ -707,7 +707,7 @@ def test_the_registry_loads_from_a_directory() -> None:
 
 # ---- the shipped registry (T4 part 2) -------------------------------------------
 #
-# These tests read `gk-data/packs/fusion/data/seed/ip-censor/_registry/`, the authored registry the release gate runs on.
+# These tests read `gk-data/packs/sunpetal/data/seed/ip-censor/_registry/`, the authored registry the release gate runs on.
 # They pin the CLOSED vocabulary — which marks exist, which scopes, which replacements, which
 # surfaces are enforced — and never a hit population: how many occurrences those marks produce over
 # the real tree is a reading (validation-ssot.md).
@@ -719,7 +719,7 @@ def test_the_shipped_registry_lives_in_the_content_pack_and_not_in_the_scanned_r
     # would keep them green while proving nothing about what the release gate reads.
     assert (SHIPPED_REGISTRY / MARKS_FILE).is_file(), SHIPPED_REGISTRY
 
-    # It is a gk-data PACK, and the pack is what the resolver returns - `gk-data/packs/fusion`, whose
+    # It is a gk-data PACK, and the pack is what the resolver returns - `gk-data/packs/sunpetal`, whose
     # basename is the pack name. A resolver that matched the literal prefix `data/seed` finds nothing
     # under gk-data and silently answers "the scanned repository", which is the bug this test pins.
     assert "gk-data" in SHIPPED_REGISTRY_REPO.parts, SHIPPED_REGISTRY_REPO

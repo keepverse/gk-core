@@ -9,7 +9,7 @@ public readonly record struct SetMemberDef(string ContainerId, ItemRole Role, It
 /// <summary>One <c>item_set_tier</c> row: at this many DISTINCT member roles, this container is held.</summary>
 public readonly record struct SetTierDef(int PiecesRequired, string ContainerId, bool IsCapability);
 
-/// <summary>One authored set, as `gk-data/packs/fusion/data/seed/items/sets/*.json` ships it.</summary>
+/// <summary>One authored set, as `gk-data/packs/sunpetal/data/seed/items/sets/*.json` ships it.</summary>
 /// <param name="FlavourKey">
 /// The set's own lore key, and <c>null</c> for the 24 of 30 shipped sets that authored none. Owner
 /// decision 2026-09-06 (spec-item-lore.md §2.4): a set gets the card's Flavour block too, so this is
@@ -64,7 +64,7 @@ public sealed class SetCorpusRejection : Exception
 }
 
 /// <summary>
-/// `gk-data/packs/fusion/data/seed/items/sets/*.json`, parsed into the three-table shape ssot-sets.md §4.2 declares. Pure —
+/// `gk-data/packs/sunpetal/data/seed/items/sets/*.json`, parsed into the three-table shape ssot-sets.md §4.2 declares. Pure —
 /// the caller supplies the JSON text; Core never opens a file.
 ///
 /// <para>The tier container ids are <b>derived</b> from <c>set_id</c> and <c>pieces</c>

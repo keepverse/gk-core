@@ -15,7 +15,7 @@ namespace FusionRpg.Data.Tests.Delve.Domains;
 /// <summary>
 /// D4.30 (party-dungeon-todo.md, 2026-09-07) — "run the six first-ship domains through the pipeline,"
 /// the one piece of that task nobody had actually done yet even after its own content half (the six
-/// real `gk-data/packs/fusion/data/seed/dungeon/domains/*.json` files) and D4.16's own real writer (`RpgStore.
+/// real `gk-data/packs/sunpetal/data/seed/dungeon/domains/*.json` files) and D4.16's own real writer (`RpgStore.
 /// ImportDungeonDomains`) both shipped: every existing preflight-bridge test (D4.17 rows 4/6/7's own
 /// files) isolates ONE row at a time with the other nine stubbed to trivially pass, and D4.16's own
 /// `DomainImportTests.cs` proves the WRITER's mechanics against a hand-built, fully-passing fixture,

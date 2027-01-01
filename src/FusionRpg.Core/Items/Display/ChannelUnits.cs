@@ -37,7 +37,7 @@ public static class ChannelUnits
     ///
     /// <para>⛔ <b>Every row's unit is the unit of the term it lands in, read off the consumer, not
     /// off the channel's name.</b> Both rows below are `g.elem-power`'s own mints
-    /// (`gk-data/packs/fusion/data/seed/items/affix-families/g-elem-power.json`), authored ahead of a runtime that reads
+    /// (`gk-data/packs/sunpetal/data/seed/items/affix-families/g-elem-power.json`), authored ahead of a runtime that reads
     /// them — <see cref="FamilyExpansion"/> already refuses all three families that name them, by
     /// id, for having no shipped E30 pool. What makes a unit nameable anyway is that both channels
     /// state, in their own authoring notes, WHICH existing term they add into:</para>

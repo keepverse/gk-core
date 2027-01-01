@@ -26,7 +26,7 @@ public class InstantiatorCountUnitFreezeTests
             Catalog[id] = new AtomRow { AtomId = id, KindId = kindId, FamilyId = family, Tier = 1, ParamsJson = paramsJson };
         }
 
-        // The real shipped shape (gk-data/packs/fusion/data/seed/atoms/extend-slot.json), authored the idiomatic bare-int
+        // The real shipped shape (gk-data/packs/sunpetal/data/seed/atoms/extend-slot.json), authored the idiomatic bare-int
         // way (matching trait-critical-hunter.json's own precedent, not the verbose {min,max,roll} form).
         Add("atom.extend-slot", "stat.derived", "{\"channel\":\"loadout.slots\",\"op\":\"flat\",\"amount\":1}");
         // A non-count stat.derived sibling, same shape, different channel — proves the guard is keyed

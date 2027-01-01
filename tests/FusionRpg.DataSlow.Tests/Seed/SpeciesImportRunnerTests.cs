@@ -82,7 +82,7 @@ public class SpeciesImportRunnerTests : IDisposable
     [Fact]
     public void A_missing_tree_is_reported_and_never_throws()
     {
-        // No gk-data/packs/fusion/data/generated/creatures anywhere above a fresh temp dir. The runner must answer, not throw:
+        // No gk-data/packs/sunpetal/data/generated/creatures anywhere above a fresh temp dir. The runner must answer, not throw:
         // the caller decides, and the server's decision is to log it and let Configure refuse loudly.
         var boot = SpeciesImportRunner.RunSelfHealing(_store, _dir);
 
@@ -96,7 +96,7 @@ public class SpeciesImportRunnerTests : IDisposable
     [Fact]
     public void An_underscore_sibling_is_not_a_species_row_and_one_real_row_still_imports()
     {
-        // `gk-data/packs/fusion/data/generated/creatures` holds `_species-build-plan.json` and `_fusion-recipes.json` beside the
+        // `gk-data/packs/sunpetal/data/generated/creatures` holds `_species-build-plan.json` and `_fusion-recipes.json` beside the
         // species rows. All three readers (this runner, `RpgHost`, `gk-forge/tools/CreatureSpeciesImport`) skip
         // `_`-prefixed entries; this proves the skip by making the plan file unparseable as a species.
         var tree = Path.Combine(_dir, "data", "generated", "creatures");

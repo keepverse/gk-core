@@ -4,7 +4,7 @@ namespace FusionRpg.Core.Effects.Atoms.Generation;
 
 /// <summary>
 /// Pure parser for the enhancement-milestone seed file
-/// (<c>gk-data/packs/fusion/data/seed/items/enhancement-milestones/milestones.json</c>) — species-gear-chain T12. Same six
+/// (<c>gk-data/packs/sunpetal/data/seed/items/enhancement-milestones/milestones.json</c>) — species-gear-chain T12. Same six
 /// columns <see cref="FamilyEntryInput"/> carries as <see cref="AffixFamilyFile"/>, with the one
 /// difference the milestone shape forces: the family's identity is <c>runtimeFamily</c> (the atom
 /// stem the runtime reads, e.g. <c>atom.enhance-vigor</c>), NOT <c>id</c> (the ledger key, e.g.

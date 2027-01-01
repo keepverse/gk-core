@@ -15,7 +15,7 @@ namespace FusionRpg.Core.Tests.Delve.Encounter;
 
 /// <summary>
 /// D1.10's real remaining scope, encounter half (2026-09-07) — proves whatever real, seedsmith-
-/// authored encounter content exists at `gk-data/packs/fusion/data/seed/dungeon/encounters/*.json` structurally sound
+/// authored encounter content exists at `gk-data/packs/sunpetal/data/seed/dungeon/encounters/*.json` structurally sound
 /// AND genuinely buildable against the real species corpus (`RealAnchorCorpusFixture`, already
 /// built for `EncounterTests.cs`'s own goldens, pre-filtered to its own classified subset — see
 /// `ClassifiedCorpus`'s own doc comment for why the FULL corpus cannot be used unfiltered here) —
@@ -87,7 +87,7 @@ public class EncounterSeedContentTests
     /// <summary>
     /// Real, measured 2026-09-07: the classified subset is not just small (184/841) but heavily
     /// skewed toward `reach: short` (43 distinct (aptitude, reach, targetPreference) combos, "short"
-    /// dominating the top of the distribution; a direct scan of `gk-data/packs/fusion/data/seed/creatures/species/*.json`
+    /// dominating the top of the distribution; a direct scan of `gk-data/packs/sunpetal/data/seed/creatures/species/*.json`
     /// found only ONE real combo pairs `melee` with anything, `(Retribution, melee, backline)` at
     /// count 4) — while this batch's own authored `slots[]` lean `melee`/`frontline` for the SAME
     /// reason the model leaned there for posture before the structural fix: a strong, unprompted

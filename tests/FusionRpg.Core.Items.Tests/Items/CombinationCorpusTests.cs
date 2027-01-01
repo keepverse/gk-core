@@ -7,7 +7,7 @@ namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
 /// Item module 3 (<c>recipe-import</c>, spec-recipe-import.md §1): the pure mapper from the real
-/// <c>gk-data/packs/fusion/data/seed/items/combinations/*.json</c> corpus to <see cref="ComboRecipe"/>. Core reads no
+/// <c>gk-data/packs/sunpetal/data/seed/items/combinations/*.json</c> corpus to <see cref="ComboRecipe"/>. Core reads no
 /// file — the tests do the reading, exactly as the host (SSH3.3) will.
 ///
 /// ⛔ No test asserts how many combinations load (<c>recipes + refusals == entries on disk</c> is

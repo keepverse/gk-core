@@ -9,7 +9,7 @@ namespace FusionRpg.Data.Seed;
 /// drift that let seedsmith's affix folder silently stop being swept once already (see the doc comment
 /// on <see cref="OwnedFolders"/>). <c>gk-forge/tools/AtomImporter/Program.cs</c> now calls this same class.</para>
 ///
-/// <para>The one decision in this tool that can be silently wrong. <c>gk-data/packs/fusion/data/seed/</c> also holds the
+/// <para>The one decision in this tool that can be silently wrong. <c>gk-data/packs/sunpetal/data/seed/</c> also holds the
 /// item seed corpus — a different format read by <c>gk-forge/tools/ItemSeedValidator</c> — so a recursive
 /// sweep of the seed root refuses all ~125 of its files and reports the import broken. It is in a
 /// class rather than in <c>Program</c>'s top-level statements so a test can hold it to that.</para>
@@ -24,7 +24,7 @@ public static class SeedScanner
     /// (`SeedScannerTests.cs`) reads that Python file's own `OUTPUT_DIR` line and asserts it names
     /// this exact entry, mechanically, so the two-halves-disagree failure cannot recur unnoticed.
     /// <c>power</c> (E44 criterion 0, spec-power-sweep.md §4.1) is where a `power-coefficient` seed
-    /// file goes — `gk-data/packs/fusion/data/seed/power/coefficients.v1.json` is the canonical path the spec names, but
+    /// file goes — `gk-data/packs/sunpetal/data/seed/power/coefficients.v1.json` is the canonical path the spec names, but
     /// the folder is swept whole, the same as every other owned folder here.
     ///
     /// <para><b>D4.16</b> (spec-domain-catalog.md §1) added the seven `dungeon` corpus folders the

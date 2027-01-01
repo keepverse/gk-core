@@ -53,7 +53,7 @@ public static class ItemNameComposer
     /// grammar line writes the connective as code (<c>[prefix word] [base type] of [suffix word]</c>)
     /// while its own sample word table authors it into the word (<c>of Embers</c>, <c>of Sparks</c>,
     /// <c>of the Wellspring</c>). Every one of the 153 shipped suffix words in
-    /// <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c> follows the table, so the unconditional
+    /// <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c> follows the table, so the unconditional
     /// <c>"of "</c> this method used to prepend produced <i>"Sunworn Charm of of Embers"</i> on every
     /// real suffix-bearing item. It was invisible because the only caller was a test whose lookup
     /// returned synthetic words.

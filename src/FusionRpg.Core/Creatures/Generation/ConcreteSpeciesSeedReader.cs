@@ -7,7 +7,7 @@ namespace FusionRpg.Core.Creatures.Generation;
 /// <see cref="ConcreteSpeciesSerializer.Canonical"/> writes. Exists because the Injector has no SQL
 /// access (`guard-dal.ps1`) and no `almanac_seed` table to join against, so it cannot go through
 /// `RpgStore.BuildCreatureSpeciesSnapshot()` the way the Server does — it needs a pure, Core-only path
-/// from a committed <c>gk-data/packs/fusion/data/generated/creatures/&lt;SpeciesId&gt;.json</c> file straight to a
+/// from a committed <c>gk-data/packs/sunpetal/data/generated/creatures/&lt;SpeciesId&gt;.json</c> file straight to a
 /// <see cref="ConcreteSpecies"/>, mirroring how <see cref="Fusion.FusionRecipeSeedReader"/> mirrors
 /// its own write-side counterpart.
 ///

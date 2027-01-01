@@ -15,7 +15,7 @@ namespace FusionRpg.Core.Tests.Items;
 ///
 /// <para><b>A major, previously-unexercised finding surfaced while writing these tests (still true of
 /// the original 144):</b> the original 144 unique anchors author 68 distinct atom families; the real
-/// shipped `gk-data/packs/fusion/data/seed/atoms/` catalog had only 28 families total at the time, and just 7 of those
+/// shipped `gk-data/packs/sunpetal/data/seed/atoms/` catalog had only 28 families total at the time, and just 7 of those
 /// (`bulwark, ferocity, fortitude, mending, might, savagery, vitality`) overlapped with what the
 /// uniques corpus actually names (confirmed by extracting both family lists directly and diffing
 /// them). No existing code ever noticed, because nothing before this task resolved a unique's
@@ -30,7 +30,7 @@ namespace FusionRpg.Core.Tests.Items;
 ///
 /// <para><b>D4.29 (2026-09-06) added 10 more real anchors, all buildable.</b> The seedsmith pipeline
 /// that authored them only ever offers the model the REAL, currently-shipped atom-family catalog
-/// (`load_atom_families()`, read fresh from `gk-data/packs/fusion/data/seed/atoms/`), so unlike the original 144 — authored
+/// (`load_atom_families()`, read fresh from `gk-data/packs/sunpetal/data/seed/atoms/`), so unlike the original 144 — authored
 /// ahead of any atom catalog at all — the 10 new anchors cannot name a family that does not exist. 14
 /// of 154 build today.</para>
 /// <para><b>Corrected 2026-09-15 (passive-tree-repair V3-1 then SA-1): 15 -&gt; 16 -&gt; 37.</b>
@@ -102,7 +102,7 @@ public class UniqueContainerBuildTests
     /// actually has — see this file's own class doc comment for the full finding.</summary>
     const string GoldenSeedId = "unique.rot-bloom-30-002";
 
-    /// <summary>`cultivated`'s real ordinal (`gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`) — well below both the
+    /// <summary>`cultivated`'s real ordinal (`gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`) — well below both the
     /// D4.26 extend-slot thresholds (80/90), so every pre-D4.26 test below that passes this stays
     /// exactly as it was: no atom appended, no roll drawn, byte-identical container shape.</summary>
     const int BelowExtendSlotThreshold = 40;
@@ -239,7 +239,7 @@ public class UniqueContainerBuildTests
         // one of the two counted buckets below (built or refused-for-missing-atom).
         // ⛔ Corrected 2026-09-08 (atom-family-expansion, tier-bands-coverage): 14 -> 15. Publishing
         // real channelWeightPermille coverage for 98 previously-uniform-placeholder atom families and
-        // regenerating gk-data/packs/fusion/data/seed/atoms/generated/ (45 -> 130 rows, 3 -> 7 files) made exactly one more
+        // regenerating gk-data/packs/sunpetal/data/seed/atoms/generated/ (45 -> 130 rows, 3 -> 7 files) made exactly one more
         // real anchor's full fixedAtoms set resolve. A real, positive, direct consequence of that
         // module landing -- not test drift.
         // ⛔ Corrected 2026-09-15 (passive-tree-repair IL-1): 37 -> 38. Pricing Flat

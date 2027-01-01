@@ -178,7 +178,7 @@ public sealed class EquipAtomSource
             // `amount` is ParamKind.Value: a plain number OR a ValueSpec OBJECT (a curve reference,
             // or `patron-absorption`'s `externalRef`). Guarding the kind is not optional —
             // JsonElement.TryGetInt64 THROWS on an object, it does not return false, and
-            // `gk-data/packs/fusion/data/seed/atoms/patron-aura.json` ships twelve such `stat.derived` rows. Without this
+            // `gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json` ships twelve such `stat.derived` rows. Without this
             // line a single unresolvable row took the whole compose with it (measured 2026-09-06: the
             // geared corner run, which sweeps every `stat.derived` row in the corpus, died with an
             // unhandled InvalidOperationException). Skip the row and keep walking, exactly as an

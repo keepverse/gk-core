@@ -177,7 +177,7 @@ public sealed class PowerTables
     /// handles", and that was wrong: <c>Conditionality</c> multiplies by <c>DivRound(perMinute × 1000,
     /// 60)</c>, so an unlisted trigger makes the whole factor zero and the atom prices at nothing —
     /// silently, until ST4.5d made <c>CostFunction.PriceForChannel</c> refuse it by name. Seeded since
-    /// ST4.5c, so the shipped triggers all have a row (<c>gk-data/packs/fusion/data/seed/power/trigger-frequencies.v1.json</c>);
+    /// ST4.5c, so the shipped triggers all have a row (<c>gk-data/packs/sunpetal/data/seed/power/trigger-frequencies.v1.json</c>);
     /// a trigger content authors without one is now reported, never free.</para></summary>
     public int FrequencyOf(string? trigger) =>
         trigger is not null && _frequency.TryGetValue(trigger, out var f) ? f : 0;
@@ -320,7 +320,7 @@ public sealed class PowerTables
     /// <see cref="PowerInteractionRow.CoeffMilli"/> scales a PRODUCT of two already-priced point
     /// values, so 1000‰ there is not neutral at all: at real authored magnitudes it made the
     /// correction dwarf the additive base by an order of magnitude (checked against
-    /// <c>gk-data/packs/fusion/data/seed/items/_registry/bands.v1.json</c>'s own <c>sigmoidDerivedChannel</c> worked
+    /// <c>gk-data/packs/sunpetal/data/seed/items/_registry/bands.v1.json</c>'s own <c>sigmoidDerivedChannel</c> worked
     /// example — tier 1 mid = 6 points, tier 5 mid = 56 points, the real range this fires over). 5‰
     /// keeps the correction a modest, single-to-low-double-digit percent of the additive base even at
     /// tier 5's top of that range, while staying unambiguously non-zero and provable at the synthetic

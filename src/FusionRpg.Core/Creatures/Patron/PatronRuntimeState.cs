@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Creatures.Patron;
 ///
 /// <para><b>No longer carries a combat magnitude</b> (patron-absorption, `seed-to-concrete` T6.2,
 /// 2026-09-06): the aura's power/defense values now reach combat as the `fx.patron_aura` grant's own
-/// compiled atom action rows (`gk-data/packs/fusion/data/seed/atoms/patron-aura.json`, resolved fresh per push via
+/// compiled atom action rows (`gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json`, resolved fresh per push via
 /// <c>AtomPushService.BuildExternalRefs</c> → <c>PatronEndpoints.Compute</c>), read by the same
 /// <c>GrantedDerivedAtomReader</c> path every other match-scoped grant uses — never a bespoke
 /// compose-time overlay. The old `MatchAura`/`BeginMatch`/`EndMatch` freeze existed only to hand that

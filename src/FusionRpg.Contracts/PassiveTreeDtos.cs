@@ -39,7 +39,7 @@ public sealed class TreeNodeSummaryDto
     [JsonPropertyName("nodeClass")] public string NodeClass { get; set; } = "";
     /// <summary>seedsmith-content-standard, content-completeness-passive-tree (2026-09-08): the
     /// real player-facing content already generated for some nodes (`tree-language`'s own output,
-    /// e.g. every node in `gk-data/packs/fusion/data/seed/passive-tree/nodes/ferocity.json`). Null for any node that
+    /// e.g. every node in `gk-data/packs/sunpetal/data/seed/passive-tree/nodes/ferocity.json`). Null for any node that
     /// stage has not reached yet — the FE renders the existing node-id fallback for those, never a
     /// fabricated placeholder.</summary>
     [JsonPropertyName("name")] public string? Name { get; set; }

@@ -14,7 +14,7 @@ public enum PassiveTreeImportStatus
     /// <summary>The revision was already non-zero; nothing was read or written.</summary>
     AlreadyCurrent,
 
-    /// <summary>The revision was zero, but no <c>gk-data/packs/fusion/data/generated/passive-tree</c> directory with any
+    /// <summary>The revision was zero, but no <c>gk-data/packs/sunpetal/data/generated/passive-tree</c> directory with any
     /// <c>*.json</c> file was reachable. Not fatal — H9's corpus is still partial as of 2026-09-07, so
     /// an absent or empty directory is an expected state, not a defect.</summary>
     TreeNotFound,
@@ -34,8 +34,8 @@ public sealed record PassiveTreeImportResult(PassiveTreeImportStatus Status, str
 /// the server never imported a bound tree catalog into the store on its own, only test fixtures did.
 ///
 /// <para><b>A genuinely separate pipeline from <see cref="SeedImportRunner"/>, not an extension of it.</b>
-/// Bound tree catalogs live under <c>gk-data/packs/fusion/data/generated/passive-tree/</c> — a different ROOT entirely from
-/// <c>gk-data/packs/fusion/data/seed</c>, which <see cref="SeedScanner"/>'s own owned-folder walk never reaches — and their
+/// Bound tree catalogs live under <c>gk-data/packs/sunpetal/data/generated/passive-tree/</c> — a different ROOT entirely from
+/// <c>gk-data/packs/sunpetal/data/seed</c>, which <see cref="SeedScanner"/>'s own owned-folder walk never reaches — and their
 /// document shape (one JSON object per tree, <see cref="RpgStore.ImportTreeCatalogFiles"/>'s own
 /// <c>(FileName, Json)</c> pairs) has nothing in common with <see cref="SeedContent"/>'s atom/container/
 /// curve/rarity/element/channel-policy/affix/coefficient shape. Reusing <see cref="SeedImportRunner"/>
@@ -55,7 +55,7 @@ public sealed record PassiveTreeImportResult(PassiveTreeImportStatus Status, str
 public static class PassiveTreeImportRunner
 {
     /// <param name="store">Already constructed and <c>Init()</c>-ed — this never opens its own store.</param>
-    /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/fusion/data/generated/passive-tree</c>
+    /// <param name="searchStartDir">Where to start walking up for <c>gk-data/packs/sunpetal/data/generated/passive-tree</c>
     /// and <c>gk-core/data/tuning</c> — the server passes its own <c>AppContext.BaseDirectory</c>, the same
     /// root <see cref="SeedImportRunner.RunSelfHealing"/> already resolves against.</param>
     public static PassiveTreeImportResult RunSelfHealing(RpgStore store, string searchStartDir)

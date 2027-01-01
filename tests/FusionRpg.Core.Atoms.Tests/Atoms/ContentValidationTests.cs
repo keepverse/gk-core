@@ -451,7 +451,7 @@ public class ContentValidationTests
     /// correction), not a real product defect. Never visible before because no shipped atom used a
     /// pool-reference channel until this session's `tier-bands-coverage` module unblocked several
     /// (`evd-flinch`/`evd-harden`/`evd-seal`/`shld-breach`, all real element-variant evasion/shield
-    /// families). Loads the real, already-shipped `gk-data/packs/fusion/data/seed/channel-pools/pools.v1.json` once.</summary>
+    /// families). Loads the real, already-shipped `gk-data/packs/sunpetal/data/seed/channel-pools/pools.v1.json` once.</summary>
     static Func<string, ChannelPoolRow?> RealLookupPool()
     {
         var path = Path.Combine(KeepverseRoots.Content(), "data", "seed", "channel-pools", "pools.v1.json");

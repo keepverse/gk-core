@@ -37,7 +37,7 @@ public readonly record struct LayoutTemplateCatalogLoad(LayoutTemplateCatalog Ca
 /// D4.30's real prerequisite chain (2026-09-07): the C# reader `LayoutTemplateCatalog` naming a real
 /// gap in D4.19/D4.21 (`RaidModesForLayout`, `DomainOffers`/`DelveStart`'s own honest "no source
 /// anywhere" delegate) — closed now that real content exists to build a reader against
-/// (`gk-data/packs/fusion/data/seed/dungeon/layouts/*.json`, six entries, `dungeon-layout`'s own 100%-PLANNED corpus).
+/// (`gk-data/packs/sunpetal/data/seed/dungeon/layouts/*.json`, six entries, `dungeon-layout`'s own 100%-PLANNED corpus).
 ///
 /// <para>Validates every band field against the SAME committed `bands.v1.json` the seedsmith side
 /// reads (`BandCatalog`, D1.1/D1.2) — never a private copy of the legal member lists — and
@@ -133,7 +133,7 @@ public sealed class LayoutTemplateCatalog
 }
 
 /// <summary>
-/// Reads `gk-data/packs/fusion/data/seed/dungeon/layouts/*.json` into `LayoutTemplate` rows — the same direct-file-read
+/// Reads `gk-data/packs/sunpetal/data/seed/dungeon/layouts/*.json` into `LayoutTemplate` rows — the same direct-file-read
 /// shape `DungeonRegistryLoader.LoadAll` already uses for the nine registry files (Core reads
 /// committed SEED content directly; this is not player data, so `guard-dal.ps1`'s SQL-only boundary
 /// does not apply). `_index.json` is skipped (it is the directory's own lookup index, not an

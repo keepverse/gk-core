@@ -4,7 +4,7 @@ Reader census — which aptitude-tuning families have a shipped consumer, comput
 
 class-system-todo.md P1.5/P1.6 produced this classification ONCE, by hand: a general-purpose
 agent grepped src/ for readers and wrote the result into DerivedStatChannels.cs's
-CombatFamilyUnitClass dict + gk-data/packs/fusion/data/seed/derived-stats/catalog.json's per-family notes. P1.5's own
+CombatFamilyUnitClass dict + gk-data/packs/sunpetal/data/seed/derived-stats/catalog.json's per-family notes. P1.5's own
 verify line required "the census script is checked in and re-runnable" but no script was ever
 built — gk-core/data/tuning/aptitudes.v2.json's _meta.measurable field has carried that one-time manual
 count as free-form PROSE ever since, with no way to notice if it goes stale. This is that script
@@ -66,7 +66,7 @@ from pathlib import Path
 
 # Resolver contract (tasks/keepverse-split-plan.md "Resolver contract"; gk-core/scripts/lib/keepverse_roots.py).
 # TWO roots here, not one: `gk-core/data/tuning/**` and `src/**` are the ENGINE repo (core), while
-# `gk-data/packs/fusion/data/seed/**` is the CONTENT pack. Resolving both from one private `..` walk is what broke when the
+# `gk-data/packs/sunpetal/data/seed/**` is the CONTENT pack. Resolving both from one private `..` walk is what broke when the
 # repo splits; the tokens kvsplit's `rules/scan.v1.json` `resolvers` looks for are `core_root(` and
 # `content_root(`.
 sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
@@ -218,7 +218,7 @@ def parse_combat_family_unit_class(identifier_value):
     return keys
 
 
-# ── gk-data/packs/fusion/data/seed/derived-stats/catalog.json — the P1.5/P1.6 ground truth ───────────────────────
+# ── gk-data/packs/sunpetal/data/seed/derived-stats/catalog.json — the P1.5/P1.6 ground truth ───────────────────────
 
 def load_catalog_ground_truth():
     """Returns {family: 'reader' | 'no-reader'} for exactly the families catalog.json's own

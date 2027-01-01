@@ -5,7 +5,7 @@ namespace FusionRpg.Core.Items;
 /// <summary>
 /// The ten-rung ladder's **structural** facts (item-ideal.md, `rarity-bands`, module 7) — the ones
 /// that are logic, not a balance number. The rows themselves (id, ordinal, tier window, prefix/suffix
-/// floor) are content, seeded from `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` through the existing
+/// floor) are content, seeded from `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` through the existing
 /// `AtomSeedFile.ReadRarity` → `RpgStore` import pipeline, exactly like every other seeded table —
 /// this class does not duplicate that data. The balance-surface numbers (drop weight, enhancement
 /// cap, power-ceiling share) live in `gk-core/data/tuning/item-rarity.v1.json` and are read by
@@ -19,7 +19,7 @@ public static class RarityLadder
     /// (combat-math-dedup Task 11, D15): the creature ladder's enum is the one declaration of the ten
     /// rung ids, so a rung cannot be added there and missed here.
     /// `RarityLadderSeedAgreementTests` still pins this sequence value-for-value against
-    /// `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`, so the derivation cannot drift from the seed import's own
+    /// `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`, so the derivation cannot drift from the seed import's own
     /// source either. The negative guard against a re-introduced literal is
     /// <c>ItemRarityLadderTests.The_rung_ids_are_declared_once</c>.</summary>
     public static IReadOnlyList<string> RungIds { get; } =

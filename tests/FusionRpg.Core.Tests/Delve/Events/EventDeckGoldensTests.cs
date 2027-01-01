@@ -36,7 +36,7 @@ namespace FusionRpg.Core.Tests.Delve.Events;
 /// <para><b>The 4 × 6 golden matrix is the dangerBand tier, not a per-domain axis.</b> All six shipped
 /// domains are `dangerBand: shallow` today, so a per-domain matrix would collapse to one row; the tier
 /// axis is the registry's own four-member `dangerBand` (`shallow·mid·deep·abyssal`,
-/// `gk-data/packs/fusion/data/seed/dungeon/_registry/bands.v1.json`), which reaches the resolution through Θ_room
+/// `gk-data/packs/sunpetal/data/seed/dungeon/_registry/bands.v1.json`), which reaches the resolution through Θ_room
 /// (`RoomThetaComposer.Compose`, entrance band = `tuning.DangerBand[member]`) — so the four rows are
 /// four genuinely different frozen instances, not the same draw relabelled. The eventKind axis is the
 /// registry's own six-member `eventKind`, each drawn from the real room archetype

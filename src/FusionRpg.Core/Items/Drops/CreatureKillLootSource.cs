@@ -11,7 +11,7 @@ namespace FusionRpg.Core.Items.Drops;
 /// (species + kill ref), or two kills would share one correlation id and the second would replay
 /// the first and mint nothing — the exact trap `WorldSectorLootSource`'s own class doc records for
 /// sectors. So the row is resolved, never authored, and the tables it points at are authored per
-/// rung in <c>gk-data/packs/fusion/data/seed/loot/tables-creature.json</c>.</para>
+/// rung in <c>gk-data/packs/sunpetal/data/seed/loot/tables-creature.json</c>.</para>
 ///
 /// <para>⛔ <b>Kill attribution keys on a source these three paths supply — never the lawn.</b>
 /// `KillerActorKey` carries nothing on the lawn (spec § What exists, struck bullet), so the source

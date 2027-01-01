@@ -28,7 +28,7 @@ public static class MilestoneAtomLookup
     /// <param name="lookupAtom">The host's atom reader — <c>RpgStore.GetAtom</c> in production.</param>
     /// <param name="knownFamilies">
     /// Every <c>runtimeFamily</c> the milestone corpus names — read by
-    /// <c>MilestoneFamilyFile.Read</c> over <c>gk-data/packs/fusion/data/seed/items/enhancement-milestones/milestones.json</c>.
+    /// <c>MilestoneFamilyFile.Read</c> over <c>gk-data/packs/sunpetal/data/seed/items/enhancement-milestones/milestones.json</c>.
     /// This is what lets the lookup tell "never named" (loud) from "named but not expanded" (quiet).
     /// </param>
     public static Func<string, int, MilestoneAtom?> Load(

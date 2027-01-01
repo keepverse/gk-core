@@ -47,7 +47,7 @@ public static class CharmResonance
         RegexOptions.Compiled);
 
     /// <summary>
-    /// Derive the breakpoint table from `gk-data/packs/fusion/data/seed/items/charms/resonance.json`.
+    /// Derive the breakpoint table from `gk-data/packs/sunpetal/data/seed/items/charms/resonance.json`.
     ///
     /// <para>The <c>count_req</c> is read from the id's own numeric tail — the corpus states the
     /// breakpoint nowhere else, and <c>ssot-charms</c> §4.2 defines the row as <c>(axis, count_req)</c>

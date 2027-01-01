@@ -127,7 +127,7 @@ public class ActionBudgetReportTests : IAsyncLifetime
     /// <summary>The real import path, the same three committed brief files `Program.cs` boots with.
     ///
     /// <para>The atom seed comes first and is the reason the corpus is small here: exactly two of the
-    /// families the real briefs name exist under `gk-data/packs/fusion/data/seed/atoms/` (a documented content-authoring gap
+    /// families the real briefs name exist under `gk-data/packs/sunpetal/data/seed/atoms/` (a documented content-authoring gap
     /// in the sibling atom pipeline, measured in `ActionCorpusRealContentQualityTests`), so a real
     /// import composes three actions rather than twenty-four. Three priced actions is all this test
     /// needs, and taking the gap into account is the difference between a real reading and a fixture.

@@ -246,7 +246,7 @@ public static class StructureCatalog
     /// (`StructureCatalogImportTests.The_eight_shipped_rows_are_byte_identical_through_the_corpus`),
     /// per the spec's own "order matters" instruction — prove identity, then delete, never the
     /// reverse. The real server wires this in `Program.cs` from the committed corpus on disk
-    /// (`gk-data/packs/fusion/data/seed/structures/`, with a matching `.csproj` copy rule so a published build finds it
+    /// (`gk-data/packs/sunpetal/data/seed/structures/`, with a matching `.csproj` copy rule so a published build finds it
     /// next to the exe); every test project that reaches this catalog — directly or transitively —
     /// wires the identical call in its own `StructureCatalogTestBootstrap.cs`. `Configure(null)` (or
     /// never calling this at all) is a genuine startup error now, not a silent fallback — loud over

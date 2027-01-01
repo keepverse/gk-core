@@ -8,8 +8,8 @@ own `_meta.note` for why the spec's "18 rows -> 216 edges" citation is stale -- 
 sparse-efficiency decision and the later `restore` family). This module reads it plus the two real SSOT
 mirrors --
 
-    gk-data/packs/fusion/data/seed/resources/roster.json   (DerivedStatChannels.ResourceIds,  DerivedStatChannels.cs:521)
-    gk-data/packs/fusion/data/seed/aptitudes/roster.json   (AptitudeCatalog.All,              Aptitude.cs:38-52)
+    gk-data/packs/sunpetal/data/seed/resources/roster.json   (DerivedStatChannels.ResourceIds,  DerivedStatChannels.cs:521)
+    gk-data/packs/sunpetal/data/seed/aptitudes/roster.json   (AptitudeCatalog.All,              Aptitude.cs:38-52)
 
 -- and emits the full `resource.*` edge set. Both roster files are the CHECKED-IN MIRROR their own
 `_meta.note` says they are ("Code is the load source; this file describes it, it does not drive it" --
@@ -60,7 +60,7 @@ def _load_json(path):
 # ── SSOT reads -- never a copied list ───────────────────────────────────────────────────────────────
 
 def load_resource_ids(repo_root=None):
-    """The six (soon seven+) actor resource ids, in ordinal order -- gk-data/packs/fusion/data/seed/resources/roster.json,
+    """The six (soon seven+) actor resource ids, in ordinal order -- gk-data/packs/sunpetal/data/seed/resources/roster.json,
     the checked-in mirror of DerivedStatChannels.ResourceIds."""
     repo_root = repo_root if repo_root is not None else REPO_ROOT
     doc = _load_json(os.path.join(repo_root, "data", "seed", "resources", "roster.json"))
@@ -71,7 +71,7 @@ def load_resource_ids(repo_root=None):
 
 
 def load_aptitude_roster(repo_root=None):
-    """The twelve aptitude ids, in ordinal order -- gk-data/packs/fusion/data/seed/aptitudes/roster.json, the checked-in
+    """The twelve aptitude ids, in ordinal order -- gk-data/packs/sunpetal/data/seed/aptitudes/roster.json, the checked-in
     mirror of AptitudeCatalog.All."""
     repo_root = repo_root if repo_root is not None else REPO_ROOT
     doc = _load_json(os.path.join(repo_root, "data", "seed", "aptitudes", "roster.json"))

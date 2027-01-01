@@ -26,7 +26,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// <para>⚠ <b>The corpus is 24 rows, not 114.</b> <c>item-content-ideal.md</c> §6.2 (and the plan and
 /// spec that quote it) say "114 actions across the committed corpus". Measured: <c>committed-round-1</c>
 /// holds 19 and <c>committed-round-2</c> holds 5. 77 distinct named action ids exist across the whole
-/// <c>gk-data/packs/fusion/data/seed/actions/</c> tree, but <c>_manifest.json</c> declares <c>_rounds/</c> and
+/// <c>gk-data/packs/sunpetal/data/seed/actions/</c> tree, but <c>_manifest.json</c> declares <c>_rounds/</c> and
 /// <c>_candidates/</c> excluded from the committed corpus and <c>Program.cs</c> imports only the two
 /// committed files. <c>ActionCorpusRealContentQualityTests</c> already asserts the same 24.</para>
 /// </summary>
@@ -36,7 +36,7 @@ public class GrantedActionTextTests
 
     /// <summary>The two files <c>Program.cs</c>'s own corpus import reads — the committed corpus, and
     /// nothing else. <c>_rounds/</c> and <c>_candidates/</c> are pre-acceptance scratch that
-    /// <c>gk-data/packs/fusion/data/seed/actions/_manifest.json</c> declares excluded.</summary>
+    /// <c>gk-data/packs/sunpetal/data/seed/actions/_manifest.json</c> declares excluded.</summary>
     static readonly string[] CommittedCorpus = { "committed-round-1.json", "committed-round-2.json" };
 
     static IReadOnlyList<ActionCorpusBrief> RealBriefs() =>

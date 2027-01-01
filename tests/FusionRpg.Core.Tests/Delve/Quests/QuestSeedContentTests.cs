@@ -8,7 +8,7 @@ namespace FusionRpg.Core.Tests.Delve.Quests;
 
 /// <summary>
 /// D4.30's real prerequisite chain (2026-09-07) — proves whatever real, seedsmith-authored quest
-/// content exists at `gk-data/packs/fusion/data/seed/dungeon/quests/*.json` (the first AUTHORED-field dungeon kind this
+/// content exists at `gk-data/packs/sunpetal/data/seed/dungeon/quests/*.json` (the first AUTHORED-field dungeon kind this
 /// program has ever generated) against the REAL, authoritative `QuestCatalog.Load` validator — the
 /// same "run the real validator, not just the Python-side checks" discipline `item-map`'s own
 /// `ItemSeedValidator` proved essential for uniques (D4.29). `ObjectiveTemplateCatalog`/`BandCatalog`

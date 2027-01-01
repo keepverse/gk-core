@@ -22,12 +22,12 @@ namespace FusionRpg.Server.Tests;
 /// <para><b>Real vs stubbed, honestly counted (verified against the repo, not assumed):</b></para>
 /// <list type="bullet">
 /// <item><b>Real (Phase 0):</b> the dump row itself — read directly from
-/// <c>gk-data/packs/fusion/data/seed/creatures/creature/zombie/epic.json</c>'s own `conezombie` entry, not hardcoded blind, so
+/// <c>gk-data/packs/sunpetal/data/seed/creatures/creature/zombie/epic.json</c>'s own `conezombie` entry, not hardcoded blind, so
 /// this test breaks if the real dump ever changes shape.</item>
 /// <item><b>Stubbed:</b> parsed basis, threat rung and the classified anchor — `power-parse` and
 /// `threat-audit` are real Python modules (`gk-forge/tools/seedsmith/`), unreachable from a C# test process;
 /// the anchor is the LLM-classification step, and no real classified anchor exists for `conezombie`
-/// yet (grepped `gk-data/packs/fusion/data/seed/creatures/_dump`/`_generated`/`_runs` directly — confirmed absent; T2.11's
+/// yet (grepped `gk-data/packs/sunpetal/data/seed/creatures/_dump`/`_generated`/`_runs` directly — confirmed absent; T2.11's
 /// real run, which would produce one, is the owner-run job this whole audit's Checkpoint 2 is
 /// blocked on). All three stand in with SHAPE-plausible values derived from the real dump row's own
 /// numbers, never invented from nothing.</item>

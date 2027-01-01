@@ -65,7 +65,7 @@ public static class ActionEligibility
 /// <summary>
 /// A-E1 (spec-eligibility-axis.md §3.2, decided 2026-09-03; ⛔ CORRECTED 2026-09-11): the
 /// <c>speciesKey → familyIds</c> mapping <see cref="ActionEligibility.Candidates"/> needs, parsed from
-/// the committed projection (<c>gk-data/packs/fusion/data/seed/actions/_generated/family-map.json</c>) of
+/// the committed projection (<c>gk-data/packs/sunpetal/data/seed/actions/_generated/family-map.json</c>) of
 /// <c>family-assignments.json</c>. The source relation is a <b>relation, not a function</b> — the live
 /// roster carries 626 one-element, 277 two-element and 1 three-element lists over 227 consolidated
 /// families — so the value is a list and a species may reach every family it belongs to. An earlier

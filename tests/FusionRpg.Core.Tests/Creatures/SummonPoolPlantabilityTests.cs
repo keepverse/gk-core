@@ -19,7 +19,7 @@ namespace FusionRpg.Core.Tests.Creatures;
 /// the raw <c>Summonable</c> flag.</para>
 ///
 /// <para><b>These tests are the falsifier for that, over the WHOLE real roster.</b> They scope the
-/// committed corpus (<c>gk-data/packs/fusion/data/generated/creatures/**</c>, read the way every host reads it) and assert
+/// committed corpus (<c>gk-data/packs/sunpetal/data/generated/creatures/**</c>, read the way every host reads it) and assert
 /// the join closes: every member of every rarity band the roller can draw from is admitted. A count is
 /// never asserted — only the join and its non-vacuity.</para>
 /// </summary>

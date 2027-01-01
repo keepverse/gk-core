@@ -202,7 +202,7 @@ public class WorldWonderWireTests : IAsyncLifetime
     /// <summary>
     /// The shipped corpus plus this suite's three synthetic rows, built **in memory** — the corpus is data,
     /// and the catalog only ever needed the rows (`StructureCorpus.FromRows`/`WithRows`, the entrance added
-    /// by `data-test-substrate` BU8). This fixture used to copy all 28 files of `gk-data/packs/fusion/data/seed/structures` into
+    /// by `data-test-substrate` BU8). This fixture used to copy all 28 files of `gk-data/packs/sunpetal/data/seed/structures` into
     /// `%TEMP%/wonder-wire-test-{guid}`, write three row files beside the copy and delete the directory in
     /// dispose. The copy, the writes and the delete are gone; the rows are identical, so the superset
     /// property is preserved — a suite reading this static catalog concurrently still sees every shipped row.

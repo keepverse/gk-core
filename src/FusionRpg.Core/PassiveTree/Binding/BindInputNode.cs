@@ -30,7 +30,7 @@ namespace FusionRpg.Core.PassiveTree.Binding;
 /// <para><b><see cref="Branch"/>, <see cref="Tier"/>, <see cref="NodeKey"/>, <see cref="NodeClass"/>
 /// and <see cref="ExcludeProps"/> are carried through UNUSED by the pricing path too</b> (2026-09-07,
 /// found the moment a real live-boot proof first tried to import a real committed
-/// `gk-data/packs/fusion/data/generated/passive-tree/&lt;treeId&gt;.json` and discovered nothing had ever written the
+/// `gk-data/packs/sunpetal/data/generated/passive-tree/&lt;treeId&gt;.json` and discovered nothing had ever written the
 /// `tree-catalog` `TreeRecord`/`NodeRecord` shape `spec-tree-binder.md`'s own Project structure table
 /// names ("THIS is what ships") and "`tree-catalog` owns the on-disk record shape; this module writes
 /// it and never redefines it" both state unambiguously). Same reasoning as

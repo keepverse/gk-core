@@ -7,7 +7,7 @@ namespace FusionRpg.Data.Tests;
 /// H9's own "committed" acceptance bullet (passive-tree-todo.md) — found 2026-09-07 that
 /// <see cref="RpgStore.ImportTreeCatalog"/>/<see cref="RpgStore.ImportTreeCatalogFiles"/> (task C4/C5,
 /// already shipped) had ZERO production callers: nothing ever imported a bound
-/// <c>gk-data/packs/fusion/data/generated/passive-tree/*.json</c> catalog into the store at boot. These tests exercise
+/// <c>gk-data/packs/sunpetal/data/generated/passive-tree/*.json</c> catalog into the store at boot. These tests exercise
 /// <see cref="PassiveTreeImportRunner.RunSelfHealing"/> directly — the same shape
 /// <see cref="SeedImportRunnerTests"/> already uses for the atom-content self-heal — against a small,
 /// synthetic tree-catalog fixture, never the real 480-node corpus (which is itself still partial, and
@@ -115,7 +115,7 @@ public class PassiveTreeImportRunnerTests : IDisposable
     static void WriteFixtureTree(string generatedDir, string treeId) =>
         File.WriteAllText(Path.Combine(generatedDir, $"{treeId}.json"), TreeJson(treeId));
 
-    /// <summary>A search root with a real, importable <c>gk-data/packs/fusion/data/generated/passive-tree</c> and
+    /// <summary>A search root with a real, importable <c>gk-data/packs/sunpetal/data/generated/passive-tree</c> and
     /// <c>gk-core/data/tuning</c>.</summary>
     static string MakeValidCorpus(string underDir, params string[] treeIds)
     {
@@ -255,8 +255,8 @@ public class PassiveTreeImportRunnerTests : IDisposable
     [Fact]
     public void The_tree_catalog_import_is_independent_of_the_atom_content_self_heal()
     {
-        // A search root with BOTH a real atom seed tree (gk-data/packs/fusion/data/seed/atoms) AND a real generated tree
-        // catalog (gk-data/packs/fusion/data/generated/passive-tree) — proves the two importers run independently, neither
+        // A search root with BOTH a real atom seed tree (gk-data/packs/sunpetal/data/seed/atoms) AND a real generated tree
+        // catalog (gk-data/packs/sunpetal/data/generated/passive-tree) — proves the two importers run independently, neither
         // gating the other, matching this codebase's own established "a lint, never a gate" pattern
         // for boot-time content checks.
         var searchStart = MakeValidCorpus(_dir + "-tree6", "might");

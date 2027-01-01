@@ -10,7 +10,7 @@ namespace FusionRpg.Core.Delve.Encounter;
 /// <see cref="Encounter.Build"/> calls) — this module owns none of that seeding or looping itself.
 ///
 /// <para><b>The pass threshold stays the caller's own number, never read from disk here.</b>
-/// `gk-data/packs/fusion/data/seed/dungeon/_plan/budget.v1.json`'s real `dungeon-encounter` row (read in full, 2026-09-06):
+/// `gk-data/packs/sunpetal/data/seed/dungeon/_plan/budget.v1.json`'s real `dungeon-encounter` row (read in full, 2026-09-06):
 /// <c>cells: 9, target: 81, firstShip: 40, tolerance: {under: 0, over: 1}</c> — a real, already-shipped
 /// budget row this module's own tests check against directly, but §9's "no store, no I/O" bars
 /// <i>this</i> module from reading the file itself; <see cref="MeetsBudget"/> takes the target as a

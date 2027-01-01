@@ -1098,7 +1098,7 @@ public sealed partial class RpgStore
     /// Seed the five ready `rarity_budget` keys (`RarityBudgetKeys.All`, `HasDecidedShape`) for every
     /// rung of <see cref="FusionRpg.Core.Items.RarityLadder"/>. The `rarity` table rows themselves are
     /// NOT written here — they arrive through the standard content-import path
-    /// (`gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` → `AtomSeedFile.ReadRarity` → `RpgStore.Import`'s
+    /// (`gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` → `AtomSeedFile.ReadRarity` → `RpgStore.Import`'s
     /// `content.Rarities` loop), the same as every other seeded table. Duplicating that here would be
     /// a second, driftable source for the same rows. Idempotent: safe on every boot.
     /// </summary>

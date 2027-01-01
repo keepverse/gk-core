@@ -42,7 +42,7 @@ public class GearedCornerTests
 {
     // ── fixtures ──────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>The REAL shipped atom, transcribed from <c>gk-data/packs/fusion/data/seed/atoms/trait-critical-hunter.json</c>
+    /// <summary>The REAL shipped atom, transcribed from <c>gk-data/packs/sunpetal/data/seed/atoms/trait-critical-hunter.json</c>
     /// — the only concrete <c>stat.derived</c> row the corpus carries today, and the calibration anchor
     /// <c>bands.v1.json</c>'s own <c>sigmoidDerivedChannel</c> group is scaled against. Read off disk by
     /// <see cref="TheShippedCorpus_stillCarriesTheAtomThisSuitePinsAsRepresentative"/> so this fixture
@@ -299,7 +299,7 @@ public class GearedCornerTests
     {
         // Reads the real file so the constants above cannot drift from it. Deliberately does NOT
         // assert the corpus SIZE: every stat.derived affix family is refused by FamilyExpansion (E43)
-        // today because gk-data/packs/fusion/data/seed/items/_tuning/tier-bands.v1.json authors a sharePermille for the 14
+        // today because gk-data/packs/sunpetal/data/seed/items/_tuning/tier-bands.v1.json authors a sharePermille for the 14
         // stat.modify primary-channel families only -- a real, named content gap. When it closes, the
         // corpus grows and this test must not break for it.
         // `data/seed/**` is the CONTENT PACK's tree, so `FindRepoFile` - which walks UP from the test
@@ -309,7 +309,7 @@ public class GearedCornerTests
         //     could not locate data\seed\atoms\trait-critical-hunter.json above ...\tests\...\bin\
         //
         // The comment four lines above already names the correct post-split path -
-        // `gk-data/packs/fusion/data/seed/items/_tuning/tier-bands.v1.json` - so the prose was right and
+        // `gk-data/packs/sunpetal/data/seed/items/_tuning/tier-bands.v1.json` - so the prose was right and
         // the code beside it was not: the sixth instance of that shape in this program.
         var path = Path.Combine(KeepverseRoots.Content(), "data", "seed", "atoms",
                                 "trait-critical-hunter.json");

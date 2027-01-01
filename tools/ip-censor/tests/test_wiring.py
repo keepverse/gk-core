@@ -93,7 +93,7 @@ def _registry_root(tmp_path: Path) -> Path:
 
 def test_the_module_entry_point_runs_registry_check(tmp_path: Path) -> None:
     # The wiring contract from spec-wiring.md §Testing Strategy level 2, against a fixture registry:
-    # the SHIPPED `gk-data/packs/fusion/data/seed/ip-censor/_registry/` is outside this lane's allowed paths, so the
+    # the SHIPPED `gk-data/packs/sunpetal/data/seed/ip-censor/_registry/` is outside this lane's allowed paths, so the
     # shipped-registry form of this line lands with that data (T4 part 2).
     result = _run_module("registry-check", "--root", str(_registry_root(tmp_path)))
 

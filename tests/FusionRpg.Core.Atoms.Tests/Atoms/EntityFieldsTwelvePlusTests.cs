@@ -280,7 +280,7 @@ public class EntityFieldsTwelvePlusTests
     // had landed in the working tree (uncommitted) — SeedContent.Coefficients, AtomSeedFile's
     // "power-coefficient" TryKind case, ReadCoefficient, and RpgStore.Import.cs's own
     // ValidateCoefficients/WriteCoefficientsUnlocked wiring all exist — but the seed FILE itself
-    // (gk-data/packs/fusion/data/seed/power/coefficients.v1.json) did not yet. §2c's instruction for exactly this state
+    // (gk-data/packs/sunpetal/data/seed/power/coefficients.v1.json) did not yet. §2c's instruction for exactly this state
     // ("if it exists and has a working import path... add your twelve rows there") applied, so this
     // module added the file rather than reporting the criterion blocked. Do not edit
     // CoefficientTable.Authored() (a coefficient added there would move every golden with no

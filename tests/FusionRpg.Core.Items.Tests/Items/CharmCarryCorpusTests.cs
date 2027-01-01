@@ -7,7 +7,7 @@ using FusionRpg.Core.Workspace;
 namespace FusionRpg.Core.Tests.Items;
 
 /// <summary>
-/// `charm-carry` (item module 22) against the REAL shipped corpus — `gk-data/packs/fusion/data/seed/items/charms/**`, the
+/// `charm-carry` (item module 22) against the REAL shipped corpus — `gk-data/packs/sunpetal/data/seed/items/charms/**`, the
 /// 60 authored charms plus the 10 resonance containers module 12 already validated. Nothing here is
 /// synthetic: every number is measured off the files on disk, so a corpus edit that breaks a carry rule
 /// is a red test rather than a discovery in play.

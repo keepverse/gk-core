@@ -33,7 +33,7 @@ public class RarityPowerBudgetStoreTests : IDisposable
         _testStore.Dispose();
     }
 
-    /// <summary>`gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`, row for row.</summary>
+    /// <summary>`gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`, row for row.</summary>
     static readonly RarityRow[] Ladder =
     {
         new("chaff", 10, 0, 0, 1, 1),
@@ -48,7 +48,7 @@ public class RarityPowerBudgetStoreTests : IDisposable
         new("almanac", 100, 3, 2, 4, 5),
     };
 
-    /// <summary>`gk-data/packs/fusion/data/seed/atoms/fx-core.json`'s first entry, verbatim — the one atom the one
+    /// <summary>`gk-data/packs/sunpetal/data/seed/atoms/fx-core.json`'s first entry, verbatim — the one atom the one
     /// rarity-bearing container in the shipped seed tree actually holds.</summary>
     static AtomRow PassiveAtkFlat => new()
     {
@@ -60,7 +60,7 @@ public class RarityPowerBudgetStoreTests : IDisposable
         ParamsJson = "{\"channel\":\"atk\",\"op\":\"flat\",\"amount\":10}",
     };
 
-    /// <summary>`gk-data/packs/fusion/data/seed/containers/first-clear-grants.json` — as of today the ONLY container in the
+    /// <summary>`gk-data/packs/sunpetal/data/seed/containers/first-clear-grants.json` — as of today the ONLY container in the
     /// shipped seed tree that names a rarity, which makes it the whole live population of this
     /// check.</summary>
     static ContainerRow FirstClearAlmanacSeed => new()

@@ -48,7 +48,7 @@ public class SocketedGemCombinationE2ETests : IAsyncLifetime
     const string Rung = "cultivated";
 
     /// <summary>One shipped gem per ingredient family of <see cref="SpliceComboId"/>, all four real
-    /// entries of `gk-data/packs/fusion/data/seed/items/gems/**`: tiers 3/2/3/2, which meet the `[1,1,2,2]` floors.</summary>
+    /// entries of `gk-data/packs/sunpetal/data/seed/items/gems/**`: tiers 3/2/3/2, which meet the `[1,1,2,2]` floors.</summary>
     static readonly string[] FillGems =
     {
         "gem.g2-002", // atom.arm-hardening, powerBand high
@@ -277,10 +277,10 @@ public class SocketedGemCombinationE2ETests : IAsyncLifetime
     static string ComboId(JsonElement row) => row.GetProperty("comboId").GetString() ?? "";
 
     /// <summary>
-    /// The rarity ladder `gk-data/packs/fusion/data/seed/rarity/ladder.v1.json` seeds in a real install (the deploy runs
-    /// `AtomImporter` over the whole `gk-data/packs/fusion/data/seed` tree). This host's own boot sweep cannot see that
-    /// folder — `FusionRpg.Server.csproj` carries no copy rule for `gk-data/packs/fusion/data/seed/rarity/**`, so
-    /// `SeedImportRunner.FindUp` stops at the exe's partial `gk-data/packs/fusion/data/seed` — so the ladder is seeded here
+    /// The rarity ladder `gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json` seeds in a real install (the deploy runs
+    /// `AtomImporter` over the whole `gk-data/packs/sunpetal/data/seed` tree). This host's own boot sweep cannot see that
+    /// folder — `FusionRpg.Server.csproj` carries no copy rule for `gk-data/packs/sunpetal/data/seed/rarity/**`, so
+    /// `SeedImportRunner.FindUp` stops at the exe's partial `gk-data/packs/sunpetal/data/seed` — so the ladder is seeded here
     /// the same way `SocketHostForTests` seeds it, or `grant-item`'s rung lookup has nothing to pick.
     /// </summary>
     void SeedRarityLadder()

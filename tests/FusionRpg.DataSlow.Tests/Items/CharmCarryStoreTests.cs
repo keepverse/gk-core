@@ -9,7 +9,7 @@ namespace FusionRpg.Data.Tests.Items;
 
 /// <summary>
 /// `charm-carry` (item module 22) at the DAL — ssot-charms.md §4.2's FIVE tables, the pouch writes and
-/// the run-hold lifecycle. Driven with the real generated charm corpus (`gk-data/packs/fusion/data/seed/items/charms/**`)
+/// the run-hold lifecycle. Driven with the real generated charm corpus (`gk-data/packs/sunpetal/data/seed/items/charms/**`)
 /// and its 10 resonance breakpoints.
 /// </summary>
 [Trait("VerificationId", "data.charm-carry")]

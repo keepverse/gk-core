@@ -206,9 +206,9 @@ public class RpgApiFactory : WebApplicationFactory<Program>
                 "RpgApiFactory.SeedSpeciesRoster failed: " + string.Join("; ", outcome.Errors));
     }
 
-    // Marker is gk-fusion/src/FusionRpg.Injector, NOT gk-data/packs/fusion/data/generated/creatures — the same choice
+    // Marker is gk-fusion/src/FusionRpg.Injector, NOT gk-data/packs/sunpetal/data/generated/creatures — the same choice
     // ConcreteSpeciesSeedReaderTests.cs's own RepoRoot() already made, and for the same reason found
-    // here the hard way: an MSBuild content-copy rule creates an EMPTY gk-data/packs/fusion/data/generated/creatures under the
+    // here the hard way: an MSBuild content-copy rule creates an EMPTY gk-data/packs/sunpetal/data/generated/creatures under the
     // test's own bin output, so that marker alone stops the upward search one level too early.
     static string RepoRoot()
     {

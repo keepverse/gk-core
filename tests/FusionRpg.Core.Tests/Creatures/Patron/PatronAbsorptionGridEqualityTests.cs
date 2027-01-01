@@ -10,7 +10,7 @@ namespace FusionRpg.Core.Tests.Creatures.Patron;
 /// <summary>
 /// `patron-absorption`'s own ⛔ acceptance gate (`spec-patron-absorption.md`): before/after
 /// byte-identical across the full `(rarity × star × level × Θ)` grid — not a sample. Compiles the REAL
-/// committed `gk-data/packs/fusion/data/seed/atoms/patron-aura.json` (12 real atoms, the exact file the live game ships)
+/// committed `gk-data/packs/sunpetal/data/seed/atoms/patron-aura.json` (12 real atoms, the exact file the live game ships)
 /// through the REAL `AtomCompiler`, with an `externalRefs` callback computing `PatronPolicy.Aura`
 /// directly (the same function `AtomPushService.BuildExternalRefs` calls in production, exercised here
 /// without needing a live `RpgStore`), and asserts every one of the 12 compiled channel values matches

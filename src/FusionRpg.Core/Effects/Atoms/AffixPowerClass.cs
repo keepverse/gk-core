@@ -63,7 +63,7 @@ public sealed class AffixPowerClassRejection : Exception
 
 /// <summary>
 /// The id grammar and the closed parse for <see cref="AffixPowerClass"/> — the C# mirror of
-/// <c>gk-data/packs/fusion/data/seed/items/_registry/power-classes.v1.json</c>.
+/// <c>gk-data/packs/sunpetal/data/seed/items/_registry/power-classes.v1.json</c>.
 ///
 /// <para><b>One mirror, not two homes.</b> <c>AffixPowerClass</c> plus that registry file are the
 /// only vocabulary homes in this slice: no second enum, no classifier-local id list, no channel
@@ -149,7 +149,7 @@ public static class AffixPowerClassIds
 public readonly record struct AffixPowerClassRow(string Id, int Ordinal, AffixPowerClass Value, string Meaning);
 
 /// <summary>
-/// A pure parser over <c>gk-data/packs/fusion/data/seed/items/_registry/power-classes.v1.json</c> — no file I/O, per
+/// A pure parser over <c>gk-data/packs/sunpetal/data/seed/items/_registry/power-classes.v1.json</c> — no file I/O, per
 /// <c>tunables-ssot.md</c> §7.2 ("Core never reads a file. Hosts load and inject.").
 ///
 /// <para>Its real job is the <b>mirror check</b>: the document must declare exactly the ids and the

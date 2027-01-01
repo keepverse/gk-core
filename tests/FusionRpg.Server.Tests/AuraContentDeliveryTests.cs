@@ -19,7 +19,7 @@ namespace FusionRpg.Server.Tests;
 
 /// <summary>
 /// backlog-clear AU2 (`backlog-clear-todo.md`): "the delivery path proven end-to-end via Phase 1" —
-/// the REAL shipped `gk-data/packs/fusion/data/seed/atoms/aura-content.json` + `gk-data/packs/fusion/data/seed/containers/aura.json`, imported
+/// the REAL shipped `gk-data/packs/sunpetal/data/seed/atoms/aura-content.json` + `gk-data/packs/sunpetal/data/seed/containers/aura.json`, imported
 /// the same way a player's first launch imports them (<see cref="SeedImportRunner.RunSelfHealing"/>,
 /// matching <c>ContentBootStartupWiringTests</c>'s own precedent), bound through the real
 /// <c>POST /api/aura-runtime/{id}/enable</c> endpoint (BP2/BP3), and resolved through the real

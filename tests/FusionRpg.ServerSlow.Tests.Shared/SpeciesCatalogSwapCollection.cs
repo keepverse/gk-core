@@ -15,7 +15,7 @@ namespace FusionRpg.Server.Tests;
 /// Its three members — <c>peashooterzombie</c>, <c>conezombie</c>, <c>paperzombie</c> — exist in the
 /// COMPILED default (Earth / Ice / Light, so the ring's declared order picks <b>Ice</b>) and are
 /// <b>absent from the imported roster</b>, verified by reading every file in
-/// <c>gk-data/packs/fusion/data/generated/creatures/</c>. So with the compiled catalog the banner is Ice, no lane endpoint
+/// <c>gk-data/packs/sunpetal/data/generated/creatures/</c>. So with the compiled catalog the banner is Ice, no lane endpoint
 /// matches, and the ley discount does not apply: 800 × 900‰ = <b>720</b>. With the imported catalog
 /// every member is skipped, the banner stops being Ice, and <c>d-flank-1</c>'s believed <c>Earth</c>
 /// matches instead — 800 × 900‰ × 800‰ = <b>576</b>.</para>

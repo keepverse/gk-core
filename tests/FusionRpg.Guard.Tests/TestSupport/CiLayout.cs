@@ -159,7 +159,7 @@ static class CiLayout
     /// A deliberate superset, and NOT a mirror of <c>keepverse_roots.repo_bases</c>: an earlier version
     /// of this comment claimed it was one, and an audit showed the claim false on the very tree the
     /// split created. <c>repo_bases</c> yields the workspace root ITSELF (gk-workflow is checked out at
-    /// the workspace root in a full workspace) and the content pack (gk-data/packs/fusion); this list
+    /// the workspace root in a full workspace) and the content pack (gk-data/packs/sunpetal); this list
     /// named <c>gk-workflow/</c> and <c>gk-data</c> as subdirectories, which is how they appear on a
     /// runner and which matches NEITHER form locally. So both spellings are probed, plus the two roots
     /// repo_bases has and this list originally lacked. A path no repository carries still returns null,

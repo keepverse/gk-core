@@ -26,7 +26,7 @@ public static class ExtendSlotRoll
 }
 
 /// <summary>The one shipped `stat.derived` → `loadout.slots` atom
-/// (<c>gk-data/packs/fusion/data/seed/atoms/extend-slot.json</c>) — a structural grant, not one of the 144 unique anchors'
+/// (<c>gk-data/packs/sunpetal/data/seed/atoms/extend-slot.json</c>) — a structural grant, not one of the 144 unique anchors'
 /// own family/variant/tier atoms, so its id is held here once rather than hand-typed at every call
 /// site that needs to append or look it up.</summary>
 public static class ExtendSlotAtom

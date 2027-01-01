@@ -13,7 +13,7 @@ namespace FusionRpg.Core.Tests.Narrative.Vocabulary;
 /// npc-story-events `narrative-vocabulary` NR1.3 (`spec-narrative-vocabulary.md` §1): the character-side
 /// catalogs and the doctrine catalog. The three character vocabularies are narrative-seed's, so their
 /// members are compared against the FILE; `doctrines.v1.json` IS this program's file and is read from
-/// `gk-data/packs/fusion/data/seed/narrative/_registry/`. The two "no second vocabulary" checks are what this task can prove —
+/// `gk-data/packs/sunpetal/data/seed/narrative/_registry/`. The two "no second vocabulary" checks are what this task can prove —
 /// the reads themselves belong to `relation-ledger` (NR2.13) and `character-registry` (NR3.1).
 /// </summary>
 [Trait("VerificationId", "core.narrative")]

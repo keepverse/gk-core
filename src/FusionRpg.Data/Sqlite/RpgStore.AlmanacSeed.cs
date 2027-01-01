@@ -112,7 +112,7 @@ public sealed partial class RpgStore
     /// which is why `species-import`'s own name resolution (`GetAlmanacSeed(side, gameTypeId)`)
     /// silently fell back to a placeholder ("Creature 918") for every species on a database that has
     /// never had that manual browsing happen. The committed corpus dump
-    /// (`gk-data/packs/fusion/data/seed/creatures/_dump/almanac/{plant,zombie}.json`, `corpus-dump`/module 1) already carries
+    /// (`gk-data/packs/sunpetal/data/seed/creatures/_dump/almanac/{plant,zombie}.json`, `corpus-dump`/module 1) already carries
     /// the SAME final, already-parsed shape `almanac_seed` stores — it is not raw capture text needing
     /// <see cref="RebuildAlmanacSeed"/>'s regex parsing, it is that parsing's own OUTPUT, captured
     /// once elsewhere and committed. This is the direct, one-transaction bulk load of that committed

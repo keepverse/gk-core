@@ -9,7 +9,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// <summary>
 /// `enhance-reroll` (item module 15) — the reroll half, the craft-pity guarantee, transfer, and the
 /// op_kind namespace. Container shapes come from the REAL shipped rarity ladder
-/// (`gk-data/packs/fusion/data/seed/rarity/ladder.v1.json`) rather than invented counts.
+/// (`gk-data/packs/sunpetal/data/seed/rarity/ladder.v1.json`) rather than invented counts.
 /// </summary>
 public class RerollPolicyTests
 {

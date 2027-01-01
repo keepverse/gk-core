@@ -84,7 +84,7 @@ public class SpeciesModLedgerTests : IDisposable
         // The content root comes from the shared resolver, never a private walk from this file's own
         // directory. A private `..\..\..` is depth-sensitive and resolved one level ABOVE the repo
         // root, so `FindUp` found some *other* tree — in a lane worktree, the main checkout's — or, in
-        // the main checkout itself (`D:\Works\source` holds no `gk-data/packs/fusion/data/seed`), none at all, and the boot
+        // the main checkout itself (`D:\Works\source` holds no `gk-data/packs/sunpetal/data/seed`), none at all, and the boot
         // answered SeedTreeNotFound. That is a fixture defect, not a ledger one: the boot stayed loud
         // and correct (spec-player-content-boot.md §3.2/§4) for the directory it was handed. Resolver
         // contract: Directory.Build.props / tasks/keepverse-split-plan.md.

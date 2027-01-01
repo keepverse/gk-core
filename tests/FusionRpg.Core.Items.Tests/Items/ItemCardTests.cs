@@ -24,7 +24,7 @@ namespace FusionRpg.Core.Tests.Items;
 /// level on top.
 ///
 /// <para>⛔ <b>Nothing here hand-builds an atom.</b> Every <c>AtomRow</c> in every test comes out of
-/// <c>FamilyExpansion.Expand</c> over <c>gk-data/packs/fusion/data/seed/items/affix-families/*.json</c>, and every frozen
+/// <c>FamilyExpansion.Expand</c> over <c>gk-data/packs/sunpetal/data/seed/items/affix-families/*.json</c>, and every frozen
 /// value comes out of <c>Instantiator.TryInstantiate</c>. A fixture atom would let the card render
 /// something no drop can produce, which is exactly the gap P2.5 said the Card level had to close.</para>
 /// </summary>
