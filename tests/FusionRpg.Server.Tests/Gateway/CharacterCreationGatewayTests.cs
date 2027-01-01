@@ -53,8 +53,8 @@ public class CharacterCreationGatewayTests : IDisposable
         CharacterAttributeRulesHub.ResetForTests();
         CharacterPresetHub.ResetForTests();
         try { Directory.Delete(_dir, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (IOException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
+        catch (UnauthorizedAccessException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
     }
 
     [Fact]

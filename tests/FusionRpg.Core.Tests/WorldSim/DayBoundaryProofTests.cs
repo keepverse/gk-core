@@ -67,7 +67,7 @@ public class DayBoundaryProofTests : IDisposable
     {
         foreach (var kernel in _kernels) kernel.Dispose();
         try { Directory.Delete(_dir, recursive: true); }
-        catch (IOException) { /* temp cleanup is best-effort */ }
+        catch (IOException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
     }
 
     (WorldSimulationEngine Engine, GameFlowStore Flow) MakePair()

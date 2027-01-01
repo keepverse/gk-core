@@ -131,8 +131,8 @@ public class MapBridgeGatewayTests : IDisposable
     {
         _kernel.Dispose();
         try { Directory.Delete(_dir, recursive: true); }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (IOException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
+        catch (UnauthorizedAccessException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
     }
 
     static OperationContext OpCtx(string requestId, string? campaign = "camp-1", string? chatSession = "sess-1",

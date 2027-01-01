@@ -24,7 +24,7 @@ public class WorldSimEngineTests : IDisposable
     {
         foreach (var kernel in _kernels) kernel.Dispose();
         try { Directory.Delete(_dir, recursive: true); }
-        catch (IOException) { /* temp cleanup is best-effort */ }
+        catch (IOException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
     }
 
     sealed class StubProvider(string id, string version = "1", int order = 0, Func<SimulationTickContext, SimulationProviderTickResult>? tick = null)

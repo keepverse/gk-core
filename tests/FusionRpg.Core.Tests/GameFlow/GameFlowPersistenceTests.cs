@@ -28,7 +28,7 @@ public class GameFlowPersistenceTests : IDisposable
     {
         _kernel.Dispose();
         try { Directory.Delete(_dir, recursive: true); }
-        catch (IOException) { /* temp cleanup is best-effort */ }
+        catch (IOException ex) { Console.Error.WriteLine("temp cleanup failed: " + ex.Message); }
     }
 
     static GameFlowCommitOptions Opt(string requestId) => new() { RequestId = requestId };
