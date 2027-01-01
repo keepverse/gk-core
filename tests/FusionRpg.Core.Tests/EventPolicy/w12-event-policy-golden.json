@@ -1,0 +1,1893 @@
+{
+  "rng": [
+    {
+      "args": [
+        "seed-1",
+        "sess-1",
+        0,
+        "chance",
+        "rule-1",
+        "ev-1"
+      ],
+      "key": "seed-1|sess-1|0|chance|rule-1|ev-1",
+      "roll": 0.93938710394346,
+      "chance": 0.93938710394346,
+      "select": 0.2810351892552774
+    },
+    {
+      "args": [
+        "seed-1",
+        "sess-1",
+        1,
+        "select",
+        "",
+        "ev-2"
+      ],
+      "key": "seed-1|sess-1|1|select||ev-2",
+      "roll": 0.6885552487847626,
+      "chance": 0.1404678505481023,
+      "select": 0.6885552487847626
+    },
+    {
+      "args": [
+        "",
+        null,
+        null,
+        "chance",
+        "r",
+        "e"
+      ],
+      "key": "|||chance|r|e",
+      "roll": 0.7465827681390991,
+      "chance": 0.7465827681390991,
+      "select": 0.308566362437805
+    },
+    {
+      "args": [
+        "s",
+        "s",
+        12,
+        "chance",
+        "rule",
+        "ev:1"
+      ],
+      "key": "s|s|12|chance|rule|ev:1",
+      "roll": 0.05747586608906374,
+      "chance": 0.05747586608906374,
+      "select": 0.49664787215451156
+    }
+  ],
+  "paths": [
+    {
+      "path": "event.name",
+      "ctx": {},
+      "result": {
+        "ok": true
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "event.payload.a-b.c_d",
+      "ctx": {},
+      "result": {
+        "ok": true
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "event.payload.a..b",
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "error": "invalid payload path: event.payload.a..b"
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "event.foo",
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "error": "unknown event path: event.foo"
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "quality.trust.extra",
+      "ctx": {
+        "qualityIds": [
+          "trust"
+        ]
+      },
+      "result": {
+        "ok": false,
+        "error": "invalid quality path: quality.trust.extra"
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "quality.trust",
+      "ctx": {
+        "qualityIds": [
+          "trust"
+        ]
+      },
+      "result": {
+        "ok": true
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "quality.unknown",
+      "ctx": {
+        "qualityIds": [
+          "trust"
+        ]
+      },
+      "result": {
+        "ok": false,
+        "error": "unknown quality: unknown"
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "quality.",
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "error": "invalid quality path: quality."
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "context.sessionId",
+      "ctx": {},
+      "result": {
+        "ok": true
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "context.preset.thresholds.trust",
+      "ctx": {
+        "thresholdsByPreset": {
+          "balanced": [
+            "trust",
+            "stress"
+          ],
+          "other": [
+            "trust"
+          ]
+        }
+      },
+      "result": {
+        "ok": true
+      },
+      "thresholdKey": "trust"
+    },
+    {
+      "path": "context.preset.thresholds.missing",
+      "ctx": {
+        "thresholdsByPreset": {
+          "balanced": [
+            "trust"
+          ],
+          "other": []
+        }
+      },
+      "result": {
+        "ok": false,
+        "error": "threshold \"missing\" missing in preset(s): balanced, other"
+      },
+      "thresholdKey": "missing"
+    },
+    {
+      "path": "context.bad",
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "error": "unknown context path: context.bad"
+      },
+      "thresholdKey": null
+    },
+    {
+      "path": "event",
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "error": "path must start with event./quality./context.: event"
+      },
+      "thresholdKey": null
+    }
+  ],
+  "asts": [
+    {
+      "ast": {
+        "all": [
+          {
+            "eq": [
+              "event.payload.kind",
+              "hit"
+            ]
+          },
+          {
+            "exists": "quality.trust"
+          }
+        ]
+      },
+      "ctx": {
+        "qualityIds": [
+          "trust"
+        ],
+        "thresholdsByPreset": {
+          "balanced": [
+            "trust"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "errors": [],
+        "nodes": 5,
+        "depth": 3
+      }
+    },
+    {
+      "ast": {
+        "unknownOp": [
+          1,
+          2
+        ]
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "unknownOp",
+            "message": "unknown operator: unknownOp"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    },
+    {
+      "ast": {
+        "eq": [
+          "event.payload.a",
+          1,
+          2
+        ]
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "eq",
+            "message": "eq requires an array of exactly [left, right]"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    },
+    {
+      "ast": {
+        "in": [
+          "event.payload.kind",
+          [
+            "hit",
+            {
+              "literal": "miss"
+            },
+            1,
+            null
+          ]
+        ]
+      },
+      "ctx": {},
+      "result": {
+        "ok": true,
+        "errors": [],
+        "nodes": 2,
+        "depth": 2
+      }
+    },
+    {
+      "ast": {
+        "in": [
+          "event.payload.kind",
+          "hit"
+        ]
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "in[1]",
+            "message": "in requires a literal array as its second operand"
+          }
+        ],
+        "nodes": 2,
+        "depth": 2
+      }
+    },
+    {
+      "ast": {
+        "countRecent": {
+          "types": [
+            "hit"
+          ],
+          "last": 5,
+          "where": {
+            "gte": [
+              "event.payload.dmg",
+              2
+            ]
+          }
+        }
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "countRecent",
+            "message": "countRecent is a value expression, not a condition"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    },
+    {
+      "ast": {
+        "eq": [
+          {
+            "countRecent": {
+              "types": [
+                "x"
+              ],
+              "last": 0
+            }
+          },
+          1
+        ]
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "eq[0].countRecent.last",
+            "message": "countRecent.last must be an integer 1..64"
+          }
+        ],
+        "nodes": 3,
+        "depth": 2
+      }
+    },
+    {
+      "ast": {
+        "all": "bad"
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "all",
+            "message": "all must take an array of conditions"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    },
+    {
+      "ast": {
+        "exists": "quality.missing"
+      },
+      "ctx": {
+        "qualityIds": [
+          "trust"
+        ]
+      },
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "exists",
+            "message": "unknown quality: missing"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    },
+    {
+      "ast": {
+        "eq": [
+          "context.preset.thresholds.trust",
+          5
+        ]
+      },
+      "ctx": {
+        "thresholdsByPreset": {
+          "balanced": [
+            "trust"
+          ]
+        }
+      },
+      "result": {
+        "ok": true,
+        "errors": [],
+        "nodes": 3,
+        "depth": 2
+      }
+    },
+    {
+      "ast": {
+        "all": [
+          {
+            "any": [
+              {
+                "ne": [
+                  "quality.trust",
+                  0
+                ]
+              },
+              {
+                "prefix": [
+                  "event.name",
+                  "vcmi."
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "contains": [
+                "context.recentTypes",
+                "bad"
+              ]
+            }
+          }
+        ]
+      },
+      "ctx": {
+        "qualityIds": [
+          "trust"
+        ]
+      },
+      "result": {
+        "ok": true,
+        "errors": [],
+        "nodes": 12,
+        "depth": 4
+      }
+    },
+    {
+      "ast": {
+        "eq": [
+          "event.name",
+          {
+            "literal": 5
+          }
+        ]
+      },
+      "ctx": {
+        "maxDepth": 1,
+        "maxNodes": 2,
+        "prefix": "rules[0].when"
+      },
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "rules[0].when",
+            "message": "AST depth exceeds maxRuleDepth 1"
+          },
+          {
+            "field": "rules[0].when",
+            "message": "AST nodes exceed maxRuleNodes 2"
+          }
+        ],
+        "nodes": 3,
+        "depth": 2
+      }
+    },
+    {
+      "ast": {
+        "literal": "x"
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "literal",
+            "message": "literal is a value expression, not a condition"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    },
+    {
+      "ast": {
+        "countRecent": {
+          "types": [
+            "a"
+          ],
+          "last": 65,
+          "extra": 1,
+          "where": {
+            "eq": [
+              1,
+              1
+            ]
+          }
+        }
+      },
+      "ctx": {},
+      "result": {
+        "ok": false,
+        "errors": [
+          {
+            "field": "countRecent",
+            "message": "countRecent is a value expression, not a condition"
+          }
+        ],
+        "nodes": 1,
+        "depth": 1
+      }
+    }
+  ],
+  "env": {
+    "qualities": {
+      "trust": 2,
+      "empty": null
+    },
+    "context": {
+      "sessionId": "s1",
+      "decisionSeq": 5,
+      "eventIndex": 7,
+      "sinceStoryMs": 1000,
+      "lastStorySeq": 3,
+      "recentTypes": [
+        "hit",
+        "talk"
+      ],
+      "preset": {
+        "id": "balanced",
+        "thresholds": {
+          "trust": 4
+        }
+      }
+    },
+    "recentEvents": [
+      {
+        "name": "hit",
+        "seq": 1,
+        "ts": "2026-01-01T00:00:00.000Z",
+        "sessionId": "s1",
+        "payload": {
+          "kind": "hit",
+          "dmg": 3,
+          "nested": {
+            "x": "ab"
+          }
+        }
+      },
+      {
+        "type": "hit",
+        "seq": 2,
+        "ts": "2026-01-01T00:00:10.000Z",
+        "payload": {
+          "kind": "miss",
+          "dmg": 1
+        }
+      },
+      {
+        "name": "talk",
+        "seq": 3,
+        "ts": "bad",
+        "payload": null
+      },
+      {
+        "name": "trade",
+        "seq": 4,
+        "ts": "2026-01-01T00:01:00.000Z",
+        "payload": {
+          "kind": "buy",
+          "tags": [
+            "a",
+            "b"
+          ],
+          "text": "hello world"
+        }
+      }
+    ],
+    "event": {
+      "name": "hit",
+      "seq": 1,
+      "ts": "2026-01-01T00:00:00.000Z",
+      "sessionId": "s1",
+      "payload": {
+        "kind": "hit",
+        "dmg": 3,
+        "nested": {
+          "x": "ab"
+        }
+      }
+    },
+    "eventName": "hit",
+    "payload": {
+      "kind": "hit",
+      "dmg": 3,
+      "nested": {
+        "x": "ab"
+      }
+    },
+    "eventTsMs": 1767225600000
+  },
+  "evals": [
+    {
+      "ast": {
+        "exists": "event.payload.nested.x"
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "eq": [
+          "event.payload.kind",
+          "hit"
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "ne": [
+          "event.name",
+          "talk"
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "gt": [
+          "event.payload.dmg",
+          2
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "gte": [
+          "quality.trust",
+          2
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "lt": [
+          "context.decisionSeq",
+          6
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "lte": [
+          "context.preset.thresholds.trust",
+          4
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "in": [
+          "event.payload.kind",
+          [
+            "hit",
+            {
+              "literal": "miss"
+            }
+          ]
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "contains": [
+          "event.payload.text",
+          "lo wo"
+        ]
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "ast": {
+        "contains": [
+          "context.recentTypes",
+          "hit"
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "prefix": [
+          "event.payload.text",
+          "he"
+        ]
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "ast": {
+        "all": [
+          {
+            "exists": "quality.trust"
+          },
+          {
+            "not": {
+              "eq": [
+                "quality.empty",
+                null
+              ]
+            }
+          }
+        ]
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "ast": {
+        "any": [
+          {
+            "eq": [
+              "event.name",
+              "nope"
+            ]
+          },
+          {
+            "eq": [
+              "event.name",
+              "hit"
+            ]
+          }
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "countRecent": {
+          "types": [
+            "hit",
+            "talk"
+          ],
+          "last": 4,
+          "where": {
+            "gte": [
+              "event.payload.dmg",
+              1
+            ]
+          }
+        }
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "ast": {
+        "eq": [
+          {
+            "countRecent": {
+              "types": [
+                "hit"
+              ],
+              "last": 2,
+              "where": {
+                "eq": [
+                  "event.payload.kind",
+                  "hit"
+                ]
+              }
+            }
+          },
+          1
+        ]
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "ast": {
+        "eq": [
+          "quality.unknown",
+          1
+        ]
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "ast": {
+        "eq": [
+          1,
+          {
+            "literal": 1
+          }
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "eq": [
+          "event.payload.kind",
+          "hit"
+        ]
+      },
+      "condition": true,
+      "values": null
+    },
+    {
+      "ast": {
+        "eq": [
+          "event.payload.kind",
+          null
+        ]
+      },
+      "condition": false,
+      "values": null
+    },
+    {
+      "path": "event.name",
+      "value": "hit"
+    },
+    {
+      "path": "event.type",
+      "value": "hit"
+    },
+    {
+      "path": "event.seq",
+      "value": 1
+    },
+    {
+      "path": "event.ts",
+      "value": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "path": "event.tsMs",
+      "value": 1767225600000
+    },
+    {
+      "path": "event.sessionId",
+      "value": "s1"
+    },
+    {
+      "path": "event.payload",
+      "value": {
+        "kind": "hit",
+        "dmg": 3,
+        "nested": {
+          "x": "ab"
+        }
+      }
+    },
+    {
+      "path": "event.payload.nested.x",
+      "value": "ab"
+    },
+    {
+      "path": "event.payload.missing",
+      "value": {
+        "__undef": true
+      }
+    },
+    {
+      "path": "quality.trust",
+      "value": 2
+    },
+    {
+      "path": "quality.empty",
+      "value": null
+    },
+    {
+      "path": "quality.missing",
+      "value": {
+        "__undef": true
+      }
+    },
+    {
+      "path": "context.sessionId",
+      "value": "s1"
+    },
+    {
+      "path": "context.decisionSeq",
+      "value": 5
+    },
+    {
+      "path": "context.eventIndex",
+      "value": 7
+    },
+    {
+      "path": "context.sinceStoryMs",
+      "value": 1000
+    },
+    {
+      "path": "context.lastStorySeq",
+      "value": 3
+    },
+    {
+      "path": "context.recentTypes",
+      "value": [
+        "hit",
+        "talk"
+      ]
+    },
+    {
+      "path": "context.preset.id",
+      "value": "balanced"
+    },
+    {
+      "path": "context.preset.thresholds.trust",
+      "value": 4
+    },
+    {
+      "path": "context.preset.thresholds.missing",
+      "value": {
+        "__undef": true
+      }
+    },
+    {
+      "path": "bad",
+      "value": {
+        "__undef": true
+      }
+    }
+  ],
+  "evalValues": [
+    {
+      "expr": "event.unknown",
+      "value": null,
+      "defined": false
+    },
+    {
+      "expr": {
+        "literal": "hi"
+      },
+      "value": "hi",
+      "defined": true
+    },
+    {
+      "expr": "hit",
+      "value": "hit",
+      "defined": true
+    },
+    {
+      "expr": {
+        "countRecent": {
+          "types": [
+            "hit"
+          ],
+          "last": 12,
+          "where": {
+            "gte": [
+              "event.payload.dmg",
+              1
+            ]
+          }
+        }
+      },
+      "value": 2,
+      "defined": true
+    },
+    {
+      "expr": {
+        "bad": 1
+      },
+      "value": null,
+      "defined": false
+    }
+  ],
+  "budget": {
+    "preset": {
+      "categoryCooldowns": {
+        "talk": 5000
+      },
+      "budget": {
+        "maxTriggerStory": 2,
+        "maxDigest": 1,
+        "minTriggerGapMs": 1000,
+        "minDigestGapMs": 500,
+        "windowMs": 10000
+      }
+    },
+    "ruleA": {
+      "id": "r1",
+      "category": "combat",
+      "cooldown": {
+        "ruleMs": 2000,
+        "keyMs": 3000,
+        "key": "event.payload.target",
+        "maxPerWindow": 2,
+        "windowMs": 5000
+      }
+    },
+    "ruleB": {
+      "id": "r2",
+      "category": "talk",
+      "cooldown": {
+        "ruleMs": 1000
+      }
+    },
+    "steps": [
+      {
+        "step": {
+          "t": "checkCooldown",
+          "rule": {
+            "id": "r1",
+            "category": "combat",
+            "cooldown": {
+              "ruleMs": 2000,
+              "keyMs": 3000,
+              "key": "event.payload.target",
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "nowMs": 1000,
+          "keyValue": {
+            "x": 1
+          }
+        },
+        "result": {
+          "allowed": true,
+          "blockedBy": null,
+          "blocks": [],
+          "checks": {
+            "rule": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 2000
+            },
+            "category": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 0
+            },
+            "key": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 3000,
+              "keyValue": "{\"x\":1}"
+            },
+            "window": {
+              "blocked": false,
+              "remainingMs": 0,
+              "count": 0,
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "cooldowns": {
+            "ruleMs": 2000,
+            "categoryMs": 0,
+            "keyMs": 3000,
+            "key": "event.payload.target",
+            "maxPerWindow": 2,
+            "windowMs": 5000
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "recordCooldown",
+          "rule": {
+            "id": "r1",
+            "category": "combat",
+            "cooldown": {
+              "ruleMs": 2000,
+              "keyMs": 3000,
+              "key": "event.payload.target",
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "nowMs": 1000,
+          "keyValue": {
+            "x": 1
+          }
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "t": "checkCooldown",
+          "rule": {
+            "id": "r1",
+            "category": "combat",
+            "cooldown": {
+              "ruleMs": 2000,
+              "keyMs": 3000,
+              "key": "event.payload.target",
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "nowMs": 2000,
+          "keyValue": {
+            "x": 1
+          }
+        },
+        "result": {
+          "allowed": false,
+          "blockedBy": "rule",
+          "blocks": [
+            "rule",
+            "key"
+          ],
+          "checks": {
+            "rule": {
+              "blocked": true,
+              "remainingMs": 1000,
+              "cooldownMs": 2000
+            },
+            "category": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 0
+            },
+            "key": {
+              "blocked": true,
+              "remainingMs": 2000,
+              "cooldownMs": 3000,
+              "keyValue": "{\"x\":1}"
+            },
+            "window": {
+              "blocked": false,
+              "remainingMs": 0,
+              "count": 1,
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "cooldowns": {
+            "ruleMs": 2000,
+            "categoryMs": 0,
+            "keyMs": 3000,
+            "key": "event.payload.target",
+            "maxPerWindow": 2,
+            "windowMs": 5000
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "checkCooldown",
+          "rule": {
+            "id": "r1",
+            "category": "combat",
+            "cooldown": {
+              "ruleMs": 2000,
+              "keyMs": 3000,
+              "key": "event.payload.target",
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "nowMs": 4000,
+          "keyValue": {
+            "x": 1
+          }
+        },
+        "result": {
+          "allowed": true,
+          "blockedBy": null,
+          "blocks": [],
+          "checks": {
+            "rule": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 2000
+            },
+            "category": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 0
+            },
+            "key": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 3000,
+              "keyValue": "{\"x\":1}"
+            },
+            "window": {
+              "blocked": false,
+              "remainingMs": 0,
+              "count": 1,
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "cooldowns": {
+            "ruleMs": 2000,
+            "categoryMs": 0,
+            "keyMs": 3000,
+            "key": "event.payload.target",
+            "maxPerWindow": 2,
+            "windowMs": 5000
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "checkCooldown",
+          "rule": {
+            "id": "r1",
+            "category": "combat",
+            "cooldown": {
+              "ruleMs": 2000,
+              "keyMs": 3000,
+              "key": "event.payload.target",
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "nowMs": 2500,
+          "keyValue": "other"
+        },
+        "result": {
+          "allowed": false,
+          "blockedBy": "rule",
+          "blocks": [
+            "rule"
+          ],
+          "checks": {
+            "rule": {
+              "blocked": true,
+              "remainingMs": 500,
+              "cooldownMs": 2000
+            },
+            "category": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 0
+            },
+            "key": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 3000,
+              "keyValue": "other"
+            },
+            "window": {
+              "blocked": false,
+              "remainingMs": 0,
+              "count": 1,
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "cooldowns": {
+            "ruleMs": 2000,
+            "categoryMs": 0,
+            "keyMs": 3000,
+            "key": "event.payload.target",
+            "maxPerWindow": 2,
+            "windowMs": 5000
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "recordCooldown",
+          "rule": {
+            "id": "r1",
+            "category": "combat",
+            "cooldown": {
+              "ruleMs": 2000,
+              "keyMs": 3000,
+              "key": "event.payload.target",
+              "maxPerWindow": 2,
+              "windowMs": 5000
+            }
+          },
+          "nowMs": 1500,
+          "keyValue": {
+            "x": 2
+          }
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "t": "recordCooldown",
+          "rule": {
+            "id": "r2",
+            "category": "talk",
+            "cooldown": {
+              "ruleMs": 1000
+            }
+          },
+          "nowMs": 1000,
+          "keyValue": null
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "t": "checkCooldown",
+          "rule": {
+            "id": "r2",
+            "category": "talk",
+            "cooldown": {
+              "ruleMs": 1000
+            }
+          },
+          "nowMs": 3000,
+          "keyValue": null
+        },
+        "result": {
+          "allowed": false,
+          "blockedBy": "category",
+          "blocks": [
+            "category"
+          ],
+          "checks": {
+            "rule": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 1000
+            },
+            "category": {
+              "blocked": true,
+              "remainingMs": 3000,
+              "cooldownMs": 5000
+            },
+            "key": {
+              "blocked": false,
+              "remainingMs": 0,
+              "cooldownMs": 0,
+              "keyValue": null
+            },
+            "window": {
+              "blocked": false,
+              "remainingMs": 0,
+              "count": 0,
+              "maxPerWindow": null,
+              "windowMs": null
+            }
+          },
+          "cooldowns": {
+            "ruleMs": 1000,
+            "categoryMs": 5000,
+            "keyMs": 0
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "checkBudget",
+          "action": "trigger_story",
+          "nowMs": 1000
+        },
+        "result": {
+          "allowed": true,
+          "blocked": false,
+          "reason": null,
+          "count": 0,
+          "max": 2,
+          "gapMs": 1000,
+          "windowMs": 10000,
+          "remainingMs": 0
+        }
+      },
+      {
+        "step": {
+          "t": "recordBudget",
+          "action": "trigger_story",
+          "nowMs": 1000
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "t": "checkBudget",
+          "action": "trigger_story",
+          "nowMs": 1500
+        },
+        "result": {
+          "allowed": false,
+          "blocked": true,
+          "reason": "gap",
+          "count": 1,
+          "max": 2,
+          "gapMs": 1000,
+          "windowMs": 10000,
+          "remainingMs": 500
+        }
+      },
+      {
+        "step": {
+          "t": "recordBudget",
+          "action": "digest",
+          "nowMs": 1000
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "t": "checkBudget",
+          "action": "digest",
+          "nowMs": 1500
+        },
+        "result": {
+          "allowed": false,
+          "blocked": true,
+          "reason": "count",
+          "count": 1,
+          "max": 1,
+          "gapMs": 500,
+          "windowMs": 10000,
+          "remainingMs": 9500
+        }
+      },
+      {
+        "step": {
+          "t": "applyBudgetGate",
+          "action": "trigger_story",
+          "nowMs": 1000
+        },
+        "result": {
+          "action": "fold",
+          "outcome": "budget_exhausted",
+          "downgradedFrom": "trigger_story",
+          "checks": {
+            "trigger": {
+              "allowed": false,
+              "blocked": true,
+              "reason": "gap",
+              "count": 1,
+              "max": 2,
+              "gapMs": 1000,
+              "windowMs": 10000,
+              "remainingMs": 1000
+            },
+            "digest": {
+              "allowed": false,
+              "blocked": true,
+              "reason": "count",
+              "count": 1,
+              "max": 1,
+              "gapMs": 500,
+              "windowMs": 10000,
+              "remainingMs": 10000
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "applyBudgetGate",
+          "action": "digest",
+          "nowMs": 1600
+        },
+        "result": {
+          "action": "fold",
+          "outcome": "budget_exhausted",
+          "downgradedFrom": "digest",
+          "checks": {
+            "digest": {
+              "allowed": false,
+              "blocked": true,
+              "reason": "count",
+              "count": 1,
+              "max": 1,
+              "gapMs": 500,
+              "windowMs": 10000,
+              "remainingMs": 9400
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "t": "applyBudgetGate",
+          "action": "fold",
+          "nowMs": 1600
+        },
+        "result": {
+          "action": "fold",
+          "outcome": null,
+          "downgradedFrom": null,
+          "checks": {}
+        }
+      }
+    ],
+    "finalState": {
+      "ruleLast": {
+        "r1": 1500,
+        "r2": 1000
+      },
+      "categoryLast": {
+        "combat": 1500,
+        "talk": 1000
+      },
+      "keyLast": {
+        "r1": {
+          "{\"x\":1}": 1000,
+          "{\"x\":2}": 1500
+        }
+      },
+      "ruleWindow": {
+        "r1": [
+          1000,
+          1500
+        ]
+      },
+      "budget": {
+        "trigger": [
+          1000
+        ],
+        "digest": [
+          1000
+        ]
+      }
+    }
+  },
+  "qualities": {
+    "qualityDefs": [
+      {
+        "id": "trust",
+        "initial": 2,
+        "min": 0,
+        "max": 10,
+        "decayPerMinute": 0.5,
+        "updates": [
+          {
+            "on": [
+              "hit"
+            ],
+            "add": 2
+          },
+          {
+            "on": "*",
+            "when": {
+              "eq": [
+                "event.payload.kind",
+                "miss"
+              ]
+            },
+            "add": -1
+          },
+          {
+            "on": [
+              "talk"
+            ],
+            "set": 5
+          }
+        ]
+      },
+      {
+        "id": "stress",
+        "initial": 0,
+        "min": 0,
+        "max": 5,
+        "decayPerMinute": 1,
+        "updates": [
+          {
+            "on": "hit",
+            "add": 1
+          }
+        ]
+      }
+    ],
+    "preset": {
+      "id": "balanced",
+      "thresholds": {
+        "trust": 4
+      }
+    },
+    "steps": [
+      {
+        "input": {
+          "event": {
+            "name": "hit",
+            "seq": 1,
+            "ts": "2026-01-01T00:00:00.000Z",
+            "sessionId": "s1",
+            "payload": {
+              "kind": "hit",
+              "dmg": 3,
+              "nested": {
+                "x": "ab"
+              }
+            }
+          },
+          "recentTypesLimit": 2,
+          "initialSinceStoryMs": 1000
+        },
+        "result": {
+          "clockMs": 1767225600000,
+          "elapsedMs": 0,
+          "tsMs": 1767225600000,
+          "context": {
+            "sessionId": "s1",
+            "decisionSeq": 1,
+            "eventIndex": 1,
+            "sinceStoryMs": 1000,
+            "lastStorySeq": 0,
+            "recentTypes": [
+              "hit"
+            ],
+            "preset": {
+              "id": "balanced",
+              "thresholds": {
+                "trust": 4
+              }
+            },
+            "clockMs": 1767225600000
+          },
+          "values": {
+            "trust": 4,
+            "stress": 1
+          }
+        }
+      },
+      {
+        "input": {
+          "event": {
+            "name": "hit",
+            "seq": 2,
+            "ts": "2026-01-01T00:00:10.000Z",
+            "payload": {
+              "kind": "miss"
+            }
+          }
+        },
+        "result": {
+          "clockMs": 1767225610000,
+          "elapsedMs": 10000,
+          "tsMs": 1767225610000,
+          "context": {
+            "sessionId": null,
+            "decisionSeq": 2,
+            "eventIndex": 2,
+            "sinceStoryMs": 11000,
+            "lastStorySeq": 0,
+            "recentTypes": [
+              "hit",
+              "hit"
+            ],
+            "preset": {
+              "id": "balanced",
+              "thresholds": {
+                "trust": 4
+              }
+            },
+            "clockMs": 1767225610000
+          },
+          "values": {
+            "trust": 4.916666666666666,
+            "stress": 1.8333333333333335
+          }
+        }
+      },
+      {
+        "input": {
+          "event": {
+            "name": "talk",
+            "seq": 3,
+            "ts": "2026-01-01T00:00:30.000Z",
+            "payload": null
+          }
+        },
+        "result": {
+          "clockMs": 1767225630000,
+          "elapsedMs": 20000,
+          "tsMs": 1767225630000,
+          "context": {
+            "sessionId": null,
+            "decisionSeq": 3,
+            "eventIndex": 3,
+            "sinceStoryMs": 31000,
+            "lastStorySeq": 0,
+            "recentTypes": [
+              "talk",
+              "hit",
+              "hit"
+            ],
+            "preset": {
+              "id": "balanced",
+              "thresholds": {
+                "trust": 4
+              }
+            },
+            "clockMs": 1767225630000
+          },
+          "values": {
+            "trust": 5,
+            "stress": 1.5000000000000002
+          }
+        }
+      },
+      {
+        "input": {
+          "event": {
+            "name": "trade",
+            "seq": 4,
+            "ts": "bad",
+            "payload": {
+              "kind": "buy"
+            }
+          }
+        },
+        "result": {
+          "clockMs": 1767225630000,
+          "elapsedMs": 0,
+          "tsMs": 1767225630000,
+          "context": {
+            "sessionId": null,
+            "decisionSeq": 4,
+            "eventIndex": 4,
+            "sinceStoryMs": 31000,
+            "lastStorySeq": 0,
+            "recentTypes": [
+              "trade",
+              "talk",
+              "hit",
+              "hit"
+            ],
+            "preset": {
+              "id": "balanced",
+              "thresholds": {
+                "trust": 4
+              }
+            },
+            "clockMs": 1767225630000
+          },
+          "values": {
+            "trust": 5,
+            "stress": 1.5000000000000002
+          }
+        }
+      },
+      {
+        "input": {
+          "event": {
+            "name": "hit",
+            "seq": 5,
+            "ts": "2026-01-01T00:00:10.000Z",
+            "payload": {
+              "kind": "hit"
+            }
+          }
+        },
+        "result": {
+          "clockMs": 1767225630000,
+          "elapsedMs": 0,
+          "tsMs": 1767225630000,
+          "context": {
+            "sessionId": null,
+            "decisionSeq": 5,
+            "eventIndex": 5,
+            "sinceStoryMs": 31000,
+            "lastStorySeq": 0,
+            "recentTypes": [
+              "hit",
+              "trade",
+              "talk",
+              "hit",
+              "hit"
+            ],
+            "preset": {
+              "id": "balanced",
+              "thresholds": {
+                "trust": 4
+              }
+            },
+            "clockMs": 1767225630000
+          },
+          "values": {
+            "trust": 7,
+            "stress": 2.5
+          }
+        }
+      }
+    ],
+    "finalState": {
+      "values": {
+        "trust": 7,
+        "stress": 2.5
+      },
+      "clockMs": 1767225630000,
+      "hasClock": true,
+      "lastStoryTsMs": 1767225599000,
+      "lastStorySeq": 0,
+      "eventIndex": 5,
+      "recentEvents": [
+        {
+          "name": "hit",
+          "seq": 1,
+          "ts": "2026-01-01T00:00:00.000Z",
+          "sessionId": "s1",
+          "payload": {
+            "kind": "hit",
+            "dmg": 3,
+            "nested": {
+              "x": "ab"
+            }
+          }
+        },
+        {
+          "name": "hit",
+          "seq": 2,
+          "ts": "2026-01-01T00:00:10.000Z",
+          "payload": {
+            "kind": "miss"
+          }
+        },
+        {
+          "name": "talk",
+          "seq": 3,
+          "ts": "2026-01-01T00:00:30.000Z",
+          "payload": null
+        },
+        {
+          "name": "trade",
+          "seq": 4,
+          "ts": "bad",
+          "payload": {
+            "kind": "buy"
+          }
+        },
+        {
+          "name": "hit",
+          "seq": 5,
+          "ts": "2026-01-01T00:00:10.000Z",
+          "payload": {
+            "kind": "hit"
+          }
+        }
+      ]
+    },
+    "clamp": [
+      2,
+      0,
+      5,
+      0,
+      5
+    ]
+  }
+}
