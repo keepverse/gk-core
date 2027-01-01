@@ -284,9 +284,9 @@ def act(p, words):
     elif do == "plans": plans(p.read("battle"))
     elif do == "try":
         v = p.read("battle"); seen = p.preview("battle.act", **order(v, rest)); print(f"  {' '.join(rest)}: {outcome(v, seen)}")
-        was = [plan(v, i) for i in v["intents"]]
+        was = [plan(v, i | {"sure": True}) for i in v["intents"]]
         for i in seen["intents"]:
-            if plan(v, i) not in was: print(f"  then plan {plan(v, i)}")
+            if plan(v, i | {"sure": True}) not in was: print(f"  then plan {plan(v, i)}")
     elif do == "tries":
         v = p.read("battle")
         for s in v["choices"]["skills"] if v["choices"] else []:
