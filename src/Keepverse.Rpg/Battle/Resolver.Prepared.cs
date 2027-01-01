@@ -5,9 +5,9 @@ namespace Keepverse.Rpg;
 /// <summary>Blows that were announced. What was shown is what comes, whoever stands there now.</summary>
 internal sealed partial class Resolver
 {
-    /// <summary>Lands what this actor has marked. A prepared blow that meets something costs it the Main action of this turn too;
-    /// one that meets nothing leaves it that, so whoever steps aside should look where it will stand. It is lost when its
-    /// owner is frozen, and a charge also when its owner no longer stands where it took aim.</summary>
+    /// <summary>Lands what this actor has marked. It was paid for when it was prepared, so its owner still has the action of this
+    /// turn: whoever steps aside should look where it will stand, and whoever does not is bitten too. It is lost when its owner
+    /// is frozen, and a charge also when its owner no longer stands where it took aim.</summary>
     public void LandMarks(Fighter f)
     {
         var due = S.Marks.Where(m => m.Owner == f.Id).ToArray();
@@ -25,10 +25,8 @@ internal sealed partial class Resolver
             }
             var area = Aim.Covered(S, m);
             Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, S.Field.Hexes[area[0]], area.Select(i => S.Field.Hexes[i]).ToArray()));
-            var from = Events.Count;
             if (charges) Charge(f, a, area);
             else Blow(f, a, area, 1, a.Id);
-            if (prepared && a.Slot == Slot.Main && Events.Skip(from).Any(e => e is Hit or Impact)) S.Mains--;
         }
     }
 

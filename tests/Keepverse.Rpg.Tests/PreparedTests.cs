@@ -24,11 +24,11 @@ public class PreparedTests
     }
 
     [Fact]
-    public void Who_stays_is_struck_once_and_pushed_along()
+    public void Who_stays_is_struck_pushed_along_and_then_bitten()
     {
         var s = Boar().End().End();
-        Assert.Equal((80, At(-1, 0), At(0, 0)), (s.Hero.Hp, s.Hero.Hex, s[1].Hex));
-        Assert.Single(s.Events.OfType<Hit>());
+        Assert.Equal((70, At(-1, 0), At(0, 0)), (s.Hero.Hp, s.Hero.Hex, s[1].Hex));
+        Assert.Equal(new[] { "skill.charge", "skill.hit" }, s.Events.OfType<Hit>().Select(h => h.Source));
     }
 
     [Fact]
@@ -66,8 +66,6 @@ public class PreparedTests
         Assert.Equal(At(-2, 0), s[1].Hex);
         Assert.Equal(90, s.Hero.Hp);
         Assert.Equal("skill.hit", s.Events.OfType<Acted>().Last().Skill);
-        // One that struck somebody has done enough.
-        Assert.Single(Boar().End().End().Events.OfType<Hit>());
     }
 
     [Fact]
@@ -106,7 +104,7 @@ public class PreparedTests
     }
 
     [Fact]
-    public void The_enemy_tells_what_it_will_mark_and_the_landing_costs_it_a_turn()
+    public void The_enemy_tells_what_it_will_mark_and_prepares_nothing_new_while_it_lands()
     {
         var s = Boar().Start();
         var intent = Assert.Single(BattlePages.View(s.State, Scene.Any).Intents);

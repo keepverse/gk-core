@@ -178,7 +178,7 @@ def told(view, events):
         elif kind == "Acted": line.append(word(view, e["skill"]) + (f" on {who(e['target'])}" if e.get("target") else ""))
         elif kind == "Prepared": line.append(f"{who(e['actor'])} prepares {word(view, e['skill'])} on {' '.join(at(h) for h in e['area'])}")
         elif kind == "Left": line.append(f"{who(e['actor'])} LEAVES with {e['bodies']} alive")
-        elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
+        elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' as a parting blow' if e['source'] == 'parting-blow' else ''}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
         elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
         elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
         elif kind == "Healed": line.append(f"{who(e['actor'])} healed {e['amount']}")
@@ -255,7 +255,7 @@ def page(p, name):
         for c in v["creatures"]:
             print(f"{c['name']}: {c['text']} {c['habit']} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
             for s in c["skills"]: print(f"  {s['name']}: {s['text']}")
-            for g in c["parts"]: print(f"  {g['have']} {g['name']}. {g['text']}")
+            for g in c["parts"]: print(f"  {g['have']} {g['name']}, for the {' and the '.join(g['uses'])}. {g['text']}")
             for h in c["herds"]:
                 print(f"  {h['strength']} {h['level']}: {h['bodies']} of {h['full']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
             for r in c["recipes"]:

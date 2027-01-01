@@ -49,8 +49,24 @@ internal static class WildMaker
         var stacks = Math.Min(Math.Min(rule.Wild.Stacks, herd.Bodies), places.Count);
         var starts = draw.Pick(places, stacks);
         var foes = Enumerable.Range(0, stacks).Select(i => new Foe(species.Id, herd.Bodies / stacks + (i < herd.Bodies % stacks ? 1 : 0), false, null, starts[i])).ToArray();
+        var board = BoardMaker.Draw(c, draw, foes, opening, species.Wild!.Grounds);
+        Scatter(c, draw, foes, board);
         var title = FormattableString.Invariant($"{species.Name} {draw.Pick(c.Words.TitleSecond)}");
-        return new(CompendiumPart.Name, title, herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), BoardMaker.Draw(c, draw, foes, opening, species.Wild!.Grounds), opening.Id, herd.Id);
+        return new(CompendiumPart.Name, title, herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);
+    }
+
+    /// <summary>Creatures keep no ranks: each stands on its place or one step from it, never nearer to the player than that.</summary>
+    static void Scatter(RpgContent c, RandomStream draw, Foe[] foes, IReadOnlyList<GroundAt> board)
+    {
+        var (field, hero) = (Grid.Hexagon(c.Tuning.Board.Radius), c.Tuning.Starts.Hero);
+        var taken = board.Where(g => c.Grounds[g.Ground].BlocksMove).Select(g => g.At).Concat(foes.Select(f => f.At)).ToHashSet();
+        for (var i = 0; i < foes.Length; i++)
+        {
+            var from = foes[i].At;
+            var to = draw.Pick(Hex.Directions.Select(d => from + d).Where(h => field.IndexOf(h) >= 0 && h.DistanceTo(hero) >= from.DistanceTo(hero) && !taken.Contains(h)).Prepend(from).ToArray());
+            taken.Add(to);
+            foes[i] = foes[i] with { At = to };
+        }
     }
 
     /// <summary>What the fallen of one species give: each body one unit of every part its last blow did not spoil.</summary>
