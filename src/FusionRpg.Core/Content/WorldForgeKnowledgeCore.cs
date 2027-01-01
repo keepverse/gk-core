@@ -205,4 +205,104 @@ public static class WorldForgeKnowledgeCore
             ["limit"] = limit,
         };
     }
+
+    public static JsonObject BuildSnapshot(
+        IReadOnlyList<(string Domain, JsonArray RawRecords)> domains,
+        string sourceDigest,
+        long? horizon,
+        IReadOnlyList<string>? domainFilter = null)
+    {
+        var finite = horizon.HasValue;
+        var horizonKey = finite ? (JsonNode?)JsonValue.Create(horizon!.Value) : null;
+        var domainsNode = domainFilter is null ? null : new JsonArray(domainFilter.Select(d => (JsonNode?)d).ToArray());
+        var tagInput = new JsonObject
+        {
+            ["digest"] = sourceDigest,
+            ["horizon"] = horizonKey is null ? null : Clone(horizonKey),
+            ["domains"] = domainsNode is null ? null : Clone(domainsNode),
+            ["adapter"] = 3,
+        };
+        var tag = HashRawJson(tagInput)[..20];
+        var domainMap = domains.ToDictionary(d => d.Domain, d => d.RawRecords, StringComparer.Ordinal);
+        var wanted = domains.Select(d => d.Domain)
+            .Where(name => domainFilter is null || domainFilter.Contains(name)).ToList();
+        var records = new JsonArray();
+        var healthDomains = new JsonObject();
+        long unmarked = 0, quarantined = 0, droppedFuture = 0, timelineRecords = 0, explanations = 0, storyTime = 0;
+        var normalizedList = new List<JsonObject>();
+        foreach (var name in wanted)
+        {
+            var rawList = domainMap.TryGetValue(name, out var raws) ? raws : new JsonArray();
+            long kept = 0, dropped = 0;
+            foreach (var node in rawList)
+            {
+                if (node is not JsonObject raw) continue;
+                var chapter = RecordChapter(raw);
+                if (chapter.HasValue && finite && chapter.Value > horizon!.Value) { dropped++; continue; }
+                if (!chapter.HasValue && finite && name != "books") { quarantined++; dropped++; continue; }
+                var normalized = NormalizeRecord(name, raw);
+                normalizedList.Add(normalized);
+                records.Add(Clone(normalized));
+                kept++;
+                if (!chapter.HasValue) unmarked++;
+                if (name == "timeline") timelineRecords++;
+                if (name == "explanations") explanations++;
+                if (normalized["storyTime"] is JsonValue stv && stv.TryGetValue<string>(out var sts) && sts.Length > 0) storyTime++;
+            }
+            healthDomains[name] = new JsonObject { ["kept"] = kept, ["droppedFuture"] = dropped };
+            droppedFuture += dropped;
+        }
+        var groups = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var row in normalizedList)
+        {
+            if (row["chapter"] is null || row["subject"] is null || row["key"] is null) continue;
+            var groupKey = Str0(row["subject"]) + "\u0000" + Str0(row["key"]) + "\u0000" + Str0(row["chapter"]);
+            if (!groups.TryGetValue(groupKey, out var set)) { set = new HashSet<string>(StringComparer.Ordinal); groups[groupKey] = set; }
+            set.Add(Str0(row["text"]));
+        }
+        var multiGroups = groups.Values.Count(set => set.Count > 1);
+        long sourceBytes = 0;
+        foreach (var row in normalizedList)
+            if (row["raw"] is not null) sourceBytes += Encoding.UTF8.GetByteCount(JsJson.Stringify(row["raw"]));
+        var health = new JsonObject
+        {
+            ["domains"] = healthDomains,
+            ["unmarked"] = unmarked,
+            ["quarantined"] = quarantined,
+            ["droppedFuture"] = droppedFuture,
+            ["brokenLines"] = 0,
+            ["timelineRecords"] = timelineRecords,
+            ["explanations"] = explanations,
+            ["storyTime"] = storyTime,
+            ["sameTargetKeyChapterGroups"] = multiGroups,
+            ["records"] = records.Count,
+            ["horizon"] = horizonKey,
+            ["sourceDigest"] = sourceDigest,
+            ["sourceBytes"] = sourceBytes,
+        };
+        var manifest = new JsonObject
+        {
+            ["version"] = 1,
+            ["tag"] = tag,
+            ["sourceDigest"] = sourceDigest,
+            ["horizon"] = Clone(horizonKey),
+            ["domains"] = new JsonArray(wanted.Select(d => (JsonNode?)d).ToArray()),
+            ["records"] = records.Count,
+            ["health"] = health,
+        };
+        return new JsonObject { ["manifest"] = manifest, ["records"] = records };
+    }
+
+    static string Str0(JsonNode? node)
+    {
+        if (node is JsonValue v)
+        {
+            if (v.TryGetValue<string>(out var s)) return s;
+            if (v.TryGetValue<long>(out var l)) return l.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (v.TryGetValue<int>(out var i)) return i.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (v.TryGetValue<double>(out var d)) return d.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+        }
+        return "";
+    }
 }
