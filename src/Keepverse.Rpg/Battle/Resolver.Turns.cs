@@ -21,8 +21,9 @@ internal sealed partial class Resolver
             if (stop?.Invoke(f) == true) return;
             var acts = Begin(f);
             if (Settled()) return;
-            if (acts && f.Side == Side.Warband) return;
-            if (acts) Minds.Act(this, f);
+            if (acts && Pulls(f)) Stray(f);
+            else if (acts && f.Side == Side.Warband) return;
+            else if (acts) Minds.Act(this, f);
             if (Settled()) return;
             Finish(f);
         }
@@ -63,7 +64,7 @@ internal sealed partial class Resolver
     bool Begin(Fighter f)
     {
         S.Used.RemoveAll(u => !u.Round);
-        (S.Moved, S.Mains, S.Quicks, S.Travelled) = (false, f.Stats.Mains, 1, 0);
+        (S.Moved, S.Mains, S.Quicks, S.Travelled, _fresh) = (false, f.Stats.Mains, 1, 0, !f.Begun);
         Beat();
         Emit(RuleSource.Turn, new Turn(f.Name));
         if (!f.Begun)

@@ -25,7 +25,8 @@
   "spill": "spill",
   "march": "march",
   "brawn": "brawn",
-  "flees": "flees"
+  "flees": "flees",
+  "control": "control"
  },
  "phrases": {
   "gift.flat": "{0} {1}",
@@ -130,6 +131,18 @@
   "thwarted": {
    "name": "thwarted",
    "text": "-"
-  }
+  },
+   "astray": {
+    "name": "astray",
+    "text": "-"
+   },
+   "leaderless": {
+    "name": "leaderless",
+    "text": "-"
+   },
+   "unled": {
+    "name": "unled",
+    "text": "-"
+   }
  }
 }

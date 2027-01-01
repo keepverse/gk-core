@@ -86,5 +86,5 @@ public sealed class BattleState
     public IEnumerable<Fighter> Beside(Fighter f) => Living.Where(o => o.Id != f.Id && Adjacent(o, f));
 
     /// <summary>The order a round starting now would have.</summary>
-    public IReadOnlyList<int> NextOrder() => Living.OrderByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();
+    public IReadOnlyList<int> NextOrder() => Living.OrderBy(f => f.Stats.Control < Content.Tuning.Control.Late).ThenByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();
 }

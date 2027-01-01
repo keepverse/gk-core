@@ -76,7 +76,7 @@ internal sealed partial class Resolver
     internal static StatusView View(IReadOnlyList<Status> all, string id)
     {
         var mine = all.Where(s => s.Id == id && !s.Immune).ToArray();
-        return new StatusView(id, mine.Sum(s => s.Stacks), mine.Length == 0 ? null : mine.Max(s => s.Turns));
+        return new StatusView(id, mine.Sum(s => s.Stacks), mine.Select(s => s.Turns).DefaultIfEmpty(0).Max() is var left and > 0 ? left : null);
     }
 
     /// <summary>Lands a tick. A bearer that turns this damage around is healed by it.</summary>

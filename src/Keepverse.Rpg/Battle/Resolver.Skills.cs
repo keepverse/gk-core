@@ -36,10 +36,10 @@ internal sealed partial class Resolver
                 break;
             case Shape.Friend:
                 Beat();
-                if (a.Skill.Heal > 0) Heal(target!, Rounding.HalfUp(f.MaxHp * a.Skill.Heal / 100), a.Id);
+                if (a.Skill.Heal > 0) Heal(target!, Rounding.HalfUp(f.MaxHp * a.Skill.Heal * f.Stats.Heart / 100), a.Id);
                 if (a.Skill.Cleanses)
                     foreach (var s in target!.Statuses.Where(s => C.Statuses[s.Id].Bad).Select(s => s.Id).Distinct().ToArray()) Lose(target, s, a.Id);
-                if (a.Skill.Status is { } ward) GiveWard(target!, C.Statuses[ward], Rounding.HalfUp(f.MaxHp * a.Skill.Ward / 100), f.Id, a.Id);
+                if (a.Skill.Status is { } ward) GiveWard(target!, C.Statuses[ward], Rounding.HalfUp(f.MaxHp * a.Skill.Ward * f.Stats.Heart / 100), f.Id, a.Id);
                 break;
             case Shape.Order:
                 foreach (var follower in Aim.Followers(S, f).ToArray())

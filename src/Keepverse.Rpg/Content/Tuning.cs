@@ -18,6 +18,13 @@ public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int 
 public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
     IReadOnlyDictionary<Rarity, int> Affixes, int Tiers, int LevelsPerTier);
 
+/// <summary>What comes of a stack that does not fully obey.</summary>
+/// <param name="Least">Control never falls below it, so that a stack stays worth looking at.</param>
+/// <param name="Late">Below this it acts after everyone who obeys.</param>
+/// <param name="Wild">Below this it strikes the nearest body, a friend's too, when it goes its own way.</param>
+/// <param name="Leaderless">The status of those whose manager has fallen.</param>
+public sealed record ControlTuning(int Least, int Late, int Wild, string Leaderless);
+
 /// <summary>Where the warband stands at first.</summary>
 public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Stacks);
 
@@ -78,6 +85,7 @@ public sealed class Tuning
     public ContractTuning Contract { get; private set; } = null!;
     public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
     public DropTuning Drop { get; private set; } = null!;
+    public ControlTuning Control { get; private set; } = null!;
     public StartTuning Starts { get; private set; } = null!;
     public BoardTuning Board { get; private set; } = null!;
 
@@ -131,6 +139,8 @@ public sealed class Tuning
         var mind = n.Child("mind");
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"));
         mind.End();
+        var control = n.Child("control");
+        Control = End(control, new ControlTuning(control.Int("least"), control.Int("late"), control.Int("wild"), control.Text("leaderless")));
         var s = n.Child("starts");
         Starts = End(s, new StartTuning(s.Hex("hero"), s.Hexes("stacks")));
     }

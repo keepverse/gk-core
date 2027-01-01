@@ -109,6 +109,7 @@ internal sealed partial class Resolver
             {
                 Emit(source, new ActorFell(target.Name));
                 S.Marks = S.Marks.Where(m => m.Owner != target.Id).ToArray();
+                LeaveLeaderless(target);
             }
             if (by is not null && Hostile(by, target))
                 then.Add(new(Moment.BodyFell, by, target, tags, target.At, by.Hex.DistanceTo(target.Hex), lost, had));

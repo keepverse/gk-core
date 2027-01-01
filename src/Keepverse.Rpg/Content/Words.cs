@@ -22,6 +22,7 @@ public static class Words
             new("march"),     // hexes the troops may move before answering an order
             new("brawn"),     // % of max health added to a hit as flat damage
             new("flees"),     // % of its starting health below which it runs for the rim
+            new("control"),   // % of the player's will it carries out: how hard it strikes, and how often it does as it likes
         },
         tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water" },
         actorTags: new[]
