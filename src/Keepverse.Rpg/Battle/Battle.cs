@@ -108,7 +108,11 @@ public static class Battle
         var a = f.Stats.Ability(skill);
         if (s.CooldownOf(f, skill) is var left and > 0) return f.Cooldowns.First(c => c.Skill == skill).Falls > 0 ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready within a round." : $"Ready in {left} rounds.";
         if ((a.Slot == Slot.Main ? s.Mains : s.Quicks) <= 0) return $"No {a.Slot} action left.";
-        return a.Skill.Follows && !s.Followed ? "Only after a Main skill." : null;
+        if (a.Skill.Follows && !s.Followed) return "Only after a Main skill.";
+        foreach (var (pool, amount) in a.Costs.Where(c => c.Amount > 0))
+            if ((pool.Is is null ? f.Fills.By.GetValueOrDefault(pool.Id)?.Left ?? 0 : a.Skill.Deadly ? int.MaxValue : (f.Hp - 1) / Math.Max(1, f.Bodies)) is var has && has < amount)
+                return $"Needs {amount} {pool.Name}, and there is {has}.";
+        return null;
     }
 
     /// <summary>Every legal command, in a fixed order.</summary>

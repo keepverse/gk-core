@@ -193,7 +193,7 @@ public sealed class MarketTests
                 if ((Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var of && (of == typeof(int) || of == typeof(long) || of == typeof(decimal) || of == typeof(double))) numbers.Add(p.Name); else Walk(p.PropertyType);
         }
         foreach (var page in new[] { typeof(BurdenView), typeof(MarketView), typeof(HaulsView), typeof(BarterView) }) Walk(page);
-        Assert.Equal(new[] { "Bodies", "ByHand", "Days", "Each", "Fights", "Given", "Has", "Have", "Lent", "N", "PerSlot", "Share", "Short", "Step", "Tips", "Until", "UpTo", "Used", "Weight" }, numbers);
+        Assert.Equal(new[] { "Bodies", "ByHand", "Days", "Drinks", "Each", "Eats", "Fed", "Fights", "Food", "Fresh", "Given", "Has", "Have", "Lent", "N", "Nights", "PerSlot", "Share", "Short", "Step", "Tips", "Until", "UpTo", "Used", "Water", "Weight" }, numbers);
     }
 
     [Fact]
@@ -320,13 +320,13 @@ public sealed class MarketTests
             {
                 // Any cart will do, and a full one takes long to draw.
                 Item Any(int n) => new($"d{day}-{n}", draw.Next(4) switch { 0 => "item.club", 1 => "item.mail", 2 => "item.coin", _ => "item.bow" }, (Rarity)draw.Next(3), draw.Next(1, 4), draw.Next(2) == 0 ? new[] { "affix.sharp" } : Array.Empty<string>());
-                var cart = Camp.State(run).Peddler! with { Gear = Enumerable.Range(1, 4).Select(Any).ToArray(), People = new[] { new Hire("foe.post", draw.Next(1, 4)), new Hire("foe.walker", draw.Next(1, 4)) } };
+                var cart = Camp.State(run).Peddler! with { Gear = Enumerable.Range(1, 4).Select(Any).ToArray(), People = new[] { new Hire("foe.post", draw.Next(1, 4)), new Hire("foe.walker", draw.Next(1, 4)) }, Food = Packs.Of(new[] { ("good.bread", draw.Next(1, 9)) }) };
                 run = burdens.Tidied((Camp.State(run) with { Fights = 3, Peddler = cart }).In(run));
                 for (var i = 0; i < 3; i++)
                 {
                     var p = Camp.State(run).Peddler!;
-                    var deal = new Deal(Packs.Of(run.Goods.Where(_ => draw.Next(2) == 0).Select(g => (g.Key, draw.Next(1, g.Value + 1)))), run.Bag.Where(_ => draw.Next(2) == 0).Select(x => x.Id).ToArray(),
-                        p.Gear!.Where(_ => draw.Next(3) == 0).Select(x => x.Id).ToArray(), Packs.Of(p.People!.Where(_ => draw.Next(3) == 0).Select(h => (h.Species, draw.Next(1, h.Bodies + 1)))));
+                    var deal = new Deal(Packs.Of(run.Goods.Where(g => g.Key != "good.bread" && draw.Next(2) == 0).Select(g => (g.Key, draw.Next(1, g.Value + 1)))), run.Bag.Where(_ => draw.Next(2) == 0).Select(x => x.Id).ToArray(),
+                        p.Gear!.Where(_ => draw.Next(3) == 0).Select(x => x.Id).ToArray(), Packs.Of(p.People!.Where(_ => draw.Next(3) == 0).Select(h => (h.Species, draw.Next(1, h.Bodies + 1))))) { Food = draw.Next(3) == 0 && p.Food!.GetValueOrDefault("good.bread") is > 0 and var loaves ? Packs.Of(new[] { ("good.bread", draw.Next(1, loaves + 1)) }) : Packs.Empty };
                     // Most players let the scale be made level.
                     if (draw.Next(4) > 0 && peddlers.Even(run, Camp.State(run), peddlers.Left(run, Camp.State(run)).Peddler!, deal) is { } even)
                         deal = deal with

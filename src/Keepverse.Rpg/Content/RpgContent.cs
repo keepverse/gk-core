@@ -11,6 +11,7 @@ public sealed class RpgContent
     public Vocabulary Vocabulary { get; }
     public Tuning Tuning { get; }
     public Lexicon Words { get; }
+    public Book<PoolEntry> Pools { get; }
     public Book<AttributeEntry> Attributes { get; }
     public Book<SpeciesEntry> Species { get; }
     public Book<TraitEntry> Traits { get; }
@@ -37,7 +38,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "blow", "words",
+        "tuning", "pools", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "blow", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -52,6 +53,8 @@ public sealed class RpgContent
         _files = files;
         Parts = ActorParts.Core.Concat(more).ToArray();
         Vocabulary = Vocabulary.Join(Parts);
+        Pools = Read("pools", n => EntryReader.Pool(n, Vocabulary), only: true);
+        Vocabulary = Vocabulary.With(Pools.All);
         Attributes = Read("attributes", n => EntryReader.Attribute(n, Vocabulary));
         Vocabulary = Vocabulary.With(Attributes.All);
         Tuning = Tuning.Read(new Node(Root("tuning"), "tuning.json"), Attributes.All.Select(a => a.Id).ToArray(), Vocabulary);
@@ -78,6 +81,7 @@ public sealed class RpgContent
         ContentCheck.Links(this);
         foreach (var part in Parts)
             foreach (var file in part.Files) part.Read(file, new Node(Root(file), $"{file}.json"), this);
+        ContentCheck.Pools(this);
     }
 
     /// <summary>The name a player sees for any source of a gift or event.</summary>
@@ -98,7 +102,7 @@ public sealed class RpgContent
 
     Entry? Find(string id) => new Entry?[]
     {
-        Attributes.Find(id), Species.Find(id), Traits.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id),
+        Attributes.Find(id), Pools.Find(id), Species.Find(id), Traits.Find(id), Skills.Find(id), Statuses.Find(id), Elements.Find(id), Grounds.Find(id),
         Bases.Find(id), Affixes.Find(id), Fabled.Find(id), Nodes.Find(id), Twists.Find(id), Openings.Find(id), Presets.Find(id), Goods.Find(id), Recipes.Find(id),
     }.FirstOrDefault(e => e is not null);
 

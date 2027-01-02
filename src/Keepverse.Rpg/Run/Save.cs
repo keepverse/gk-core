@@ -83,6 +83,8 @@ public static class Save
         if (Version() == 5) save["version"] = 6;
         WithLevels(save);
         if (Version() == 6) WithAptitudes(c, save);
+        // Before version 8 nobody tired, and whoever is there begins with all they can have.
+        if (Version() == 7) save["version"] = 8;
         return save;
     }
 

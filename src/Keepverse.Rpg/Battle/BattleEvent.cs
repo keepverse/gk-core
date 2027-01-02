@@ -66,6 +66,11 @@ public sealed record WardChanged(string Actor, int Ward) : BattleEvent, IOfActor
 {
     public override string Type => "Ward";
 }
+/// <summary>It has so much left of something, for it spent some or got some back.</summary>
+public sealed record PoolChanged(string Actor, string Pool, int Left, int Most) : BattleEvent, IOfActor
+{
+    public override string Type => "Pool";
+}
 public sealed record Triggered(string Actor, string Name) : BattleEvent, IOfActor;
 public sealed record BodyFell(string Actor, int Bodies) : BattleEvent, IOfActor;
 public sealed record ActorFell(string Actor) : BattleEvent, IOfActor;

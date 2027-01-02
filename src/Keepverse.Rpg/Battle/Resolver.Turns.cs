@@ -132,6 +132,7 @@ internal sealed partial class Resolver
             if (Living(f)) Wash(f);
             if (Living(f)) TickAll(f, e => e.StartTick > 0);
             if (Living(f)) Kindle(f);
+            if (Living(f)) Breathe(f);
             if (Living(f)) Fire(new(Moment.RoundEnd, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
         }
         if (Winner() != Outcome.None) return;

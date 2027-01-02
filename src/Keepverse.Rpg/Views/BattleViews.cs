@@ -8,6 +8,8 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
 {
     /// <summary>Percent of the player's will it carries out; 100 when it obeys.</summary>
     public decimal Control { get; init; } = 100;
+    /// <summary>What one of its bodies has left of whatever it can run low of.</summary>
+    public IReadOnlyList<PoolView> Pools { get; init; } = Array.Empty<PoolView>();
     /// <summary>Which of its side's stacks it is, or which of its leaders, from 1: two stacks of one kind share a name.</summary>
     public int Place { get; init; } = 1;
     /// <summary>How near the next turn of its own is, out of 100.</summary>
@@ -49,7 +51,12 @@ public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? T
 public sealed record QuickIntent(string Skill, string? Target, IReadOnlyList<Hex> Hexes, bool First);
 /// <param name="Reach">How many hexes away it can be aimed now; 0 for one that is used on oneself.</param>
 public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets,
-    IReadOnlyList<NeedView> Missing, int Reach);
+    IReadOnlyList<NeedView> Missing, int Reach)
+{
+    public IReadOnlyList<CostView> Costs { get; init; } = Array.Empty<CostView>();
+}
+/// <param name="Amount">Less than nothing is what it gives back.</param>
+public sealed record CostView(string Pool, string Name, int Amount);
 public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack, bool CanPutDown);
 /// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
 /// <param name="Harms">What it would do as everybody stands now, also to its owner.</param>
@@ -168,7 +175,7 @@ public static class BattlePages
         var rank = !f.Build.Unique ? "troop" : f.Side == Side.Enemy ? "elite" : f.Build.Id is null or RunState.HeroId ? "hero" : "commander";
         return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s, f), Facts(s, f),
             s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null)
-        { Carries = f.Carries, Down = f.Down, Control = f.Stats.Control, Tug = f.Tug, Place = 1 + s.Fighters.TakeWhile(o => o != f).Count(o => o.Side == f.Side && o.Build.Unique == f.Build.Unique) };
+        { Carries = f.Carries, Down = f.Down, Control = f.Stats.Control, Pools = PoolPart.View(s.Content, f.Fills), Tug = f.Tug, Place = 1 + s.Fighters.TakeWhile(o => o != f).Count(o => o.Side == f.Side && o.Build.Unique == f.Build.Unique) };
     }
 
     static IReadOnlyList<StatusView> Statuses(BattleState s, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
@@ -193,7 +200,8 @@ public static class BattlePages
         facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build, f.Stats));
-        if (!f.Down) facts.AddRange(c.Parts.SelectMany(p => p.Tells(c, f.Build.Known)));
+        // Of what lies on the ground nothing weighs on them any more.
+        facts.AddRange(c.Parts.Where(p => !f.Down || !p.Lies(c, f.Build.Known).Any()).SelectMany(p => p.Tells(c, f.Build.Known.With(PoolPart.Name, f.Fills))));
         return facts;
     }
 
@@ -241,6 +249,6 @@ public static class BattlePages
             f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, s.CooldownOf(f, skill.Id),
             blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>(),
             // What one is born with needs nothing.
-            !f.Build.Learns.Contains(skill.Id) ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores), f.Stats.Ability(skill.Id).Range);
+            !f.Build.Learns.Contains(skill.Id) ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores), f.Stats.Ability(skill.Id).Range) { Costs = f.Stats.Ability(skill.Id).Costs.Select(c => new CostView(c.Pool.Id, c.Pool.Name, c.Amount)).ToArray() };
     }
 }

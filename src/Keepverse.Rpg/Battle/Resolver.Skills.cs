@@ -13,6 +13,8 @@ internal sealed partial class Resolver
                 .Append(f.Stats.Is("Stilled") ? new Cooldown(a.Id, 0, a.Cooldown) : new Cooldown(a.Id, S.Now + a.Cooldown * T.Clock.Round + T.Clock.Round / 2, 0)).ToArray();
 
         ShowItself(f);
+        Pay(f, a);
+        if (!f.Alive) return;
         // It was aimed by what its side knows.
         var known = S.SeenBy(f.Side);
         var area = Aim.Area(S, f.At, at, a);

@@ -22,13 +22,15 @@ public sealed class Fighter
         (_rules, _field, Id, Name, Build, At, _twists) = (rules, field, id, name, build, at, twists);
         _resolved = new();
         Hp = Stats.MaxHp;
+        // Who comes with nothing said about it comes full.
+        _fills = build.Known.Of<Fills>(PoolPart.Name) ?? new Fills(new SortedDictionary<string, Fill>(rules.Content.Pools.All.ToDictionary(p => p.Id, p => Stats.Most(p) is var most ? new Fill(most, most) : null!), StringComparer.Ordinal));
         StartBodies = Stats.StartBodies;
     }
 
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f.Veiled);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, _fills, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f._fills, f.Veiled);
     }
 
     internal Fighter Copy() => new(this);
@@ -139,7 +141,20 @@ public sealed class Fighter
     public int Wound => Bodies * Stats.BodyHp - Hp;
     public int Ward => Statuses.Where(s => _rules.Content.Statuses[s.Id].Absorbs).Sum(s => (int)s.Amount);
 
-    public Stats Stats => _stats ??= _resolved.GetOrAdd((Down ? "down " : "") + string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists) { Down = Down }));
+    Fills? _fills;
+    /// <summary>What one of its bodies has left of each pool but its health.</summary>
+    public Fills Fills => _fills!;
+    /// <summary>The statuses it has for having little of something.</summary>
+    string Lacking(Fills? fills) => fills is null ? "" : string.Concat(_rules.Content.Pools.All.Select(p => fills.By.TryGetValue(p.Id, out var f) && p.StatusAt(f.Left, f.Most) is { } s ? s + " " : ""));
+    internal void SetFills(Fills fills, int now)
+    {
+        var changed = Lacking(fills) != Lacking(_fills);
+        if (changed) Settle(now);
+        _fills = fills;
+        if (changed) _stats = null;
+    }
+
+    public Stats Stats => _stats ??= _resolved.GetOrAdd((Down ? "down " : "") + Lacking(_fills) + string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists) { Down = Down, Left = _fills }));
 
     /// <summary>The statuses that change what the fighter is, not only what happens to it.</summary>
     IEnumerable<(string, int)> Giving(IReadOnlyList<Status> statuses) => statuses.Where(s => s.Stacks > 0 && _rules.Content.Statuses[s.Id].Gifts.Count > 0).Select(s => (s.Id, s.Stacks));

@@ -19,6 +19,10 @@ public interface IActorPart
 
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
+    /// <summary>Pools this system takes from and gives back by a rule of its own, each with the channels that decide it. All the others a
+    /// night gives back by itself.</summary>
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Tends => new Dictionary<string, IReadOnlyList<string>>();
+
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
     IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => null;
 
@@ -49,7 +53,7 @@ internal static class ActorParts
         new Part((c, _) => new TraitContributor(c), "traits"),
         new Part((_, _) => new AttributeContributor(), "attributes") { Points = c => c.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For))) },
         new Part((c, _) => new GearContributor(c), "gear"), new Part((c, _) => new TreeContributor(c), "tree"), new Part((c, _) => new SkillContributor(c), "skills"),
-        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"),
+        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"), new PoolPart(),
     };
 
     sealed record Part(Func<RpgContent, Func<Subject, ResolvedActor>, IContributor<Subject>> Make, string Id) : IActorPart

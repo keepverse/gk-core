@@ -50,7 +50,7 @@ public readonly record struct Might(int Level, decimal Bodies);
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 7;
+    public const int CurrentVersion = 8;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -160,7 +160,17 @@ public sealed record RunState
 
     /// <summary>The stacks that march, each under one of <paramref name="leaders"/>.</summary>
     public IReadOnlyList<Build> March(RpgRules rules, IReadOnlyList<Build> leaders) => Stacks.Where(s => s.Legion is null)
-        .Select(s => Build.Stack(rules.Content, s.Species, s.Level(rules.Content), s.Bodies, Side.Warband, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0], s.Xp) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
+        .Select(s => BuildOf(rules, s, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0])).ToArray();
+
+    Build BuildOf(RpgRules rules, Stack s, Build? leader) => Build.Stack(rules.Content, s.Species, s.Level(rules.Content), s.Bodies, Side.Warband, leader, s.Xp) with { Id = s.Id, Known = Known(rules, s.Id) };
+
+    /// <summary>All of them, those too who rest or went elsewhere: whoever has a name, then the stacks. A stack that is not with the hero has
+    /// nobody above it.</summary>
+    public IReadOnlyList<Build> Everyone(RpgRules rules)
+    {
+        var leaders = Leaders(rules);
+        return leaders.Concat(People.Where(p => p.Legion is not null).Select(p => BuildOf(rules, p))).Concat(March(rules, leaders)).Concat(Stacks.Where(s => s.Legion is not null).Select(s => BuildOf(rules, s, null))).ToArray();
+    }
 
     Kept Known(RpgRules rules, string who) => rules.Content.Parts.Aggregate(Kept.Nothing, (known, part) => part.Knows(rules, this, who) is { } what ? known.With(part.Id, what) : known);
 

@@ -35,7 +35,8 @@ public sealed record Hire(string Species, int Bodies);
 /// <param name="Number">Which of them it is, from 1.</param>
 /// <param name="Step">After so many units of one good, they want the next less.</param>
 /// <param name="Given">What they have taken already.</param>
-public sealed record Peddler(int Number, string Name, IReadOnlyList<string> Craves, IReadOnlyList<string> Enough, int Step, Pack Given, IReadOnlyList<Item>? Gear = null, IReadOnlyList<Hire>? People = null);
+/// <param name="Food">What they sell of what everybody needs.</param>
+public sealed record Peddler(int Number, string Name, IReadOnlyList<string> Craves, IReadOnlyList<string> Enough, int Step, Pack Given, IReadOnlyList<Item>? Gear = null, IReadOnlyList<Hire>? People = null, Pack? Food = null);
 
 /// <summary>What the band keeps in a save. How much of everything there is stays the run's own: a pack only says who has it.</summary>
 /// <param name="Backs">As last packed, by the id of the stack.</param>
@@ -43,7 +44,8 @@ public sealed record Peddler(int Number, string Name, IReadOnlyList<string> Crav
 /// <param name="Ground">What does not fit, or was put down. Of no use to anyone until it is picked up, and gone when the next fight begins.</param>
 /// <param name="Fights">How many have ended since the last peddler went.</param>
 /// <param name="Fresh">Ids of gear won in the last fight or bought since. Until the next one it is not taken for old gear.</param>
-public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler, IReadOnlyList<string>? Fresh = null)
+/// <param name="Larder">None before a band has been given its first food.</param>
+public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler, IReadOnlyList<string>? Fresh = null, Larder? Larder = null)
 {
     public static readonly BandState New = new(new Dictionary<string, Burden>(), new Dictionary<string, Pack>(), Array.Empty<Heap>(), null, 0, null);
     public static BandState? Of(RunState run) => run.Kept.Of<BandState>(BandPart.Name);

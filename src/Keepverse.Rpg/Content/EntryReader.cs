@@ -20,10 +20,37 @@ internal sealed class EntryReader
         return gift;
     }).ToArray());
 
+    public static PoolEntry Pool(Node n, Vocabulary words)
+    {
+        LowRule? low = null;
+        string? empty = null;
+        if (n.Has("low"))
+        {
+            var l = n.Child("low");
+            low = new LowRule(l.Int("below") is var below and >= 1 and <= 100 ? below : throw l.Wrong("field 'below' must be from 1 to 100"), l.Text("status"));
+            l.End();
+        }
+        if (n.Has("empty"))
+        {
+            var e = n.Child("empty");
+            empty = e.Text("status");
+            e.End();
+        }
+        int Least0(string field) => n.Int(field) is var v and >= 0 ? v : throw n.Wrong($"field '{field}' must be at least 0");
+        // Health was a number of the body before there were pools.
+        var there = n.IsText("most") ? n.Text("most") : null;
+        if (there is not null && !words.HasChannel(there)) throw n.Wrong($"most: unknown channel '{there}'");
+        return new(n.Text("id"), n.Text("name"), n.Text("text"), TagSet.Of(n.Text("tag")), there is null ? Least0("most") : 0, Least0("back"), Least0("inFight"), low, empty, there);
+    }
+
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
         n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.Flag("prepared"), n.TextOrNull("status"),
-        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n), n.Flag("blind"), n.Int("time", 0));
+        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n), n.Flag("blind"), n.Int("time", 0))
+    {
+        Costs = n.Map("costs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value),
+        Deadly = n.Flag("deadly"),
+    };
 
     IReadOnlyList<string> EndsAt(Node n) => !n.Has("endsAt") ? Array.Empty<string>()
         : n.Texts("endsAt").Select(m => Known.Moments.Contains(m) ? m : throw n.Wrong($"'{m}' is not a moment: {string.Join(", ", Known.Moments)}")).ToArray();
@@ -72,7 +99,10 @@ internal sealed class EntryReader
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 
     public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
-        n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"));
+        n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"))
+    {
+        Feeds = Maybe(n, "feeds"), Waters = Maybe(n, "waters"), Keeps = Maybe(n, "keeps"), Holds = n.TextOrNull("holds"), Off = n.Map("off", AtLeastOne).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal),
+    };
 
     static Hunting Hunts(Node n)
     {
@@ -80,6 +110,8 @@ internal sealed class EntryReader
         n.End();
         return h;
     }
+
+    static int Maybe(Node n, string field) => n.Has(field) ? AtLeastOne(n, field) : 0;
 
     static int AtLeastOne(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");
 

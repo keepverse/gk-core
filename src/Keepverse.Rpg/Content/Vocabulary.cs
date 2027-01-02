@@ -4,7 +4,8 @@ namespace Keepverse.Rpg;
 /// <param name="Least">It never comes to less.</param>
 /// <param name="Name">What the player reads. Without one the pack's words.json must name it.</param>
 /// <param name="Listed">The sheet lists it, though no rule of the game itself reads it.</param>
-public sealed record ChannelWord(string Id, double Least = 0, string? Name = null, bool Listed = false);
+/// <param name="Base">What it is before anything is added, where the word itself says so and not tuning.json.</param>
+public sealed record ChannelWord(string Id, double Least = 0, string? Name = null, bool Listed = false, double Base = 0);
 
 /// <summary>Words content may use. Every part of the game brings its own, and the loader refuses any other, so a typo
 /// cannot become a gift that silently does nothing.</summary>
@@ -43,6 +44,14 @@ public sealed class Vocabulary
         .Concat(Tags.Select(t => new ChannelWord(Words.GainsPrefix + t)));
 
     public bool HasChannel(string id) => _channels.Contains(id);
+
+    /// <summary>The same with the tags of these pools.</summary>
+    internal Vocabulary With(IReadOnlyList<PoolEntry> pools)
+    {
+        var tags = Tags.Concat(pools.SelectMany(p => p.Tag.Tags)).ToArray();
+        if (tags.Concat(ActorTags).GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new ContentException($"pools.json: the tag '{twice.Key}' is given twice");
+        return new(Channels, tags, ActorTags, PerScore) { Moments = Moments, Effects = Effects, Conditions = Conditions, Steps = Steps };
+    }
 
     /// <summary>The same with a channel for each of these attributes wherever one was asked for.</summary>
     internal Vocabulary With(IReadOnlyList<AttributeEntry> attributes) => PerScore.Count == 0 ? this

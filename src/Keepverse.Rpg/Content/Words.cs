@@ -28,6 +28,7 @@ public static class Words
             new("dodge", Listed: true), new("accuracy", Listed: true),            // not being where a blow lands, and landing it all the same
             new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
             new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
+            new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill
             new("penetration", Listed: true),                       // makes armour thinner
             new("control"),   // % of the player's will it carries out: how hard it strikes, and how often it does as it likes
         },

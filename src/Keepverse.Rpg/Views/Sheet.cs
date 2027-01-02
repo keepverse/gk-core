@@ -29,6 +29,7 @@ public sealed class Sheet
         Troop = rules.Stats(_troop);
         var say = _content.Words;
         Actor(Hero, "hero", n => n);
+        Pools(Hero, "hero", n => n);
         Listed(Hero, "hero", n => n);
         Skills(Hero, "hero", n => n);
         Number("hero/mains", say.Say("number.mains"), Hero.Mains, 1, Hero, shown: Hero.Mains != 1, "mains");
@@ -37,6 +38,7 @@ public sealed class Sheet
         if (Troop.StartBodies > 0)
         {
             Actor(Troop, "troop", n => say.Say("number.troop", n));
+            Pools(Troop, "troop", n => say.Say("number.troop", n));
             Listed(Troop, "troop", n => say.Say("number.troop", n));
             Skills(Troop, "troop", n => say.Say("number.troop", n));
         }
@@ -97,10 +99,20 @@ public sealed class Sheet
         Number($"{who}/speed", name(say.Say("number.speed")), s.Speed, 1, s, true, "speed");
     }
 
-    /// <summary>The channels other systems bring and want listed.</summary>
+    /// <summary>What they have to spend and what a night gives back of it, as far as anything has changed it. What nobody can run low of is
+    /// nothing to look at yet.</summary>
+    void Pools(Stats s, string who, Func<string, string> name)
+    {
+        foreach (var p in _content.Pools.All)
+            foreach (var (channel, amount) in new[] { (PoolEntry.MostChannel, s.Most(p)), (PoolEntry.BackChannel, s.Back(p)) })
+                if (Explain(s, p.Tag, new[] { channel }) is { Count: > 0 } from && (channel != PoolEntry.MostChannel || p.Is is null))
+                    _lines.Add(new($"{who}/{channel}/{p.Id}", name($"{p.Name} {_content.Words.Channel(channel)}"), Plain(amount), amount, 1, p.Statuses.Any(), from, s == Troop ? _troop.Species : null));
+    }
+
+    /// <summary>The channels other systems bring and want listed, as far as anything has changed them.</summary>
     void Listed(Stats s, string who, Func<string, string> name)
     {
-        foreach (var c in _content.Vocabulary.Channels.Where(c => c.Listed && s.Actor.Number(c.Id) != 0))
+        foreach (var c in _content.Vocabulary.Channels.Where(c => c.Listed && s.Actor.Number(c.Id) != c.Base))
             if (_content.Words.Channel(c.Id) is var word) Number($"{who}/{c.Id}", name(char.ToUpperInvariant(word[0]) + word[1..]), (decimal)s.Actor.Number(c.Id), 1, s, true, c.Id);
     }
 
@@ -149,7 +161,7 @@ public sealed class Sheet
             _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
         }
         // Of a listed channel, what no number above can show.
-        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => (s.Actor.Number(c.Id) == 0 ? new[] { c.Id } : Array.Empty<string>()).Concat(Troop.Actor.Number(c.Id) == 0 ? new[] { Words.TroopPrefix + c.Id } : Array.Empty<string>()));
+        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => (s.Actor.Number(c.Id) == c.Base ? new[] { c.Id } : Array.Empty<string>()).Concat(Troop.Actor.Number(c.Id) == c.Base ? new[] { Words.TroopPrefix + c.Id } : Array.Empty<string>()));
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" }.Concat(listed))
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Species))
                 _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));

@@ -121,14 +121,7 @@ internal sealed partial class Resolver
         {
             Emit(source, new BodyFell(target.Name, target.Bodies));
             for (var i = target.Bodies; i < bodies; i++) CoolStilled();
-            if (target.Fell)
-            {
-                Emit(source, new ActorFell(target.Name));
-                S.Marks = S.Marks.Where(m => m.Owner != target.Id).ToArray();
-                LeaveBehind(target);
-                LeaveLeaderless(target);
-                EndGiven(target);
-            }
+            if (target.Fell) Falls(target, source);
             if (by is not null && Hostile(by, target))
                 then.Add(new(Moment.BodyFell, by, target, tags, target.At, by.Hex.DistanceTo(target.Hex), lost, had));
         }
@@ -140,6 +133,16 @@ internal sealed partial class Resolver
                 Harm(f, each, by, tags, giver, then, (hp, w, n) => new Hit(f.Name, null, n, hp, w, Array.Empty<string>(), Array.Empty<string>()), sharing: false);
         }
         return lost + absorbed;
+    }
+
+    /// <summary>Nothing it did or held lasts longer than it does.</summary>
+    void Falls(Fighter f, string source)
+    {
+        Emit(source, new ActorFell(f.Name));
+        S.Marks = S.Marks.Where(m => m.Owner != f.Id).ToArray();
+        LeaveBehind(f);
+        LeaveLeaderless(f);
+        EndGiven(f);
     }
 
     /// <summary>It mends the wounded body of a stack and never raises the dead.</summary>

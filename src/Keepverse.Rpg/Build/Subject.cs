@@ -12,6 +12,8 @@ public sealed record Subject(Build Build, IReadOnlyList<Status> Statuses, IReadO
 {
     /// <summary>What it bore lies on the ground.</summary>
     public bool Down { get; init; }
+    /// <summary>What it has left of each pool right now, where that is no longer what it came with.</summary>
+    public Fills? Left { get; init; }
 
     public static Subject AtCamp(Build build) => new(build, Array.Empty<Status>(), Array.Empty<string>());
 }

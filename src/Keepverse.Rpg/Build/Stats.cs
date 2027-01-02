@@ -13,6 +13,8 @@ public sealed record Ability(SkillEntry Skill, TagSet Tags, int Range, int Radiu
     public string Id => Skill.Id;
     public Slot Slot => Skill.Slot;
     public bool Ranged { get; } = Tags.Has("Ranged");
+    /// <summary>What one body gives for it, or gets when it is less than nothing.</summary>
+    public IReadOnlyList<(PoolEntry Pool, int Amount)> Costs { get; init; } = Array.Empty<(PoolEntry, int)>();
 }
 
 /// <summary>A trigger in force, with the record that gave it.</summary>
@@ -101,7 +103,11 @@ public sealed class Stats
         return _abilities[id] = new Ability(s, tags, Whole("range", tags, s.Range), Whole("radius", tags, s.Radius), Whole("push", tags, s.Push), s.Pull, Whole("chains", tags, s.Chains),
             Math.Max(least, Whole("cooldown", tags, s.Cooldown)), s.Coef == 0 ? 0 : Heart * Exact("damage", tags, Power * s.Coef + MaxHp * Exact("brawn", tags) / 100),
             Heart * Exact("damage", impact, Power * t.ImpactCoef), impact, Heart * Exact("status", tags, 1),
-            tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0);
+            tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0)
+        {
+            Costs = s.Costs.Select(c => (Pool: _content.Pools[c.Key], c.Value)).Select(c => (c.Pool, c.Value <= 0 ? c.Value
+                : Math.Max(1, Rounding.HalfUp(c.Value * 100m / Math.Max(1, 100 + Exact("thrift", TagSet.From(tags.Tags.Concat(c.Pool.Tag.Tags)))))))).ToArray(),
+        };
     }
 
     /// <summary>A number of this actor for something with these tags.</summary>
@@ -111,6 +117,14 @@ public sealed class Stats
 
     /// <summary>Remembered, because a path asks it of every hex.</summary>
     public int CostOf(GroundEntry ground) => _costs.GetOrAdd(ground.Id, _ => Whole("cost", ground.Tag, ground.Cost));
+
+    /// <summary>A number of one of its bodies that is counted whole.</summary>
+    public int Amount(string channel) => Whole(channel);
+
+    /// <summary>How much of a pool one of its bodies can have, what a night gives back of it, and what a round's time does in a fight.</summary>
+    public int Most(PoolEntry pool) => pool.Is is { } there ? Whole(there) : Whole(PoolEntry.MostChannel, pool.Tag, pool.Most);
+    public int Back(PoolEntry pool) => Whole(PoolEntry.BackChannel, pool.Tag, pool.Back);
+    public int InFight(PoolEntry pool) => Whole(PoolEntry.InFightChannel, pool.Tag, pool.InFight);
 
     public decimal Share(string channel) => _shares.GetOrAdd(channel, c => Exact(c));
 
