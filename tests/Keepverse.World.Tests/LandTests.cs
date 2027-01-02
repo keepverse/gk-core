@@ -134,6 +134,34 @@ public class LandTests
         Assert.Equal((2, "gone", 4), (cut.Told.Count(t => t.What == "changed"), cut.World.Find("dam-1")!.State, Small.Us(cut.World)[Marching.Effort]));
     }
 
+    /// <summary>Somebody who walks from hex to hex at night, as a system of its own.</summary>
+    sealed class Walker : IWorldPart
+    {
+        public string Id => "walker";
+        public void Night(Door door, RandomStream draw)
+        {
+            foreach (var p in door.World.Of(Kinds.Wild).Where(p => p.At + 1 < door.World.Page.Wide).ToArray())
+            {
+                door.Through(Hand.Sim, Id, new Change.Move(p.Id, p.At + 1));
+                door.Tell(Signs.Trod, p.At, p.Id, null, Hand.Sim, Id, (Marching.Way, 0), (Marching.Bodies, p[Marching.Bodies]));
+            }
+        }
+    }
+
+    [Fact]
+    public void Who_passes_leaves_tracks_that_point_the_way_fade_and_are_seen_only_by_who_looks()
+    {
+        var land = new Land(Small.Content, new Walker());
+        var w = land.Days(Small.Draw("C.W.........", "............"), 1).World;
+        var track = Assert.Single(w.Memory.Pieces, s => s.Piece.Kind == Kinds.Sign).Piece;
+        Assert.Equal((2, "boar", 0, 4, 2), (track.At, track.What, track[Marching.Way], track[Marching.Bodies], track.Since));
+        // One may walk over them, and they stop nobody.
+        Assert.Equal(1, Small.Us(land.Send(w, new("t", "go", "us", 1)).World).At);
+        var later = land.Days(w, 4).World;
+        Assert.Equal(new[] { 5, 6 }, later.Of(Kinds.Sign).Select(s => s.At).OrderBy(a => a));
+        Assert.DoesNotContain(later.Memory.Pieces, s => s.Piece.At == 6);
+    }
+
     [Fact]
     public void A_fight_costs_effort_and_who_is_beaten_falls_back()
     {

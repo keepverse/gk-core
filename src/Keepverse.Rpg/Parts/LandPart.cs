@@ -131,7 +131,7 @@ public sealed class LandPart : IGamePart
     })
     {
         // What creatures do is told only where somebody of ours can see it.
-        Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.By != Hand.Sim || b.InSight(h.At)).Select(h => Told(w, h)).ToArray(), View(step.Run, w)) : null,
+        Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.What != Signs.Trod && (h.By != Hand.Sim || b.InSight(h.At))).Select(h => Told(w, h)).ToArray(), View(step.Run, w)) : null,
     };
 
     static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("legion", out var v) && v.GetString() is { } who ? who : Ours;
@@ -252,7 +252,8 @@ public sealed class LandPart : IGamePart
             Threatened(w),
             _world.Deeds.All.Select(d => new DeedView(d.Id, d.Name, d.Text, us is null ? d.Effort : d.Price(us[Marching.Bodies], us[Marching.Day]), us is not null && (d.From.Count == 0 || us[d.Id] > 0),
                 _world.Grounds.Where(g => g.Changes.ContainsKey(d.Id)).ToDictionary(g => g.Id, g => g.Changes[d.Id]), Givers(d))).ToArray(),
-            b.Pieces.Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
+            b.Pieces.Where(s => s.Piece.Kind != Kinds.Sign).Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
+            b.Pieces.Where(s => s.Piece.Kind == Kinds.Sign && w.Day - s.Piece.Since < _world.Tuning.SignDays).Select(s => new TrackView(Place(s.Piece.At), Place(s.Piece.At) + Hex.Directions[s.Piece[Marching.Way]], w.Day - s.Piece.Since, s.Piece.What, _content.Species[s.Piece.What].Name, s.Piece[Marching.Bodies])).ToArray(),
             new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost, ["crouch"] = _world.Tuning.Crouch },
             _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),
             run.Goods.Select(g => Good(g.Key, g.Value)).ToArray(),

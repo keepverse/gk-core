@@ -21,6 +21,8 @@ public sealed class WorldTuning
     public int FallBack { get; }
     /// <summary>Of a land never entered, so many parts are known by name.</summary>
     public int Landmarks { get; }
+    /// <summary>So many days a track can be read.</summary>
+    public int SignDays { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
     public string Ridge { get; }
     public string Stream { get; }
@@ -33,7 +35,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks) = (n.Int("fallBack"), n.Int("landmarks"));
+        (FallBack, Landmarks, SignDays) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
@@ -108,7 +110,7 @@ public sealed class WorldContent
 
     static LandGround Ground(Node n)
     {
-        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"),
+        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"), n.Flag("tracks"),
             n.Map("on", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.Has("after") ? After(n.Child("after")) : null, n.Has("spreads") ? Spreads(n.Child("spreads")) : null);
         n.End();
         return g;

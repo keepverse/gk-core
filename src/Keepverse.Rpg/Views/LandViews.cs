@@ -6,7 +6,7 @@ namespace Keepverse.Rpg;
 /// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
 /// <param name="Ages">How many days ago each hex was last seen: 0 for in sight, -1 for never.</param>
 public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
-    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyList<TrackView> Tracks, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
@@ -32,6 +32,13 @@ public sealed record PlaceName(string Name, Hex At, bool Seen);
 public sealed record LegionView(string Id, string Name, string Species, Hex At, EffortLeft Effort, bool Creeps, Hex? Goal, bool AtCamp, IReadOnlyList<MarchingStack> Stacks);
 public sealed record EffortLeft(int Now, int Max);
 public sealed record MarchingStack(string Kind, string Name, int Bodies);
+
+/// <summary>What somebody left on the ground in passing.</summary>
+/// <param name="To">The next hex they went to.</param>
+/// <param name="Age">Days since they passed: 0 is last night.</param>
+/// <param name="What">Their species.</param>
+/// <param name="Bodies">How many they were.</param>
+public sealed record TrackView(Hex At, Hex To, int Age, string What, string Name, int Bodies);
 
 /// <param name="Kind">"wild" or "thing".</param>
 /// <param name="What">Its record: a species, or a thing.</param>

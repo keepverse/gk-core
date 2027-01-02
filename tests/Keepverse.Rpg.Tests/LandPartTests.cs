@@ -10,14 +10,14 @@ public class LandPartTests
     static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
+            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
               "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["deeds"] = """
             [ { "id": "deed.cut", "name": "cut", "text": "-", "only": "-", "effort": 8, "shared": true } ]
             """,
         ["grounds"] = """
-            [ { "id": "ground.bare", "cost": 2, "sign": "." }, { "id": "ground.grass", "cost": 3, "hides": true, "sign": "g" }, { "id": "ground.lake", "cost": 6, "sign": "~" }, { "id": "ground.rock", "hides": true, "sign": "#" }, { "id": "ground.coal", "hides": true, "sign": "&", "on": { "deed.cut": "ground.bare" } } ]
+            [ { "id": "ground.bare", "cost": 2, "sign": ".", "tracks": true }, { "id": "ground.grass", "cost": 3, "hides": true, "sign": "g" }, { "id": "ground.lake", "cost": 6, "sign": "~" }, { "id": "ground.rock", "hides": true, "sign": "#" }, { "id": "ground.coal", "hides": true, "sign": "&", "on": { "deed.cut": "ground.bare" } } ]
             """,
         ["things"] = """
             [ { "id": "thing.heap", "name": "heap", "text": "-", "only": "-", "start": "full", "states": {

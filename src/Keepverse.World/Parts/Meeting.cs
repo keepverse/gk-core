@@ -27,7 +27,7 @@ internal sealed class Meeting : IWorldPart
     {
         if (who is null || door.World.Find(who) is not { } beaten) return;
         var (grid, w, winner) = (door.World.Page.Grid, door.World, door.World.Find(legion)!);
-        int? Cost(int h) => w.Pieces.Any(p => p.At == h && p.Id != who && p.Kind != Kinds.Thing) ? null : Land.GroundAt(c, w, h).Cost;
+        int? Cost(int h) => w.Pieces.Any(p => p.At == h && p.Id != who && p.Stands) ? null : Land.GroundAt(c, w, h).Cost;
         if (beaten.Kind == Kinds.Legion)
         {
             var home = Ways.From(grid, beaten.At, 400, Cost);

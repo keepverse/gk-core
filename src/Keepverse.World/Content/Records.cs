@@ -4,10 +4,11 @@ namespace Keepverse.World;
 /// <param name="Cost">The effort of entering it; null when nobody can.</param>
 /// <param name="Hides">It cannot be looked through.</param>
 /// <param name="Sign">How a page writes it.</param>
+/// <param name="Tracks">Whoever crosses it can be followed.</param>
 /// <param name="Changes">What a deed makes of it, by the deed's id.</param>
 /// <param name="After">What time makes of it, once something has laid it there; a land as it was forged stays.</param>
 /// <param name="Spreads">How it takes the ground beside it.</param>
-public sealed record LandGround(string Id, int? Cost, bool Hides, char Sign, IReadOnlyDictionary<string, string> Changes, Later? After, Spread? Spreads);
+public sealed record LandGround(string Id, int? Cost, bool Hides, char Sign, bool Tracks, IReadOnlyDictionary<string, string> Changes, Later? After, Spread? Spreads);
 
 /// <param name="Over">The grounds that catch.</param>
 /// <param name="Chance">In a hundred, for each night and each hex it touches.</param>

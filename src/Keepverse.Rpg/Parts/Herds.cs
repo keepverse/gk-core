@@ -39,7 +39,7 @@ public sealed class Herds : IWorldPart
     {
         var (w, grid, wild) = (door.World, door.World.Page.Grid, _content.Species[p.What].Wild!);
         LandGround Ground(int h) => Land.GroundAt(_world, w, h);
-        int? Cost(int h) => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Kind != Kinds.Thing) ? null : Ground(h).Cost;
+        int? Cost(int h) => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Ground(h).Cost;
         var home = p[Home] - 1;
         var near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost : Cost(h));
         // Whose sleeping place is gone, burnt or cut, looks for the nearest other one and stays there.
@@ -59,9 +59,13 @@ public sealed class Herds : IWorldPart
         if (goal is not { } to || to == p.At) return;
         var ways = Ways.From(grid, p.At, 400, Cost);
         if (!ways.Reaches(to)) return;
-        var there = ways.To(to).TakeWhile(h => ways.CostOf(h) <= wild.Roams).LastOrDefault(p.At);
-        if (there == p.At) return;
+        var walked = ways.To(to).TakeWhile(h => ways.CostOf(h) <= wild.Roams).ToArray();
+        if (walked.Length == 0) return;
+        var there = walked[^1];
         door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there));
+        // Whoever reads the ground can follow them, hex by hex, and see how many they were.
+        foreach (var (from, on) in walked.Prepend(p.At).Zip(walked))
+            door.Tell(Signs.Trod, from, p.Id, null, Hand.Sim, Id, (Marching.Way, grid.Hexes[from].DirectionTo(grid.Hexes[on])), (Marching.Bodies, p[Marching.Bodies]));
         door.Tell("roamed", there, p.Id, null, Hand.Sim, Id);
     }
 

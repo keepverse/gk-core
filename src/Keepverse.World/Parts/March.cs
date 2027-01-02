@@ -91,8 +91,11 @@ internal sealed class March : IWorldPart
     Piece? Look(Door door, string id, string because)
     {
         var fresh = door.See(Sight.Of(_content, door.World));
-        foreach (var p in fresh) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
-        return fresh.FirstOrDefault();
+        var news = fresh.Where(p => p.Kind != Kinds.Sign).ToArray();
+        foreach (var p in news) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
+        // Tracks are worth a word, and no reason to stop: one may follow them or not.
+        if (news.Length == 0 && fresh.Where(p => p.Kind == Kinds.Sign).OrderByDescending(p => p.Since).FirstOrDefault() is { } track) door.Tell("tracks", track.At, id, track.Id, Hand.Player, because);
+        return news.FirstOrDefault();
     }
 
     int Price(int cost, Piece who) => cost * (who[Marching.Creeps] > 0 ? _content.Tuning.CreepCost : 1);

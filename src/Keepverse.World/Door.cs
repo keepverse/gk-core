@@ -48,7 +48,7 @@ public sealed class Door
         {
             case Change.Ground g:
                 var was = Land.GroundAt(_content, World, g.At);
-                if (_content[g.To].Cost is null && World.Pieces.Any(p => p.At == g.At)) throw Wrong("somebody stands there");
+                if (_content[g.To].Cost is null && World.Pieces.Any(p => p.At == g.At && p.Stands)) throw Wrong("somebody stands there");
                 var memory = World.Memory;
                 // Who does not look does not know: they still believe what they saw.
                 if (memory.Days[g.At] > 0 && !memory.Grounds.ContainsKey(g.At)) memory = memory with { Grounds = With(memory.Grounds, g.At, was.Id) };

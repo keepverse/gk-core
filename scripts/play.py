@@ -275,6 +275,8 @@ def land(v):
     for k, p in lettered(v).items():
         when = "they say" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
         print(f"  {k} {p['name']} at {spot(p['at'])}, {when}: " + (f"{p['bodies']} bodies, level {p['level']}" if p["kind"] == "wild" else f"{p['state']}. {p['text']}" + "".join(f" `{'climb' if u['sees'] else 'gather'} {k}`: {', '.join([str(g['have']) + ' ' + g['name'] for g in u['gives']] + (['see %d hexes far' % u['sees']] if u['sees'] else []))}, for {u['effort']} effort." for u in p["uses"])))
+    for age in sorted({t["age"] for t in v["tracks"]}):
+        print(f"  tracks of {'last night' if age == 0 else '%d nights ago' % (age + 1)}: " + ", ".join(f"{spot(t['at'])} to {spot(t['to'])} ({t['bodies']} {t['name']})" for t in v["tracks"] if t["age"] == age))
     for l in v["legions"]:
         print(f"{l['name']} and {', '.join(str(s['bodies']) + ' ' + s['name'] for s in l['stacks'])} at {spot(l['at'])}{' (camp)' if l['atCamp'] else ''}: effort {l['effort']['now']}/{l['effort']['max']}{', creeping' if l['creeps'] else ''}{', on the way to ' + spot(l['goal']) if l['goal'] else ''}; a fight costs {v['costs']['fight']}, getting down {v['costs']['crouch']}")
 
@@ -295,6 +297,7 @@ def happened(v, told):
         if t["what"] == "sighted": print(f"  SEEN: {names.get(t['whom'], t['whom'])} at {spot(t['at'])}")
         elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {names.get(g, g)}' for g, n in t['numbers'].items())}" if t["numbers"] else "  looked around from the top")
         elif t["what"] == "changed": print(f"  {spot(t['at'])} is {v['words'][ground(v, t['at'])]['name']} now")
+        elif t["what"] == "tracks": print(f"  TRACKS at {spot(t['at'])}")
         elif t["what"] == "stopped": print(f"  They stopped on the way to {spot(t['at'])} because of {names.get(t['whom'], 'it')}. `walk {spot(t['at'])}` goes on.")
         elif t["what"] == "barred": print("  the way is barred")
         elif t["what"] == "longer": print(f"  They stopped: that way is barred, and the way round costs {t['numbers']['effort']} effort. Order it again to take it.")

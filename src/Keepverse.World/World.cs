@@ -10,12 +10,16 @@ public sealed record Piece(string Id, string Kind, string What, int At, IReadOnl
 {
     public int this[string number] => Numbers.GetValueOrDefault(number);
 
+    /// <summary>It is somebody, and in the way of others.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Stands => Kind is Kinds.Legion or Kinds.Wild;
+
     internal Piece With(string number, int value) => this with { Numbers = new SortedDictionary<string, int>(Numbers.ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal) { [number] = value } };
 }
 
 public static class Kinds
 {
-    public const string Legion = "legion", Wild = "wild", Thing = "thing";
+    /// <summary>A <see cref="Sign"/> is what somebody left on the ground; it is in nobody's way.</summary>
+    public const string Legion = "legion", Wild = "wild", Thing = "thing", Sign = "sign";
 }
 
 /// <summary>The numbers every legion on the land has.</summary>
@@ -30,6 +34,8 @@ public static class Marching
     /// <summary>What the rest of that way should cost, as it looked when it was chosen.</summary>
     public const string Rest = "rest";
     public const string Bodies = "bodies";
+    /// <summary>Of a track: the direction they went on in, as <see cref="Hex.Directions"/> counts them.</summary>
+    public const string Way = "way";
 }
 
 /// <summary>Something seen, as it was then.</summary>

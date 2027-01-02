@@ -8,7 +8,7 @@ static class Small
     public static readonly WorldContent Content = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "ridge": "stone", "stream": "water", "thicket": "brush", "gate": "thorn",
+            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "signDays": 2, "ridge": "stone", "stream": "water", "thicket": "brush", "gate": "thorn",
               "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 40 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["deeds"] = """
@@ -16,7 +16,7 @@ static class Small
               { "id": "cut", "name": "Cut", "text": "-", "only": "-", "effort": 10, "shared": true } ]
             """,
         ["grounds"] = """
-            [ { "id": "open", "cost": 1, "sign": "." }, { "id": "brush", "cost": 2, "hides": true, "sign": "b", "on": { "burn": "ember", "cut": "open" } },
+            [ { "id": "open", "cost": 1, "sign": ".", "tracks": true }, { "id": "brush", "cost": 2, "hides": true, "sign": "b", "on": { "burn": "ember", "cut": "open" } },
               { "id": "water", "cost": 3, "sign": "~", "on": { "freeze": "ice" } }, { "id": "stone", "hides": true, "sign": "#" }, { "id": "thorn", "hides": true, "sign": "&", "on": { "burn": "ember", "cut": "open" } },
               { "id": "ember", "sign": "^", "after": { "days": 1, "to": "ash" }, "spreads": { "over": ["brush", "thorn"], "to": "ember", "chance": 100 } },
               { "id": "ash", "cost": 1, "sign": ",", "after": { "days": 3, "to": "brush" } }, { "id": "ice", "cost": 1, "sign": "=", "after": { "days": 2, "to": "water" } } ]

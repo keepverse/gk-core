@@ -41,7 +41,7 @@ public sealed class Land
     public Land(WorldContent content, params IWorldPart[] more)
     {
         Content = content;
-        _parts = new IWorldPart[] { new March(content), new Things(content), new Deeds(content), new Meeting(content) }.Concat(more).ToArray();
+        _parts = new IWorldPart[] { new March(content), new Things(content), new Deeds(content), new Meeting(content), new Signs(content) }.Concat(more).ToArray();
         if (_parts.GroupBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new ArgumentException($"the part '{twice.Key}' is brought twice");
         var orders = new Dictionary<string, Func<Door, Piece, Order, string?>>(StringComparer.Ordinal);
         foreach (var (name, order) in _parts.SelectMany(p => p.Orders))
