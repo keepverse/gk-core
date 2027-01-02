@@ -63,6 +63,27 @@ public class QuestTests
         Assert.Equal((1, 4), (run.Goods[of], run.Stacks.Single(s => s.Species == "foe.post").Bodies));
     }
 
+    static RunState Later(RunState run, int days)
+    {
+        var kept = run.Kept.Of<LandPart.Kept>("map")!;
+        return run with { Kept = run.Kept.With("map", kept with { World = kept.World with { Day = kept.World.Day + days } }) };
+    }
+
+    [Fact]
+    public void Who_sets_out_is_told_how_long_it_takes_and_which_word_would_break()
+    {
+        var run = Do(Do(Start(), "land.enter"), "land.leave");
+        var bring = Quests(run).Quests.Single(q => q.Asks == "bring");
+        run = Do(run, "quest.take", new { quest = bring.Id });
+        var takes = LandPartTests.World.Tuning.Away;
+        Assert.Equal((takes, 7), (Quests(run).Takes, Quests(run).Shuns));
+        IReadOnlyList<string> Warned(int left) => ((CampView)G.Read(Later(run, 5 - left), "camp").Value!).Warnings;
+        Assert.Empty(Warned(2 * takes));
+        Assert.EndsWith($"they wait {takes} more days.", Assert.Single(Warned(takes)));
+        Assert.EndsWith($"a contract takes {takes}. Take one now and it is broken.", Assert.Single(Warned(takes - 1)));
+        Assert.Empty(Warned(-1));
+    }
+
     [Fact]
     public void Whoever_is_late_can_only_cross_it_off()
     {

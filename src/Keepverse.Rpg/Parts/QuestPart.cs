@@ -39,7 +39,9 @@ public sealed record Quests(IReadOnlyList<Quest> Taken, IReadOnlyList<string> Do
 public sealed record QuestView(string Id, string Name, string Text, string Asks, string Of, string Place, Hex At, int Have, int Need, int Left, string State, PayView Pay);
 public sealed record PayView(string Kind, string Name, string Text, int Count, bool Joins);
 /// <param name="Here">Somebody of ours is at the tents, where a word can be given and kept.</param>
-public sealed record QuestsView(HeroBrief Hero, int Day, IReadOnlyList<QuestView> Quests, string? Nothing, bool Here);
+/// <param name="Takes">Days a contract takes.</param>
+/// <param name="Shuns">So many days nobody asks for anything when a word is broken.</param>
+public sealed record QuestsView(HeroBrief Hero, int Day, IReadOnlyList<QuestView> Quests, string? Nothing, bool Here, int Takes, int Shuns);
 
 /// <summary>What people in the camp ask for. They ask only for what the land can give now, and what came of it is read from the
 /// chronicle, so this part changes no other and no other knows of it.</summary>
@@ -139,6 +141,23 @@ public sealed class QuestPart : IGamePart
     public IEnumerable<Pledged> Awaits(RunState run) => Land(run) is not { } w ? Array.Empty<Pledged>()
         : Of(run).Taken.Where(q => _quests[q.Record].Asks == Errands.Bring && Have(run, q, w.Day) is not null).Select(q => new Pledged(q.Of, q.Need, q.Until - w.Day));
 
+    /// <summary>A promise that would run out while a contract lasts, and one that would not outlast two.</summary>
+    public IEnumerable<string> Warns(RunState run)
+    {
+        if (Land(run) is not { } w) yield break;
+        var takes = _table.Takes;
+        foreach (var q in Of(run).Taken)
+        {
+            var (asks, have, left) = (_quests[q.Record].Asks, Have(run, q, w.Day), q.Until - w.Day);
+            // What was done or warded off stays so; what is to be brought has to be handed over in time.
+            if (have is null || left >= 2 * takes || have >= q.Need && asks != Errands.Bring) continue;
+            var what = asks == Errands.Bring ? $"{q.Need} {_content.Goods[q.Of].Called(q.Need)}" : _quests[q.Record].Name;
+            var waits = left == 0 ? "they wait no longer than today" : $"they wait {left} more {(left == 1 ? "day" : "days")}";
+            yield return $"You gave your word ({what}): {waits}" + (left < takes ? $", and a contract takes {takes}. Take one now and it is broken." : ".")
+                + (have >= q.Need ? " You have it: hand it over first." : "");
+        }
+    }
+
     static int Part(int of, int share) => Math.Max(1, (of * share + 99) / 100);
 
     /// <summary>How much of it is done, or null when it cannot be done any more.</summary>
@@ -199,7 +218,7 @@ public sealed class QuestPart : IGamePart
 
     QuestsView View(RunState run)
     {
-        if (Land(run) is not { } w) return new(_table.Pages.Brief(run), 0, Array.Empty<QuestView>(), "Nobody asks for anything yet. Go out and see the land first.", AtCamp(run));
+        if (Land(run) is not { } w) return new(_table.Pages.Brief(run), 0, Array.Empty<QuestView>(), "Nobody asks for anything yet. Go out and see the land first.", AtCamp(run), _table.Takes, Week);
         QuestView Show(Quest q, string? state)
         {
             var (record, have) = (_quests[q.Record], Have(run, q, w.Day));
@@ -210,6 +229,6 @@ public sealed class QuestPart : IGamePart
                 state ?? (have is null ? "over" : have >= q.Need ? "ready" : "open"), pay);
         }
         var all = Of(run).Taken.Select(q => Show(q, null)).Concat(Offered(run, w).Select(q => Show(q, "offered"))).ToArray();
-        return new(_table.Pages.Brief(run), w.Day, all, w.Day < Of(run).Shunned ? $"You broke your word. Nobody asks you for anything for {Of(run).Shunned - w.Day} days." : all.Length == 0 ? "Nobody asks for anything this week." : null, AtCamp(run));
+        return new(_table.Pages.Brief(run), w.Day, all, w.Day < Of(run).Shunned ? $"You broke your word. Nobody asks you for anything for {Of(run).Shunned - w.Day} days." : all.Length == 0 ? "Nobody asks for anything this week." : null, AtCamp(run), _table.Takes, Week);
     }
 }
