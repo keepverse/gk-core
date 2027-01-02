@@ -16,7 +16,7 @@ static class SmallLand
             [ { "id": "deed.cut", "name": "cut", "text": "-", "only": "-", "effort": 8, "shared": true }, { "id": "deed.dig", "name": "dig", "text": "-", "only": "-", "effort": 8, "shared": true } ]
             """,
         ["grounds"] = """
-            [ { "id": "ground.bare", "cost": 2, "sign": ".", "tracks": true, "on": { "deed.dig": "ground.hole" } }, { "id": "ground.hole", "cost": 2, "sign": "o", "holds": true }, { "id": "ground.grass", "cost": 3, "hides": true, "sign": "g" }, { "id": "ground.lake", "cost": 6, "sign": "~" }, { "id": "ground.rock", "hides": true, "sign": "#" }, { "id": "ground.coal", "hides": true, "sign": "&", "on": { "deed.cut": "ground.bare" } } ]
+            [ { "id": "ground.bare", "cost": 2, "sign": ".", "tracks": true, "on": { "deed.dig": "ground.hole" } }, { "id": "ground.hole", "cost": 2, "sign": "o", "holds": true }, { "id": "ground.grass", "cost": 3, "hides": true, "sign": "g" }, { "id": "ground.lake", "cost": 6, "sign": "~" }, { "id": "ground.rock", "hides": true, "sign": "#" }, { "id": "ground.coal", "hides": true, "sign": "&", "on": { "deed.cut": "ground.bare" }, "gives": { "deed.cut": { "good.tusk": 4 } } } ]
             """,
         ["things"] = """
             [ { "id": "thing.heap", "name": "heap", "text": "-", "only": "-", "start": "full", "states": {

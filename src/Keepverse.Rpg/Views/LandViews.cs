@@ -42,7 +42,8 @@ public sealed record DeedView(string Id, string Name, string Text, int Effort, b
 
 /// <param name="Makes">The ground that will be there.</param>
 /// <param name="Threatened">Hexes that may burn tonight, then.</param>
-public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened);
+/// <param name="Gives">What can be carried away from it.</param>
+public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened, IReadOnlyList<GoodView> Gives);
 
 /// <summary>What a fight would begin like.</summary>
 /// <param name="Resting">They are found resting, because somebody crept up on them.</param>

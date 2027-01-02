@@ -745,7 +745,7 @@ def act(p, words):
         r = p.send("battle.down", who=who); told(r["view"], r["events"]); field(r["view"])
         return {"down": who}
     elif do == "try" and rest[0] in ("burn", "freeze", "smash", "clear", "dig"):
-        v = p.read("map"); d = p.preview("land.do", deed=deed(v, rest[0]), to=hexed(rest[1])); print(f"  {v['words'][d['makes']]['name']}, for {d['effort']} effort" + (f"; may burn tonight: {' '.join(spot(h) for h in d['threatened'])}" if d["threatened"] else ""))
+        v = p.read("map"); d = p.preview("land.do", deed=deed(v, rest[0]), to=hexed(rest[1])); print(f"  {v['words'][d['makes']]['name']}, for {d['effort']} effort" + (f"; leaves {', '.join(str(g['have']) + ' ' + g['name'] for g in d['gives'])}" if d["gives"] else "") + (f"; may burn tonight: {' '.join(spot(h) for h in d['threatened'])}" if d["threatened"] else ""))
     elif do == "try" and rest[0] == "attack":
         v = p.read("map"); whom = lettered(v).get(rest[1]) or {"id": rest[1]}; m = p.preview("land.meet", whom=whom["id"])
         print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if m['resting'] else 'they come at you'}. The field: {', '.join(str(g['count']) + ' ' + g['name'] for g in m['field']) or 'open ground'}")

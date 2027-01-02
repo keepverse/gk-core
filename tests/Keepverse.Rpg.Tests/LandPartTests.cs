@@ -244,6 +244,45 @@ public class LandPartTests
         Assert.False(Do(run, "land.end").Kept.Of<LandPart.Kept>("map")!.World is var later && later.Find(herd.Id)![Herds.Held] >= later.Day);
     }
 
+    sealed class Watch : IGamePart
+    {
+        public sealed record Log(IReadOnlyList<NightSpent> Nights);
+        public static IReadOnlyList<NightSpent> Of(RunState run) => run.Kept.Of<Log>("watch")?.Nights ?? Array.Empty<NightSpent>();
+        public string Id => "watch";
+        public RunState Night(RunState run, NightSpent night) => run with { Kept = run.Kept.With("watch", new Log(Of(run).Append(night).ToArray())) };
+    }
+
+    [Fact]
+    public void Every_part_hears_of_every_night_once_wherever_the_band_spent_it()
+    {
+        var game = new Game(Small.Rules.Content, () => 1, LandPart.With(World), _ => new Watch());
+        RunState Send(RunState run, string command, object? give = null) { var r = game.Send(run, command, Give(give ?? new { })); Assert.Null(r.Refusal); return r.Run!; }
+        var run = Send(Send(Start(), "land.enter"), "land.end");
+        // At the tents there is water, and nobody has walked.
+        Assert.Equal(new NightSpent(1, NightSpent.Camp, true, true), Assert.Single(Watch.Of(run)));
+        run = Send(run, "land.leave") with { Spoils = new Spoils(new[] { Small.Item("club") }) };
+        run = Send(run, "drop.take", new { item = "club" });
+        run = Send(Send(run, "contract.take", new { contract = run.Offers[0].Id }), "battle.leave");
+        Assert.Equal(new[] { 2, 3, 4 }, Watch.Of(run).Skip(1).Select(n => n.Day));
+        Assert.All(Watch.Of(run).Skip(1), n => Assert.Equal((NightSpent.Contract, false), (n.Where, n.Rested)));
+    }
+
+    [Fact]
+    public void A_deed_may_leave_something_to_carry_away_and_says_so_before()
+    {
+        var run = Do(Start(), "land.enter");
+        var w = run.Kept.Of<LandPart.Kept>("map")!.World;
+        var at = Enumerable.Range(0, 6).Select(d => w.Page.Grid.Neighbour(w.Page.Camp, d)).First(h => h >= 0 && w.Pieces.All(p => p.At != h));
+        var door = new Door(World, w);
+        door.Through(Hand.Sim, "test", new World.Change.Ground(at, "ground.coal"));
+        door.See(Sight.Of(World, door.World));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        var cut = new { deed = "deed.cut", to = w.Page.Grid.Hexes[at] };
+        Assert.Equal(("good.tusk", 4), ((DeedPreview)G.Preview(run, "land.do", Give(cut)).Value!).Gives.Select(g => (g.Id, g.Have)).Single());
+        run = Do(run, "land.do", cut);
+        Assert.Equal((4, "ground.coal"), (run.Goods["good.tusk"], run.Kept.Of<Chronicle>("chronicle")!.Read(kinds: new[] { "took" }).Single().Words["thing"]));
+    }
+
     static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });
 
     [Fact]

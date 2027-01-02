@@ -36,17 +36,18 @@ public sealed class LandPart : IGamePart
     readonly CampPages _pages;
     readonly Func<RunState, Fight, RunStep> _begin;
     readonly Func<RunState, string, int, RunStep> _welcome;
+    readonly Func<RunState, NightSpent, RunState> _night;
 
     LandPart(GameTable table, WorldContent world)
     {
-        (_rules, _content, _world, _pages, _begin, _welcome) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin, table.Welcome);
+        (_rules, _content, _world, _pages, _begin, _welcome, _night) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin, table.Welcome, table.Night);
         _land = new Land(world, _herds = new Herds(_rules, world), _moods = new Moods(_rules, world));
         foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
         // Fire and frost do to the land what they do to a field.
         foreach (var (g, deed, to) in world.Grounds.SelectMany(g => g.Changes.Select(x => (g, world.Deeds[x.Key], x.Value))))
             foreach (var element in deed.From.Select(_content.Elements.Find).OfType<ElementEntry>())
                 if (element.Changes.GetValueOrDefault(g.Id) is { } there && there != to) throw new ContentException($"grounds.json, {g.Id}: '{deed.Id}' makes '{to}' of it, and {element.Id} in a fight '{there}'");
-        foreach (var good in world.Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses).SelectMany(u => u.Gives.Keys)) _ = _content.Goods[good];
+        foreach (var good in world.Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses).SelectMany(u => u.Gives.Keys).Concat(world.Grounds.SelectMany(g => g.Gives.Values).SelectMany(x => x.Keys))) _ = _content.Goods[good];
         foreach (var f in Fortunes)
         {
             _ = _content.Traits[f.Makes];
@@ -181,6 +182,7 @@ public sealed class LandPart : IGamePart
         var step = _land.Send(Ready(run, w), Keyed(w, give, read(w, Who(give), give)));
         if (step.Refusal is { } why) return RunStep.No(run, why);
         var after = Heard(With(run, step.World) with { News = null }, step);
+        if (step.World.Day > w.Day) after = _night(after, Night(w, step));
         // Somebody went for them on the way: that is a fight now, and no order.
         var set = step.Told.FirstOrDefault(t => t.What is "attacked" or "cornered");
         return (set is null ? RunStep.To(after) : Clash(after, step.World, set.Whom!, set.Who, resting: false)) with { Told = step.Told };
@@ -207,7 +209,7 @@ public sealed class LandPart : IGamePart
         if (run.Place != Name || Of(run) is not { } w) return new(null, "Nobody of yours is out there.");
         var (order, at) = (Deed(w, Who(give), give) with { Key = "foreseen" }, At(w, give, "to"));
         var seen = _land.Foresee(Ready(run, w), order);
-        return seen.Refusal is { } why ? new(null, why) : new(new DeedPreview(seen.Told[0].Numbers["effort"], Land.GroundAt(_world, seen.World, at).Id, Threatened(seen.World)));
+        return seen.Refusal is { } why ? new(null, why) : new(new DeedPreview(seen.Told[0].Numbers["effort"], Land.GroundAt(_world, seen.World, at).Id, Threatened(seen.World), seen.Told.Where(t => t.What == "used").SelectMany(t => t.Numbers).Select(g => Good(g.Key, g.Value)).ToArray()));
     }
 
     /// <summary>What using a thing would cost and change, or why it cannot be.</summary>
@@ -248,7 +250,7 @@ public sealed class LandPart : IGamePart
                 case "used":
                     run = run.Carrying(h.Numbers);
                     foreach (var (good, n) in h.Numbers)
-                        run = Tell(run, on, Took, $"{h.Because}/{h.Whom}/{good}", h.At, new[] { h.Who, h.Whom! }, new() { ["count"] = n }, new() { ["good"] = good, ["thing"] = step.World.Find(h.Whom!)!.What }, h.Because);
+                        run = Tell(run, on, Took, $"{h.Because}/{h.Whom}/{good}", h.At, new[] { h.Who, h.Whom! }, new() { ["count"] = n }, new() { ["good"] = good, ["thing"] = on.Find(h.Whom!)?.What ?? h.Whom! }, h.Because);
                     break;
                 case "changed" when h.By == Hand.Player && h.Whom!.StartsWith("deed.", StringComparison.Ordinal):
                     run = Tell(run, on, Did, $"{h.Because}/{h.At}", h.At, new[] { h.Who }, new() { ["effort"] = h.Numbers["effort"] }, new() { ["deed"] = h.Whom!, ["ground"] = Land.GroundAt(_world, step.World, h.At).Id }, h.Because);
@@ -374,12 +376,23 @@ public sealed class LandPart : IGamePart
         return RunStep.To(after) with { Goes = Name };
     }
 
+    /// <summary>Where the legion slept, and how the day before had been.</summary>
+    NightSpent Night(World.World before, WorldStep step)
+    {
+        var (us, grid) = (step.World.Find(Ours)!, step.World.Page.Grid);
+        var water = Enumerable.Range(0, 6).Select(d => grid.Neighbour(us.At, d)).Append(us.At).Any(h => h >= 0 && Land.GroundAt(_world, step.World, h).Id == _world.Tuning.Stream);
+        var camps = us.At == step.World.Page.Camp;
+        return new(before.Day, camps ? NightSpent.Camp : NightSpent.Land, water || camps, before.Find(Ours) is { } then && then[Marching.Effort] == then[Marching.Day] && step.Told.All(t => t.What != "moved"));
+    }
+
     /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
         if (story.Fight.From == Name || after.Out is not null || Of(after) is not { } w) return after;
         var step = _land.Days(w, _world.Tuning.Away, "away");
-        return Heard(With(after, step.World), step);
+        after = Heard(With(after, step.World), step);
+        for (var day = w.Day; day < step.World.Day; day++) after = _night(after, new(day, NightSpent.Contract, Water: true, Rested: false));
+        return after;
     }
 
     /// <summary>What people in the camp tell of the days the band was away: the last three things worth it.</summary>
