@@ -1,0 +1,60 @@
+{
+  "patterns": [
+    {
+      "id": "pattern.wall",
+      "name": "Wall",
+      "text": "-",
+      "only": "a",
+      "asks": {
+        "good.hide": 2
+      },
+      "gifts": [
+        {
+          "number": "armour",
+          "op": "flat",
+          "amount": 2
+        }
+      ]
+    },
+    {
+      "id": "pattern.hunt",
+      "name": "Hunt",
+      "text": "-",
+      "only": "b",
+      "asks": {
+        "good.hide": 1
+      },
+      "gifts": [
+        {
+          "number": "speed",
+          "op": "flat",
+          "amount": 2
+        }
+      ]
+    }
+  ],
+  "ribbons": [
+    {
+      "id": "ribbon.green",
+      "name": "Green",
+      "text": "-",
+      "only": "c",
+      "deed": "won",
+      "every": 1,
+      "ranks": 2,
+      "asks": {
+        "good.tusk": 1
+      },
+      "gifts": [
+        {
+          "number": "hp",
+          "op": "increased",
+          "amount": [
+            50,
+            100
+          ]
+        }
+      ]
+    }
+  ]
+}

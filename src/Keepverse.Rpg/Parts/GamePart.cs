@@ -61,6 +61,10 @@ public interface IGamePart
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
+    /// <summary>A nameless body of this kind becomes somebody, who rests in camp and stands last among the people. Null from a part that has nothing to say about it.</summary>
+    /// <param name="from">Where they come from, as it is told ever after.</param>
+    RunState? Names(RunState run, string species, string from) => null;
+
     /// <summary>Somebody with a name has joined the player's people.</summary>
     RunState Joined(RunState run, string who) => run;
 
@@ -131,6 +135,9 @@ public sealed class GameTable
 
     /// <summary>Lets every part hear of a change to a stack; gives back the run they made of it.</summary>
     public RunState Tell(RunState run, StackChange change) => _parts().Aggregate(run, (now, part) => part.Heard(now, change));
+
+    /// <summary>A nameless body becomes somebody, whoever can give names; null when nobody can.</summary>
+    public RunState? Names(RunState run, string species, string from) => _parts().Select(p => p.Names(run, species, from)).FirstOrDefault(r => r is not null);
 
     /// <summary>Lets every part know of somebody with a name who is new among the player's people.</summary>
     public RunState Joined(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Joined(now, who));
