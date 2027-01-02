@@ -26,7 +26,9 @@ public class LandTests
     {
         var step = Small.Land.Send(Small.Draw("C.....W....."), Go(11));
         Assert.Equal(3, Small.Us(step.World).At);
-        Assert.Equal(("sighted", "wild-6"), (step.Told[^1].What, step.Told[^1].Whom));
+        Assert.Equal(("sighted", "wild-6"), (step.Told[^2].What, step.Told[^2].Whom));
+        // And why they stopped, and where they were going.
+        Assert.Equal(("stopped", "wild-6", 11), (step.Told[^1].What, step.Told[^1].Whom, step.Told[^1].At));
         // Seen once it stops nobody again, and whoever goes to them goes up to them.
         Assert.Equal(5, Small.Us(Send(step.World, "go", 6).World).At);
     }
@@ -63,6 +65,19 @@ public class LandTests
     }
 
     [Fact]
+    public void Nobody_where_somebody_was_is_told_when_one_comes_to_look()
+    {
+        var w = Send(Small.Draw("C..W......"), "go", 1).World;
+        w = Small.Land.Days(w, 1).World;
+        // They move on while the legion is away.
+        w = Small.Land.Days(w with { Pieces = w.Pieces.Select(p => p.Id == "us" ? p with { At = 9 } : p).ToArray() }, 1).World;
+        var door = new Door(Small.Content, w);
+        door.Through(Hand.Sim, "test", new Change.Move("wild-3", 0));
+        var back = Small.Land.Send(door.World, Go(5));
+        Assert.Contains(back.Told, t => t.What == "gone" && t.At == 3 && t.Numbers["bodies"] == 4);
+    }
+
+    [Fact]
     public void A_thing_gives_once_and_time_fills_it_again()
     {
         var w = Small.Draw("CT..");
@@ -80,6 +95,56 @@ public class LandTests
         var step = Send(w, "use", with: "tree-1/hand");
         Assert.Equal((1, 1, "wild-7"), (step.World.Memory.Days[3], step.World.Memory.Days[9], step.Told[^1].Whom));
         Assert.Equal("tall", step.World.Find("tree-1")!.State);
+    }
+
+    [Fact]
+    public void Fire_goes_on_where_more_grows_stops_at_a_cleared_strip_and_leaves_ash()
+    {
+        var w = Send(Small.Draw("Cbbbb.bb"), "do", 1, "burn").World;
+        string Rows(World x) => string.Concat(Enumerable.Range(0, 8).Select(h => Land.GroundAt(Small.Content, x, h).Sign));
+        Assert.Equal(".^bbb.bb", Rows(w));
+        Assert.Equal(".,^bb.bb", Rows(w = Small.Land.Days(w, 1).World));
+        Assert.Equal(".,,^b.bb", Rows(w = Small.Land.Days(w, 1).World));
+        // The open hex holds it; whatever is behind that is safe.
+        Assert.Equal(".bb,,.bb", Rows(w = Small.Land.Days(w, 3).World));
+        // The same with a strip cut out before it is lit.
+        var strip = Send(Send(Small.Draw("C.....", "bbbbbb"), "go", 3).World, "do", 9, "cut").World;
+        strip = Send(Send(Small.Land.Days(strip, 1).World, "go", 0).World, "do", 6, "burn").World;
+        strip = Small.Land.Days(strip, 3).World;
+        Assert.Equal(",,,.bb", string.Concat(Enumerable.Range(6, 6).Select(h => Land.GroundAt(Small.Content, strip, h).Sign)));
+    }
+
+    [Fact]
+    public void What_is_frozen_melts_and_who_cannot_do_it_is_told_so()
+    {
+        var w = Small.Draw("C~.");
+        Assert.Equal("Nobody in this legion can do that.", Send(w, "do", 1, "freeze").Refusal);
+        Assert.Equal("Nothing would come of it there.", Send(w, "do", 1, "burn").Refusal);
+        var frost = new Door(Small.Content, w);
+        frost.Through(Hand.Player, "test", new Change.Count("us", "freeze", 1));
+        var ice = Send(frost.World, "do", 1, "freeze").World;
+        Assert.Equal(new[] { '=', '=', '~' }, Enumerable.Range(0, 3).Select(d => Land.GroundAt(Small.Content, Small.Land.Days(ice, d).World, 1).Sign));
+    }
+
+    [Fact]
+    public void The_more_hands_the_less_it_takes()
+    {
+        var w = Small.Draw("C&.");
+        Assert.Equal("No way leads there that anyone knows of.", Send(w, "go", 2).Refusal);
+        // Ten for one body is two for five.
+        var cut = Send(w, "do", 1, "cut");
+        Assert.Equal((2, 4), (cut.Told[0].Numbers["effort"], Small.Us(cut.World)[Marching.Effort]));
+        Assert.Equal(2, Small.Us(Send(cut.World, "go", 2).World).At);
+        Assert.Equal(new[] { 2, 1, 6 }, new[] { 5, 40, 1 }.Select(n => Small.Content.Deeds["cut"].Price(n, 6)));
+    }
+
+    [Fact]
+    public void A_broken_dam_lets_the_water_around_it_run_off()
+    {
+        var w = Small.Draw("CD~~~");
+        var cut = Send(w, "use", with: "dam-1/cut");
+        Assert.Equal("...."+"~", string.Concat(Enumerable.Range(0, 5).Select(h => Land.GroundAt(Small.Content, cut.World, h).Sign)));
+        Assert.Equal((2, "gone", 4), (cut.Told.Count(t => t.What == "changed"), cut.World.Find("dam-1")!.State, Small.Us(cut.World)[Marching.Effort]));
     }
 
     [Fact]
@@ -190,7 +255,8 @@ public class LandTests
         for (var seed = 1UL; seed <= 60; seed++)
         {
             var w = Small.Forge.Make("heath", seed).World;
-            var steps = w.Page.Grid.Steps(w.Page.Camp, h => Land.GroundAt(Small.Content, w, h).Cost is not null);
+            // What has grown over a way can be cut by anybody.
+            var steps = w.Page.Grid.Steps(w.Page.Camp, h => Land.GroundAt(Small.Content, w, h) is { Cost: not null } or { Id: "thorn" });
             Assert.All(Enumerable.Range(0, w.Page.Grid.Count).Where(h => Land.GroundAt(Small.Content, w, h).Cost is not null), h => Assert.True(steps[h] >= 0));
             Assert.Equal(5, w.Pieces.Count);
             Assert.Equal(0, w.Page.ZoneAt(w.Page.Camp).Depth);
