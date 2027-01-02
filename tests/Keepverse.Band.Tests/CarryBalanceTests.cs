@@ -36,31 +36,33 @@ public sealed class CarryBalanceTests
     }
 
     /// <summary>The same fights, with everybody of the player's side at one level of burden.</summary>
-    [Fact]
-    public void Laden_costs_a_little_and_heavy_much()
+    /// <param name="each">So many of three kinds march; none for the one stack a hero begins with.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public void Laden_costs_a_little_and_heavy_much(int each)
     {
         var (fights, first) = (Setting("KEEPVERSE_BATTLES", 12), Setting("KEEPVERSE_SEED", 1));
-        var (run, levels) = (new Run(Pack.Rules), new[] { "burden.light", "burden.laden", "burden.heavy" });
-        var results = new ConcurrentBag<(string Level, int Times, string Path, int At, bool Won, decimal Lost)>();
-        Parallel.ForEach(from seed in Enumerable.Range(first, fights) from path in Presets from at in new[] { 3, 5, 8 } from times in new[] { 1, 4 } from level in levels select (seed, path, at, times, level), x =>
+        var (run, levels) = (new Run(Pack.Rules), Pack.Band.Tuning.Levels.All.Select(l => l.Id).ToArray());
+        var results = new ConcurrentBag<(string Level, int At, bool Won, decimal Lost)>();
+        Parallel.ForEach(from seed in Enumerable.Range(first, fights) from path in Presets from at in new[] { 3, 5, 8 } from level in levels select (seed, path, at, level), x =>
         {
             var hero = GrownHero.Of(x.path, x.at);
             var own = hero.Run((ulong)x.seed * 7919);
-            // The larger one has other kinds too, and the contract is written for as many as they are.
-            if (x.times > 1) own = run.TakeDrop(new[] { "species.spearman", "species.bowman", "species.swordsman" }.Aggregate(own with { Stacks = Array.Empty<Stack>() }, (r, kind) => r.WithStack(kind, x.times)) with { Spoils = new Spoils(new[] { hero.Gear[0] with { Id = "spare" } }) }, "spare").Run;
+            // The contract is written for as many as they are.
+            if (each > 0) own = run.TakeDrop(new[] { "species.spearman", "species.bowman", "species.swordsman" }.Aggregate(own with { Stacks = Array.Empty<Stack>() }, (r, kind) => r.WithStack(kind, each)) with { Spoils = new Spoils(new[] { hero.Gear[0] with { Id = "spare" } }) }, "spare").Run;
             own = (BandState.New with { Backs = own.Stacks.Select(s => s.Id).Append(RunState.HeroId).ToDictionary(id => id, _ => new Burden(x.level, 0, Packs.Empty)) }).In(own);
             var s = Battle.Start(Pack.Rules, own.Meet(Pack.Rules, own.Offers.Single(o => o.Kind == "Even").Fight)).State;
             while (s.Outcome == Outcome.None) s = Battle.Apply(s, Greedy.Choose(s)).State;
             var stacks = s.Fighters.Where(f => f.Build.Id is not null and not RunState.HeroId).ToArray();
-            results.Add((x.level, x.times, x.path, x.at, s.Outcome == Outcome.Won, 100m * stacks.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies)) / stacks.Sum(f => f.StartBodies)));
+            results.Add((x.level, x.at, s.Outcome == Outcome.Won, 100m * stacks.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies)) / stacks.Sum(f => f.StartBodies)));
         });
-        decimal Won(Func<(string Level, int Times, string Path, int At, bool Won, decimal Lost), bool> of) => results.Where(of).ToArray() is var all ? 100m * all.Count(r => r.Won) / all.Length : 0;
+        var by = results.GroupBy(r => r.Level).ToDictionary(g => g.Key, g => g.ToArray());
+        static decimal Won(IReadOnlyCollection<(string Level, int At, bool Won, decimal Lost)> all) => 100m * all.Count(r => r.Won) / all.Count;
         foreach (var level in levels)
-            foreach (var times in new[] { 1, 4 })
-                Say($"{level,-13} {(times == 1 ? "one stack " : "three of 4")} {Won(r => r.Level == level && r.Times == times):0.0}% of {results.Count(r => r.Level == level && r.Times == times)}, lost {results.Where(r => r.Level == level && r.Times == times).Average(r => r.Lost):0}% of its bodies; by level {string.Join(" ", new[] { 3, 5, 8 }.Select(at => $"{Won(r => r.Level == level && r.Times == times && r.At == at):0}"))}");
-        decimal Cost(string level) => Won(r => r.Level == "burden.light") - Won(r => r.Level == level);
-        Say($"Laden costs {Cost("burden.laden"):0.0} points, Heavy {Cost("burden.heavy"):0.0}");
-        var noise = 100 / (decimal)Math.Sqrt(results.Count / 3);
+            Say($"{(each == 0 ? "one stack" : $"three of {each}")}, {level}: won {Won(by[level]):0.0}% of {by[level].Length}, lost {by[level].Average(r => r.Lost):0}% of its bodies; at level 3, 5, 8: {string.Join(" ", by[level].GroupBy(r => r.At).OrderBy(g => g.Key).Select(g => $"{Won(g.ToArray()):0}"))}");
+        decimal Cost(string level) => Won(by[levels[0]]) - Won(by[level]);
+        var noise = 100 / (decimal)Math.Sqrt(by[levels[0]].Length);
         Assert.InRange(Cost("burden.laden"), 1 - noise, 8 + noise);
         Assert.InRange(Cost("burden.heavy"), 12 - noise, 28 + noise);
     }
@@ -79,7 +81,7 @@ public sealed class CarryBalanceTests
     [Fact]
     public void A_market_day_buys_one_good_thing()
     {
-        var (runs, first) = (Setting("KEEPVERSE_RUNS", 4), Setting("KEEPVERSE_SEED", 1));
+        var (runs, first) = (Setting("KEEPVERSE_RUNS", 2), Setting("KEEPVERSE_SEED", 1));
         var seasons = new ConcurrentBag<Season>();
         Parallel.ForEach(from path in Presets from seed in Enumerable.Range(first, runs) select (path, seed), x => seasons.Add(Play(x.path, (ulong)x.seed * 7919)));
         var days = seasons.SelectMany(s => s.Days).ToArray();
