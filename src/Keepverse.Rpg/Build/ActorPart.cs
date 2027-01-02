@@ -19,6 +19,10 @@ public interface IActorPart
 
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
+    /// <summary>Pools this system takes from and gives back by a rule of its own, each with the channels that decide it. All the others a
+    /// night gives back by itself.</summary>
+    IReadOnlyDictionary<string, IReadOnlyList<string>> Tends => new Dictionary<string, IReadOnlyList<string>>();
+
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
     IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => null;
 

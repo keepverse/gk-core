@@ -25,6 +25,10 @@ public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do,
     /// <summary>A preview that is more than the step: also for what cannot be done yet. Null goes on to the step.</summary>
     public Func<RunState, JsonElement, GameAnswer?>? Foresees { get; init; }
 
+    /// <summary>The run as far as anybody can foresee it, for a command whose own outcome nobody can: any page asked for beside a preview is
+    /// read from this. It is made by the same rules on a copy.</summary>
+    public Func<RunState, JsonElement, RunState>? Expects { get; init; }
+
     /// <summary>What the sender gets back: where the player is now, unless it says more.</summary>
     public Func<RunStep, object?> Gives { init => Returns = (step, _) => value(step); }
 
@@ -114,6 +118,19 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 public sealed record NightSpent(int Day, string Where, bool Water, bool Rested)
 {
     public const string Land = "land", Camp = "camp", Contract = "contract";
+
+    /// <summary>How much of a whole day's march they have in their legs, in percent.</summary>
+    public int Marched { get; init; }
+
+    /// <summary>It came right after another one, and nobody could do anything between the two.</summary>
+    public bool Follows { get; init; }
+
+    /// <summary>One of several nights in a row away from the land. To a contract they march on the first day and back on the last; between
+    /// those they are there.</summary>
+    /// <param name="n">Which of them it is, from 1.</param>
+    /// <param name="before">What they had marched already when they set out.</param>
+    public static NightSpent Of(int day, int n, int of, string where, int before = 0) => new(day, where, Water: true, Rested: where == Camp && (n > 1 || before == 0))
+    { Marched = where == Contract && (n == 1 || n == of) ? 100 : n == 1 ? before : 0, Follows = n > 1 };
 }
 
 /// <summary>What a part may use of the game it is in. Whatever it asks here it asks of every part, and learns from none who answered.</summary>
@@ -151,7 +168,7 @@ public sealed class GameTable
     /// <summary>Lets as many days go by as a contract takes, and the world goes on meanwhile.</summary>
     /// <param name="where">How they are spent: a word of <see cref="NightSpent"/>.</param>
     public RunState Days(RunState run, string where) => _parts().Select(p => p.Days(run, where)).FirstOrDefault(r => r is not null)
-        ?? Enumerable.Range(1, 3).Aggregate(run, (now, day) => Night(now, new(day, where, Water: true, Rested: where == NightSpent.Camp)));
+        ?? Enumerable.Range(1, 3).Aggregate(run, (now, n) => Night(now, NightSpent.Of(n, n, 3, where)));
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);

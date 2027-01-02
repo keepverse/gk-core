@@ -62,6 +62,18 @@ public sealed class PoolPart : IActorPart, IGamePart
         }
     }
 
+    /// <summary>A night gives back what belongs to it, to everybody wherever they are. What somebody else answers for is theirs to give.</summary>
+    public RunState Night(RunState run, NightSpent night)
+    {
+        run = Tidied(run);
+        var (content, state) = (_rules!.Content, PoolState.Of(run));
+        var own = content.Pools.All.Where(p => content.Parts.All(x => !x.Tends.ContainsKey(p.Id))).ToArray();
+        foreach (var b in run.Everyone(_rules))
+            if (own.Where(p => state.Who[b.Id!].By[p.Id] is var f && f.Left < f.Most).ToArray() is { Length: > 0 } less && _rules.Stats(b) is var stats)
+                state = state.With(b.Id!, less.Aggregate(state.Who[b.Id!], (fills, p) => fills.Moved(p.Id, stats.Back(p))));
+        return ReferenceEquals(state, PoolState.Of(run)) ? run : state.In(run);
+    }
+
     /// <summary>Everybody who is there has every pool, and nobody more of it than they can. When they can have more, they have to win it
     /// first. A fight goes on with what was true at its start.</summary>
     public RunState Tidied(RunState run)

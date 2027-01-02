@@ -157,7 +157,7 @@ public sealed record RunState
 
     /// <summary>All of them, those too who rest or went elsewhere: whoever has a name, then the stacks. A stack that is not with the hero has
     /// nobody above it.</summary>
-    internal IReadOnlyList<Build> Everyone(RpgRules rules)
+    public IReadOnlyList<Build> Everyone(RpgRules rules)
     {
         var leaders = Leaders(rules);
         return leaders.Concat(People.Where(p => p.Legion is not null).Select(p => BuildOf(rules, p))).Concat(March(rules, leaders)).Concat(Stacks.Where(s => s.Legion is not null).Select(s => BuildOf(rules, s, null))).ToArray();

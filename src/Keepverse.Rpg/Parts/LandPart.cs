@@ -80,7 +80,7 @@ public sealed class LandPart : IGamePart
         Ordered("land.halt", (_, who, _) => new Order("", "halt", who)),
         Ordered("land.use", (_, who, give) => new Order("", "use", who, -1, $"{Given.Text(give, "thing")}/{Given.Text(give, "with")}")) with { Foresees = ForeseeUse },
         Ordered("land.do", Deed) with { Foresees = ForeseeDeed },
-        Ordered("land.end", (_, _, _) => new Order("", Land.EndOfDay)),
+        Ordered("land.end", (_, _, _) => new Order("", Land.EndOfDay)) with { Expects = (run, _) => Of(run) is { } w ? _table.Night(run, Night(w, _land.Foresee(Ready(run, w), new("foreseen", Land.EndOfDay)))) : run },
         new Command("land.welcome", Welcome) { Foresees = ForeseeWelcome, Gives = step => new MapReport(Array.Empty<ToldView>(), View(step.Run, Of(step.Run)!), step.Run.Place) },
         new Command("land.meet", Meet) { Foresees = ForeseeMeet },
     };
@@ -392,20 +392,21 @@ public sealed class LandPart : IGamePart
         var (us, grid) = (step.World.Find(Ours)!, step.World.Page.Grid);
         var water = Enumerable.Range(0, 6).Select(d => grid.Neighbour(us.At, d)).Append(us.At).Any(h => h >= 0 && Land.GroundAt(_world, step.World, h).Id == _world.Tuning.Stream);
         var camps = us.At == step.World.Page.Camp;
-        return new(before.Day, camps ? NightSpent.Camp : NightSpent.Land, water || camps, before.Find(Ours) is { } then && then[Marching.Effort] == then[Marching.Day] && step.Told.All(t => t.What != "moved"));
+        var (left, day) = before.Find(Ours) is { } then ? (then[Marching.Effort] - step.Told.Where(t => t.What == "moved" && t.Who == Ours).Sum(t => t.Numbers["effort"]), then[Marching.Day]) : (0, 0);
+        return new(before.Day, camps ? NightSpent.Camp : NightSpent.Land, water || camps, left == day) { Marched = Marched(left, day) };
     }
 
-    /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
-    public RunState Ended(RunState before, FightStory story, RunState after) => story.Fight.From == Name || after.Out is not null ? after : _table.Days(after, NightSpent.Contract);
+    static int Marched(int left, int day) => day == 0 ? 0 : Math.Clamp(100 * (day - left) / day, 0, 100);
 
     public RunState Days(RunState run, string where)
     {
-        NightSpent Night(int day) => new(day, where, Water: true, Rested: where == NightSpent.Camp);
         // Whoever has not seen the land yet lives through the nights all the same.
-        if (Of(run) is not { } w) return Enumerable.Range(1, _world.Tuning.Away).Aggregate(run, (now, day) => _table.Night(now, Night(day)));
+        if (Of(run) is not { } w) return Enumerable.Range(1, _world.Tuning.Away).Aggregate(run, (now, day) => _table.Night(now, NightSpent.Of(day, day, _world.Tuning.Away, where)));
+        // Who came home today has that day's way behind them already.
+        var before = run.Kept.Of<Kept>(Name)!.Spent is { } spent && spent.Day == w.Day ? Marched(spent.Effort, _world.Tuning.Effort) : 0;
         var step = _land.Days(w, _world.Tuning.Away, "away");
         run = Heard(With(run, step.World), step);
-        for (var day = w.Day; day < step.World.Day; day++) run = _table.Night(run, Night(day));
+        for (var day = w.Day; day < step.World.Day; day++) run = _table.Night(run, NightSpent.Of(day, day - w.Day + 1, _world.Tuning.Away, where, before));
         return run;
     }
 

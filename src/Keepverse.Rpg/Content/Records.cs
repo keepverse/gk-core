@@ -125,7 +125,23 @@ public sealed record GoodEntry(string Id, string Name, string One, string Text, 
     /// <summary>What so many of it are called.</summary>
     public string Called(int n) => n == 1 ? One : Name;
 
-    public bool LeftBy(Fallen f) => From == f.Species && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains);
+    /// <summary>Rations of food, or of water, in one of it.</summary>
+    public int Feeds { get; init; }
+    public int Waters { get; init; }
+    /// <summary>So many nights it keeps; 0 for what never goes bad.</summary>
+    public int Keeps { get; init; }
+    /// <summary>The good that comes in it: it is left when that is used up, and filled again where there is water.</summary>
+    public string? Holds { get; init; }
+    /// <summary>What comes off a body of several kinds, and how much of it off each.</summary>
+    public IReadOnlyDictionary<string, int> Off { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>Everybody needs it. So it is never money, or nobody would carry anything else.</summary>
+    public bool Common => Feeds > 0 || Waters > 0 || Holds is not null;
+
+    public bool Of(string species) => From == species || Off.ContainsKey(species);
+
+    /// <summary>How much of it somebody who fell like that leaves.</summary>
+    public int LeftBy(Fallen f) => Of(f.Species) && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains) ? Off.GetValueOrDefault(f.Species, 1) : 0;
 }
 
 /// <param name="After">The recipe whose work it goes on with: what that made is used up in it.</param>

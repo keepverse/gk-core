@@ -66,6 +66,9 @@ internal static class ContentCheck
         foreach (var g in c.Goods.All)
         {
             Maybe(c.Species, g.From, $"goods.json, {g.Id}");
+            foreach (var s in g.Off.Keys) Need(c.Species, s, $"goods.json, {g.Id}");
+            if (g.Holds is { } inside && c.Goods.Find(inside) is not { Waters: > 0 }) throw new ContentException($"goods.json, {g.Id}: '{inside}' is nothing that is filled where there is water");
+            if (g.Keeps > 0 && g.Feeds == 0) throw new ContentException($"goods.json, {g.Id}: only what somebody eats goes bad");
             foreach (var way in g.Asks.Concat(g.Spoils))
                 if (!c.Vocabulary.Tags.Contains(way) && !c.Statuses.Has(way)) throw new ContentException($"goods.json, {g.Id}: '{way}' is neither a tag nor a status");
         }
@@ -79,7 +82,6 @@ internal static class ContentCheck
             for (var (from, steps) = (r, 0); from.After is { } before; from = c.Recipes[before])
                 if (++steps > c.Recipes.All.Count) throw new ContentException($"recipes.json, {r.Id}: it comes after itself");
         }
-        Pools(c);
         foreach (var n in c.Nodes.All)
             foreach (var g in n.Asks.Keys) Need(c.Goods, g, $"tree.json, {n.Id}");
         foreach (var s in c.Tuning.Learn) Need(c.Skills, s, "tuning.json, learn");
@@ -100,9 +102,12 @@ internal static class ContentCheck
             throw new ContentException($"{where}: '{channel}' for {scope} reaches no pool");
     }
 
-    /// <summary>To have little of something may make weak, and never keep itself from ending, by whatever way round.</summary>
-    static void Pools(RpgContent c)
+    /// <summary>To have little of something may make weak, and never keep itself from ending, by whatever way round. It is asked last, for
+    /// a system that gives a pool back says by what.</summary>
+    public static void Pools(RpgContent c)
     {
+        foreach (var (part, pool) in c.Parts.SelectMany(p => p.Tends.Keys.Select(k => (p, k)))) Need(c.Pools, pool, part.Id);
+        bool Decides(PoolEntry p, string channel, TagSet scope) => channel is PoolEntry.BackChannel or PoolEntry.InFightChannel ? scope.Covers(p.Tag) : c.Parts.Any(x => x.Tends.GetValueOrDefault(p.Id)?.Contains(channel) == true);
         var slows = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (var p in c.Pools.All)
         {
@@ -119,7 +124,7 @@ internal static class ContentCheck
                     if (channel.StartsWith(Words.TroopPrefix, StringComparison.Ordinal)) channel = channel[Words.TroopPrefix.Length..];
                     if (c.Attributes.Has(channel)) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for an attribute may feed what comes back");
                     if (channel == PoolEntry.MostChannel) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for how little is left is measured by it");
-                    if (channel is PoolEntry.BackChannel or PoolEntry.InFightChannel) slows[p.Id].UnionWith(c.Pools.All.Where(o => scope.Covers(o.Tag)).Select(o => o.Id));
+                    slows[p.Id].UnionWith(c.Pools.All.Where(o => Decides(o, channel, scope)).Select(o => o.Id));
                 }
             }
         }

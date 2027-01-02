@@ -79,6 +79,7 @@ public sealed class RpgContent
         ContentCheck.Links(this);
         foreach (var part in Parts)
             foreach (var file in part.Files) part.Read(file, new Node(Root(file), $"{file}.json"), this);
+        ContentCheck.Pools(this);
     }
 
     /// <summary>The name a player sees for any source of a gift or event.</summary>

@@ -92,7 +92,10 @@ internal sealed class EntryReader
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 
     public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
-        n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"));
+        n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"))
+    {
+        Feeds = Maybe(n, "feeds"), Waters = Maybe(n, "waters"), Keeps = Maybe(n, "keeps"), Holds = n.TextOrNull("holds"), Off = n.Map("off", AtLeastOne).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal),
+    };
 
     static Hunting Hunts(Node n)
     {
@@ -100,6 +103,8 @@ internal sealed class EntryReader
         n.End();
         return h;
     }
+
+    static int Maybe(Node n, string field) => n.Has(field) ? AtLeastOne(n, field) : 0;
 
     static int AtLeastOne(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");
 
