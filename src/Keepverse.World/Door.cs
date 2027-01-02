@@ -18,10 +18,16 @@ public abstract record Change
 /// has a hand and a cause.</summary>
 public sealed class Door
 {
+    /// <summary>A happening may be answered, and the answer again, and no further.</summary>
+    const int Deepest = 3;
+
     readonly WorldContent _content;
     readonly List<Happening> _told = new();
+    readonly IReadOnlyList<IWorldPart> _listening;
+    int _depth;
 
-    public Door(WorldContent content, World world) => (_content, World) = (content, world);
+    /// <param name="listening">Who hears what happens, in the order they answer. Nobody does when something is only imagined.</param>
+    public Door(WorldContent content, World world, IReadOnlyList<IWorldPart>? listening = null) => (_content, World, _listening) = (content, world, listening ?? Array.Empty<IWorldPart>());
 
     public World World { get; private set; }
     public IReadOnlyList<Happening> Told => _told;
@@ -32,8 +38,15 @@ public sealed class Door
     }
 
     /// <summary>Says that something happened that is more than the change itself.</summary>
-    public void Tell(string what, int at, string who, string? whom, Hand by, string because, params (string Name, int Value)[] numbers) =>
-        _told.Add(new(what, World.Day, at, who, whom, by, because, numbers.ToDictionary(n => n.Name, n => n.Value, StringComparer.Ordinal)));
+    public void Tell(string what, int at, string who, string? whom, Hand by, string because, params (string Name, int Value)[] numbers)
+    {
+        var told = new Happening(what, World.Day, at, who, whom, by, because, numbers.ToDictionary(n => n.Name, n => n.Value, StringComparer.Ordinal));
+        _told.Add(told);
+        if (_depth == Deepest) return;
+        _depth++;
+        foreach (var part in _listening) part.Answer(this, told);
+        _depth--;
+    }
 
     World Carry(Hand hand, string because, Change change)
     {

@@ -12,7 +12,7 @@ public class LandVerdictTests
 {
     static readonly WorldContent World = WorldContent.Load(Path.Combine(Path.GetDirectoryName(Pack.Folder)!, "world"));
     static readonly Herds Herds = new(Pack.Content, World);
-    static readonly Land Land = new(World, Herds);
+    static readonly Land Land = new(World, Herds, new Moods(Pack.Content, World));
     static readonly Forge Forge = new(World, (what, strength, draw) => Herds.Census(what, strength, 3, draw));
     static World.World Enter(World.World w) => Land.Enter(w, new("us", Kinds.Legion, "us", 0, new Dictionary<string, int> { [Marching.Effort] = 16, [Marching.Day] = 16, [Marching.Bodies] = 4, [Herds.Level] = 3 }), "enter");
     readonly ITestOutputHelper _out;

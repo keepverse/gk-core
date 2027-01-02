@@ -63,10 +63,15 @@ public sealed class Herds : IWorldPart
         if (walked.Length == 0) return;
         var there = walked[^1];
         door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there));
-        // Whoever reads the ground can follow them, hex by hex, and see how many they were.
-        foreach (var (from, on) in walked.Prepend(p.At).Zip(walked))
-            door.Tell(Signs.Trod, from, p.Id, null, Hand.Sim, Id, (Marching.Way, grid.Hexes[from].DirectionTo(grid.Hexes[on])), (Marching.Bodies, p[Marching.Bodies]));
+        Tread(door, grid, p, walked, Id);
         door.Tell("roamed", there, p.Id, null, Hand.Sim, Id);
+    }
+
+    /// <summary>Whoever reads the ground can follow them, hex by hex, and see how many they were.</summary>
+    internal static void Tread(Door door, Grid grid, Piece p, IReadOnlyList<int> walked, string because)
+    {
+        foreach (var (from, on) in walked.Prepend(p.At).Zip(walked))
+            door.Tell(Signs.Trod, from, p.Id, null, Hand.Sim, because, (Marching.Way, grid.Hexes[from].DirectionTo(grid.Hexes[on])), (Marching.Bodies, p[Marching.Bodies]));
     }
 
     /// <summary>Where the land has room for a legion and there is none, one comes in some night, from where nobody looks.</summary>

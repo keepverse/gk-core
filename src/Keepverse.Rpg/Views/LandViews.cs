@@ -29,7 +29,8 @@ public sealed record PlaceName(string Name, Hex At, bool Seen);
 
 /// <param name="Effort">What is left of today's, and what it has every morning.</param>
 /// <param name="Goal">Where it is on its way to.</param>
-public sealed record LegionView(string Id, string Name, string Species, Hex At, EffortLeft Effort, bool Creeps, Hex? Goal, bool AtCamp, IReadOnlyList<MarchingStack> Stacks);
+/// <param name="NoticedAt">How many hexes off wild creatures notice it, as it goes now.</param>
+public sealed record LegionView(string Id, string Name, string Species, Hex At, EffortLeft Effort, bool Creeps, Hex? Goal, bool AtCamp, int NoticedAt, IReadOnlyList<MarchingStack> Stacks);
 public sealed record EffortLeft(int Now, int Max);
 public sealed record MarchingStack(string Kind, string Name, int Bodies);
 
@@ -44,15 +45,17 @@ public sealed record TrackView(Hex At, Hex To, int Age, string What, string Name
 /// <param name="What">Its record: a species, or a thing.</param>
 /// <param name="Ago">Days since it was seen like this.</param>
 /// <param name="Hearsay">Nobody has seen it; somebody told.</param>
+/// <param name="Mood">How a wild legion would meet this one, as far as anybody can tell: eager, open, wary or hostile.</param>
 /// <param name="State">How a thing is now.</param>
-public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? State, IReadOnlyList<UseView> Uses);
+public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses);
 /// <param name="Sees">How far one sees from it, or 0.</param>
 /// <param name="Deed">The name of the deed it takes, when it takes one; its price is then the deed's.</param>
 public sealed record UseView(string With, string? Deed, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
 
 /// <summary>What happened after an order, in order. <paramref name="At"/> is where.</summary>
 public sealed record ToldView(string What, int Day, Hex At, string Who, string? Whom, IReadOnlyDictionary<string, int> Numbers);
-public sealed record MapReport(IReadOnlyList<ToldView> Told, MapView Map);
+/// <param name="Place">Where the player is now: on the land still, or in a fight somebody has forced on them.</param>
+public sealed record MapReport(IReadOnlyList<ToldView> Told, MapView Map, string Place);
 
 /// <summary>A way, as far as anyone knows it.</summary>
 /// <param name="Nights">Where the legion would be at the end of each day before it arrives.</param>

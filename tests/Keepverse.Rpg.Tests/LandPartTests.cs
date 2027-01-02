@@ -11,7 +11,8 @@ public class LandPartTests
     {
         ["tuning"] = """
             { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
-              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
+              "words": { "eager": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0 }, "open": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0 }, "wary": { "joins": 0, "leaves": 0, "flees": 100, "attacks": 0 }, "hostile": { "joins": 0, "leaves": 0, "flees": 0, "attacks": 100 },
+                "strength": { "near": 15, "far": 40 }, "notice": { "base": 2, "bodies": 8, "most": 6, "creeps": 2 }, "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["deeds"] = """
             [ { "id": "deed.cut", "name": "cut", "text": "-", "only": "-", "effort": 8, "shared": true } ]
@@ -114,6 +115,44 @@ public class LandPartTests
         var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Read(kinds: new[] { "fight" }));
         Assert.Equal((fight.Day, fight.Where, "lost"), (fact.Day, fact.Place, fact.Words["result"]));
         Assert.Equal(mid.Battle!.Fight.Title, fact.Words["title"]);
+    }
+
+    static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });
+
+    [Fact]
+    public void A_mood_goes_by_who_is_stronger_and_by_what_this_very_legion_has_been_through()
+    {
+        var moods = new Moods(Small.Rules.Content, World);
+        // Ten bodies of price one against a worth of ten are even, and the boars of the tests are open.
+        Assert.Equal(new[] { "eager", "eager", "open", "wary", "hostile" }, new[] { 90, 16, 10, 6, 3 }.Select(worth => moods.MoodOf(Boars(10), worth)));
+        Assert.Equal("wary", moods.MoodOf(Boars(10, fought: 1), 10));
+        Piece Legion(int bodies, int creeps) => new("us", Kinds.Legion, "us", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Marching.Creeps] = creeps });
+        Assert.Equal((2, 0, 4, 2, 6), (moods.NoticedAt(Legion(4, 0)), moods.NoticedAt(Legion(4, 1)), moods.NoticedAt(Legion(16, 0)), moods.NoticedAt(Legion(16, 1)), moods.NoticedAt(Legion(90, 0))));
+    }
+
+    [Fact]
+    public void Who_comes_near_is_answered_at_once_and_an_attack_is_a_fight()
+    {
+        // Few against many: hostile, and the hostile of the tests always attack.
+        var run = Do(Start() with { Stacks = Array.Empty<Stack>() }, "land.enter");
+        var w = run.Kept.Of<LandPart.Kept>("map")!.World;
+        var wild = w.Of(Kinds.Wild).First();
+        var door = new Door(World, w);
+        var grid = w.Page.Grid;
+        // Thirty of them, and the legion three hexes off on open ground.
+        door.Through(Hand.Sim, "test", new World.Change.Count(wild.Id, Marching.Bodies, 30));
+        var near = Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, wild.At) <= 4).ToArray();
+        foreach (var h in near.Where(h => Land.GroundAt(World, w, h).Id != "ground.bare")) door.Through(Hand.Sim, "test", new World.Change.Ground(h, "ground.bare"));
+        door.Through(Hand.Player, "test", new World.Change.Move("legion-1", near.First(h => grid.Distance(h, wild.At) == 3)));
+        door.See(Sight.Of(World, door.World));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        // The preview knows nothing of it: what they will do is theirs.
+        var to = grid.Hexes[near.First(h => grid.Distance(h, wild.At) == 1 && grid.Distance(h, door.World.Find("legion-1")!.At) == 2)];
+        Assert.IsType<WayPreview>(G.Preview(run, "land.go", Give(new { to })).Value);
+        var reply = G.Send(run, "land.go", Give(new { to }));
+        var report = (MapReport)reply.Result!;
+        Assert.Equal(("battle", "battle", "attacked"), (report.Place, reply.Run!.Place, report.Told.Last(t => t.What is "attacked" or "fled" or "watched").What));
+        Assert.Equal(30, reply.Run!.Battle!.Fight.Foes.Sum(f => f.Bodies));
     }
 
     [Fact]
