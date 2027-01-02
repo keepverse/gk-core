@@ -11,7 +11,11 @@ public sealed record OutfitView(
 
 /// <param name="Save">The id the host keeps this hero under.</param>
 public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save);
-public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
+public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled)
+{
+    /// <summary>The name of whoever wore it and is dead.</summary>
+    public string? Once { get; init; }
+}
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
 public sealed record NamedKind(string Kind, string Name, string Text, IReadOnlyList<OwnSkill> Skills);
 /// <summary>A skill a species is born with, beside its Strike.</summary>

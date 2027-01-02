@@ -156,6 +156,6 @@
    "unrest": {
     "name": "unrest",
     "text": "-"
-   }
+   }, "wounded": { "name": "Wounded", "text": "A wound takes some of their health until it has healed." }
  }
 }

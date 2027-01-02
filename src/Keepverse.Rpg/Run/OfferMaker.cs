@@ -66,8 +66,15 @@ internal static class OfferMaker
         var rarest = hardest.Select(x => prizes.Roll(x.Draft.Level, x.Draw) is var r && r < x.Draft.Rule.Least ? x.Draft.Rule.Least : r).OrderByDescending(r => r).ToArray();
         var (promised, slots) = (new Dictionary<Draft, Item>(), Enum.GetValues<GearSlot>());
         Rarity? most = null;
+        var lost = new Queue<Item>(run.Lost);
         foreach (var ((d, draw), rolled) in hardest.Zip(rarest))
         {
+            // The hardest captains wear what the player's dead wore.
+            if (d.Foes.Any(f => f.Elite) && lost.TryDequeue(out var carried))
+            {
+                promised[d] = carried;
+                continue;
+            }
             var wearer = d.Foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, d.Level, d.Twists.Any(id => c.Twists[id].Mirror), run.HeroBuild(rules)) : null;
             var item = prizes.Make(draw.Pick(slots, slots.Length), d.Level, rolled < (most ?? rolled) ? rolled : most ?? rolled, _ => $"i{run.Contract}-{d.Rule.Id}", draw,
                 most ?? Rarity.Wrought, wearer is null ? null : Suits(rules, wearer, d));

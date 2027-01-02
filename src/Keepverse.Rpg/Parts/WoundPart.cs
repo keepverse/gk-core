@@ -1,0 +1,128 @@
+using System.Text.Json;
+using Keepverse.Actor;
+using Keepverse.Roster;
+
+namespace Keepverse.Rpg;
+
+/// <summary>Somebody who is dead, and what is remembered of them.</summary>
+/// <param name="Where">The fight they did not come back from, or after which their wound killed them.</param>
+/// <param name="By">Who struck the last blow; none when the wound did it.</param>
+public sealed record Grave(string Id, string Name, string Species, int Level, int Contract, string Where, string? By, IReadOnlyList<string> Traits);
+
+public sealed record Graves(IReadOnlyList<Grave> All);
+
+/// <param name="Until">Fights in camp until they are well.</param>
+/// <param name="Left">Fights on the march until it is a step worse.</param>
+/// <param name="Deadly">One more fall kills them.</param>
+/// <param name="Price">Souls for one step better at once.</param>
+public sealed record WoundView(string Who, string Name, int Tier, int Tiers, Word Word, int Health, int Until, int Left, bool Deadly, int Price);
+/// <param name="Falls">What a fall does to someone who is well, and to each who is hurt: the name of the step, or none for death.</param>
+public sealed record GraveView(string Id, string Kind, string Name, int Level, int Contract, string Where, string? By, IReadOnlyList<Word> Traits);
+public sealed record WoundsView(IReadOnlyList<WoundView> Hurt, IReadOnlyList<GraveView> Graves, string? Over);
+
+/// <summary>Wounds of everyone with a name, the hero too: what a fight leaves of them, what a rest heals, and the graves of
+/// those it was too much for. The dead stay dead.</summary>
+public sealed class WoundPart : IActorPart, IGamePart
+{
+    public const string Name = "wounds";
+
+    readonly WoundPart? _loaded;
+    readonly GameTable? _table;
+    WoundRules? _rules;
+    int _tend;
+
+    /// <summary>To be given to the content.</summary>
+    public WoundPart() { }
+
+    /// <summary>To be given to the game, with the one the content has read.</summary>
+    public WoundPart(WoundPart loaded, GameTable table) => (_loaded, _table) = (loaded, table);
+
+    public string Id => Name;
+    public IReadOnlyList<string> Files => new[] { Name };
+    WoundRules R => _loaded?.R ?? _rules ?? throw new InvalidOperationException("wounds.json was not read");
+    RpgContent C => _table!.Rules.Content;
+
+    public void Read(string file, Node n, RpgContent content)
+    {
+        _rules = new(n.Children("tiers").Select(t => { var tier = new WoundTier(t.Text("id"), t.Text("name"), t.Text("text"), t.Int("health"), t.Int("rests")); t.End(); return tier; }).ToArray(), n.Int("below"), n.Int("fell"), n.Int("worsens"));
+        _tend = n.Int("tend");
+        n.End();
+    }
+
+    // ----- what it takes from an actor
+
+    public object? Knows(RpgRules rules, RunState run, string who) => run.Find(who)?.Kept.Of<Wound>(Name);
+
+    public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Hurts(this);
+
+    sealed class Hurts : IContributor<Subject>
+    {
+        readonly WoundPart _part;
+        public Hurts(WoundPart part) => _part = part;
+        public string Id => Name;
+        public Contributed From(Subject s) => s.Build.Known.Of<Wound>(Name) is { } wound
+            ? Contributed.Of(new[] { new Contribution(RuleSource.Wounded, new Gift.Number("hp", Op.More, -_part.R.Tiers[wound.Tier - 1].Health, TagSet.Any), Need.None) }, "")
+            : Contributed.Nothing("nobody is hurt");
+    }
+
+    // ----- what the player sees and does
+
+    static IReadOnlyList<Grave> GravesOf(RunState run) => run.Kept.Of<Graves>(Name)?.All ?? Array.Empty<Grave>();
+    int Price(Wound w) => _loaded!._tend * w.Tier;
+
+    public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
+
+    WoundsView View(RunState run) => new(
+        run.People.Select(p => (p, Wound: p.Kept.Of<Wound>(Name))).Where(x => x.Wound is not null).Select(x =>
+        {
+            var (w, tier) = (x.Wound!, R.Tiers[x.Wound!.Tier - 1]);
+            return new WoundView(x.p.Id, x.p.Name, w.Tier, R.Tiers.Count, new(tier.Name, tier.Text), tier.Health, Healing.Until(R, w), Healing.Left(R, w), Healing.Deadly(R, w), Price(w));
+        }).ToArray(),
+        GravesOf(run).Select(g => new GraveView(g.Id, g.Species, g.Name, g.Level, g.Contract, g.Where, g.By, g.Traits.Select(t => C.WordOf(t)).OfType<Word>().ToArray())).ToArray(), run.Over);
+
+    public IEnumerable<Command> Commands => new[]
+    {
+        new Command("wound.tend", (run, give) => Tend(run, Given.Text(give, "who"))) { Gives = step => View(step.Run), Shows = (_, step, _) => View(step.Run) },
+    };
+
+    RunStep Tend(RunState run, string who)
+    {
+        if (run.Battle is not null) return RunStep.No(run, "Finish the battle first.");
+        if (run.Find(who) is not { } p) return RunStep.No(run, "There is nobody of that name.");
+        if (p.Kept.Of<Wound>(Name) is not { } wound) return RunStep.No(run, $"{p.Name} is well.");
+        return Purse.Short(run, Price(wound)) is { } poor ? RunStep.No(run, poor) : RunStep.To(Purse.Pays(Now(run, p, Healing.Better(wound)), Price(wound)));
+    }
+
+    static RunState Now(RunState run, Person p, Wound? wound) => run.With(p.Id, x => x with { Kept = wound is null ? x.Kept.Without(Name) : x.Kept.With(Name, wound) });
+
+    // ----- what time does
+
+    public RunState Rested(RunState run) => run.People.Aggregate(run, (now, p) => Now(now, p, Healing.After(R, p.Kept.Of<Wound>(Name), Through.Rested).Now));
+
+    public RunState Ended(RunState before, FightStory story, RunState after)
+    {
+        var fought = before.Live!.Fighters.Where(f => f.Side == Side.Warband && f.Build.Id is not null).ToDictionary(f => f.Build.Id!);
+        foreach (var p in after.People)
+        {
+            var f = fought.GetValueOrDefault(p.Id);
+            var how = f is null ? Through.Rested : f.Fell ? Through.Fell : 100m * f.Hp < R.Below * (decimal)f.MaxHp ? Through.Hurt : Through.Whole;
+            var (wound, dies) = Healing.After(R, p.Kept.Of<Wound>(Name), how);
+            after = dies ? Dies(after, p, before.Contract, story, f?.Name) : Now(after, p, wound);
+        }
+        return after;
+    }
+
+    RunState Dies(RunState run, Person p, int contract, FightStory story, string? actor)
+    {
+        var last = story.Fallen.LastOrDefault(f => f.Actor == actor);
+        var by = last?.By is { } killer ? story.Remains.FirstOrDefault(r => r.Actor == killer)?.Called : null;
+        var grave = new Grave(p.Id, p.Name, p.Species, p.Level(C), contract, story.Fight.Title, by, p.Traits);
+        run = run with { Kept = run.Kept.With(Name, new Graves(GravesOf(run).Append(grave).ToArray())) };
+        // The story engine will judge what a dead hero means; until it does, the tale ends here.
+        if (p.Id == RunState.HeroId) return run with { Over = $"{p.Name} is dead. This tale is over." };
+        // What they wore is carried home after a win. Otherwise it lies on a field that others hold.
+        run = run with { People = run.People.Where(x => x.Id != p.Id).ToArray(), Stacks = run.Stacks.Select(s => s.Leader == p.Id ? s with { Leader = null } : s).ToArray() };
+        var left = p.Worn.Select(i => i with { Once = p.Name }).ToArray();
+        return story.Won ? run with { Bag = run.Bag.Concat(left).ToArray() } : run with { Lost = run.Lost.Concat(left).ToArray() };
+    }
+}

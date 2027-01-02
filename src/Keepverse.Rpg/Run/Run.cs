@@ -102,6 +102,7 @@ public sealed class Run
         var fallen = foes.Where(f => f.Build.Unique && f.Fell).Select(f => f.Build.Name);
         var after = Earned(run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, xp);
         after = after with { News = new News(won, xp, after.Hero.Level(_content) > run.Hero.Level(_content)) };
+        if (won) after = after with { Lost = after.Lost.Where(i => i.Id != contract.Promised.Id).ToArray() };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
         var prizes = new DropMaker(_rules, after);
         var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);

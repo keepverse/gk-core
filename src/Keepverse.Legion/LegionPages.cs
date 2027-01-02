@@ -6,9 +6,8 @@ namespace Keepverse.Legion;
 public sealed record LeadershipView(string Id, string Name, decimal Has, decimal Used);
 /// <summary>Someone who leads, or could: who rests in camp leads nobody.</summary>
 /// <param name="Leads">Ids of their stacks; the hero's are all that nobody else leads.</param>
-/// <param name="Rests">So many more fights they miss because they fell.</param>
 /// <param name="Most">How many they can lead; none for the hero, who has no such bound.</param>
-public sealed record LeaderView(string Id, string Kind, string Name, int Level, bool Marches, int Rests, IReadOnlyList<string> Leads, int? Most, IReadOnlyList<LeadershipView> Leadership);
+public sealed record LeaderView(string Id, string Kind, string Name, int Level, bool Marches, IReadOnlyList<string> Leads, int? Most, IReadOnlyList<LeadershipView> Leadership);
 /// <param name="Amount">Of that attribute's leadership, for one body.</param>
 public sealed record AskView(string Id, string Name, decimal Amount);
 
@@ -63,9 +62,9 @@ internal sealed class LegionPages
     LeaderView Leader(RunState run, Person p, Standing standing)
     {
         var (hero, marches) = (p.Id == RunState.HeroId, p.Legion is null);
-        var own = marches ? run.Stacks.Where(s => s.Legion is null && (s.Leader ?? RunState.HeroId) == p.Id).ToArray() : Array.Empty<Stack>();
+        var own = marches ? run.Stacks.Where(s => s.Legion is null && run.LeaderOf(s) == p.Id).ToArray() : Array.Empty<Stack>();
         var has = _part.LeadershipOf(_rules, run, p);
-        return new(p.Id, p.Species, p.Name, p.Level(C), marches, Recovering.Of(run, p), own.Select(s => s.Id).ToArray(), hero ? null : _part.Tuning.Leads,
+        return new(p.Id, p.Species, p.Name, p.Level(C), marches, own.Select(s => s.Id).ToArray(), hero ? null : _part.Tuning.Leads,
             C.Attributes.All.Select(a => new LeadershipView(a.Id, a.Name, has[a.Id], marches ? has[a.Id] - standing.Left[p.Id][a.Id] : 0)).ToArray());
     }
 

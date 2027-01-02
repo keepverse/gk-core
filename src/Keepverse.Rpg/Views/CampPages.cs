@@ -125,7 +125,7 @@ internal sealed class CampPages
     {
         var item = _content.Bases[i.Base];
         var name = i.Fabled is { } f ? _content.Fabled[f].Name : string.Join(" ", i.Affixes.Select(a => _content.Affixes[a].Name).Take(1).Append(item.Name));
-        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, Gifts(i, scores), i.Fabled);
+        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, Gifts(i, scores), i.Fabled) { Once = i.Once };
     }
 
     /// <summary>A fabled item's rule is one sentence. Its separate gifts, and a base gift they cancel, would only blur it.</summary>

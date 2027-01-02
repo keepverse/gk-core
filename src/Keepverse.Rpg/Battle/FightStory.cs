@@ -9,7 +9,8 @@ public sealed record Fallen(string Actor, string Species, Side Side, IReadOnlyLi
 }
 
 /// <summary>What is left of somebody when the field is empty.</summary>
-public sealed record Remains(string Actor, string Species, Side Side, bool Unique, int Started, int Bodies, bool Left);
+/// <param name="Called">A name of their own, or that of their kind.</param>
+public sealed record Remains(string Actor, string Called, string Species, Side Side, bool Unique, int Started, int Bodies, bool Left);
 
 /// <summary>A finished fight told by what came of it. Its blows are not kept: they can be played again from the log.</summary>
 /// <param name="Spared">Health the player's side still has, in percent of what it brought.</param>
@@ -52,6 +53,6 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
         bool Acts(Acted a) { acting = a.Actor; return true; }
         var ours = end.Fighters.Where(f => f.Side == Side.Warband && f.StartBodies > 0).ToArray();
         return new(log.Fight, end.Outcome == Outcome.None ? Outcome.Lost : end.Outcome, end.Round, Rounding.HalfUp(100m * ours.Sum(f => f.Hp) / Math.Max(1, ours.Sum(f => f.MaxHp))), dodged, walled, fallen,
-            end.Fighters.Where(f => f.StartBodies > 0).Select(f => new Remains(f.Name, f.Build.Species, f.Side, f.Build.Unique, f.StartBodies, f.Fell ? 0 : f.Bodies, f.Left)).ToArray());
+            end.Fighters.Where(f => f.StartBodies > 0).Select(f => new Remains(f.Name, f.Build.Name, f.Build.Species, f.Side, f.Build.Unique, f.StartBodies, f.Fell ? 0 : f.Bodies, f.Left)).ToArray());
     }
 }

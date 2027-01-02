@@ -72,6 +72,9 @@ public sealed record RunState
     public Spoils? Spoils { get; init; }
     public News? News { get; init; }
 
+    /// <summary>What the dead wore and nobody brought home. Enemies carry it, until one of them is beaten.</summary>
+    public IReadOnlyList<Item> Lost { get; init; } = Array.Empty<Item>();
+
     /// <summary>Why this tale is at its end: it can be read, and nothing more can be done in it.</summary>
     public string? Over { get; init; }
 
@@ -98,6 +101,9 @@ public sealed record RunState
     /// <summary>What the stacks that march are worth, in the prices of their species.</summary>
     public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost)
         + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * c.Tuning.Curve(Tuning.LevelCurve, p.Level(c)) / c.Tuning.Curve(Tuning.LevelCurve, Hero.Level(c)));
+
+    /// <summary>Who leads a stack now: whoever was named for it, as long as they march, and otherwise the hero.</summary>
+    public string LeaderOf(Stack s) => s.Leader is { } who && People.Any(p => p.Id == who && p.Legion is null) ? who : HeroId;
 
     /// <summary>Those with a name who march, the hero first.</summary>
     public IReadOnlyList<Build> Leaders(RpgRules rules) => People.Where(p => p.Legion is null).Select(p => BuildOf(rules, p)).ToArray();

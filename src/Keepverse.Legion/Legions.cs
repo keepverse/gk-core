@@ -9,8 +9,9 @@ internal sealed class Legions
     readonly LegionPart _part;
     readonly RpgContent _content;
     readonly Func<RunState, StackChange, RunState> _tell;
+    readonly Func<RunState, string, string?> _objects;
 
-    public Legions(LegionPart part, GameTable table) => (_part, _content, _tell) = (part, table.Rules.Content, table.Tell);
+    public Legions(LegionPart part, GameTable table) => (_part, _content, _tell, _objects) = (part, table.Rules.Content, table.Tell, table.Objects);
 
     LegionTuning T => _part.Tuning;
 
@@ -81,7 +82,7 @@ internal sealed class Legions
         if (Fighting(run) is { } why) return No(run, why);
         if (run.Stacks.FirstOrDefault(s => s.Id == stack) is not { Legion: null } led) return No(run, "There is no such stack beside the hero.");
         if (run.Find(who) is not { Legion: null } leader) return No(run, "There is nobody of that name who marches.");
-        if ((led.Leader ?? RunState.HeroId) == who) return No(run, $"{leader.Name} leads them already.");
+        if (run.LeaderOf(led) == who) return No(run, $"{leader.Name} leads them already.");
         if (who != RunState.HeroId && In(run, null).Count(s => s.Leader == who) >= T.Leads) return No(run, $"{leader.Name} leads {T.Leads} stacks, and nobody but the hero can lead more.");
         return Done(Under(run, s => s.Id == stack, who == RunState.HeroId ? null : who));
     }
@@ -93,7 +94,7 @@ internal sealed class Legions
         if (who == RunState.HeroId) return No(run, "The hero always marches.");
         if (run.Find(who) is not { } p) return No(run, "There is nobody of that name.");
         if (p.Legion is null == marches) return No(run, marches ? $"{p.Name} marches already." : $"{p.Name} rests already.");
-        if (marches && Recovering.Of(run, p) is > 0 and var rest) return No(run, $"{p.Name} fell, and rests for {rest} more {(rest == 1 ? "fight" : "fights")}.");
+        if (marches && _objects(run, who) is { } unwilling) return No(run, unwilling);
         var places = _content.Tuning.Starts.Commanders.Count;
         if (marches && run.People.Count(x => x.Legion is null) > places) return No(run, $"A legion has {places} places for commanders, and all are taken.");
         return Done(marches ? run.With(who, x => x with { Legion = null }) : Rests(run, who));
@@ -170,7 +171,8 @@ internal sealed class Legions
             {
                 if (!f.Fell) continue;
                 down.Add(leader.Id);
-                after = Rests(after.With(leader.Id, p => p with { Kept = p.Kept.With(LegionPart.Name, new Recovering(before.Contract + 1 + T.Recovers, T.Recovers)) }), leader.Id);
+// Who led them waits in camp until the player says otherwise, and the stacks wait for them.
+                after = after.With(leader.Id, p => p with { Legion = Person.Resting });
                 continue;
             }
             var stack = after.Stacks.First(s => s.Id == f.Build.Id);
