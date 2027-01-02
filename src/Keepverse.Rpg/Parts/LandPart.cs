@@ -32,7 +32,7 @@ public sealed class LandPart : IGamePart
     LandPart(GameTable table, WorldContent world)
     {
         (_rules, _content, _world, _pages, _begin) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin);
-        _land = new Land(world, _herds = new Herds(_content, world), _moods = new Moods(_content, world));
+        _land = new Land(world, _herds = new Herds(_rules, world), _moods = new Moods(_content, world));
         foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
         // Fire and frost do to the land what they do to a field.
         foreach (var (g, deed, to) in world.Grounds.SelectMany(g => g.Changes.Select(x => (g, world.Deeds[x.Key], x.Value))))

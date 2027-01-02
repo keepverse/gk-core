@@ -56,7 +56,7 @@ internal sealed class EntryReader
         if (n.Has("wild"))
         {
             var w = n.Child("wild");
-            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("mood"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Int("drinksEvery"), w.Int("range"), w.Int("roams"));
+            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("mood"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Texts("rounds").Select(r => Enum.TryParse<Haunt>(r, ignoreCase: true, out var h) ? h : throw w.Wrong($"'{r}' is no part of a day")).ToArray() is { Length: > 0 } rounds ? rounds : throw w.Wrong("its days have no rounds"), w.Int("range"), w.Int("roams"));
             w.End();
         }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,

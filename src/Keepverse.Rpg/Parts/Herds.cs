@@ -7,12 +7,13 @@ namespace Keepverse.Rpg;
 public sealed class Herds : IWorldPart
 {
     /// <summary>What a wild legion on the land counts beside its bodies.</summary>
-    public const string Full = "full", Level = "level", Stacks = "stacks", Home = "home", Thirst = "thirst";
+    public const string Full = "full", Level = "level", Stacks = "stacks", Home = "home", Round = "round";
 
+    readonly RpgRules _rules;
     readonly RpgContent _content;
     readonly WorldContent _world;
 
-    public Herds(RpgContent content, WorldContent world) => (_content, _world) = (content, world);
+    public Herds(RpgRules rules, WorldContent world) => (_rules, _content, _world) = (rules, rules.Content, world);
 
     public string Id => "herds";
 
@@ -21,7 +22,7 @@ public sealed class Herds : IWorldPart
     {
         var (species, rule) = (_content.Species[what], LandPart.Rule(_content, strength));
         var (level, bodies) = WildMaker.Census(_content, species, rule, hero, draw);
-        return new Dictionary<string, int> { [Marching.Bodies] = bodies, [Full] = bodies, [Level] = level, [Stacks] = rule.Wild.Stacks, [Thirst] = draw.Below(species.Wild!.DrinksEvery) };
+        return new Dictionary<string, int> { [Marching.Bodies] = bodies, [Full] = bodies, [Level] = level, [Stacks] = rule.Wild.Stacks, [Round] = draw.Below(species.Wild!.Rounds.Count) };
     }
 
     public void Night(Door door, RandomStream draw)
@@ -35,35 +36,45 @@ public sealed class Herds : IWorldPart
         Arrive(door, draw);
     }
 
+    /// <summary>Which part of its rounds a day has a legion at.</summary>
+    public static Haunt Today(WildRule wild, Piece p, int day) => wild.Rounds[(day + p[Round]) % wild.Rounds.Count];
+
     void Roam(Door door, Piece p, RandomStream draw)
     {
         var (w, grid, wild) = (door.World, door.World.Page.Grid, _content.Species[p.What].Wild!);
         LandGround Ground(int h) => Land.GroundAt(_world, w, h);
-        int? Cost(int h) => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Ground(h).Cost;
+        // Who flies crosses everything alike, and comes down only where one can stand.
+        var flies = _rules.Stats(Build.Stack(_content, p.What, Math.Max(1, p[Level]), 1, Side.Enemy)).Is("Flying");
+        bool Stand(int h) => Ground(h).Cost is not null && w.Pieces.All(o => o.At != h || o.Id == p.Id || !o.Stands);
+        int? Cost(int h) => flies ? 1 : Stand(h) ? Ground(h).Cost : null;
         var home = p[Home] - 1;
-        var near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost : Cost(h));
+        var near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost ?? 1 : Cost(h));
         // Whose sleeping place is gone, burnt or cut, looks for the nearest other one and stays there.
-        if (!Enumerable.Range(0, grid.Count).Any(h => near.Reaches(h) && near.CostOf(h) <= wild.Range && Ground(h).Id == wild.SleepsIn)
+        if (wild.Rounds.Contains(Haunt.Sleep) && !Enumerable.Range(0, grid.Count).Any(h => near.Reaches(h) && near.CostOf(h) <= wild.Range && Ground(h).Id == wild.SleepsIn)
             && Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Ground(h).Id == wild.SleepsIn).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault() is { } other)
         {
             door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Home, other + 1));
             home = other;
             near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost : Cost(h));
         }
-        var around = Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Ground(h).Id != wild.DrinksAt).ToArray();
-        var thirsty = (w.Day + 1 + p[Thirst]) % wild.DrinksEvery == 0;
-        // To the nearest water, always the same; otherwise to one of the places where they can lie down.
-        int? goal = thirsty
-            ? around.Where(h => Enumerable.Range(0, 6).Select(d => grid.Neighbour(h, d)).Any(n => n >= 0 && Ground(n).Id == wild.DrinksAt)).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault()
-            : around.Where(h => Ground(h).Id == wild.SleepsIn && near.CostOf(h) <= wild.Range).DefaultIfEmpty(home).ToArray() is var beds ? draw.Pick(beds) : home;
+        var around = Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Stand(h) && Ground(h).Id != wild.DrinksAt).ToArray();
+        int? goal = Today(wild, p, w.Day + 1) switch
+        {
+            // To the nearest water, always the same.
+            Haunt.Drink => around.Where(h => Enumerable.Range(0, 6).Select(d => grid.Neighbour(h, d)).Any(n => n >= 0 && Ground(n).Id == wild.DrinksAt)).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault(),
+            Haunt.Sleep => draw.Pick(around.Where(h => Ground(h).Id == wild.SleepsIn && near.CostOf(h) <= wild.Range).DefaultIfEmpty(home).ToArray()),
+            Haunt.Far => draw.Pick(around.Where(h => near.CostOf(h) <= wild.Range && near.CostOf(h) * 2 > wild.Range).DefaultIfEmpty(home).ToArray()),
+            _ => home,
+        };
         if (goal is not { } to || to == p.At) return;
         var ways = Ways.From(grid, p.At, 400, Cost);
         if (!ways.Reaches(to)) return;
         var walked = ways.To(to).TakeWhile(h => ways.CostOf(h) <= wild.Roams).ToArray();
+        while (walked.Length > 0 && !Stand(walked[^1])) walked = walked[..^1];
         if (walked.Length == 0) return;
         var there = walked[^1];
         door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there));
-        Tread(door, grid, p, walked, Id);
+        if (!flies) Tread(door, grid, p, walked, Id);
         door.Tell("roamed", there, p.Id, null, Hand.Sim, Id);
     }
 
