@@ -88,6 +88,7 @@ internal sealed partial class Resolver
         if (landed == 0) return false;
         var dealt = Harm(target, landed, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
 
+        if (by.Alive && a.Skill.Leech + by.Stats.Share("leech", a.Tags) is > 0 and var leech && Rounding.HalfUp((health - target.Hp) * leech / 100) is > 0 and var drunk) Heal(by, drunk, source, spill: false);
         // It is no blow of its own: no step changes it, and nothing of it comes back again.
         if (by.Alive && blow.BackWhy is { } why && Rounding.HalfUp((health - target.Hp) * blow.Back / 100) is > 0 and var back)
             Harm(by, back, target, a.Tags, why, then, (hp, ward, amount) => new Hit(by.Name, target.Name, amount, hp, ward, a.Tags.Tags, Array.Empty<string>()));

@@ -40,6 +40,7 @@ public static class Words
             new("taunt", Listed: true),               // % more that hurting it is worth to whoever chooses for themselves
             new("resistance", Listed: true), new("breach", Listed: true), // suffering less of an element, and getting through that; scoped by it
             new("steadfast", Listed: true), new("recovery", Listed: true), // how weakly what ails it takes hold, and how soon that passes; scoped by the tag of the status
+            new("leech", Listed: true),               // % of the health its blows take that comes to it
             new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
             new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
             new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill
@@ -55,6 +56,7 @@ public static class Words
             "Evasive",   // provokes no parting blows
             "Reeling",   // cannot answer: no parting blow, brace or riposte
             "SelfOrder", // carries out its own orders
+            "Blind",     // steps in for nobody: it does not see the blow coming
             "Hidden",    // the other side does not know that it is there
             "Stilled",   // its cooldowns only move when a body falls
         })

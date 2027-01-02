@@ -36,7 +36,7 @@
   "critResist": "critResist",
   "critDamage": "critDamage",
   "critDamageResist": "critDamageResist",
-  "penetration": "penetration", "block": "block", "blockBreak": "blockBreak", "reflect": "reflect", "reflectResist": "reflectResist", "guards": "guards", "shield": "shield", "toughness": "toughness", "sunder": "sunder", "taunt": "taunt", "resistance": "resistance", "breach": "breach", "steadfast": "steadfast", "recovery": "recovery", "thrift": "thrift"
+  "penetration": "penetration", "block": "block", "blockBreak": "blockBreak", "reflect": "reflect", "reflectResist": "reflectResist", "guards": "guards", "shield": "shield", "toughness": "toughness", "sunder": "sunder", "taunt": "taunt", "resistance": "resistance", "breach": "breach", "steadfast": "steadfast", "recovery": "recovery", "leech": "leech", "thrift": "thrift"
  },
  "phrases": {
   "gift.flat": "{0} {1}",

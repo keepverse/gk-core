@@ -18,7 +18,7 @@ internal sealed partial class Resolver
             var (used, ready) = leader.Guarded(rule.Id);
             if (used >= Math.Min(rule.Most, rule.Uses + Rounding.HalfUp(leader.Stats.Share("guards"))) || S.Now < ready) continue;
             var onLeader = Weigh(S, by, a, leader);
-            var best = S.Beside(leader).Where(g => g.Side == leader.Side && g.IsManagedBy(leader) && g != by && !Frozen(g) && !g.Stats.Is("Reeling") && g.Stats.Control >= T.Control.Late)
+            var best = S.Beside(leader).Where(g => g.Side == leader.Side && g.IsManagedBy(leader) && g != by && !Frozen(g) && !g.Stats.Is("Reeling") && !g.Stats.Is("Blind") && g.Stats.Control >= T.Control.Late)
                 .Select(g => (Who: g, Blow: (decimal)amount * Weigh(S, by, a, g) / onLeader)).Select(x => (x.Who, x.Blow, Part: PartOf(rule, x.Who, x.Blow)))
                 .OrderByDescending(x => x.Part).ThenBy(x => x.Who.Id).FirstOrDefault();
             if (best.Who is null || best.Part * 100 < rule.Least) continue;

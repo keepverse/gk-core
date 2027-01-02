@@ -120,7 +120,6 @@ public sealed class Stats
         if (into.Length == 0) return was;
         return was.SelectMany(p =>
         {
-            if (p.Root is null) return new[] { p };
             var turns = into.Where(e => !p.Tags.Has(e)).Select(e => (To: e, Part: Math.Max(0, Exact(Words.ConvertsPrefix + e, p.Tags)) / Whole100)).Where(x => x.Part > 0).ToArray();
             // No more of it can turn than there is.
             var all = Math.Max(1, turns.Sum(x => x.Part));
