@@ -43,6 +43,10 @@ public sealed record Stack(string Id, string Species, int Bodies, string? Legion
     public Stack Joined(int bodies, int xp) => this with { Bodies = Bodies + bodies, Xp = (int)(((long)Xp * Bodies + (long)xp * bodies) / (Bodies + bodies)) };
 }
 
+/// <param name="Level">What they have learned, on the average.</param>
+/// <param name="Bodies">How many bodies of that level, at a cost of 1, would fight as well.</param>
+public readonly record struct Might(int Level, decimal Bodies);
+
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
@@ -133,14 +137,19 @@ public sealed record RunState
 
     public Build BuildOf(RpgRules rules, Person p) => p.Build(rules.Content) with { Known = Known(rules, p.Id) };
 
-    /// <summary>What everyone beside the hero is worth, in the prices of their species. Whoever has learned less than the hero counts
-    /// for less.</summary>
-    public decimal Worth(RpgContent c)
+    /// <summary>What everybody who marches is worth together, as enemies are measured: a level, and so many bodies of that level.</summary>
+    public Might Might(RpgContent c)
     {
-        decimal Weight(int xp) => 100 + c.Tuning.PointWorth * (c.Tuning.PointsAt(xp) - c.Tuning.CreationPoints);
-        decimal Grown(int xp) => Weight(xp) / Weight(Hero.Xp);
-        return Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost * Grown(s.Xp))
-            + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * Grown(p.Xp));
+        var t = c.Tuning;
+        decimal Strong(decimal points) => 1 + t.PointWorth * points / 100;
+        int Points(int xp) => t.PointsAt(xp) - t.CreationPoints;
+        // Somebody with a name has gear, nodes and skills beside what a body of their kind is.
+        var band = People.Where(p => p.Legion is null).Select(p => (Cost: c.Species[p.Species].Cost + t.EliteCost, Points: Points(p.Xp), Gear: p.Worn.Count == 0 ? 1 : t.Curve(Tuning.LevelCurve, (int)p.Worn.Average(i => i.Level))))
+            .Concat(Stacks.Where(s => s.Legion is null && s.Bodies > 0).Select(s => (Cost: s.Bodies * c.Species[s.Species].Cost, Points: Points(s.Xp), Gear: 1m))).ToArray();
+        var level = Levels.Of(c, (int)(band.Sum(x => x.Cost * x.Points) / band.Sum(x => x.Cost)) * t.PointXp);
+        var of = Strong(Points(Levels.At(c, level)));
+        // Who strikes twice as hard and stands twice as long is worth four.
+        return new(level, band.Sum(x => x.Cost * x.Gear * (Strong(x.Points) / of) * (Strong(x.Points) / of)));
     }
 
     /// <summary>Who leads a stack now: whoever was named for it, as long as they march, and otherwise the hero.</summary>

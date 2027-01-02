@@ -56,3 +56,39 @@ public sealed class LearningTests
         Assert.True(All(taught) < All(each));
     }
 }
+
+/// <summary>A contract is written for everybody who marches, and the hero is one of them.</summary>
+public sealed class MightTests
+{
+    static readonly RpgContent C = Pack.Content;
+
+    static RunState Band(int heroLevel, int stackLevel, int bodies) => GrownHero.Of("Ram", heroLevel).Run(3) is var run
+        ? run with { Stacks = new[] { new Stack("stack-1", "species.spearman", bodies) { Xp = Levels.At(C, stackLevel) } } } : null!;
+
+    [Fact]
+    public void A_master_among_beginners_does_not_bring_the_enemies_of_a_master()
+    {
+        Assert.Equal(10, Band(10, 10, 20).Might(C).Level);
+        Assert.InRange(Band(10, 1, 20).Might(C).Level, 2, 7);
+        Assert.Equal(10, Band(10, 1, 0).Might(C).Level);
+    }
+
+    [Fact]
+    public void Whoever_joins_or_learns_makes_a_band_worth_more_and_never_less_than_its_hero()
+    {
+        // In bodies of the first level, so that bands of several levels can be told apart.
+        decimal Whole(RunState run) => run.Might(C) is var m && 1 + C.Tuning.PointWorth * (C.Tuning.PointsAt(Levels.At(C, m.Level)) - C.Tuning.CreationPoints) / 100m is var w ? m.Bodies * w * w : 0;
+        Assert.True(Whole(Band(5, 5, 10)) > Whole(Band(5, 5, 5)) && Whole(Band(5, 5, 5)) > Whole(Band(5, 5, 0)));
+        Assert.True(Whole(Band(5, 8, 10)) > Whole(Band(5, 5, 10)) && Whole(Band(8, 5, 10)) > Whole(Band(5, 5, 10)));
+    }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6), InlineData(8)]
+    public async Task A_crowd_of_any_level_finds_a_board_it_can_read(int level)
+    {
+        // So many that the contracts want more kinds of enemies than this level has.
+        var crowd = Band(level, level, 300) with { Spoils = new Spoils(new[] { new Item("spare", C.Bases.All[0].Id, Rarity.Plain, 1, Array.Empty<string>()) }) };
+        var board = await Task.Run(() => new Run(Pack.Rules).TakeDrop(crowd, "spare").Run).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(3, board.Offers.Count);
+        Assert.All(board.Offers, o => Assert.True(o.Fight.Foes.Any(f => C.Species[f.Species].Melee) && o.Fight.Foes.Count(f => C.Species[f.Species].Foe!.Support) <= 1));
+    }
+}

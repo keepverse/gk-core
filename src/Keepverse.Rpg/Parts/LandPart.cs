@@ -108,7 +108,7 @@ public sealed class LandPart : IGamePart
     RunStep Enter(RunState run, JsonElement give)
     {
         if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
-        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Hero.Level(_content), _world.Tuning.Effort);
+        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Might(_content).Level, _world.Tuning.Effort);
         var (to, today) = (give.ValueKind == JsonValueKind.Object && give.TryGetProperty("land", out var l) && l.GetString() is { } id ? id : kept?.World.Page.Land ?? _world.Lands.All[0].Id, kept?.World.Day ?? 1);
         if (_world.Lands.Find(to) is not { } land) return RunStep.No(run, "Nobody knows of such a land.");
         if (Closed(kept, land) is { } why) return RunStep.No(run, why);
@@ -165,7 +165,7 @@ public sealed class LandPart : IGamePart
         // What a skill is, in the words a deed asks for: its tags, its shape and its own name.
         var can = leaders.Concat(run.March(_rules, leaders)).Select(_rules.Stats).SelectMany(s => s.Actor.Actions.Select(s.Ability)).SelectMany(a => a.Tags.Tags.Append(a.Skill.Shape.ToString()).Append(a.Id)).ToHashSet(StringComparer.Ordinal);
         var numbers = _world.Deeds.All.Where(d => d.From.Count > 0).Select(d => (Number: d.Id, Value: d.From.Any(can.Contains) ? 1 : 0))
-            .Append((Number: Marching.Bodies, Value: Bodies(run))).Append((Number: Herds.Level, Value: run.Hero.Level(_content))).Append((Number: Moods.Worth, Value: WorthOf(run))).Where(n => us[n.Number] != n.Value).ToArray();
+            .Append((Number: Marching.Bodies, Value: Bodies(run))).Append((Number: Herds.Level, Value: run.Might(_content).Level)).Append((Number: Moods.Worth, Value: WorthOf(run))).Where(n => us[n.Number] != n.Value).ToArray();
         if (numbers.Length == 0) return w;
         var door = new Door(_world, w);
         door.Through(Hand.Player, "ready", numbers.Select(n => new World.Change.Count(Ours, n.Number, n.Value)).ToArray());
@@ -173,7 +173,7 @@ public sealed class LandPart : IGamePart
     }
 
     /// <summary>Everyone with a name stands for half of what is ordinary at their level; the stacks for what they cost.</summary>
-    int WorthOf(RunState run) => (int)(run.Worth(_content) + run.People.Where(p => p.Legion is null).Sum(p => WildMaker.Plain(_content, p.Level(_content)) / 2));
+    int WorthOf(RunState run) => (int)run.Might(_content).Bodies;
 
     // ---- orders
 
@@ -446,7 +446,8 @@ public sealed class LandPart : IGamePart
             _world.Deeds.All.Select(d => new DeedView(d.Id, d.Name, d.Text, us is null ? d.Effort : d.Price(us[Marching.Bodies], us[Marching.Day]), us is not null && (d.From.Count == 0 || us[d.Id] > 0),
                 _world.Grounds.Where(g => g.Changes.ContainsKey(d.Id)).ToDictionary(g => g.Id, g => g.Changes[d.Id]), Givers(d))).ToArray(),
             b.Pieces.Where(s => s.Piece.Kind is Kinds.Wild or Kinds.Thing).Select(s => Piece(run, s, w.Day, Place(s.Piece.At), s.Day == w.Day && !s.Hearsay && w.Find(s.Piece.Id) is { } now && now[Moods.Willing] == w.Day ? _moods.Asks(now, WorthOf(run)) : null)).ToArray(),
-            b.Pieces.Where(s => s.Piece.Kind == Kinds.Sign && w.Day - s.Piece.Since < _world.Tuning.SignDays).Select(s => new TrackView(Place(s.Piece.At), Place(s.Piece.At) + Hex.Directions[s.Piece[Marching.Way]], w.Day - s.Piece.Since, s.Piece.What, _content.Species[s.Piece.What].Name, s.Piece[Marching.Bodies])).ToArray(),
+            // A tale may hold tracks that lost their kind, from before they said it themselves.
+            b.Pieces.Where(s => s.Piece.Kind == Kinds.Sign && w.Day - s.Piece.Since < _world.Tuning.SignDays && _content.Species.Has(s.Piece.What)).Select(s => new TrackView(Place(s.Piece.At), Place(s.Piece.At) + Hex.Directions[s.Piece[Marching.Way]], w.Day - s.Piece.Since, s.Piece.What, _content.Species[s.Piece.What].Name, s.Piece[Marching.Bodies])).ToArray(),
             new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost, ["crouch"] = _world.Tuning.Crouch },
             _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),
             run.Goods.Select(g => Good(g.Key, g.Value)).ToArray(),

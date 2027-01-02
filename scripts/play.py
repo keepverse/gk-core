@@ -448,7 +448,7 @@ def risks(p):
     """Who marches one fall from death."""
     there = {x["id"] for x in p.read("people") if x["marches"]} | {"hero"}
     for w in p.read("wounds")["hurt"]:
-        if w["deadly"] and w["who"] in there: print(f"  {w['name']} marches near death: ONE MORE FALL KILLS")
+        if w["deadly"] and w["who"] in there: print(f"  {w['name']} marches near death: " + ("THE NIGHTS OF ONE MORE CONTRACT KILL, without a fall too. Rest or tend first" if w["doomed"] else "ONE MORE FALL KILLS"))
 
 
 def stepped(p, v):
@@ -483,7 +483,7 @@ def page(p, name):
         for x in v: print(f"  {person(x)}{'' if x['marches'] else ', rests'}{', %d points to spend' % x['points'] if x['points'] else ''}{', %d nodes to open' % x['nodes'] if x['nodes'] else ''}")
     elif name == "wounds":
         for w in v["hurt"]: print(f"  {w['name']}: {w['word']['name']} ({w['tier']} of {w['tiers']}), {w['health']}% less health. Well after {w['until']} nights in camp, worse after {w['left']} more on the march{'. ONE MORE FALL KILLS' if w['deadly'] else '. One more fall: ' + w['falls']}. {w['price']} souls make it a step better")
-        for g in v["graves"]: print(f"  + {g['name']}, {g['kind'].split('.')[-1]} {g['level']}, died at {g['where']}{', by ' + g['by'] if g['by'] else ', of a wound'}. " + '; '.join(x['item']['name'] + {'home': ' came home', 'field': ' lies on that field', 'captain': ' is worn by ' + (x['by'] or 'a captain'), 'gone': ' is yours no more'}[x['where']] for x in g['left']))
+        for g in v["graves"]: print(f"  + {g['name']}, {g['kind'].split('.')[-1]} {g['level']}, died {'at ' + g['where'] if g['where'] else 'on the way'}{', by ' + g['by'] if g['by'] else ', of a wound'}. " + '; '.join(x['item']['name'] + {'home': ' came home', 'field': ' lies on that field', 'captain': ' is worn by ' + (x['by'] or 'a captain'), 'gone': ' is yours no more'}[x['where']] for x in g['left']))
         mourn(p, v)
         if not v["hurt"]: print("  nobody is hurt")
         print(f"  Whoever falls is {v['falls']} afterwards, and whoever ends a fight below {v['below']}% health is {v['low']}. Three nights in camp cost the best contract of the board")
