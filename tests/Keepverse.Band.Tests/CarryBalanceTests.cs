@@ -236,7 +236,7 @@ public sealed class CarryBalanceTests
     }
 
     /// <summary>The same seasons, for what they eat and how tired they come: once by somebody who never looks, and once by somebody who rests when
-    /// the weariest is at six tenths, buys bread for a week, takes what is safe when there is little of it, and lets what is too heavy lie.</summary>
+    /// the weariest is at six tenths, buys bread for five days, takes what is safe when there is little of it, and lets what is too heavy lie.</summary>
     [Fact]
     public void Food_is_a_part_of_every_back_and_a_careful_band_is_never_empty()
     {
@@ -399,7 +399,7 @@ public sealed class CarryBalanceTests
             var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Hero.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);
             if (careful)
                 foreach (var f in m.Food)
-                    for (var n = f.N; n > 0 && (c.Goods[f.Id].Feeds > 0 ? ((BurdenView)Read("burden")).Stores.Food < 7 : ((BurdenView)Read("burden")).Stores.Water < 2); n--) if (!Buy(Array.Empty<string>(), new(), new() { [f.Id] = 1 })) break;
+                    for (var n = f.N; n > 0 && (c.Goods[f.Id].Feeds > 0 ? ((BurdenView)Read("burden")).Stores.Food < 5 : ((BurdenView)Read("burden")).Stores.Water < 2); n--) if (!Buy(Array.Empty<string>(), new(), new() { [f.Id] = 1 })) break;
             foreach (var g in m.Gear.Where(g => Gain(g.Changes) > 0).OrderByDescending(g => Gain(g.Changes)))
                 if (Buy(new[] { g.Item.Id }, new()))
                 {
