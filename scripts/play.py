@@ -130,7 +130,7 @@ def field(view):
         print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '} " for q, r in row))
     print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else ""))
     for m in view["marks"]:
-        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again{', as they stand: ' + ', '.join('%s %d' % (letter(h['actor']), h['amount']) for h in m['harms']) if m['harms'] else ', nobody stands there'}")
+        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again{', as they stand: ' + ', '.join('%s %d%s' % (letter(h['actor']), h['amount'], ' FALLS' if h['falls'] else '') for h in m['harms']) if m['harms'] else ', nobody stands there'}")
     for a in view["actors"]:
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"])
@@ -160,7 +160,10 @@ def plan(view, i):
     q = i["quick"]
     also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
     parts = [also if q and q["first"] else "", ("run to " if any(m["actor"] == i["actor"] and m["from"] for m in view["marks"]) else "walk to ") + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
-    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'' if i['sure'] else ' (may change)'}"
+    # Said once when it is only what the blow itself says.
+    told = [(i["target"], i["amount"])] if i["skill"] else []
+    hurt = ", ".join(f"{letter(h['actor'])} {h['amount']}{' FALLS' if h['falls'] else ''}" for h in i["harms"] if h["falls"] or (h["actor"], h["amount"]) not in told)
+    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
 
 
 def walks(view, intent):
