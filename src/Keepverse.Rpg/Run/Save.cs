@@ -79,6 +79,7 @@ public static class Save
         if (Version() == 2) WithFights(c, save);
         if (Version() == 3) WithIds(save);
         if (Version() == 4) WithPeople(save);
+        WithLevels(save);
         return save;
     }
 
@@ -143,6 +144,13 @@ public static class Save
         }
         save["people"] = new JsonArray(hero);
         save["version"] = RunState.CurrentVersion;
+    }
+
+    /// <summary>Until stacks learned by themselves they were as good as their hero.</summary>
+    static void WithLevels(JsonObject save)
+    {
+        if (save["people"]?[0]?["xp"] is not { } hero) return;
+        foreach (var stack in save["stacks"]?.AsArray().OfType<JsonObject>() ?? Array.Empty<JsonObject>()) stack["xp"] ??= Copy(hero);
     }
 
     static void Check(RpgContent c, RunState run)
