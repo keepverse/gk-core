@@ -75,11 +75,22 @@ public sealed record Later(int Days, string? To);
 /// <param name="Spare">How many ways there are beside those that are needed.</param>
 /// <param name="Gates">How many of the ways between its parts are grown over.</param>
 /// <param name="Names">What its parts may be called.</param>
-/// <param name="Opens">What has to be done before anybody knows the way there; nothing for the first.</param>
 public sealed record LandEntry(string Id, string Name, string Text, int Wide, int High, IReadOnlyList<string> Zones, string Spare, string Ridges, string Gates, string Brush, string Water,
-    string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names, WayIn? Opens) : Entry(Id, Name, Text);
+    string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names) : Entry(Id, Name, Text);
 
-/// <summary>The way to a land is known to whoever has seen so many parts of another.</summary>
+/// <summary>Somewhere a camp can stand. Around a land's the land lies open; any other is somebody's hold.</summary>
+/// <param name="Opens">What has to be done before anybody knows a road there; nothing for the first.</param>
+/// <param name="Kitchen">Whoever has nothing left is fed there, up to so many percent of their fill.</param>
+/// <param name="Peddler">Somebody with a cart is there on any day.</param>
+public sealed record PlaceEntry(string Id, string Name, string Text, string? Land, WayIn? Opens, int Kitchen, bool Peddler) : Entry(Id, Name, Text);
+
+/// <summary>A kind of road.</summary>
+/// <param name="Days">How long one of them is, at the least and at the most.</param>
+/// <param name="Finds">Percent of a day's food that is found beside it.</param>
+/// <param name="Great">There is one of it in every web, without water and shorter than any way round.</param>
+public sealed record RoadEntry(string Id, string Name, string Text, (int Least, int Most) Days, string Ground, bool Water, int Finds, bool Great) : Entry(Id, Name, Text);
+
+/// <summary>The roads to a place are known to whoever has seen so many parts of a land.</summary>
 public sealed record WayIn(string Land, int Parts);
 
 /// <param name="Zone">How deep in the land: 0 is the camp's own part.</param>

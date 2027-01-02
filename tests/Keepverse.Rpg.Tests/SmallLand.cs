@@ -30,7 +30,13 @@ static class SmallLand
             [ { "id": "land.small", "name": "small", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "only", "only", "only"], "spare": "some", "ridges": "mixed", "gates": "some", "brush": "some", "water": "some", "stone": "some",
                 "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["A", "B", "C", "D"] },
               { "id": "land.far", "name": "far", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "only", "only", "only"], "spare": "some", "ridges": "mixed", "gates": "some", "brush": "some", "water": "some", "stone": "some",
-                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["K", "L", "M", "N"], "opens": { "land": "land.small", "parts": 2 } } ]
+                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["K", "L", "M", "N"] } ]
+            """,
+        ["places"] = """
+            [ { "id": "place.small", "land": "land.small", "only": "-" }, { "id": "place.far", "land": "land.far", "only": "-", "opens": { "land": "land.small", "parts": 2 } }, { "id": "place.keep", "name": "keep", "text": "-", "only": "-", "kitchen": 30, "peddler": true } ]
+            """,
+        ["roads"] = """
+            [ { "id": "road.dale", "name": "dale", "text": "-", "only": "-", "days": [2, 3], "ground": "ground.grass", "water": true, "finds": 50 }, { "id": "road.waste", "name": "waste", "text": "-", "only": "-", "days": [4, 4], "ground": "ground.bare", "finds": 0, "great": true } ]
             """,
     });
 }

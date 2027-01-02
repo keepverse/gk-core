@@ -59,7 +59,7 @@ public sealed class WorldTuning
 /// <summary>Everything the land is made of, read strictly from a folder.</summary>
 public sealed class WorldContent
 {
-    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "rules", "lands" };
+    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "rules", "lands", "places", "roads" };
 
     public WorldTuning Tuning { get; }
     public IReadOnlyList<LandGround> Grounds { get; }
@@ -67,6 +67,8 @@ public sealed class WorldContent
     public Book<ThingEntry> Things { get; }
     public Book<RuleEntry> Rules { get; }
     public Book<LandEntry> Lands { get; }
+    public Book<PlaceEntry> Places { get; }
+    public Book<RoadEntry> Roads { get; }
 
     readonly IReadOnlyDictionary<string, LandGround> _byId;
     readonly IReadOnlyDictionary<char, LandGround> _bySign;
@@ -105,15 +107,18 @@ public sealed class WorldContent
         }
         // Nobody is ever shut in: whoever has time gets through.
         if (!this[Tuning.Gate].Changes.Keys.Any(d => Deeds[d].From.Count == 0)) throw new ContentException("tuning.json, gate: there is nothing everybody can do about it");
-        if (Lands.All[0].Opens is not null) throw new ContentException("lands.json: everybody knows the way to the first land");
-        foreach (var l in Lands.All)
-            if (l.Opens is { } way && way.Parts > Lands[way.Land].Zones.Count) throw new ContentException($"lands.json, {l.Id}: {way.Land} has no {way.Parts} parts");
         foreach (var l in Lands.All)
             foreach (var s in l.Things)
             {
                 _ = Things[s.What];
                 if (s.Beside is { } ground) _ = this[ground];
             }
+        Places = Book<PlaceEntry>.Read("places.json", Root("places"), Place, only: true);
+        Roads = Book<RoadEntry>.Read("roads.json", Root("roads"), Road, only: true);
+        if (Places.All.Count == 0 || Places.All[0] is not { Land: not null, Opens: null }) throw new ContentException("places.json: a tale begins at the first, on a land everybody knows the way to");
+        if (Lands.All.FirstOrDefault(l => Places.All.Count(p => p.Land == l.Id) != 1) is { } lost) throw new ContentException($"places.json: '{lost.Id}' lies around one of them, and no more");
+        if (Roads.All.Count(r => r.Great) != 1 || Roads.All.Any(r => r.Great && r.Water)) throw new ContentException("roads.json: one of them is the great one, and it has no water");
+        _ = Web.Of(this, 0);
     }
 
     public LandGround this[string ground] => _byId.TryGetValue(ground, out var g) ? g : throw new ContentException($"grounds.json: no ground '{ground}'");
@@ -203,11 +208,24 @@ public sealed class WorldContent
         return w;
     }
 
+    PlaceEntry Place(Node n)
+    {
+        var land = n.TextOrNull("land") is { } id ? Lands[id] : null;
+        var p = new PlaceEntry(n.Text("id"), land?.Name ?? n.Text("name"), land?.Text ?? n.Text("text"), land?.Id, n.Has("opens") ? Way(n.Child("opens")) : null, n.Int("kitchen", 0), n.Flag("peddler"));
+        return p.Opens is { } way && way.Parts > Lands[way.Land].Zones.Count ? throw n.Wrong($"{way.Land} has no {way.Parts} parts") : p;
+    }
+
+    RoadEntry Road(Node n)
+    {
+        var r = new RoadEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Numbers("days") is { Count: 2 } days ? ((int)days[0], (int)days[1]) : throw n.Wrong("'days' are the fewest and the most"), this[n.Text("ground")].Id, n.Flag("water"), n.Int("finds"), n.Flag("great"));
+        return r.Days.Least < 1 || r.Days.Most < r.Days.Least ? throw n.Wrong("'days' begin at 1, and the fewest come first") : r;
+    }
+
     LandEntry Land(Node n)
     {
         IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near"), s.TextOrNull("beside"), s.Flag("later")); s.End(); return x; }).ToArray();
         var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("gates"), n.Text("brush"), n.Text("water"), n.Text("stone"),
-            Stands("wild"), Stands("things"), n.Texts("names"), n.Has("opens") ? Way(n.Child("opens")) : null);
+            Stands("wild"), Stands("things"), n.Texts("names"));
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");
         if (l.Names.Count < l.Zones.Count) throw n.Wrong("there are fewer names than parts");
         foreach (var (kind, word) in new[] { ("spare", l.Spare), ("ridges", l.Ridges), ("gates", l.Gates), ("brush", l.Brush), ("water", l.Water), ("stone", l.Stone) }) _ = Tuning.Means(kind, word);

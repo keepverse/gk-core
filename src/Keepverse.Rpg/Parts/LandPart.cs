@@ -132,7 +132,7 @@ public sealed class LandPart : IGamePart
     }
 
     /// <summary>Why nobody can go to that land yet, or null.</summary>
-    string? Closed(Kept? kept, LandEntry land) => land.Opens is { } way && PartsSeen(kept?.Of(way.Land)) is var seen && seen < way.Parts
+    string? Closed(Kept? kept, LandEntry land) => _world.Places.All.First(p => p.Land == land.Id).Opens is { } way && PartsSeen(kept?.Of(way.Land)) is var seen && seen < way.Parts
         ? $"Nobody knows the way there yet. Whoever has seen {way.Parts} parts of {_world.Lands[way.Land].Name} finds it; you have seen {seen}." : null;
 
     int PartsSeen(World.World? w) => w is null ? 0 : _land.Believed(w).Names.Count(n => n.Seen);

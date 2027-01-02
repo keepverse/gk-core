@@ -5,7 +5,13 @@ namespace Keepverse.World.Tests;
 /// <summary>A land for tests: few records, easy numbers, and pages drawn by hand.</summary>
 static class Small
 {
-    public static WorldContent With(string rules) => WorldContent.Parse(new Dictionary<string, string>
+    const string Places = """[ { "id": "heath", "land": "heath", "only": "-" }, { "id": "ford", "name": "Ford", "text": "-", "only": "-" }, { "id": "mill", "name": "Mill", "text": "-", "only": "-" } ]""";
+    public const string Roads = """
+        [ { "id": "lane", "name": "Lane", "text": "-", "only": "-", "days": [1, 3], "ground": "open", "water": true, "finds": 20 }, { "id": "track", "name": "Track", "text": "-", "only": "-", "days": [1, 2], "ground": "brush", "finds": 30 },
+          { "id": "waste", "name": "Waste", "text": "-", "only": "-", "days": [4, 5], "ground": "ash", "finds": 0, "great": true } ]
+        """;
+
+    public static WorldContent With(string rules, string places = Places, string roads = Roads) => WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
             { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "signDays": 2, "harmGap": 4, "away": 3, "nearer": 1, "told": 30, "ridge": "stone", "stream": "water", "thicket": "brush", "gate": "thorn",
@@ -37,6 +43,8 @@ static class Small
                 "brush": "some", "water": "some", "stone": "some", "wild": [{ "what": "boar", "zone": 1 }, { "what": "boar", "zone": 2 }],
                 "things": [{ "what": "bush", "zone": 1 }, { "what": "bush", "zone": 2 }, { "what": "bush", "zone": 3 }], "names": ["A", "B", "C", "D", "E", "F"] } ]
             """,
+        ["places"] = places,
+        ["roads"] = roads,
     });
 
     public static readonly WorldContent Content = With("[]");
