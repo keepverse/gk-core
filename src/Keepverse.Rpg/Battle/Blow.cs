@@ -8,10 +8,12 @@ public enum Way { Hit, Impact, Tick }
 /// <summary>Harm on its way to one target. Everything that changes it is a step of the pack's blow.json, in the order written there.</summary>
 public sealed class Harming
 {
-    internal Harming(BattleState field, Fighter? by, Fighter on, Ability? with, TagSet tags, Way comes, decimal amount, Action<string>? spend = null) =>
-        (Field, By, On, With, Tags, Comes, Amount, _spend) = (field, by, on, with, tags, comes, amount, spend);
+    internal Harming(BattleState field, Fighter? by, Fighter on, Ability? with, TagSet tags, Way comes, decimal amount, IFate fate, Action<string>? spend = null) =>
+        (Field, By, On, With, Tags, Comes, Amount, _fate, _spend) = (field, by, on, with, tags, comes, amount, fate, spend);
 
     readonly Action<string>? _spend;
+    readonly IFate _fate;
+    readonly List<(Fighter Who, string Moment)> _answers = new();
     readonly List<string> _why = new();
 
     public BattleState Field { get; }
@@ -28,6 +30,25 @@ public sealed class Harming
     public IReadOnlyList<string> Why => _why;
     public void Because(string id) => _why.Add(id);
 
+    /// <summary>Nothing of it lands.</summary>
+    public bool Missed { get; set; }
+    /// <summary>Somebody may answer what became of it.</summary>
+    internal IReadOnlyList<(Fighter Who, string Moment)> Answers => _answers;
+    internal void Answer(Fighter who, string moment) => _answers.Add((who, moment));
+
+    readonly List<Odd> _odds = new();
+    /// <summary>What may come of it, for whoever only thinks of it.</summary>
+    public IReadOnlyList<Odd> Odds => _odds;
+    internal void May(string id, decimal part)
+    {
+        if (_fate is Guess && part < 1) _odds.Add(new(id, Math.Max(1, Rounding.HalfUp(part * 100))));
+        else Because(id);
+    }
+
+    /// <summary>How many of the bodies that strike have something come off that comes as often as this, in parts of them all.</summary>
+    /// <param name="whose">Who is owed it when it fails.</param>
+    public decimal Chance(Fighter whose, string what, decimal chance, Deciding by) => _fate.Of(whose, what, chance, By is { } striker && Comes == Way.Hit ? striker.Reaching(On) : 1, by);
+
     /// <summary>It is only weighed, wherever the two may stand: nothing of it happens.</summary>
     public bool Weighed => _spend is null;
     /// <summary>Uses up a status of the target that this blow lived on.</summary>
@@ -43,7 +64,8 @@ public interface IBlowStep
 }
 
 /// <param name="Id">Also what a hit names as its reason.</param>
-public sealed record BlowEntry(string Id, IBlowStep Step, IReadOnlyList<Way> On);
+/// <param name="Word">What the player reads when it is named.</param>
+public sealed record BlowEntry(string Id, IBlowStep Step, IReadOnlyList<Way> On, Word? Word = null);
 
 /// <summary>The steps every blow goes through, in order.</summary>
 public sealed class BlowRules
@@ -51,10 +73,14 @@ public sealed class BlowRules
     readonly IReadOnlyList<BlowEntry> _steps;
     BlowRules(IReadOnlyList<BlowEntry> steps) => _steps = steps;
 
+    /// <summary>The steps that have a name of their own.</summary>
+    public IEnumerable<string> Named => _steps.Where(s => s.Word is not null).Select(s => s.Id);
+    public Word? WordOf(string id) => _steps.FirstOrDefault(s => s.Id == id)?.Word;
+
     public void Take(Harming blow)
     {
         foreach (var s in _steps)
-            if (s.On.Contains(blow.Comes) && (!blow.Weighed || s.Step.Anywhere)) s.Step.Take(blow);
+            if (!blow.Missed && s.On.Contains(blow.Comes) && (!blow.Weighed || s.Step.Anywhere)) s.Step.Take(blow);
     }
 
     /// <param name="kinds">Every kind of step there is, by the word the pack uses for it, and how it reads its own numbers.</param>
@@ -65,8 +91,9 @@ public sealed class BlowRules
             var (id, kind) = (s.Text("id"), s.Text("step"));
             var step = kinds.TryGetValue(kind, out var make) ? make(s, id) : throw s.Wrong($"'{kind}' is not a kind of step: {string.Join(", ", kinds.Keys.OrderBy(k => k, StringComparer.Ordinal))}");
             var on = s.Texts("on").Select(o => Enum.TryParse<Way>(o, out var way) ? way : throw s.Wrong($"'{o}' is not a way harm comes: {string.Join(", ", Enum.GetNames<Way>())}")).ToArray();
+            var word = s.TextOrNull("name") is { } name ? new Word(name, s.Text("text")) : null;
             s.End();
-            return new BlowEntry(id, step, on);
+            return new BlowEntry(id, step, on, word);
         }).ToArray();
         n.End();
         return new(steps);
@@ -84,7 +111,9 @@ internal static class BlowSteps
         ["harder"] = (_, _) => new Harder(),
         ["shelter"] = (_, _) => new Shelter(),
         ["cover"] = (_, _) => new Cover(),
-        ["armour"] = (n, _) => new Armour(n.Number("leastShare")),
+        ["armour"] = (n, id) => new Armour(id, n.Number("hardness"), n.TextOrNull("against"), n.Number("half", 1)),
+        ["chance"] = (n, id) => new Happens(id, n.Word<Whose>("whose"), n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.Word<Deciding>("decided"),
+            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment")),
         ["bodies"] = (_, id) => new Bodies(id),
     };
 
@@ -150,14 +179,51 @@ internal static class BlowSteps
         }
     }
 
-    /// <summary>Armour stops so much of each body's blow, and never all of it.</summary>
-    sealed record Armour(decimal LeastShare) : IBlowStep
+    /// <summary>Armour divides each body's blow. What it stops is a share that hangs on how large the two are beside each other, so it is
+    /// worth the same at every level, comes near to everything and never reaches it.</summary>
+    /// <param name="Hardness">Armour as large as so many blows leaves half of one.</param>
+    /// <param name="Against">A number of the striker that makes it thinner: at <paramref name="Half"/> it is half as thick.</param>
+    sealed record Armour(string Id, decimal Hardness, string? Against, decimal Half) : IBlowStep
     {
         public bool Anywhere => true;
         public void Take(Harming b)
         {
-            b.Amount = Math.Max(b.Amount * LeastShare, b.Amount - b.On.Stats.Armour);
+            var thick = b.On.Stats.Armour;
+            if (thick > 0 && Against is { } against && b.By?.Stats.Share(against, b.Tags) is > 0 and var through)
+            {
+                thick /= 1 + through / Half;
+                b.Because(Id);
+            }
+            if (thick > 0 && b.Amount > 0) b.Amount *= Hardness * b.Amount / (Hardness * b.Amount + thick);
             if (b.On.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) b.Because(reeling.Source);
+        }
+    }
+
+    enum Whose { Striker, Struck }
+
+    /// <summary>Something that comes off now and then: a dodge, a blow that strikes home.</summary>
+    /// <param name="Whose">Who has the number, and is owed it when it fails.</param>
+    /// <param name="Number">How good they are at it.</param>
+    /// <param name="Against">What the other has against it. What is over counts.</param>
+    /// <param name="Most">It never comes oftener, in percent, however much is over; at <paramref name="Half"/> it comes half as often.</param>
+    /// <param name="Leaves">What is left of the blow then, in percent; with nothing left it has missed.</param>
+    /// <param name="More">A number of the same one that makes that more, and <paramref name="Less"/> of the other against it.</param>
+    /// <param name="Moment">When it comes off, they may answer that.</param>
+    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment) : IBlowStep
+    {
+        public bool Anywhere => true;
+        public void Take(Harming b)
+        {
+            if (b.By is not { } by) return;
+            var (own, other) = Whose == Whose.Striker ? (by, b.On) : (b.On, by);
+            decimal Over(string? of, string? against) => of is null ? 0 : Math.Max(0, own.Stats.Share(of, b.Tags) - (against is null ? 0 : other.Stats.Share(against, b.Tags)));
+            if (Over(Number, Against) is not (> 0 and var over)) return;
+            var part = b.Chance(own, Id, Most / 100 * over / (over + Half), Decided);
+            if (part <= 0) return;
+            b.May(Id, part);
+            b.Amount *= 1 - part + part * (Leaves + Over(More, Less)) / 100;
+            if (part == 1 && Leaves == 0 && More is null) b.Missed = true;
+            if (Moment is { } moment && part == 1) b.Answer(own, moment);
         }
     }
 

@@ -33,7 +33,7 @@ public sealed class HarmTests
                     {
                         // Who is quick has more than one before the player can answer.
                         var nth = turns[i.Actor] = turns.GetValueOrDefault(i.Actor) + 1;
-                        var own = end.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor || --nth > 0).Skip(1).TakeWhile(e => e is not Turn).ToArray();
+                        var own = end.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor || --nth > 0).Skip(1).TakeWhile(e => e is not (Turn or RoundEnd)).ToArray();
                         var (said, done) = (i.Harms.OrderBy(h => h.Actor, StringComparer.Ordinal).ToArray(), Done(own));
                         if (!said.SequenceEqual(done)) wrong.Add($"{x.path} {x.level} {offer.Kind} seed {x.seed} round {s.Round}, {i.Actor} {i.Skill} {i.Quick?.Skill}: said {string.Join(", ", said.Select(h => h.ToString()))}; did {string.Join(", ", done.Select(h => h.ToString()))}");
                         Interlocked.Add(ref told, done.Count);

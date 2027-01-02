@@ -15,10 +15,10 @@ static class Greedy
         var (best, bestValue) = (BattleCommand.End, Value(s));
         foreach (var c in Sensible(s, leaps: true))
         {
-            var next = Battle.Apply(s, c).State;
+            var next = Battle.Imagine(s, c).State;
             var value = Value(next) + 0.01m;
             if (c.Do == "move" && next.Outcome == Outcome.None && next.Current?.Id == s.Current!.Id)
-                foreach (var then in Sensible(next, leaps: false)) value = Math.Max(value, Value(Battle.Apply(next, then).State));
+                foreach (var then in Sensible(next, leaps: false)) value = Math.Max(value, Value(Battle.Imagine(next, then).State));
             if (value > bestValue) (best, bestValue) = (c, value);
         }
         return best;

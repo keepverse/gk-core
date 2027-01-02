@@ -15,6 +15,8 @@ public abstract record BattleEvent
 }
 
 public sealed record RoundStart(int Round) : BattleEvent;
+/// <summary>What burns, heals, grows and closes in does so now, and is nobody's turn.</summary>
+public sealed record RoundEnd(int Round) : BattleEvent;
 public sealed record Turn(string Actor) : BattleEvent;
 /// <param name="Target">Who stands where it is aimed.</param>
 public sealed record Acted(string Actor, string Skill, IReadOnlyList<string> Tags, Hex At, IReadOnlyList<Hex> Area, string? Target = null) : BattleEvent;
@@ -34,7 +36,15 @@ public sealed record Moved(string Actor, IReadOnlyList<Hex> Path, string How) : 
 
 /// <param name="Amount">All of it, the part its Ward absorbed included.</param>
 /// <param name="Boosts">What made this hit bigger: pincer, momentum, statuses it used.</param>
-public sealed record Hit(string Actor, string? By, int Amount, int Hp, int Ward, IReadOnlyList<string> Tags, IReadOnlyList<string> Boosts) : BattleEvent;
+/// <param name="Chance">In percent.</param>
+public sealed record Odd(string Id, int Chance);
+
+/// <param name="Amount">Nothing, when it missed. In a preview it is what it comes to on the whole.</param>
+public sealed record Hit(string Actor, string? By, int Amount, int Hp, int Ward, IReadOnlyList<string> Tags, IReadOnlyList<string> Boosts) : BattleEvent
+{
+    /// <summary>What may come of it instead. Only a preview has them: what happened has happened.</summary>
+    public IReadOnlyList<Odd> Odds { get; init; } = Array.Empty<Odd>();
+}
 public sealed record Impact(string Actor, Hex Into, int Amount, int Hp, int Ward) : BattleEvent;
 public sealed record Tick(string Actor, string Status, int Amount, int Hp) : BattleEvent;
 

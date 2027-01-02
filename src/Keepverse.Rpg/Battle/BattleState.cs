@@ -22,7 +22,7 @@ public sealed class BattleState
     {
         var c = new BattleState(Rules, Radius, Field, Twists, Opening)
         {
-            Round = Round, Now = Now, Acting = Acting, Spent = Spent, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
+            Round = Round, Now = Now, Acting = Acting, Spent = Spent, Seed = Seed, Rolled = Rolled, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
@@ -71,6 +71,9 @@ public sealed class BattleState
     internal int RoundEnds => Round * Content.Tuning.Clock.Round;
     /// <summary>Who has the turn, or -1 while time goes by.</summary>
     internal int Acting = -1;
+    /// <summary>Where the chance of this fight comes from, and how often it was asked.</summary>
+    internal ulong Seed;
+    internal int Rolled;
     /// <summary>What the Mains of this turn have taken.</summary>
     internal int Spent;
     public Outcome Outcome { get; internal set; }

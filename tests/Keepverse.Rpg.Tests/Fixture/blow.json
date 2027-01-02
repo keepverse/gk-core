@@ -6,7 +6,7 @@
     { "id": "harder", "step": "harder", "on": ["Hit"] },
     { "id": "shelter", "step": "shelter", "on": ["Hit"] },
     { "id": "cover", "step": "cover", "on": ["Hit"] },
-    { "id": "armour", "step": "armour", "leastShare": 0.25, "on": ["Hit"] },
+    { "id": "armour", "step": "armour", "hardness": 1, "against": "penetration", "half": 10, "on": ["Hit"] },
     { "id": "crowd", "step": "bodies", "on": ["Hit", "Impact"] }
   ]
 }

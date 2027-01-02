@@ -169,7 +169,12 @@ public sealed record RunState
     public BattleSetup Meet(RpgRules rules, Fight fight, IReadOnlyList<string>? down = null)
     {
         var leaders = Leaders(rules);
-        return fight.Setup(rules.Content, leaders, March(rules, leaders)) with { Down = down };
+        return fight.Setup(rules.Content, leaders, March(rules, leaders)) with
+        {
+            Down = down,
+            // The same fight from the same place in the story falls the same way, however often a save is opened.
+            Seed = Draw("fight", FormattableString.Invariant($"{fight.Title}/{Hero.Xp}")).Next(),
+        };
     }
 }
 

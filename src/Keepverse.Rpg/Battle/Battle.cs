@@ -1,14 +1,18 @@
 namespace Keepverse.Rpg;
 
 /// <summary>The outcome of a command: the next state and everything that happened, or why it is refused.</summary>
-public sealed record BattleStep(BattleState State, IReadOnlyList<BattleEvent> Events, string? Refusal = null);
+public sealed record BattleStep(BattleState State, IReadOnlyList<BattleEvent> Events, string? Refusal = null)
+{
+    /// <summary>It was only thought of, and chance may have it otherwise.</summary>
+    public bool Open { get; init; }
+}
 
 /// <summary>The whole battle as functions on values. A preview is the same call; the caller keeps the old state.</summary>
 public static class Battle
 {
     public static BattleStep Start(RpgRules rules, BattleSetup setup)
     {
-        var s = new BattleState(rules, setup.Radius, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals };
+        var s = new BattleState(rules, setup.Radius, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals, Seed = setup.Seed };
         s.Waiting = s.Opening?.Hold is not null;
         foreach (var (hex, id) in setup.Ground.OrderBy(g => g.Key.Q).ThenBy(g => g.Key.R))
         {
@@ -17,7 +21,7 @@ public static class Battle
         }
         foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.Field, s.All.Count, p.Name, p.Build, s.Field.IndexOf(p.At), setup.Twists));
         foreach (var f in s.All) f.Plan(rules.Content.Tuning.Clock.First, 0);
-        var r = new Resolver(s);
+        var r = new Resolver(s, real: true);
         foreach (var f in s.All.Where(f => setup.Down?.Contains(f.Name) == true && f.Carries)) r.PutDown(f);
         r.StartRound();
         var from = s.Copy();
@@ -27,30 +31,35 @@ public static class Battle
     }
 
     /// <summary>Plays the command on a copy, then everyone who acts before the player's next choice.</summary>
-    public static BattleStep Apply(BattleState state, BattleCommand command)
+    public static BattleStep Apply(BattleState state, BattleCommand command) => Play(state, command, real: true);
+
+    /// <summary>The same as it would come on the whole, for whoever thinks about it: it never tells how a roll falls.</summary>
+    public static BattleStep Imagine(BattleState state, BattleCommand command) => Play(state, command, real: false);
+
+    static BattleStep Play(BattleState state, BattleCommand command, bool real)
     {
         if (Refuse(state, command) is { } why) return new BattleStep(state, Array.Empty<BattleEvent>(), why);
         if (command.Do == "back") return Back(state);
-        var r = new Resolver(state.Copy());
+        var r = new Resolver(state.Copy(), real);
         var f = r.S.Current!;
         switch (command.Do)
         {
             case "move": r.Move(f, Paths.Of(r.S, f).To(r.S.Field.IndexOf(command.To!.Value))); break;
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "leave": r.Leave(f); break;
-            case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "down": r.PutDown(f); r.S.Spent = r.S.Content.Tuning.Clock.Main; r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
+            case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
+            case "down": r.PutDown(f); r.S.Spent = r.S.Content.Tuning.Clock.Main; r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
+            case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
+            case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
         }
         if (!r.Settled() && !f.Alive)
         {
             r.Finish(f);
             r.Advance();
         }
-        // There are no dice, so steps that nobody answered are only a thought.
+        // No roll was seen, so steps that nobody answered are only a thought.
         if (command.Do == "move" && r.Events.All(e => e is Moved m && m.Actor == f.Name)) r.S.Unmoved = state;
-        return new BattleStep(r.S, r.Events);
+        return new BattleStep(r.S, r.Events) { Open = r.Open };
     }
 
     static BattleStep Back(BattleState state)

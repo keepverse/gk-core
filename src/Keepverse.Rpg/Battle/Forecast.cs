@@ -15,7 +15,7 @@ public static class Forecast
         var intents = new List<IntentView>();
         var sure = true;
         if (r.S.Current!.Begun) r.Finish(r.S.Current);
-        while (waiting.Count > 0 && r.S.Outcome == Outcome.None)
+        while ((waiting.Count > 0 || sure) && r.S.Outcome == Outcome.None)
         {
             Fighter? next = null;
             r.Advance(f => (next = Unasked(f) ? f : null) is not null);
@@ -26,6 +26,7 @@ public static class Forecast
                 r.Finish(passing);
                 continue;
             }
+            // What has become of it before the player can answer is worth telling, however often it acts.
             var told = waiting.Remove(next.Id) || sure;
             var from = r.Events.Count;
             var played = false;
@@ -33,6 +34,7 @@ public static class Forecast
             waiting.RemoveWhere(id => !r.S.All[id].Alive);
             if (!told) continue;
             // Once it has one, it is counted from there how long it still takes.
+            sure &= !r.Open;
             intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure) with { Off = !r.S.BorneBy(next).Any() ? null : next.Left ? 1 : 1 + Resolver.TurnsToLeave(r.S, next) });
         }
         return intents;
@@ -65,7 +67,7 @@ public static class Forecast
     static IntentView Read(RpgContent c, Fighter f, IReadOnlyList<BattleEvent> events, bool sure)
     {
         // The last Main after its own move is the choice; what landed before belongs to marks it made earlier.
-        var turn = events.SkipWhile(e => e is not Turn).Skip(1).TakeWhile(e => e is not Turn).ToArray();
+        var turn = events.SkipWhile(e => e is not Turn).Skip(1).TakeWhile(e => e is not (Turn or RoundEnd)).ToArray();
         var acts = turn.OfType<Acted>().Where(a => a.Actor == f.Name).ToArray();
         bool IsQuick(Acted a) => c.Skills[a.Skill].Slot == Slot.Quick;
         var (act, quick) = (acts.LastOrDefault(a => !IsQuick(a)), acts.FirstOrDefault(IsQuick));

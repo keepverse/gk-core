@@ -10,7 +10,7 @@ internal sealed partial class Resolver
     void Blow(Fighter by, Ability a, IReadOnlyList<int> area, decimal scale, string source, bool noPush = false, bool friends = false)
     {
         var then = new List<Happened>();
-        var hit = new List<Fighter>();
+        var (hit, missed) = (new List<Fighter>(), new List<Fighter>());
         Beat();
         foreach (var hex in area)
         {
@@ -18,7 +18,7 @@ internal sealed partial class Resolver
             if (target is not null)
             {
                 hit.Add(target);
-                Land(by, a, target, scale, source, then);
+                if (!Land(by, a, target, scale, source, then)) missed.Add(target);
             }
             React(by, a, hex, target, scale, source, then);
         }
@@ -31,11 +31,11 @@ internal sealed partial class Resolver
             Beat();
             next = InPlaceOf(next);
             hit.Add(next);
-            Land(by, a, next, scale, source, then);
+            if (!Land(by, a, next, scale, source, then)) missed.Add(next);
             React(by, a, next.At, next, scale, source, then);
         }
         if (!noPush)
-            foreach (var target in hit.Where(t => t.Alive)) Push(by, a, target, scale, source, then);
+            foreach (var target in hit.Where(t => t.Alive && !missed.Contains(t))) Push(by, a, target, scale, source, then);
         foreach (var h in then) Fire(h);
     }
 
@@ -43,7 +43,7 @@ internal sealed partial class Resolver
     /// <returns>What it comes to, before it is rounded.</returns>
     Harming Through(Fighter? by, Fighter on, Ability? with, TagSet tags, Way comes, decimal amount, string source)
     {
-        var blow = new Harming(S, by, on, with, tags, comes, amount, status => Lose(on, status, source));
+        var blow = new Harming(S, by, on, with, tags, comes, amount, _fate, status => Lose(on, status, source));
         C.Blows.Take(blow);
         return blow;
     }
@@ -51,7 +51,7 @@ internal sealed partial class Resolver
     /// <summary>What one would take of the other with this, wherever they stand.</summary>
     public static int Weigh(BattleState s, Fighter by, Ability a, Fighter on)
     {
-        var blow = new Harming(s, by, on, a, a.Tags, Way.Hit, a.Damage);
+        var blow = new Harming(s, by, on, a, a.Tags, Way.Hit, a.Damage, new Guess());
         s.Content.Blows.Take(blow);
         return Whole(blow.Amount);
     }
@@ -69,12 +69,19 @@ internal sealed partial class Resolver
 
     /// <summary>Damage and statuses of one hit.</summary>
     /// <param name="carried">It came through the ground, so it is nobody's hit: no Hit or HitTaken.</param>
-    void Land(Fighter by, Ability a, Fighter target, decimal scale, string source, List<Happened> then, bool carried = false)
+    /// <returns>False when it missed.</returns>
+    bool Land(Fighter by, Ability a, Fighter target, decimal scale, string source, List<Happened> then, bool carried = false)
     {
         var had = target.Statuses;
         var distance = by.Hex.DistanceTo(target.Hex);
         var blow = Through(by, target, a, a.Tags, Way.Hit, a.Damage * scale, source);
-        var dealt = Harm(target, Whole(blow.Amount), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why));
+        foreach (var (who, moment) in blow.Answers) then.Add(new(moment, who, who == by ? target : by, a.Tags, who == by ? target.At : by.At, distance, 0, had));
+        if (blow.Missed)
+        {
+            Emit(source, new Hit(target.Name, by.Name, 0, target.Hp, target.Ward, a.Tags.Tags, blow.Why));
+            return false;
+        }
+        var dealt = Harm(target, Whole(blow.Amount), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
 
         if (target.Alive)
         {
@@ -83,9 +90,10 @@ internal sealed partial class Resolver
                 if (e.Status is { } status && a.Tags.Has(e.Id))
                     Gain(target, C.Statuses[status], a.Skill.Stacks, StrengthOf(C.Statuses[status], by, target, a.StatusFactor), by.Id, source);
         }
-        if (carried) return;
+        if (carried) return true;
         then.Add(new(Moment.Hit, by, target, a.Tags, target.At, distance, dealt, had));
         then.Add(new(Moment.HitTaken, target, by, a.Tags, by.At, distance, dealt, by.Statuses));
+        return true;
     }
 
     /// <summary>Every loss of health goes through here: shared out, then Ward, then bodies.</summary>

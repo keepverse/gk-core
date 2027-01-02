@@ -85,7 +85,7 @@ public sealed class RpgContent
 
     public string TextOf(string id) => WordOf(id)?.Text ?? "";
 
-    public Word? WordOf(string id) => Find(id) is { } e ? new Word(e.Name, e.Text) : Words.Rules.GetValueOrDefault(id) ?? Parts.Select(p => p.WordOf(id)).FirstOrDefault(w => w is not null);
+    public Word? WordOf(string id) => Find(id) is { } e ? new Word(e.Name, e.Text) : Words.Rules.GetValueOrDefault(id) ?? Blows.WordOf(id) ?? Parts.Select(p => p.WordOf(id)).FirstOrDefault(w => w is not null);
 
     /// <summary>The base of the weapon among these items.</summary>
     public string? WeaponOf(IEnumerable<Item> worn) => worn.FirstOrDefault(i => Bases[i.Base].Slot == GearSlot.Weapon)?.Base;

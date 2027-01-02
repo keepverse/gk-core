@@ -21,13 +21,13 @@ public sealed class StatusTests
     }
 
     [Fact]
-    public void Burning_ticks_at_two_starts_of_the_bearers_turn_through_armour()
+    public void Burning_ticks_at_the_end_of_two_rounds_through_armour()
     {
         var s = new Scene().Foe("tank", 2, 0).Use("fire", 2, 0);
-        Assert.Equal(97, s[1].Hp);
-        Assert.Equal(92, s.End()[1].Hp);
-        Assert.Equal(87, s.End()[1].Hp);
-        Assert.Equal((87, 0), (s.End()[1].Hp, s.Stacks(s[1], "burn")));
+        Assert.Equal(94, s[1].Hp);
+        Assert.Equal(89, s.End()[1].Hp);
+        Assert.Equal(84, s.End()[1].Hp);
+        Assert.Equal((84, 0), (s.End()[1].Hp, s.Stacks(s[1], "burn")));
     }
 
     [Fact]

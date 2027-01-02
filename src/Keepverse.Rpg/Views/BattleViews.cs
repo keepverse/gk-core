@@ -70,6 +70,8 @@ public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? T
 public sealed record BattlePreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Area, IReadOnlyList<ActorOutcome> Outcomes, IReadOnlyList<TileView> Grounds, IReadOnlyList<IntentView> Intents,
     IReadOnlyList<BattleEvent> Events)
 {
+    /// <summary>It comes exactly like this. Otherwise some of it hangs on chance, and this is what it comes to on the whole.</summary>
+    public bool Sure { get; init; } = true;
     /// <summary>All there would be then.</summary>
     public IReadOnlyList<PileView> Piles { get; init; } = Array.Empty<PileView>();
 }
@@ -94,7 +96,7 @@ public static class BattlePages
     static IReadOnlyDictionary<string, Word> WordsOf(BattleState s)
     {
         var c = s.Content;
-        var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
+        var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(c.Blows.Named).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
         foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
             ids = ids.Append(b.Species).Concat(b.Traits).Concat(c.SkillsOf(b)).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
                 .Concat(c.Species[b.Species].Gifts.Where(g => g.Rule is { Effect.Id: Effects.DelayedHit }).Select(g => g.Rule!.What!));
@@ -115,7 +117,7 @@ public static class BattlePages
         var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before, shown, before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
             .Select(o => shown == after ? o! : o! with { Notes = o!.Notes.Prepend(before.Content.Words.Say("note.later")).ToArray() }).ToArray();
         return new(path, area, outcomes, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
-            step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray()) { Piles = Piles(after) };
+            step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray()) { Piles = Piles(after), Sure = !step.Open };
     }
 
     static string? ResultOf(BattleState s) => s.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => null };
@@ -141,6 +143,7 @@ public static class BattlePages
                 case Hit h when h.Actor == f.Name:
                     if (c.Words.Rules.TryGetValue(h.Source, out var rule)) notes.Add(rule.Name);
                     notes.AddRange(h.Boosts.Select(c.NameOf));
+                    notes.AddRange(h.Odds.Select(o => $"{c.NameOf(o.Id)} {o.Chance}%"));
                     break;
                 case Impact i when i.Actor == f.Name: notes.Add(c.Words.Say("note.impact")); break;
                 case Triggered t when t.Actor == f.Name: notes.Add(t.Name); break;

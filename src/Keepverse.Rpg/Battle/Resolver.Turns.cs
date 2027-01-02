@@ -121,6 +121,8 @@ internal sealed partial class Resolver
 
     void EndRound()
     {
+        Beat();
+        Emit(RuleSource.Round, new RoundEnd(S.Round));
         // Nobody burns more often for being quick, or heals more often.
         foreach (var f in S.Living.ToArray())
         {

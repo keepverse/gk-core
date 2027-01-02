@@ -28,7 +28,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed);
     }
 
     internal Fighter Copy() => new(this);
@@ -90,6 +90,16 @@ public sealed class Fighter
     public bool Astray => StrayAfter(0);
     /// <summary>The same, so many turns later, if nothing changes.</summary>
     public bool StrayAfter(int turns) => Stats.Slack is var slack and > 0 && (Tug + slack * turns) % 100 + slack >= 100;
+
+    /// <summary>What chance owes it, for each thing that failed or fills.</summary>
+    IReadOnlyList<Owed> _owed = Array.Empty<Owed>();
+    internal decimal Owes(string what)
+    {
+        foreach (var o in _owed)
+            if (o.What == what) return o.Much;
+        return 0;
+    }
+    internal void Owe(string what, decimal much) => _owed = _owed.Where(o => o.What != what).Append(new Owed(what, much)).ToArray();
 
     public Hex Hex => _field.Hexes[At];
     /// <summary>Dead to the last body.</summary>

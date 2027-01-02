@@ -6,7 +6,12 @@ namespace Keepverse.Rpg;
 /// this class holds one rule: hits, pushes, statuses, ground, triggers, movement, skills, turns.</summary>
 internal sealed partial class Resolver
 {
-    public Resolver(BattleState state) => (S, C, T) = (state, state.Content, state.Content.Tuning);
+    /// <param name="real">It happens. Everything else is only thought of: a preview, a forecast, the trials of a mind. Those never see a roll.</param>
+    public Resolver(BattleState state, bool real = false) => (S, C, T, _fate) = (state, state.Content, state.Content.Tuning, real ? new Rolls(state) : new Guess());
+
+    readonly IFate _fate;
+    /// <summary>Something in it may come otherwise, for it hangs on chance.</summary>
+    public bool Open => _fate is Guess { Open: true };
 
     public BattleState S { get; }
     public List<BattleEvent> Events { get; } = new();
