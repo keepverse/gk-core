@@ -254,7 +254,8 @@ internal static class Minds
             var percent = 100m * lost / was.MaxHp;
             if (was.Side != me.Side)
             {
-                score += mind.Damage * percent + mind.Kill * (was.Bodies - now.Bodies);
+                // Whoever draws them on is worth more to them than they should be.
+                score += (mind.Damage * percent + mind.Kill * (was.Bodies - now.Bodies)) * (1 + was.Stats.Share("taunt") / 100);
                 felled |= !now.Alive;
                 if (lost > 0 && was.Lone) score += mind.Lone;
                 if (mind.Status != 0) score += mind.Status * Math.Max(0, Bad(now) - Bad(was));
