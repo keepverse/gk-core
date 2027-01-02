@@ -144,7 +144,7 @@ public static class BattlePages
         {
             new(say.Say("fact.armour"), GiftText.Plain((double)stats.Armour)), new(say.Say("fact.move"), GiftText.Plain(stats.Move)), new(say.Say("fact.speed"), GiftText.Plain(stats.Speed)),
         };
-        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * Stats.Headcount(bodies))), a.Range)));
+        if (stats.Strike is { } id && stats.Ability(id) is var a) facts.Add(new(say.Say("fact.strike"), say.Say("fact.strike.value", GiftText.Plain((double)(a.Damage * bodies)), a.Range)));
         return facts;
     }
 
