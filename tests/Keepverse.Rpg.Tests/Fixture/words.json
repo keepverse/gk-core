@@ -72,7 +72,7 @@
   "fact.speed": "speed",
   "fact.armour": "armour",
   "fact.move": "move",
-  "note.impact": "impact", "note.later": "later",
+  "note.impact": "impact", "note.later": "later", "note.ward": "no more ward",
   "note.frozen": "frozen",
   "camp.points": "You have {0} attribute points to spend.",
   "camp.nodes": "You can open {0} tree nodes.",

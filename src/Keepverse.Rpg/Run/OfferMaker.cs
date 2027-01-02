@@ -13,9 +13,19 @@ internal static class OfferMaker
         var c = rules.Content;
         var drafts = new List<Draft>();
         foreach (var rule in c.Tuning.Offers)
-            drafts.Add(Write(rules, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray()));
+            drafts.Add(Named(c, run, drafts, Write(rules, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray())));
         var promised = Promises(rules, run, drafts, prizes);
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
+    }
+
+    /// <summary>The same contract, led by somebody else if its captain has fallen already or leads another one of this board, as
+    /// long as there are other names.</summary>
+    static Draft Named(RpgContent c, RunState run, IReadOnlyList<Draft> board, Draft draft)
+    {
+        var here = board.SelectMany(d => d.Foes).Select(f => f.Title).ToHashSet();
+        var names = c.Tuning.EliteNames.Where(n => !here.Contains(n)).ToArray();
+        if (names.Except(run.Fallen).ToArray() is { Length: > 0 } alive) names = alive;
+        return draft with { Foes = draft.Foes.Select(f => f.Title is null || names.Length == 0 || names.Contains(f.Title) ? f : f with { Title = run.Draw("name", draft.Rule.Id).Pick(names) }).ToArray() };
     }
 
     /// <param name="captains">Species that already lead a contract of this board.</param>
@@ -51,17 +61,19 @@ internal static class OfferMaker
         {
             var wearer = d.Foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, d.Level, d.Twists.Any(id => c.Twists[id].Mirror), run.Hero(rules)) : null;
             var item = prizes.Make(draw.Pick(slots, slots.Length), d.Level, rolled < (most ?? rolled) ? rolled : most ?? rolled, _ => $"i{run.Contract}-{d.Rule.Id}", draw,
-                most ?? Rarity.Wrought, wearer is null ? null : Suits(rules, wearer, d.Level));
+                most ?? Rarity.Wrought, wearer is null ? null : Suits(rules, wearer, d));
             promised[d] = item;
             most ??= item.Rarity;
         }
         return promised;
     }
 
-    /// <summary>An elite wears what it promises, and chose it: the weapon it strikes hardest with, and nothing that does nothing
-    /// for it.</summary>
-    static Func<Entry, bool> Suits(RpgRules rules, Build wearer, int level)
+    /// <summary>An elite wears what it promises, and chose it: the weapon it strikes hardest with, nothing that does nothing
+    /// for it, and nothing that sends those it leads home.</summary>
+    static Func<Entry, bool> Suits(RpgRules rules, Build wearer, Draft draft)
     {
+        var level = draft.Level;
+        var led = (draft.Late is { } late ? draft.Foes.Append(late.Foe) : draft.Foes).Where(f => !f.Elite).ToArray();
         var bases = rules.Content.Bases.All;
         Stats With(Item item) => rules.Stats(wearer with { Gear = new[] { item } });
         decimal Strikes(BaseEntry b) => With(Run.Plain("", b.Id)) is { Strike: { } id } s ? s.Ability(id).Damage : 0;
@@ -72,6 +84,8 @@ internal static class OfferMaker
         bool Works(string source, Item item)
         {
             var s = With(item with { Level = level });
+            var leader = wearer with { Gear = new[] { item with { Level = level } } };
+            if (led.Any(f => rules.Stats(Build.Stack(rules.Content, f.Species, level, f.Bodies, Side.Enemy, leader)).StartBodies == 0)) return false;
             // A gift for some blows is for nothing when it has none of them; what it suffers comes from others.
             bool Idle(Contribution g) => g.Gives is Gift.Number { Channel: not ("taken" or "stacks" or "cost") } n && !s.Actor.Actions.Select(s.Ability).Any(a => n.For.Covers(a.Tags) || a.Push > 0 && n.For.Covers(a.ImpactTags));
             return !s.Actor.Locked.Concat(s.Actor.Applied.Where(Idle)).Any(g => g.Source == source);

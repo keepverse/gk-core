@@ -8,14 +8,15 @@ public sealed class QuickTests
     static string? Why(Scene s, string skill, int q, int r) => Battle.Refuse(s.State, BattleCommand.Use("skill." + skill, new(q, r)));
 
     [Fact]
-    public void A_set_stance_takes_the_place_of_moving_and_strikes_all_who_come_until_the_next_turn()
+    public void A_set_stance_ends_moving_and_strikes_all_who_come_until_the_next_turn()
     {
         var s = new Scene().Foe("walker", 3, 0).Foe("walker", 0, 3).Use("set", 0, 0);
         Assert.Equal("It has already moved.", Battle.Refuse(s.State, BattleCommand.Move(new(-1, 0))));
         s.End();
         Assert.Equal((95, 95), (s[1].Hp, s[2].Hp));
         Assert.Equal(0, s.Stacks(s.Hero, "set"));
-        Assert.Equal("Too late: this takes the place of moving.", Why(new Scene().Foe("post", 4, 0).Move(-1, 0), "set", -1, 0));
+        // Walking there first is how one chooses the place.
+        Assert.Null(Why(new Scene().Foe("post", 4, 0).Move(-1, 0), "set", -1, 0));
     }
 
     [Fact]

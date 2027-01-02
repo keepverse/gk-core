@@ -89,4 +89,29 @@ public sealed class StatusTests
         var s = new Scene(Small.Hero("quick")).Foe("post", 4, 0).Ground("coal", (-1, 0)).Move(-1, 0).Use("ward", -1, 0).Use("mend", -1, 0);
         Assert.Equal((0, 20), (s.Stacks(s.Hero, "burn"), s.Hero.Ward));
     }
+
+    [Fact]
+    public void A_preview_says_when_a_ward_adds_nothing()
+    {
+        var giver = Small.Learned("post", "skill.ward", 3) with { Side = Side.Warband };
+        var s = Battle.Start(Small.Rules, new BattleSetup(4, new Placed[] { new("hero", Small.Hero(), new(0, 0)), new("troops", giver, new(1, 0)) },
+            new Placed[] { new("foe-1", Small.Foe("post"), new(-4, 0)) }, new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
+        var ward = BattleCommand.Use("skill.ward", new(0, 0));
+        ActorOutcome? Shown() => BattlePages.Preview(s, Battle.Apply(s, ward), ward).Outcomes.SingleOrDefault(o => o.Actor == "hero");
+        Assert.Empty(Shown()!.Notes);
+
+        // Three bodies give more than one: 60 against 20.
+        s = Battle.Apply(Battle.Apply(Battle.Apply(s, BattleCommand.End).State, ward).State, BattleCommand.End).State;
+        Assert.Equal(("hero", 60), (s.Current!.Name, s.Fighters[0].Ward));
+        Assert.Equal(new[] { "no more ward" }, Shown()!.Notes);
+        Assert.Equal(60, Battle.Apply(s, ward).State.Fighters[0].Ward);
+    }
+
+    [Fact]
+    public void Nobody_of_the_other_side_heals_the_healthy()
+    {
+        var s = new Scene().At(-4, 0).Foe(Small.Learned("walker", "skill.mend"), 4, 0).End();
+        Assert.DoesNotContain(s.Events, e => e is Acted { Skill: "skill.mend" });
+        Assert.Contains(s.Events, e => e is Moved { Actor: "foe-1" });
+    }
 }
