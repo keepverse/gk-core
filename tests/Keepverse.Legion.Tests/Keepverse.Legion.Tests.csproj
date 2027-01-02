@@ -23,5 +23,6 @@
   <ItemGroup>
     <Content Include="..\Keepverse.Rpg.Tests\Fixture\*.json" Link="Fixture\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="legion.json" Link="Fixture\legion.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="altar.json" Link="Fixture\altar.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

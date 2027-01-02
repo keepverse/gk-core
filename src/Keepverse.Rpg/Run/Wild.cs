@@ -23,12 +23,12 @@ internal static class WildMaker
     /// <summary>One legion for every strength; those who are still out there stay as they are.</summary>
     public static Wild Filled(RpgContent c, RunState run, Wild wild)
     {
-        var (herds, drawn) = (wild.Herds.Where(h => c.Tuning.Offers.FirstOrDefault(o => o.Id == h.Strength) is { } o && h.Level + Outgrown(h) > run.Level(c) + o.Levels).ToList(), wild.Drawn);
+        var (herds, drawn) = (wild.Herds.Where(h => c.Tuning.Offers.FirstOrDefault(o => o.Id == h.Strength) is { } o && h.Level + Outgrown(h) > run.Hero.Level(c) + o.Levels).ToList(), wild.Drawn);
         foreach (var rule in c.Tuning.Offers.Where(o => herds.All(h => h.Strength != o.Id)))
         {
             var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
             var species = draw.Pick(c.Species.All.Where(s => s.Wild is not null).ToArray());
-            var (level, bodies) = Census(c, species, rule, run.Level(c), draw);
+            var (level, bodies) = Census(c, species, rule, run.Hero.Level(c), draw);
             herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, bodies, 0, bodies));
         }
         return new(c.Tuning.Offers.Select(o => herds.First(h => h.Strength == o.Id)).ToArray(), drawn);
@@ -77,8 +77,8 @@ internal static class WildMaker
         var (parts, t, level) = (PartsOf(c, story.Fallen), c.Tuning.Contract, story.Fight.Level);
         var worth = story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) / Plain(c, level);
         var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * level) * worth);
-        var after = run.Carrying(parts) with { Battle = null, Live = null, Xp = run.Xp + xp };
-        return (after with { News = new News(story.Won, xp, after.Level(c) > run.Level(c)) }, parts);
+        var after = Rpg.Run.Earned(run.Carrying(parts), run.Live!, xp) with { Battle = null, Live = null };
+        return (after with { News = new News(story.Won, xp, after.Hero.Level(c) > run.Hero.Level(c)) }, parts);
     }
 
     /// <summary>Creatures keep no ranks: each stands on its place or one step from it, never nearer to the player than that.</summary>

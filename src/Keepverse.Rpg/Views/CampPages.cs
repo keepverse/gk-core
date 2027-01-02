@@ -7,14 +7,15 @@ internal sealed class CampPages
 {
     readonly RpgRules _rules;
     readonly RpgContent _content;
+    internal RpgContent Content => _content;
     readonly Run _run;
     readonly GearContributor _gear;
 
     public CampPages(RpgRules rules, Run run) => (_rules, _content, _run, _gear) = (rules, rules.Content, run, new GearContributor(rules.Content));
 
-    public Sheet Sheet(RunState run) => Rpg.Sheet.Of(_rules, run);
+    public Sheet Sheet(RunState run, string who = RunState.HeroId) => Rpg.Sheet.Of(_rules, run, who);
 
-    public IReadOnlyList<ChangeView> Changes(RunState before, RunState after) => Sheet(before).To(Sheet(after));
+    public IReadOnlyList<ChangeView> Changes(RunState before, RunState after, string who = RunState.HeroId) => Sheet(before, who).To(Sheet(after, who));
 
     public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
 
@@ -31,7 +32,7 @@ internal sealed class CampPages
 
     public CampView Camp(RunState run)
     {
-        var troops = run.March(_rules, run.Hero(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
+        var troops = run.March(_rules, run.Leaders(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
         return new(Brief(run), troops, Notes(run), run.News);
     }
 
@@ -41,10 +42,10 @@ internal sealed class CampPages
         if (run.News is { } news)
         {
             notes.Add(say.Say(news.Won ? "camp.won" : "camp.lost", news.Xp));
-            if (news.Levelled) notes.Add(say.Say("camp.level", run.Level(_content)));
+            if (news.Levelled) notes.Add(say.Say("camp.level", run.Hero.Level(_content)));
         }
-        if (run.PointsLeft(_content) is var points and > 0) notes.Add(say.Say("camp.points", points));
-        if (run.NodesLeft(_content) is var nodes and > 0) notes.Add(say.Say("camp.nodes", nodes));
+        if (run.Hero.PointsLeft(_content) is var points and > 0) notes.Add(say.Say("camp.points", points));
+        if (run.Hero.NodesLeft(_content) is var nodes and > 0) notes.Add(say.Say("camp.nodes", nodes));
         if (run.Won + 1 == _content.Tuning.Contract.FabledWin) notes.Add(say.Say("camp.fabled"));
         if (run.Offers.Count > 0) notes.Add(say.Say("camp.board"));
         return notes;
@@ -60,13 +61,13 @@ internal sealed class CampPages
     {
         var f = o.Fight;
         // As many as will stand there: whoever leads them may bring more, or nobody.
-        var setup = f.Setup(_content, run.Hero(_rules), Array.Empty<Build>());
+        var setup = f.Setup(_content, new[] { run.HeroBuild(_rules) }, Array.Empty<Build>());
         var bodies = setup.Enemies.Select(p => p.Build).Concat(setup.Arrivals.Select(a => a.Build)).Select(b => _rules.Stats(new Subject(b, Array.Empty<Status>(), f.Twists)).StartBodies).ToArray();
         FoeView Foe(Foe x, int n, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, bodies[n], x.Elite, late,
-            (x.Elite ? Captain(f.Elite(_content, x, run.Hero(_rules))) : Array.Empty<Fact>()).Concat(_content.Parts.SelectMany(p => p.Tells(_content, x.Kept ?? Kept.Nothing))).ToArray());
+            (x.Elite ? Captain(f.Elite(_content, x, run.HeroBuild(_rules))) : Array.Empty<Fact>()).Concat(_content.Parts.SelectMany(p => p.Tells(_content, x.Kept ?? Kept.Nothing))).ToArray());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select((x, n) => Foe(x, n, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, f.Foes.Count, l.Round) } : Array.Empty<FoeView>()).Where(x => x.Bodies > 0).ToArray(), grounds,
-            f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
+            f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Hero.Scores), o.Xp,
             grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
     }
 
@@ -76,39 +77,42 @@ internal sealed class CampPages
 
     public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
 
-    public IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
+    public IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run.With(RunState.HeroId, p => p with { Worn = p.WornWith(_content, item) })));
 
     public DropView Drop(RunState run)
     {
         var now = Sheet(run);
-        return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Scores), Wearing(run, now, i))).ToArray(),
+        return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Hero.Scores), Wearing(run, now, i))).ToArray(),
             run.News?.Xp ?? 0, run.News?.Levelled ?? false,
-            run.Spoils is { Forgone: > 0 } s ? _content.Words.Say("drop.fell", run.Name, s.Forgone, s.Items.Count + s.Forgone) : null);
+            run.Spoils is { Forgone: > 0 } s ? _content.Words.Say("drop.fell", run.Hero.Name, s.Forgone, s.Items.Count + s.Forgone) : null);
     }
 
-    public HeroView Hero(RunState run)
+    /// <summary>Anyone of the player's people. One page for all of them.</summary>
+    public HeroView Hero(RunState run, string who = RunState.HeroId)
     {
-        var sheet = Sheet(run);
-        ItemView? Worn(GearSlot slot) => run.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, run.Scores) : null;
-        return new(Brief(run), _content.Attributes.All.Select(a => Attribute(a, run.Scores[a.Id])).ToArray(), sheet.Numbers,
-            _content.SkillsOf(run.Hero(_rules)).Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
-                sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, run.Scores))).ToArray(),
-            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, run.Scores)).ToArray(), sheet.Locked);
+        var (sheet, p) = (Sheet(run, who), run.Find(who)!);
+        ItemView? Worn(GearSlot slot) => p.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, p.Scores) : null;
+        return new(Brief(run, who), _content.Attributes.All.Select(a => Attribute(a, p.Scores[a.Id])).ToArray(), sheet.Numbers,
+            _content.SkillsOf(run.BuildOf(_rules, p)).Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
+                sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, p.Scores))).ToArray(),
+            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, p.Scores)).ToArray(), sheet.Locked);
     }
 
-    public TreeView Tree(RunState run)
+    public TreeView Tree(RunState run, string who = RunState.HeroId)
     {
+        var p = run.Find(who)!;
         var nodes = _content.Nodes.All.Select(n => new NodeView(n.Id, n.Name, n.Text, n.X, n.Y,
-            run.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, run.Nodes, n) && Rpg.Tree.Earned(run.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, run.Scores)));
-        return new(run.NodesLeft(_content), RunState.MostNodes(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
+            p.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, p.Nodes, n) && Rpg.Tree.Earned(p.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, p.Scores)));
+        return new(p.NodesLeft(_content), RunState.MostNodes(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
             _content.Nodes.All.SelectMany(n => n.Links.Select(l => (IReadOnlyList<string>)new[] { l, n.Id })).ToArray());
     }
 
-    public HeroBrief Brief(RunState run)
+    public HeroBrief Brief(RunState run, string who = RunState.HeroId)
     {
-        var level = run.Level(_content);
-        return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content),
-            Outfit(_content, run.Worn), run.Save, run.Out ?? "camp");
+        var p = run.Find(who)!;
+        var level = p.Level(_content);
+        return new(p.Name, p.Species, level, Levels.Within(_content, p.Xp), Levels.ToNext(_content, level), p.PointsLeft(_content), p.NodesLeft(_content),
+            Outfit(_content, p.Worn), run.Save, run.Out ?? "camp");
     }
 
     public static OutfitView Outfit(RpgContent c, IReadOnlyList<Item> worn)

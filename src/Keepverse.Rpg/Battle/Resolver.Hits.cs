@@ -43,7 +43,7 @@ internal sealed partial class Resolver
     public static int Lands(Fighter by, Fighter target, decimal damage)
     {
         var through = Math.Max(damage * by.LeastShare, damage - target.Stats.Armour);
-        return Math.Max(1, Rounding.HalfUp(through * Stats.Headcount(by.Bodies)));
+        return Math.Max(1, Rounding.HalfUp(through * by.Blows(target)));
     }
 
     /// <summary>Who takes a hit meant for this one: it, or whoever stands in for it.</summary>
@@ -85,15 +85,16 @@ internal sealed partial class Resolver
         if (ground.Cover > 0 && a.Ranged && distance >= ground.CoverFrom) damage *= 1 - ground.Cover / 100;
 
         if (target.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) boosts.Add(reeling.Source);
+        if (by.Reaching(target) < by.Bodies) boosts.Add(RuleSource.Crowd);
         var total = Lands(by, target, damage);
         var dealt = Harm(target, total, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, boosts));
 
         if (target.Alive)
         {
-            if (a.Skill.Status is { } own) Gain(target, C.Statuses[own], 1, StrengthOf(C.Statuses[own], by, a.StatusFactor), by.Id, source);
+            if (a.Skill.Status is { } own) Gain(target, C.Statuses[own], 1, StrengthOf(C.Statuses[own], by, target, a.StatusFactor), by.Id, source);
             foreach (var e in C.Elements.All)
                 if (e.Status is { } status && a.Tags.Has(e.Id))
-                    Gain(target, C.Statuses[status], a.Skill.Stacks, StrengthOf(C.Statuses[status], by, a.StatusFactor), by.Id, source);
+                    Gain(target, C.Statuses[status], a.Skill.Stacks, StrengthOf(C.Statuses[status], by, target, a.StatusFactor), by.Id, source);
         }
         if (carried) return;
         then.Add(new(Moment.Hit, by, target, a.Tags, target.At, distance, dealt, had));

@@ -34,11 +34,7 @@ sealed class Camp
     static Dictionary<string, string> Files(Action<string, JsonNode>? change) => RpgContent.Files.Append("legion").Append("band").ToDictionary(f => f, f =>
     {
         var json = JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixture", f + ".json")))!;
-        if (f == "tuning")
-        {
-            (json["base"]!["load"], json["base"]!["slots"]) = (10, 4);
-            json["starts"]!["stacks"] = JsonNode.Parse("[[-3,1],[-3,0],[-3,3],[-2,-1]]");
-        }
+        if (f == "tuning") (json["base"]!["load"], json["base"]!["slots"]) = (10, 4);
         if (f == "species")
         {
             Of(json, "foe.archer")["gifts"] = JsonNode.Parse("""[{"number": "heft", "op": "more", "amount": -50, "for": ["Liquid"]}, {"number": "fits", "op": "increased", "amount": 100, "for": ["Liquid"]}]""");
@@ -58,7 +54,7 @@ sealed class Camp
         var club = new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>());
         var run = stacks.Aggregate(new RunState
         {
-            Seed = seed, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { club }, Spoils = new Spoils(new[] { club with { Id = "spare", Base = "item.coin" } }),
+            Seed = seed, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { club } } }, Spoils = new Spoils(new[] { club with { Id = "spare", Base = "item.coin" } }),
         }, (at, s) => at.WithStack(s.Species, s.Bodies));
         return Tidied(Send(run, "drop.take", new { item = "spare" }) with { Bag = Array.Empty<Item>() });
     }

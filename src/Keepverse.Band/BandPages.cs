@@ -10,11 +10,12 @@ public sealed record RoomView(decimal Used, decimal Has);
 /// <param name="ByHand">So many of them because the player put them there.</param>
 /// <param name="Gear">A piece of spare gear, not a good.</param>
 public sealed record CarriedView(string Id, string Name, int N, int ByHand, bool Gear);
-/// <param name="Id">"hero", or the id of a stack.</param>
+/// <param name="Id">"hero", or the id of a commander or a stack.</param>
 /// <param name="Kind">The species.</param>
+/// <param name="Named">It is one person, not a stack.</param>
 /// <param name="Share">Percent full: of its load or its slots, whichever is more.</param>
 /// <param name="Next">The level it comes to after this one; none at the last.</param>
-public sealed record BackView(string Id, string Kind, string Name, int Bodies, int Share, LevelView Level, LevelView? Next, RoomView Load, RoomView Slots, IReadOnlyList<CarriedView> Pack);
+public sealed record BackView(string Id, string Kind, string Name, bool Named, int Bodies, int Share, LevelView Level, LevelView? Next, RoomView Load, RoomView Slots, IReadOnlyList<CarriedView> Pack);
 
 /// <param name="Each">How many of it one of its bodies holds when full.</param>
 public sealed record HolderView(string Back, string Name, decimal Each);
@@ -96,14 +97,14 @@ internal sealed class BandPages
         var (goods, gear) = (C.Goods.All.Select(g => (Ware: Burdens.WareOf(g), g.Text, Item: (ItemView?)null)).ToArray(), items.Select(i => (Ware: _burdens.WareOf(i.Item), Text: C.Bases[i.Item.Base].Text, Item: (ItemView?)i.View)).ToArray());
         var wares = goods.Concat(gear).Select(x => x.Ware).ToArray();
         string Name(string id) => names.GetValueOrDefault(id) ?? C.Goods[id].Name;
-        var line = Burdens.Marching(C, run).Select(b => (Build: b, Bare: _table.Rules.StatsWithout(b, BandPart.Name), Back: _burdens.BackOf(b.Id!, b, wares))).ToArray();
+        var line = Burdens.Marching(_table.Rules, run).Select(b => (Build: b, Bare: _table.Rules.StatsWithout(b, BandPart.Name), Back: _burdens.BackOf(b.Id!, b, wares))).ToArray();
 
         BackView View(Build b, Stats bare, Back back)
         {
             var (burden, hand) = (state.Backs.GetValueOrDefault(back.Id) ?? new Burden(T.Levels.All[0].Id, 0, Packs.Empty), state.ByHand.GetValueOrDefault(back.Id));
             var (used, at) = (back.Used(burden.Pack), T.Levels[burden.Level]);
             var next = T.Levels.All.FirstOrDefault(l => l.UpTo > at.UpTo);
-            return new(back.Id, b.Species, back.Id == RunState.HeroId || back.Bodies != 1 ? b.Name : C.Species[b.Species].One, back.Bodies, burden.Share, Level(at, bare), next is null ? null : Level(next, bare),
+            return new(back.Id, b.Species, b.Unique || back.Bodies != 1 ? b.Name : C.Species[b.Species].One, b.Unique, back.Bodies, burden.Share, Level(at, bare), next is null ? null : Level(next, bare),
                 new(used.Weight / (decimal)Bulk.Hundredths, back.Has.Weight / (decimal)Bulk.Hundredths), new(Math.Round(used.Room / (decimal)Bulk.Slot, 2), Math.Round(back.Has.Room / (decimal)Bulk.Slot, 2)),
                 burden.Pack.Select(x => new CarriedView(x.Key, Name(x.Key), x.Value, hand?.GetValueOrDefault(x.Key) ?? 0, names.ContainsKey(x.Key))).ToArray());
         }
@@ -178,7 +179,7 @@ internal sealed class BandPages
         var (gives, asks) = (_peddlers.Gives(run, p, d), _peddlers.Asks(run, p, d));
         IReadOnlyList<ThingView> Things(Pack pack) => pack.Select(x => new ThingView(x.Key, NameOf(run, x.Key), x.Value)).ToArray();
         var even = _peddlers.Even(run, p, d) is { } e ? new EvenView(Things(e.Add), Things(e.Back)) : null;
-        var after = _burdens.Tidied(_peddlers.Bartered(run, state, d));
+        var after = _burdens.Tidied(_peddlers.Bartered(run, state, d).Run);
         var burden = Burden(after);
         return new(new(give, take, Peddlers.Told(gives), Peddlers.Told(asks, up: true), gives >= asks, even, burden.Ground), Market(after), burden);
     }

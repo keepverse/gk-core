@@ -6,7 +6,7 @@ namespace Keepverse.Rpg;
 /// <param name="Wears">What an elite wears in the fight.</param>
 /// <param name="Trait">What an elite has and its kind has not.</param>
 /// <param name="Kept">What other parts of the game say about this foe, each under its own id.</param>
-public sealed record Foe(string Species, int Bodies, bool Elite, string? Title, Hex At, Item? Wears = null, string? Trait = null, Kept? Kept = null);
+public sealed record Foe(string Species, int Bodies, bool Elite, string? Title, Hex At, Item? Wears = null, string? Trait = null, Kept? Kept = null, string? Leans = null);
 
 public sealed record LateFoe(int Round, Foe Foe);
 
@@ -30,20 +30,22 @@ public sealed record Fight(string From, string Title, int Level, int Radius, IRe
     /// <summary>Everyone who will stand against you, sooner or later.</summary>
     internal IEnumerable<Foe> All => Late is { } l ? Foes.Append(l.Foe) : Foes;
 
-    /// <param name="stacks">Those who march with the hero, in the order of their places.</param>
-    public BattleSetup Setup(RpgContent content, Build hero, IReadOnlyList<Build> stacks)
+    /// <param name="leaders">Those with a name who march, the hero first.</param>
+    /// <param name="stacks">Those without, in the order of their places.</param>
+    public BattleSetup Setup(RpgContent content, IReadOnlyList<Build> leaders, IReadOnlyList<Build> stacks)
     {
-        var starts = content.Tuning.Starts;
-        if (stacks.Count > starts.Stacks.Count) throw new ContentException($"{stacks.Count} stacks march, but tuning.json has places for {starts.Stacks.Count}");
+        var (starts, hero) = (content.Tuning.Starts, leaders[0]);
+        if (stacks.Count > starts.Stacks.Count || leaders.Count > starts.Leaders.Count)
+            throw new ContentException($"{leaders.Count} leaders and {stacks.Count} stacks march, but tuning.json has places for {starts.Leaders.Count} and {starts.Stacks.Count}");
         // One rule for both sides: whoever leads manages the others.
         var leader = Captain is { } captain ? Elite(content, captain, hero) with { Known = captain.Kept ?? Kept.Nothing } : null;
         Build Of(Foe f) => ReferenceEquals(f, Captain) ? leader! : (f.Elite ? Elite(content, f, hero) : Build.Stack(content, f.Species, Level, f.Bodies, Side.Enemy, leader)) with { Known = f.Kept ?? Kept.Nothing };
         static string Name(string first, int n) => n == 0 ? first : FormattableString.Invariant($"{first}-{n + 1}");
         static string FoeName(int n) => FormattableString.Invariant($"foe-{n + 1}");
+        var warband = leaders.Zip(starts.Leaders).Select((x, i) => new Placed(i == 0 ? RunState.HeroId : Name("commander", i - 1), x.First, x.Second))
+            .Concat(stacks.Zip(starts.Stacks).Select((x, i) => new Placed(Name("troops", i), x.First, x.Second))).ToArray();
         // A fight drawn on a smaller field, before someone stood further out, still has room for everyone.
-        var places = stacks.Zip(starts.Stacks, (_, at) => at).Append(starts.Hero).Concat(All.Select(f => f.At));
-        return new BattleSetup(Math.Max(Radius, places.Max(at => at.DistanceTo(default))),
-            stacks.Zip(starts.Stacks, (b, at) => (b, at)).Select((x, i) => new Placed(Name("troops", i), x.b, x.at)).Prepend(new Placed("hero", hero, starts.Hero)).ToArray(),
+        return new BattleSetup(Math.Max(Radius, warband.Select(p => p.At).Concat(All.Select(f => f.At)).Max(at => at.DistanceTo(default))), warband,
             Foes.Select((f, i) => new Placed(FoeName(i), Of(f), f.At)).ToArray(), Ground.ToDictionary(g => g.At, g => g.Ground), Twists,
             Late is { } l ? new[] { new Arrival(l.Round, FoeName(Foes.Count), Of(l.Foe), l.Foe.At) } : Array.Empty<Arrival>(), Opening);
     }
@@ -56,7 +58,7 @@ public sealed record Fight(string From, string Title, int Level, int Radius, IRe
     internal static Build Elite(RpgContent content, Foe f, int among, bool mirrors, Build hero)
     {
         var level = among + content.Tuning.EliteLevels;
-        var scores = mirrors ? hero.Scores : Build.ScoresOf(content, f.Species, level);
+        var scores = mirrors ? hero.Scores : Build.ScoresOf(content, f.Species, level, f.Leans);
         return Build.Of(content, f.Title ?? content.Species[f.Species].One, f.Species, level, scores,
             mirrors ? hero.Nodes : Tree.Grown(content, scores, content.Tuning.NodesPerLevel * (level - 1)), f.Wears is { } item ? new[] { item } : Array.Empty<Item>()) with
         { Side = Side.Enemy, Traits = f.Trait is { } trait ? new[] { trait } : Array.Empty<string>() };

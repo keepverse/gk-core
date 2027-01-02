@@ -14,9 +14,9 @@ internal sealed class Peddlers
 {
     readonly BandPart _part;
     readonly RpgRules _rules;
-    readonly Func<RunState, StackChange, RunState> _tell;
+    readonly Func<RunState, string, int, RunStep> _welcome;
 
-    public Peddlers(BandPart part, GameTable table) => (_part, _rules, _tell) = (part, table.Rules, table.Tell);
+    public Peddlers(BandPart part, GameTable table) => (_part, _rules, _welcome) = (part, table.Rules, table.Welcome);
 
     PeddlerTuning T => _part.Tuning.Peddler;
     RpgContent C => _rules.Content;
@@ -46,7 +46,7 @@ internal sealed class Peddlers
     /// <summary>The cart is packed for whom they meet: gear of the hero's level, and nothing that would give them nothing.</summary>
     Peddler Stocked(RunState run, Peddler p)
     {
-        var (draw, level, prizes, slots) = (RandomStream.Of(run.Seed, FormattableString.Invariant($"peddler/{p.Number}/cart")), run.Level(C), new DropMaker(_rules, run), Enum.GetValues<GearSlot>());
+        var (draw, level, prizes, slots) = (RandomStream.Of(run.Seed, FormattableString.Invariant($"peddler/{p.Number}/cart")), run.Hero.Level(C), new DropMaker(_rules, run), Enum.GetValues<GearSlot>());
         var gear = Enumerable.Range(0, T.Gear).Select(n => prizes.Make(new[] { slots[n % slots.Length] }, level, prizes.Roll(level, draw) == Rarity.Plain ? Rarity.Plain : Rarity.Wrought, _ => FormattableString.Invariant($"p{p.Number}-{n + 1}"), draw)).ToArray();
         var people = draw.Pick(C.Species.All.Where(s => s.Foe is { Champion: false } f && f.From <= level).ToArray(), T.Peoples).Select(s => new Hire(s.Id, draw.Between(T.Bodies))).ToArray();
         return p with { Gear = gear, People = people };
@@ -71,7 +71,7 @@ internal sealed class Peddlers
     public long Worth(Item i) => (long)WorthOf(i) * Whole;
     public long Asks(Item i) => Asks(WorthOf(i));
     /// <summary>For one body, which is of the hero's level like all who march.</summary>
-    public long Asks(RunState run, string species) => Asks(At(run.Level(C), C.Species[species].Cost * _part.Tuning.BodyWorth));
+    public long Asks(RunState run, string species) => Asks(At(run.Hero.Level(C), C.Species[species].Cost * _part.Tuning.BodyWorth));
     long Asks(int worth) => (long)worth * Whole * T.Asks / 100;
 
     public long Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value)) + d.Items.Sum(id => Worth(run.Bag.First(i => i.Id == id)));
@@ -137,9 +137,7 @@ internal sealed class Peddlers
         if (d.Buys.Distinct().Count() < d.Buys.Count || d.Buys.Any(id => gear.All(i => i.Id != id))) return $"{p.Name} has no such thing.";
         foreach (var (species, n) in d.Bodies)
             if (people.Where(h => h.Species == species).Sum(h => h.Bodies) is var come && n > come) return come == 0 ? "Nobody of that kind is here." : FormattableString.Invariant($"Only {come} {C.Species[species].Name} would come.");
-        if (d.Buys.Count + d.Bodies.Count == 0) return "You take nothing for it.";
-        var marching = run.Stacks.Where(s => s.Legion is null).ToArray();
-        return marching.Length + d.Bodies.Keys.Count(k => marching.All(s => s.Species != k)) > C.Tuning.Starts.Stacks.Count ? "There is no place for another stack in the line." : null;
+        return d.Buys.Count + d.Bodies.Count == 0 ? "You take nothing for it." : Bartered(run, state, d).Refusal;
     }
 
     public RunStep Barter(RunState run, Deal d)
@@ -147,29 +145,20 @@ internal sealed class Peddlers
         var state = BandState.Of(run) ?? BandState.New;
         if (Refuse(run, state, d) is { } why) return Burdens.No(run, why);
         var (p, asks, gives) = (state.Peddler!, Asks(run, state.Peddler!, d), Gives(run, state.Peddler!, d));
-        return gives < asks ? Burdens.No(run, FormattableString.Invariant($"{p.Name} asks for {Told(asks, up: true)}, and what you give is worth {Told(gives)}.")) : Burdens.Done(Bartered(run, state, d));
+        return gives < asks ? Burdens.No(run, FormattableString.Invariant($"{p.Name} asks for {Told(asks, up: true)}, and what you give is worth {Told(gives)}.")) : Bartered(run, state, d);
     }
 
     /// <summary>In whole numbers and tenths, never told too well for the player.</summary>
     public static decimal Told(long worth, bool up = false) => (up ? Math.Ceiling(worth / 100m) : Math.Floor(worth / 100m)) / 10;
 
-    /// <summary>The run after it, without asking whether the scale is level. What is given too much is gone.</summary>
-    public RunState Bartered(RunState run, BandState state, Deal d)
+    /// <summary>The run after it, without asking whether the scale is level. What is given too much is gone, and people need a place.</summary>
+    public RunStep Bartered(RunState run, BandState state, Deal d)
     {
         var p = state.Peddler!;
         (run, _) = Burdens.Give(run, d.Goods.Plus(Packs.Of(d.Items.Select(id => (id, 1)))));
         run = Burdens.Take(run, Packs.Empty, p.Gear!.Where(i => d.Buys.Contains(i.Id)));
         run = (state with { Peddler = p with { Given = p.Given.Plus(d.Goods), Gear = p.Gear!.Where(i => !d.Buys.Contains(i.Id)).ToArray(),
             People = p.People!.Select(h => h with { Bodies = h.Bodies - d.Bodies.GetValueOrDefault(h.Species) }).Where(h => h.Bodies > 0).ToArray() } }).In(run);
-        return d.Bodies.Aggregate(run, (at, b) => Hired(at, b.Key, b.Value));
-    }
-
-    /// <summary>They fall in with their own kind, or stand as a stack of their own.</summary>
-    RunState Hired(RunState run, string species, int bodies)
-    {
-        if (run.Stacks.FirstOrDefault(s => s.Legion is null && s.Species == species) is { } kin)
-            return _tell(run with { Stacks = run.Stacks.Select(s => s == kin ? s with { Bodies = s.Bodies + bodies } : s).ToArray() }, new(StackChange.Came, kin.Id, null, bodies, kin.Bodies + bodies));
-        run = run.WithStack(species, bodies);
-        return _tell(run, new(StackChange.Came, run.Stacks[^1].Id, null, bodies, bodies));
+        return d.Bodies.Aggregate(Burdens.Done(run), (at, b) => at.Refusal is null ? _welcome(at.Run, b.Key, b.Value) : at);
     }
 }

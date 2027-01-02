@@ -132,8 +132,8 @@ public sealed class CarryBalanceTests
         void Grow()
         {
             var scores = preset.Scores.OrderByDescending(s => s.Value).Take(2).Select(s => s.Key).ToArray();
-            for (var i = 0; run.PointsLeft(c) > 0; i++) run = Send(run, "attribute.raise", new { attribute = scores[i % 2] });
-            while (run.NodesLeft(c) > 0 && ((TreeView)Read("tree")).Nodes.FirstOrDefault(n => n.State == "open") is { } node) run = Send(run, "tree.open", new { node = node.Id });
+            for (var i = 0; run.Hero.PointsLeft(c) > 0; i++) run = Send(run, "attribute.raise", new { attribute = scores[i % 2] });
+            while (run.Hero.NodesLeft(c) > 0 && ((TreeView)Read("tree")).Nodes.FirstOrDefault(n => n.State == "open") is { } node) run = Send(run, "tree.open", new { node = node.Id });
         }
 
         Day Market()
@@ -142,7 +142,7 @@ public sealed class CarryBalanceTests
             var (peddlers, p) = (new Peddlers(band, table), BandState.Of(run)!.Peddler!);
             var state = BandState.Of(run)!;
             var (brought, spare) = (run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value)) / 1000m, run.Bag.Sum(i => peddlers.Worth(i)) / 1000m);
-            var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);
+            var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Hero.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);
             foreach (var g in m.Gear.Where(g => Gain(g.Changes) > 0).OrderByDescending(g => Gain(g.Changes)))
                 if (Buy(new[] { g.Item.Id }, new()))
                 {

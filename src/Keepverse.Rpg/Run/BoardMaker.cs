@@ -23,7 +23,7 @@ internal static class BoardMaker
     {
         var (t, starts, field) = (c.Tuning.Board, c.Tuning.Starts, Grid.Hexagon(c.Tuning.Board.Radius));
         var board = new Dictionary<int, string>();
-        var kept = opening.Melee.Concat(opening.Ranged).Append(starts.Hero).Concat(starts.Stacks).ToHashSet();
+        var kept = opening.Melee.Concat(opening.Ranged).Concat(starts.Leaders).Concat(starts.Stacks).ToHashSet();
         bool Free(Hex h, string ground) => field.IndexOf(h) is var i and >= 0 && !board.ContainsKey(i) && !kept.Contains(h)
             && (c.Grounds[ground].Grants is null || kept.All(k => k.DistanceTo(h) > 1));
         bool FreeTwice(Hex h, string ground) => Free(h, ground) && Free(-h, ground);

@@ -31,8 +31,7 @@ public class LegionTests
 
     static RunState Start(params (string Species, int Bodies)[] stacks) => stacks.Aggregate(new RunState
     {
-        Seed = 5, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>()) },
-    }, (run, s) => run.WithStack(s.Species, s.Bodies));
+        Seed = 5, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>()) } } }, }, (run, s) => run.WithStack(s.Species, s.Bodies));
 
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Do(RunState run, string command, object give)
@@ -116,16 +115,62 @@ public class LegionTests
         var run = Start(("foe.post", 120));
         var told = View(run).Stacks.Single();
         Assert.Equal((80, 10, 30, 75m, 4m), (told.Covered, told.Led, told.Short, told.Control, told.Astray));
-        Assert.Equal((200m, 200m), (View(run).Leadership[0].Has, View(run).Leadership[0].Used));
+        Assert.Equal((200m, 200m), (View(run).Leaders[0].Leadership[0].Has, View(run).Leaders[0].Leadership[0].Used));
         Assert.Equal(75m, Fight(run).Live!.Fighters.Single(f => f.Build.Id == "stack-1").Stats.Control);
         // A point of the attribute its kind answers to leads five more; the preview of a command shows the same page.
-        Assert.Equal(25, View(run with { Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 } }).Stacks.Single().Short);
+        Assert.Equal(25, View(run.With(RunState.HeroId, x => x with { Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 } })).Stacks.Single().Short);
         Assert.Equal(20, ((LegionView)G.Preview(run, "legion.send", Give(new { stack = "stack-1", bodies = 10, legion = "new" })).Value!).Stacks.Single().Short);
         // No level and no gear make a body ask for more.
-        Assert.Equal(told.Asks, View(run with { Xp = 100_000, Worn = new[] { new Item("m", "item.mail", Rarity.Plain, 30, Array.Empty<string>()) } }).Stacks.Single().Asks);
+        Assert.Equal(told.Asks, View(run.With(RunState.HeroId, x => x with { Xp = 100_000, Worn = new[] { new Item("m", "item.mail", Rarity.Plain, 30, Array.Empty<string>()) } })).Stacks.Single().Asks);
     }
 
-    static RunState Fight(RunState run) => Do(Do(run with { Spoils = new Spoils(new[] { run.Worn[0] with { Id = "spare" } }) }, "drop.take", new { item = "spare" }) is var camp ? camp : run, "contract.take", new { contract = camp.Offers[0].Id });
+    static Person Someone(string id, int red) => new(id, id, "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>()) } };
+
+    /// <summary>A commander pays for the two stacks they lead, gives only those what they give to troops, and when they fall only
+    /// those waver.</summary>
+    [Fact]
+    public void Commanders_stand_in_the_fight_and_lead_two_stacks_each()
+    {
+        var run = Start(("foe.post", 40), ("foe.post", 40), ("foe.post", 60), ("foe.post", 10));
+        run = run with { People = run.People.Append(Someone("ada", 12)).Append(Someone("bo", 1) with { Legion = Person.Resting }).ToArray() };
+        // 80 are free and the hero leads 10 of the 70 others.
+        Assert.Equal(60, View(run).Stacks.Sum(s => s.Short));
+        Assert.Equal(("red", 0m, 20m), View(run).Stacks.First(s => s.Short > 0).Lacks.Select(l => (l.Id, l.Left, l.Asks)).Single());
+        run = Do(run, "legion.lead", new { stack = "stack-3", who = "ada" });
+        Assert.Equal(new[] { "stack-3" }, View(run).Leaders.Single(l => l.Id == "ada").Leads);
+        // Ada's 1200 lead 60: nobody is left over.
+        Assert.Equal((0, 1200m), (View(run).Stacks.Sum(s => s.Short), View(run).Leaders.Single(l => l.Id == "ada").Leadership[0].Used));
+        run = Do(run, "legion.lead", new { stack = "stack-4", who = "ada" });
+        Assert.Contains("nobody but the hero", No(run, "legion.lead", new { stack = "stack-1", who = "ada" }));
+        Assert.Contains("who marches", No(run, "legion.lead", new { stack = "stack-1", who = "bo" }));
+        run = Do(run, "legion.station", new { who = "bo", marches = true });
+        Assert.Equal("The hero always marches.", No(run, "legion.station", new { who = "hero", marches = false }));
+
+        var field = Fight(run).Live!;
+        Fighter Of(string id) => field.Fighters.Single(f => f.Build.Id == id);
+        Assert.Equal(new[] { "hero", "commander", "commander-2" }, field.Fighters.Take(3).Select(f => f.Name));
+        Assert.True(Of("stack-3").IsManagedBy(Of("ada")) && Of("stack-1").IsManagedBy(Of("hero")) && !Of("stack-1").IsManagedBy(Of("ada")));
+        // Ada goes to rest: her stacks are the hero's again.
+        run = Do(run, "legion.station", new { who = "ada", marches = false });
+        Assert.Equal((4, 60), (View(run).Leaders[0].Leads.Count, View(run).Stacks.Sum(s => s.Short)));
+    }
+
+    /// <summary>A commander who fell lives, rests in camp while two fights are fought, and then can march again.</summary>
+    [Fact]
+    public void A_commander_who_fell_misses_two_fights()
+    {
+        var run = Fight(Start(("foe.walker", 3)));
+        run = Do(run with { People = run.People.Append(Someone("ada", 12) with { Legion = Person.Resting, Kept = Kept.Nothing.With(LegionPart.Name, new Recovering(run.Contract + 3, 2)) }).ToArray() }, "battle.leave", new { });
+        for (var left = 2; left > 0; left--)
+        {
+            Assert.Equal(left, View(run).Leaders.Single(l => l.Id == "ada").Rests);
+            Assert.Contains($"rests for {left} more", No(run, "legion.station", new { who = "ada", marches = true }));
+            run = Do(Do(run, "contract.take", new { contract = run.Offers[0].Id }), "battle.leave", new { });
+        }
+        Assert.True(View(Do(run, "legion.station", new { who = "ada", marches = true })).Leaders.Single(l => l.Id == "ada").Marches);
+    }
+
+    static RunState Fight(RunState run) => Do(Do(run with { Spoils = new Spoils(new[] { run.Hero.Worn[0] with { Id = "spare" } }) }, "drop.take", new { item = "spare" }) is var camp ? camp : run, "contract.take", new { contract = camp.Offers[0].Id });
 
     [Fact]
     public void The_dead_stay_dead_and_beaten_enemies_ask_to_come_along()

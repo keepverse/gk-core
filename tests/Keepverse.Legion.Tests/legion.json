@@ -1,9 +1,9 @@
 {
   "perPoint": 100,
   "free": { "bodies": 80, "belowTier": 5 },
-  "price": 20, "leastShare": 100,
+  "price": 20, "leastShare": 100, "leads": 2,
   "stacks": 8, "splitOff": 10,
   "leaves": { "below": 50, "perPoint": 2 },
-  "unrest": 0,
+  "unrest": 0, "recovers": 2,
   "yields": 40
 }

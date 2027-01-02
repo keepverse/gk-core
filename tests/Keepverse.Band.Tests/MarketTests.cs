@@ -89,8 +89,8 @@ public sealed class MarketTests
         Assert.Equal(("foe.walker", 2, true), (run.Stacks[1].Species, run.Stacks[1].Bodies, Camp.State(run).Backs.ContainsKey(run.Stacks[1].Id)));
         Assert.Equal("You take nothing for it.", Camp.No(run, "market.barter", Deal(Of("good.lead", 1))));
 
-        var full = Camp.Later(Camp.With(Camp.Start(1, ("foe.post", 20), ("foe.bird", 1), ("foe.tank", 1), ("foe.root", 1)), ("good.lead", 30)), 3);
-        Assert.Equal("There is no place for another stack in the line.", Camp.No(full, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 1))));
+        var full = Camp.Later(Camp.With(Camp.Start(1, Enumerable.Repeat(("foe.post", 3), 8).ToArray()), ("good.lead", 30)), 3);
+        Assert.Equal("A legion has 8 places for stacks, and all are taken.", Camp.No(full, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 1))));
     }
 
     [Fact]
@@ -124,7 +124,7 @@ public sealed class MarketTests
             var draw = new Random(seed);
             var run = burdens.Tidied(new RunState
             {
-                Seed = (ulong)seed, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Xp = draw.Next(300),
+                Seed = (ulong)seed, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Xp = draw.Next(300) } },
                 Goods = new[] { "good.lead", "good.pole", "good.wine", "good.tusk" }.ToDictionary(g => g, _ => draw.Next(1, 12)),
             }.WithStack("foe.post", 12));
             var had = Wealth(run);

@@ -19,13 +19,13 @@ public sealed class BurdenTests
     }
 
     /// <summary>Everything that is there lies on a back, once.</summary>
-    static void Whole(RunState run)
+    static void Whole(RunState run, string[]? line = null)
     {
         var state = Camp.State(run);
         Assert.Equal(run.Goods.Where(g => g.Value > 0).OrderBy(g => g.Key), state.Backs.Values.SelectMany(b => b.Pack).Where(x => x.Key.StartsWith("good.")).GroupBy(x => x.Key).Select(g => KeyValuePair.Create(g.Key, g.Sum(x => x.Value))).OrderBy(g => g.Key));
         Assert.Equal(run.Bag.Select(i => i.Id).OrderBy(i => i), state.Backs.Values.SelectMany(b => b.Pack).Where(x => !x.Key.StartsWith("good.")).Select(x => x.Key).OrderBy(i => i));
         Assert.All(state.Backs.Values, b => Assert.InRange(b.Share, 0, 100));
-        Assert.Equal(run.Stacks.Where(s => s.Legion is null).Select(s => s.Id).Append("hero").OrderBy(x => x), state.Backs.Keys.OrderBy(x => x));
+        Assert.Equal((line ?? run.Stacks.Where(s => s.Legion is null).Select(s => s.Id).Append("hero")).OrderBy(x => x), state.Backs.Keys.OrderBy(x => x));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class BurdenTests
         var heavy = Camp.Burden(run).Line.Single();
         Assert.Equal((100, "burden.heavy", null), (heavy.Share, heavy.Level.Id, heavy.Next?.Id));
         Assert.Equal(new[] { "-8 speed", "20% less damage" }, heavy.Level.Takes);
-        var (hero, bare) = (Camp.Rules.Stats(run.Hero(Camp.Rules)), Camp.Rules.StatsWithout(run.Hero(Camp.Rules), "band"));
+        var (hero, bare) = (Camp.Rules.Stats(run.HeroBuild(Camp.Rules)), Camp.Rules.StatsWithout(run.HeroBuild(Camp.Rules), "band"));
         Assert.Equal((bare.Speed - 8, bare.Ability("skill.hit").Damage * 0.8m), (hero.Speed, hero.Ability("skill.hit").Damage));
         Assert.Contains(Sheet.Of(Camp.Rules, run).Numbers.Single(n => n.Id == "hero/speed").Gifts, g => (g.From, g.Source) == ("burden.heavy", "Heavy"));
         Assert.Equal("10", Sheet.Of(Camp.Rules, run).Numbers.Single(n => n.Id == "hero/load").Value);
@@ -99,6 +99,22 @@ public sealed class BurdenTests
         Assert.Equal((15, 0), (more.Goods["good.pole"], Camp.Lying(more, "good.pole")));
         Assert.Equal(5, Camp.Lying(Camp.Tidied(down.WithStack("foe.post", 1)), "good.pole"));
         Whole(more);
+    }
+
+    /// <summary>A commander is one of those who march, and has a back like anybody.</summary>
+    [Fact]
+    public void Somebody_with_a_name_carries_by_the_same_rule()
+    {
+        var run = Camp.Start(1, ("foe.post", 1));
+        var ann = new Person("person-1", "Ann", "foe.archer") { Scores = run.Hero.Scores };
+        run = Camp.With(run with { People = run.People.Append(ann).ToArray() }, ("good.wine", 2), ("good.lead", 2));
+        var line = Camp.Burden(run).Line;
+        Assert.Equal(new[] { ("hero", true), ("person-1", true), ("stack-1", false) }, line.Select(b => (b.Id, b.Named)));
+        Assert.Equal(("Ann", 2), (line[1].Name, Camp.On(run, "person-1", "good.wine")));
+        // Whoever rests in camp carries nothing.
+        run = Camp.Send(run, "legion.station", new { who = "person-1", marches = false });
+        Assert.Equal(new[] { "hero", "stack-1" }, Camp.Burden(run).Line.Select(b => b.Id));
+        Whole(run, new[] { "hero", "stack-1" });
     }
 
     [Fact]
@@ -256,8 +272,12 @@ public sealed class BurdenTests
         var run = Camp.Start(1, ("foe.post", 1));
         var old = (JsonObject)JsonNode.Parse(Camp.Game.Save(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 40 } }))!;
         old.Remove("kept");
+        // In version 4 the save was the hero's.
+        var hero = (JsonObject)old["people"]![0]!;
+        old.Remove("people");
+        foreach (var (name, value) in hero.Where(f => f.Key is not ("id" or "kept")).ToArray()) { hero.Remove(name); old[name] = value; }
+        old["version"] = 4;
         foreach (var foe in old["offers"]!.AsArray().SelectMany(o => o!["fight"]!["foes"]!.AsArray())) ((JsonObject)foe!).Remove("kept");
-        Assert.Equal(4, old["version"]!.GetValue<int>());
         run = Camp.Game.Load(old.ToJsonString());
         // Two bodies hold 10 each, and a tusk weighs 2.
         Assert.Equal((10, 30), (run.Goods["good.tusk"], Camp.Lying(run, "good.tusk")));
@@ -285,7 +305,7 @@ public sealed class BurdenTests
         var run = camp.With(camp.Start(1, ("foe.post", 2), ("foe.bird", 2)), ("good.feather", 20));
         Assert.Equal(("stack-2", 10m), camp.Burden(run).Goods.Single(g => g.Id == "good.feather").Best[0] is var best ? (best.Back, best.Each) : default);
         run = camp.With(camp.Start(1), ("good.lead", 1), ("good.bead", 1));
-        Assert.Equal(("burden.brisk", 60, 5), (camp.Burden(run).Line[0].Level.Id, camp.Burden(run).Line[0].Share, camp.Rules.Stats(run.Hero(camp.Rules)).Move));
+        Assert.Equal(("burden.brisk", 60, 5), (camp.Burden(run).Line[0].Level.Id, camp.Burden(run).Line[0].Share, camp.Rules.Stats(run.HeroBuild(camp.Rules)).Move));
     }
 
     [Theory]

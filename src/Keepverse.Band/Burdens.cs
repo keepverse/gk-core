@@ -23,11 +23,13 @@ internal sealed class Burdens
 
     // ---- who marches, and what they hold
 
-    /// <summary>Those who march, as they are before any system adds what it knows of them: the hero, then the stacks in their order.</summary>
-    public static IReadOnlyList<Build> Marching(RpgContent c, RunState run)
+    /// <summary>Those who march, as they are before any system adds what it knows of them: the hero, the commanders, then the stacks
+    /// in their order.</summary>
+    public static IReadOnlyList<Build> Marching(RpgRules rules, RunState run)
     {
-        var hero = Build.Of(c, run.Name, run.Species, run.Level(c), run.Scores, run.Nodes, run.Worn) with { Id = RunState.HeroId };
-        return run.Stacks.Where(s => s.Legion is null).Select(s => Build.Stack(c, s.Species, hero.Level, s.Bodies, Side.Warband, hero) with { Id = s.Id }).Prepend(hero).ToArray();
+        static Build Bare(Build b) => b with { Known = Kept.Nothing };
+        var leaders = run.Leaders(rules).Select(Bare).ToArray();
+        return leaders.Concat(run.March(rules, leaders).Select(Bare)).ToArray();
     }
 
     public static Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
@@ -131,7 +133,7 @@ internal sealed class Burdens
         // What lies there only because nobody could carry it may find a back now.
         var waits = state.Ground.Where(h => !h.ByHand).ToArray();
         var (lying, wares) = (Packs.Of(waits.Select(h => (h.Id, h.N))), Wares(run.Goods.Keys.Union(waits.Where(h => h.Item is null).Select(h => h.Id)), run.Bag.Concat(waits.Select(h => h.Item).OfType<Item>())));
-        var backs = Marching(C, run).Select(b => BackOf(b.Id!, b, wares.Values)).ToArray();
+        var backs = Marching(_rules, run).Select(b => BackOf(b.Id!, b, wares.Values)).ToArray();
         var packed = Packing.Of(backs, wares, Held(run).Plus(lying), state.ByHand, T.Levels.All.Select(l => l.UpTo).ToArray());
         foreach (var (id, n) in lying.Minus(packed.Left)) (run, state) = PickUp(run, state, id, n, h => !h.ByHand);
         if (packed.Left.Minus(lying) is { Count: > 0 } falls)
@@ -168,7 +170,7 @@ internal sealed class Burdens
             goods.Add(C.Goods[open.First(g => (at -= g.Value) < 0).Key]);
         }
         // The fight itself says who will stand there.
-        var setup = fight.Setup(C, Marching(C, run)[0], Array.Empty<Build>());
+        var setup = fight.Setup(C, Marching(_rules, run).Take(1).ToArray(), Array.Empty<Build>());
         Foe Loaded(Foe foe, Build build)
         {
             var back = BackOf("", build with { Known = Kept.Nothing }, goods.Select(WareOf));
@@ -257,7 +259,7 @@ internal sealed class Burdens
             now[to] += n;
             // Only what was put there by hand is in the way; the rest makes room.
             var wares = Wares(run.Goods.Keys, run.Bag);
-            var back = BackOf(to, Marching(C, run).First(b => b.Id == to), wares.Values);
+            var back = BackOf(to, Marching(_rules, run).First(b => b.Id == to), wares.Values);
             var fits = back.Fits(what, back.Used((state.ByHand.GetValueOrDefault(to) ?? Packs.Empty).Minus(Packs.Of(new[] { (what, int.MaxValue) }))), 100) - (now[to] - n);
             if (fits < n) return No(run, fits <= 0 ? "No more of it fits there." : $"Only {fits} more of it {(fits == 1 ? "fits" : "fit")} there.");
         }

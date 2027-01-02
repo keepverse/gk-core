@@ -49,7 +49,7 @@ internal sealed class EntryReader
         if (n.Has("foe"))
         {
             var f = n.Child("foe");
-            foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"));
+            foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"), f.Int("chance", 100));
             f.End();
         }
         WildRule? wild = null;
@@ -60,7 +60,7 @@ internal sealed class EntryReader
             w.End();
         }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
-            n.Number("cost"), n.Int("tier") is var tier and >= 1 and <= 10 ? tier : throw n.Wrong("field 'tier' must be from 1 to 10"), foe, wild, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
+            n.Number("cost"), n.Int("tier") is var tier and >= 1 and <= 10 ? tier : throw n.Wrong("field 'tier' must be from 1 to 10"), n.Word<Roster.Rung>("rarity"), foe, wild, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
     }
 
     public TraitEntry Trait(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), Gifts(n));

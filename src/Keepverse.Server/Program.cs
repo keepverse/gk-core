@@ -17,8 +17,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(Setting("KEEPVERSE_URL", "http://127.0.0.1:5090"));
 var app = builder.Build();
 
-var (legion, band) = (new LegionPart(), new BandPart());
-var game = new Game(RpgContent.Load(Beside("content"), legion, band), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table),
+var (legion, altar, band) = (new LegionPart(), new AltarPart(), new BandPart());
+var game = new Game(RpgContent.Load(Beside("content"), legion, altar, band), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table), table => new AltarPart(altar, table),
     LandPart.With(WorldContent.Load(Beside(Path.Combine("content", "world")))), table => new BandGamePart(band, table));
 var saves = new SaveFolder(Setting("KEEPVERSE_SAVES", Beside("saves")));
 var turn = new object(); // one player, one machine: commands are taken one at a time
@@ -61,7 +61,7 @@ play.MapPost("/preview", (Ask ask) =>
 {
     lock (turn)
     {
-        var answer = game.Preview(Run(ask.Save), ask.Command!, ask.Give);
+        var answer = game.Preview(Run(ask.Save), ask.Command!, ask.Give, ask.Page);
         return Answer(answer.Value, answer.Refusal, ask.Save);
     }
 });

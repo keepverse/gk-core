@@ -46,8 +46,7 @@ public class PartTests
     static Game NewGame() => new(Content, () => 1, t => new Warmth(t));
     static RunState SomeRun(Game g) => new()
     {
-        Seed = 1, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("stack-1", "foe.post", 2) },
-    };
+        Seed = 1, Stacks = new[] { new Stack("stack-1", "foe.post", 2) }, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 3, ["blue"] = 1 }, Worn = new[] { Small.Item("club") } } }, };
 
     [Fact]
     public void Its_channel_points_and_tags_reach_the_actor()
@@ -80,7 +79,7 @@ public class PartTests
     {
         var (game, rules) = (NewGame(), new RpgRules(Content));
         var run = SomeRun(game);
-        var (hero, stack) = (run.Hero(rules), run.March(rules, run.Hero(rules)).Single());
+        var (hero, stack) = (run.HeroBuild(rules), run.March(rules, run.Leaders(rules)).Single());
         Assert.Equal((RunState.HeroId, run.Stacks[0].Id), (hero.Id, stack.Id));
         Assert.Equal((6, 300), (rules.Stats(hero).Actor.Number("heat"), rules.Stats(stack).Actor.Number("heat")));
         Assert.Equal(0, rules.StatsWithout(stack, "warmth").Actor.Number("heat"));
@@ -100,15 +99,15 @@ public class PartTests
         Assert.Equal(("camp", 99), (run.Place, run.Kept.Of<Warmth.Coals>("warmth")!.Left));
     }
 
-    /// <summary>Experience is even here, whoever changed it.</summary>
+    /// <summary>The best contract is an even one here, whoever changed it.</summary>
     sealed class Even : IGamePart
     {
         public string Id => "even";
         public IEnumerable<Command> Commands => new[]
         {
-            new Command("even.add", (run, _) => new(run with { Xp = run.Xp + 1 }, Array.Empty<BattleEvent>(), run.Xp > 3 ? "That is enough." : null)) { Shows = (_, step, _) => step.Run.Xp, Gives = step => step.Run.Xp },
+            new Command("even.add", (run, _) => new(run with { Best = run.Best + 1 }, Array.Empty<BattleEvent>(), run.Best > 3 ? "That is enough." : null)) { Shows = (_, step, _) => step.Run.Best, Gives = step => step.Run.Best },
         };
-        public RunState Tidied(RunState run) => run.Xp % 2 == 0 ? run : run with { Xp = run.Xp + 1 };
+        public RunState Tidied(RunState run) => run.Best % 2 == 0 ? run : run with { Best = run.Best + 1 };
     }
 
     [Fact]
@@ -118,9 +117,9 @@ public class PartTests
         var run = SomeRun(game);
         Assert.Equal(2, game.Preview(run, "even.add", Nothing).Value);
         var reply = game.Send(run, "even.add", Nothing);
-        Assert.Equal((2, 2), (reply.Run!.Xp, reply.Result));
-        run = game.Load(game.Save(run with { Xp = 5 }));
-        Assert.Equal(6, run.Xp);
+        Assert.Equal((2, 2), (reply.Run!.Best, reply.Result));
+        run = game.Load(game.Save(run with { Best = 5 }));
+        Assert.Equal(6, run.Best);
         // Nothing was done, so nothing is put right.
         Assert.Same(run, game.Send(run, "even.add", Nothing).Run);
     }

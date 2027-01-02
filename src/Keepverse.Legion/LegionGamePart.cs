@@ -15,6 +15,7 @@ public sealed class LegionGamePart : IGamePart
     public IEnumerable<Page> Pages => new[] { new Page(Id, run => new(_pages.View(run))) };
 
     sealed record Places(IReadOnlyList<string> Stacks);
+    sealed record Station(string Who, bool Marches);
     sealed record Part(string Stack, int Bodies, string? Legion = null);
 
     public IEnumerable<Command> Commands => new[]
@@ -23,6 +24,8 @@ public sealed class LegionGamePart : IGamePart
         Changes("legion.split", (run, give) => Given.As<Part>(give) is var p ? _legions.Split(run, p.Stack, p.Bodies) : null!),
         Changes("legion.join", (run, give) => _legions.Join(run, Given.Text(give, "stack"), Given.Text(give, "into"))),
         Changes("legion.send", (run, give) => Given.As<Part>(give) is var p ? _legions.Send(run, p.Stack, p.Bodies, p.Legion) : null!),
+        Changes("legion.lead", (run, give) => _legions.Lead(run, Given.Text(give, "stack"), Given.Text(give, "who"))),
+        Changes("legion.station", (run, give) => Given.As<Station>(give) is var s ? _legions.Station(run, s.Who, s.Marches) : null!),
         Changes("legion.name", (run, give) => _legions.Rename(run, Given.Text(give, "legion"), Given.Text(give, "name"))),
         Changes("legion.accept", (run, give) => _legions.Accept(run, Given.As<Part>(give).Bodies)),
     };
@@ -31,6 +34,8 @@ public sealed class LegionGamePart : IGamePart
     Command Changes(string id, Func<RunState, System.Text.Json.JsonElement, RunStep> what) => new(id, what) { Gives = step => _pages.View(step.Run), Shows = (_, step, _) => _pages.View(step.Run) };
 
     public RunState Ended(RunState before, FightStory story, RunState after) => _legions.Ended(before, story, after);
+
+    public RunStep? Welcome(RunState run, string species, int bodies) => _legions.Welcome(run, species, bodies);
 
     public RunState Opened(RunState run)
     {

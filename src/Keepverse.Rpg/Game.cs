@@ -33,7 +33,8 @@ public sealed class Game
         Rules = new RpgRules(content);
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
-        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change))) { Pages = _pages };
+        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)),
+            (at, species, bodies) => _parts!.Select(p => p.Welcome(at, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(at.WithStack(species, bodies))) { Pages = _pages };
         _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
@@ -76,12 +77,20 @@ public sealed class Game
     const string Nobody = "There is no hero yet.";
 
     /// <summary>Any page of one run.</summary>
-    public GameAnswer Read(RunState? run, string page) => !_readable.TryGetValue(page, out var p) ? new(null, $"There is no page '{page}'.")
-        : run is null && !p.Begins ? new(null, Nobody) : p.Read(run ?? new RunState());
+    public GameAnswer Read(RunState? run, string page)
+    {
+        var (id, which) = page.IndexOf('/') is var cut and > 0 ? (page[..cut], page[(cut + 1)..]) : (page, null);
+        if (!_readable.TryGetValue(id, out var p) || which is not null && p.Of is null) return new(null, $"There is no page '{page}'.");
+        if (run is null && !p.Begins) return new(null, Nobody);
+        return which is null ? p.Read(run ?? new RunState()) : p.Of!(run ?? new RunState(), which);
+    }
 
     /// <summary>What the command would change. It runs the command itself and throws the new run away.</summary>
-    public GameAnswer Preview(RunState? run, string command, JsonElement give) => Given(run, command, (c, now) =>
+    /// <param name="page">Any page as it would be then, in place of what the command itself has to show: what one part does may
+    /// matter most to another.</param>
+    public GameAnswer Preview(RunState? run, string command, JsonElement give, string? page = null) => Given(run, command, (c, now) =>
     {
+        if (page is not null) return Done(c, now, give) is var then && then.Refusal is null ? Read(then.Run, page) : new(null, then.Refusal);
         if (c.Foresees?.Invoke(now, give) is { } seen) return seen;
         var step = Done(c, now, give);
         return step.Refusal is not null ? new(null, step.Refusal) : new(c.Shows?.Invoke(now, step, give));
@@ -90,7 +99,7 @@ public sealed class Game
     public GameReply Send(RunState? run, string command, JsonElement give) => Given<GameReply>(run, command, (c, now) =>
     {
         var step = Done(c, now, give);
-        return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Gives(step));
+        return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Returns(step, give));
     }, why => new(run, null, why));
 
     T Given<T>(RunState? run, string command, Func<Command, RunState, T> go, Func<string, T> refuse)

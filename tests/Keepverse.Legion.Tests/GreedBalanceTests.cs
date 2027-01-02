@@ -25,7 +25,7 @@ public sealed class GreedBalanceTests
     static int MostLed(GrownHero hero)
     {
         var each = 1;
-        while (Part.Shares(Rules, With(hero, 1, each + 1), null).Values.All(s => s.Short == 0)) each++;
+        while (Part.Led(Rules, With(hero, 1, each + 1), null).Stacks.Values.All(s => s.Short == 0)) each++;
         return each;
     }
 

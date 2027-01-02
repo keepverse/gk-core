@@ -17,8 +17,8 @@ public sealed class DropMaker
     public DropMaker(RpgRules rules, RunState run)
     {
         (_rules, _content, _run) = (rules, rules.Content, run);
-        var owned = run.Worn.Concat(run.Bag).Select(i => i.Fabled).ToHashSet();
-        var could = _content.Fabled.All.Where(f => !owned.Contains(f.Id) && Helps(new Item(f.Id, f.Base, Rarity.Fabled, run.Level(_content), Array.Empty<string>(), f.Id), owned: false)).ToList();
+        var owned = run.Hero.Worn.Concat(run.Bag).Select(i => i.Fabled).ToHashSet();
+        var could = _content.Fabled.All.Where(f => !owned.Contains(f.Id) && Helps(new Item(f.Id, f.Base, Rarity.Fabled, run.Hero.Level(_content), Array.Empty<string>(), f.Id), owned: false)).ToList();
         _fresh = could.Where(f => !run.Seen.Contains(f.Id)).ToList();
         _seen = _fresh.Count > 0 ? run.Seen.ToList() : new();
         if (_fresh.Count == 0) _fresh = could;
@@ -77,7 +77,7 @@ public sealed class DropMaker
             {
                 var bases = _content.Bases.All.Where(b => b.Slot == slot && !b.Made && fits?.Invoke(b) != false).ToArray();
                 if (bases.Length == 0) continue;
-                var held = _run.Worn.Where(i => slot == GearSlot.Weapon && bases.Any(b => b.Id == i.Base)).Select(i => i.Base).FirstOrDefault();
+                var held = _run.Hero.Worn.Where(i => slot == GearSlot.Weapon && bases.Any(b => b.Id == i.Base)).Select(i => i.Base).FirstOrDefault();
                 var (item, good) = Best(slot, rarity, () => held is not null && draw.Chance(_content.Tuning.Drop.SameWeapon) ? held : draw.Pick(bases).Id);
                 if (good) return item;
                 second ??= item;
@@ -106,7 +106,7 @@ public sealed class DropMaker
     bool Helps(Item item, bool owned)
     {
         var slot = _content.Bases[item.Base].Slot;
-        var mine = owned ? _run.Worn.Concat(_run.Bag).Where(i => _content.Bases[i.Base].Slot == slot).ToArray() : Array.Empty<Item>();
+        var mine = owned ? _run.Hero.Worn.Concat(_run.Bag).Where(i => _content.Bases[i.Base].Slot == slot).ToArray() : Array.Empty<Item>();
         var after = With(item);
         return Now.Gains(after) && mine.All(i => (_with.TryGetValue(i.Id, out var s) ? s : _with[i.Id] = With(i)).Gains(after));
     }
@@ -114,5 +114,5 @@ public sealed class DropMaker
     Sheet? _now;
     Sheet Now => _now ??= Sheet.Of(_rules, _run);
 
-    Sheet With(Item item) => Sheet.Of(_rules, _run with { Worn = _run.WornWith(_content, item) });
+    Sheet With(Item item) => Sheet.Of(_rules, _run.With(RunState.HeroId, p => p with { Worn = p.WornWith(_content, item) }));
 }
