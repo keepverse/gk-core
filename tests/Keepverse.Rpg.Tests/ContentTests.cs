@@ -99,7 +99,7 @@ public sealed class ContentTests
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
             // What fire and thorns leave comes only with the land a fight is on.
-            var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = random.Next(2) == 0 ? "ground.ash" : "ground.bramble" } : g).ToArray();
+            var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = new[] { "ground.ash", "ground.bramble", "ground.pit" }[random.Next(3)] } : g).ToArray();
             var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight with { Ground = ground }));
             foreach (var g in ground) Use(g.Ground);
             Use("ground.open");

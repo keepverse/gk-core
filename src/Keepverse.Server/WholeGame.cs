@@ -16,8 +16,8 @@ public static class WholeGame
     /// <param name="land">The folder of the land's records, where it lies elsewhere, as in the pack itself.</param>
     public static Game In(string content, string land, Func<ulong> newSeed, params IActorPart[] more)
     {
-        var (legion, altar, band, world) = (new LegionPart(), new AltarPart(), new BandPart(), WorldContent.Load(land));
-        return new Game(RpgContent.Load(content, more.Concat(new IActorPart[] { legion, altar, band }).ToArray()), newSeed, table => new LegionGamePart(legion, table), table => new AltarPart(altar, table),
+        var (legion, altar, sets, band, world) = (new LegionPart(), new AltarPart(), new SetPart(), new BandPart(), WorldContent.Load(land));
+        return new Game(RpgContent.Load(content, more.Concat(new IActorPart[] { legion, altar, sets, band }).ToArray()), newSeed, table => new LegionGamePart(legion, table), table => new AltarPart(altar, table), table => new SetPart(sets, table),
             LandPart.With(world), QuestPart.With(world, Path.Combine(land, "quests.json")), table => new BandGamePart(band, table));
     }
 }

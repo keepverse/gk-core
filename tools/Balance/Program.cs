@@ -25,6 +25,15 @@ switch (args.FirstOrDefault())
         Console.WriteLine("\nmeta: where the points go");
         foreach (var w in survey.Meta()) Console.WriteLine(Line(w));
         return 0;
+    case "income":
+        var pay = new Income(arena).Play(TimeSpan.FromSeconds(seconds), cores, new[] { 1, 3, 5, 7, 9 });
+        Console.WriteLine($"{pay.Sum(p => p.Wins)} won contracts. What one pays, by level:\n{"",-28}{string.Concat(pay.Select(p => $"{"L" + p.Level,9}"))}");
+        foreach (var what in pay.SelectMany(p => p.Gained).Where(g => g.Value != 0).Select(g => g.Key).Distinct().Order(StringComparer.Ordinal))
+            Console.WriteLine($"  {what,-26}{string.Concat(pay.Select(p => $"{p.Gained.GetValueOrDefault(what),9:0.##}"))}");
+        Console.WriteLine($"\nWon contracts it takes to be offered one:");
+        foreach (var what in pay.SelectMany(p => p.Shown.Keys).Distinct().Order(StringComparer.Ordinal))
+            Console.WriteLine($"  {what,-26}{string.Concat(pay.Select(p => p.Shown.GetValueOrDefault(what) is > 0 and var often ? $"{1 / often,9:0.#}" : $"{"never",9}"))}");
+        return 0;
     default:
         Console.WriteLine("""
             balance survey [--seconds 50] [--cores N] [--pack FOLDER]
@@ -32,6 +41,8 @@ switch (args.FirstOrDefault())
               hero beat enemies nine percent stronger. Then the same for each way of spending points. Fights are kept for the same
               pack and rules, so a second run adds to the first; --seconds 0 only reads. The two numbers after each worth are as
               low and as high as it may really be; STRONG and WEAK are said only when even that leaves no doubt of ten percent.
+            balance income [--seconds 50]
+              What a won contract pays at each level, and how many it takes to be offered each item: what things are worth, in fights.
               The player is a simple one: it sees the next step, not the plan behind a build.
             """);
         return 1;

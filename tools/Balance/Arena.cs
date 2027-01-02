@@ -11,13 +11,15 @@ sealed record Fought(bool Won, double Margin, double Strength, int Rounds);
 /// <summary>Plays builds against contracts. The same build, seed and strength always give the same fight.</summary>
 sealed class Arena(string folder)
 {
-    readonly Dictionary<double, RpgRules> _rules = new();
+    readonly Dictionary<double, Game> _games = new();
 
-    /// <summary>The rules with enemies of this strength.</summary>
-    public RpgRules Rules(double strength = 1)
+    /// <summary>The whole game with enemies of this strength.</summary>
+    public Game Game(double strength = 1)
     {
-        lock (_rules) return _rules.TryGetValue(strength, out var r) ? r : _rules[strength] = WholeGame.In(folder, Path.Combine(folder, "..", "world"), () => 1, new Handicap(strength)).Rules;
+        lock (_games) return _games.TryGetValue(strength, out var g) ? g : _games[strength] = WholeGame.In(folder, Path.Combine(folder, "..", "world"), () => 1, new Handicap(strength));
     }
+
+    public RpgRules Rules(double strength = 1) => Game(strength).Rules;
 
     public RpgContent Content => Rules().Content;
 

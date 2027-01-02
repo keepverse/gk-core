@@ -20,12 +20,14 @@ public sealed class Deeds : IWorldPart
         if (order.To < 0 || order.To >= grid.Count) return "That is beyond the edge of the land.";
         if (grid.Distance(who.At, order.To) > 1) return "It is too far away. Walk up to it first.";
         if (deed.From.Count > 0 && who[deed.Id] == 0) return "Nobody in this legion can do that.";
-        if (!Land.GroundAt(_content, w, order.To).Changes.TryGetValue(deed.Id, out var to)) return "Nothing would come of it there.";
+        var was = Land.GroundAt(_content, w, order.To);
+        if (!was.Changes.TryGetValue(deed.Id, out var to)) return "Nothing would come of it there.";
         if (_content[to].Cost is null && w.Pieces.Any(p => p.At == order.To && p.Stands)) return "Somebody stands there.";
         var price = deed.Price(who[Marching.Bodies], who[Marching.Day]);
         if (who[Marching.Effort] < price) return "They are too tired for that today. End the day first.";
         door.Through(Hand.Player, order.Key, new Change.Ground(order.To, to), new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - price));
         door.Tell("changed", order.To, who.Id, deed.Id, Hand.Player, order.Key, ("effort", price));
+        if (was.Gives.TryGetValue(deed.Id, out var gives)) door.Tell("used", order.To, who.Id, was.Id, Hand.Player, order.Key, gives.Select(g => (g.Key, g.Value)).ToArray());
         foreach (var p in door.See(Sight.Of(_content, door.World)).Where(p => p.Kind is Kinds.Wild or Kinds.Thing)) door.Tell("sighted", p.At, who.Id, p.Id, Hand.Player, order.Key);
         return null;
     }
