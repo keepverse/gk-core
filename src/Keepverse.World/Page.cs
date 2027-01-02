@@ -24,7 +24,8 @@ public sealed record Page(string Land, int Forge, [property: JsonNumberHandling(
     }
 
     public char SignAt(int hex) => Rows[hex / Wide][hex % Wide];
-    public Zone ZoneAt(int hex) => Zones[Parts[hex / Wide][hex % Wide] - 'a'];
+    public int PartAt(int hex) => Parts[hex / Wide][hex % Wide] - 'a';
+    public Zone ZoneAt(int hex) => Zones[PartAt(hex)];
 }
 
 /// <summary>A part of the land with a name of its own.</summary>

@@ -94,7 +94,7 @@ public sealed class Door
         {
             Memory = new(days, m.Grounds.Where(g => !hexes.Contains(g.Key)).ToDictionary(g => g.Key, g => g.Value),
                 m.Pieces.Where(s => !hexes.Contains(s.Piece.At) && there.All(p => p.Id != s.Piece.Id)).Concat(there.Select(p => new Sighting(p, World.Day))).OrderBy(s => s.Piece.Id, StringComparer.Ordinal).ToArray(),
-                m.Names.Union(hexes.Select(h => World.Page.Zones.ToList().IndexOf(World.Page.ZoneAt(h)))).OrderBy(n => n).ToArray()),
+                m.Names.Union(hexes.Select(World.Page.PartAt)).OrderBy(n => n).ToArray()),
         };
         return fresh;
     }

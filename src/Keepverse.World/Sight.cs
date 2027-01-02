@@ -23,8 +23,9 @@ public sealed class Belief
     readonly WorldContent _content;
     readonly World _world;
     readonly Lazy<IReadOnlySet<int>> _sight;
+    readonly Lazy<int?[]> _costs;
 
-    internal Belief(WorldContent content, World world) => (_content, _world, _sight) = (content, world, new(() => Sight.Of(content, world)));
+    internal Belief(WorldContent content, World world) => (_content, _world, _sight, _costs) = (content, world, new(() => Sight.Of(content, world)), new(Costs));
 
     public int Day => _world.Day;
     public Grid Grid => _world.Page.Grid;
@@ -43,7 +44,14 @@ public sealed class Belief
     public IEnumerable<(Zone Zone, bool Seen)> Names => _world.Memory.Names.Select(n => _world.Page.Zones[n]).Select(z => (z, SeenOn(z.Centre) > 0));
 
     /// <summary>What it costs to enter a hex, as far as anyone knows: the unknown is taken for open.</summary>
-    public int? CostAt(int hex) => _world.Memory.Pieces.Any(s => s.Piece.Kind == Kinds.Wild && s.Piece.At == hex) ? null : (GroundAt(hex) ?? _content.Plain).Cost;
+    public int? CostAt(int hex) => _costs.Value[hex];
+
+    int?[] Costs()
+    {
+        var costs = Enumerable.Range(0, Grid.Count).Select(h => (GroundAt(h) ?? _content.Plain).Cost).ToArray();
+        foreach (var s in _world.Memory.Pieces.Where(s => s.Piece.Kind == Kinds.Wild)) costs[s.Piece.At] = null;
+        return costs;
+    }
 
     /// <summary>A world that holds this and no more. What nobody has seen is open and empty in it.</summary>
     public World Imagined()
