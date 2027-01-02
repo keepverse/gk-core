@@ -435,7 +435,7 @@ def risks(p):
 def page(p, name):
     v = p.read(name)
     if name == "camp":
-        print(brief(v["hero"]) + "; " + (", ".join(f"{t['bodies']} {t['name']}" for t in v["troops"]) or "nobody marches with you") + ". " + " ".join(v["notes"]))
+        print(brief(v["hero"]) + ". " + ("" if v["troops"] else "nobody marches with you. ") + " ".join(v["notes"]))
         backs(p.read("burden"))
     elif name == "legion": legion(v)
     elif name == "burden": burden(v)
@@ -523,7 +523,7 @@ def legion(v):
         print(f"  {x['name']}, {x['kind'].split('.')[-1]} {x['level']}, {where}: " + ", ".join(f"{l['name']} {l['used']:g}/{l['has']:g}" for l in x["leadership"]))
     def stack(n, s):
         how = f"obey {s['control']:g}%" + (f", {s['short']} of them unled: 1 turn in {s['astray']:g} is their own{', strikes friends too' if s['wild'] else ''}{', act last' if s['late'] else ''}{', %d%% may leave' % s['leaves'] if s['leaves'] else ''}" if s["short"] else "")
-        print(f"  {n}. {s['bodies']} {s['name']} of level {s['level']} (tier {s['tier']}; each asks {', '.join('%g %s' % (a['amount'], a['name']) for a in s['asks'])}): {s['covered']} free, {s['led']} led; {how}")
+        print(f"  {n}. {s['bodies']} {s['name']}{lent(s)} of level {s['level']} (tier {s['tier']}; each asks {', '.join('%g %s' % (a['amount'], a['name']) for a in s['asks'])}): {s['covered']} free, {s['led']} led; {how}")
     for n, s in enumerate(v["stacks"], 1): stack(n, s)
     for n, o in enumerate(v["others"], 1):
         print(f"resting {n}: {o['name']}")
@@ -585,8 +585,11 @@ def ways(all):
 def who(b, short=True):
     """Somebody in the line. Who is lent for a fight is told apart, as on the page of the legion."""
     if b["id"] == "hero" and short: return "H"
-    more = f" (and {b['lent']} lent for a fight, who carry too)" if b["lent"] > 0 else f" ({-b['lent']} of them stay out of it)" if b["lent"] < 0 else ""
-    return f"{b['bodies']} {b['name']}{more}"
+    return f"{b['bodies']} {b['name']}{lent(b, ', who carry too')}"
+
+
+def lent(b, also=""):
+    return f" (and {b['lent']} lent for a fight{also})" if b["lent"] > 0 else f" ({-b['lent']} of them stay out of it)" if b["lent"] < 0 else ""
 
 
 def backs(v):
