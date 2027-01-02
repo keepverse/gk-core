@@ -120,30 +120,31 @@ internal sealed class Legions
         var state = LegionState.Of(run);
         if (state.After?.Yielded is not { } offer) return No(run, "Nobody asks to march with you.");
         if (bodies < 1 || bodies > offer.Bodies) return No(run, $"Take from 1 to {offer.Bodies}.");
-        var step = Welcome(run, offer.Species, bodies);
+        var step = Welcome(run, offer.Species, bodies, offer.Xp);
         return step.Refusal is null ? Done((state with { After = state.After with { Yielded = null } }).In(step.Run)) : step;
     }
 
     /// <summary>Bodies that come to march with the hero, wherever from: to their own kind, or to a place of their own.</summary>
-    public RunStep Welcome(RunState run, string species, int bodies)
+    /// <param name="xp">What they have learned already.</param>
+    public RunStep Welcome(RunState run, string species, int bodies, int xp = 0)
     {
         var kin = In(run, null).FirstOrDefault(s => s.Species == species);
         if (kin is null && Full(run, null) is { } full) return No(run, full);
-        if (kin is null) run = run.WithStack(species, bodies);
-        else run = run with { Stacks = run.Stacks.Select(s => s.Id == kin.Id ? s with { Bodies = s.Bodies + bodies } : s).ToArray() };
+        if (kin is null) run = run.WithStack(species, bodies, xp: xp);
+        else run = run with { Stacks = run.Stacks.Select(s => s.Id == kin.Id ? s.Joined(bodies, xp) : s).ToArray() };
         return Done(_tell(run, new StackChange(StackChange.Came, kin?.Id ?? run.Stacks[^1].Id, null, bodies, (kin?.Bodies ?? 0) + bodies)));
     }
 
     (RunState Run, Stack Part) SplitOff(RunState run, Stack troop, int bodies, string? legion)
     {
-        run = (run with { Stacks = run.Stacks.Select(s => s.Id == troop.Id ? s with { Bodies = s.Bodies - bodies } : s).ToArray() }).WithStack(troop.Species, bodies, legion);
+        run = (run with { Stacks = run.Stacks.Select(s => s.Id == troop.Id ? s with { Bodies = s.Bodies - bodies } : s).ToArray() }).WithStack(troop.Species, bodies, legion, troop.Xp);
         var part = run.Stacks[^1];
         return (_tell(run, new StackChange(StackChange.Split, troop.Id, part.Id, bodies, troop.Bodies)), part);
     }
 
     RunState Merge(RunState run, Stack troop, Stack to) => _tell(run with
     {
-        Stacks = run.Stacks.Where(s => s.Id != troop.Id).Select(s => s.Id == to.Id ? s with { Bodies = s.Bodies + troop.Bodies } : s).ToArray(),
+        Stacks = run.Stacks.Where(s => s.Id != troop.Id).Select(s => s.Id == to.Id ? s.Joined(troop.Bodies, troop.Xp) : s).ToArray(),
     }, new StackChange(StackChange.Joined, troop.Id, to.Id, troop.Bodies, troop.Bodies));
 
     /// <summary>A legion nobody stands in any more is no legion.</summary>
@@ -191,7 +192,7 @@ internal sealed class Legions
         var beaten = story.Won && story.Fight.From == Offer.Maker ? story.Remains.Where(r => r.Side == Side.Enemy && !r.Unique).ToArray() : Array.Empty<Remains>();
         // Some of all who were beaten lay down their arms, and they are of the kind there was most of.
         var most = beaten.OrderByDescending(r => r.Started).FirstOrDefault();
-        var yielded = most is null ? null : new Count(most.Species, Math.Clamp(beaten.Sum(r => r.Started) * T.Yields / 100, 1, most.Started));
+        var yielded = most is null ? null : new Count(most.Species, Math.Clamp(beaten.Sum(r => r.Started) * T.Yields / 100, 1, most.Started)) { Xp = Levels.At(_content, story.Fight.Level) };
         return (LegionState.Of(after) with { After = new Aftermath(fell, down, left, yielded) }).In(after);
     }
 

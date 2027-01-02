@@ -6,7 +6,11 @@ namespace Keepverse.Legion;
 public sealed record Legion(string Id, string Name);
 
 /// <summary>Bodies of one species that are gone, or that came.</summary>
-public sealed record Count(string Species, int Bodies);
+public sealed record Count(string Species, int Bodies)
+{
+    /// <summary>What they have learned, when they come.</summary>
+    public int Xp { get; init; }
+}
 
 /// <summary>What the last fight did to the player's people.</summary>
 /// <param name="Fell">Dead, and dead for good.</param>

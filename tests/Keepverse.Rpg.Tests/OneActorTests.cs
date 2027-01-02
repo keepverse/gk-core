@@ -71,6 +71,17 @@ public sealed class OneActorTests
     }
 
     /// <summary>An elite is as strong as its level, its points and its gear make anyone; nothing else is added.</summary>
+    /// <summary>However few are left, somebody has work for them.</summary>
+    [Fact]
+    public void A_hero_alone_still_finds_contracts()
+    {
+        foreach (var level in new[] { 1, 2, 4, 7, 10 })
+        {
+            var alone = GrownHero.Of("Ram", level).Run(3) with { Stacks = Array.Empty<Stack>(), Spoils = new Spoils(new[] { Pack.Item("base.coat", 1) }) };
+            Assert.Equal(C.Tuning.Offers.Count, new Run(Pack.Rules).TakeDrop(alone, alone.Spoils!.Items[0].Id).Run.Offers.Count);
+        }
+    }
+
     [Fact]
     public void An_elite_is_someone_the_player_could_be()
     {

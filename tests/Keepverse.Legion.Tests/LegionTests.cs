@@ -155,6 +155,29 @@ public class LegionTests
         Assert.Equal((4, 60), (View(run).Leaders[0].Leads.Count, View(run).Stacks.Sum(s => s.Short)));
     }
 
+    /// <summary>A stack learns by fighting, whoever is behind the hero learns faster, and new ones water down what it knows.</summary>
+    [Fact]
+    public void Stacks_learn_and_newcomers_know_nothing()
+    {
+        var run = Start(("foe.post", 4)).With(RunState.HeroId, p => p with { Xp = 250 });
+        Assert.Equal((1, 3), (View(run).Stacks[0].Level, run.Hero.Level(C)));
+        run = Fight(run);
+        while (run.Live!.Outcome == Outcome.None) run = G.Send(run, "battle.act", Give(Greedy.Choose(run.Live))).Run!;
+        run = Do(run, "battle.leave", new { });
+        // Two levels behind, at a quarter more for each.
+        Assert.Equal(run.News!.Xp * 3 / 2, run.Stacks[0].Xp);
+        var (bodies, xp) = (run.Stacks[0].Bodies, run.Stacks[0].Xp);
+        // Those who split off know the same, and all of them together as well.
+        run = Do(run, "legion.split", new { stack = "stack-1", bodies = 1 });
+        Assert.All(run.Stacks, s => Assert.Equal(xp, s.Xp));
+        run = Do(run, "legion.join", new { stack = run.Stacks[1].Id, into = "stack-1" });
+        Assert.Equal((bodies, xp), (run.Stacks.Single().Bodies, run.Stacks.Single().Xp));
+        Assert.Equal(new Stack("s", "foe.post", 6) { Xp = xp * bodies / 6 }, new Stack("s", "foe.post", bodies) { Xp = xp }.Joined(6 - bodies, 0));
+        // Beaten enemies come as they were.
+        var offer = View(run).After!.Yielded!;
+        Assert.Equal(3, offer.Level);
+    }
+
     static RunState Fight(RunState run) => Do(Do(run with { Spoils = new Spoils(new[] { run.Hero.Worn[0] with { Id = "spare" } }) }, "drop.take", new { item = "spare" }) is var camp ? camp : run, "contract.take", new { contract = camp.Offers[0].Id });
 
     [Fact]
