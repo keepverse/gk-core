@@ -97,9 +97,12 @@ def tags(view):
 
 
 def letter(id):
-    """Of an actor, and the same one all fight long, whoever has gone."""
-    foe = id.split("-")[-1]
-    return {"hero": "H", "troops": "T"}.get(id) or ("ABCDEFGIJKLMNOPQRS"[int(foe) - 1] if foe.isdigit() and int(foe) < 19 else id)
+    """Of an actor, and the same one all fight long, whoever has gone: H the hero, W to Z who leads beside them, a number for each
+    of their stacks, and the other letters for enemies."""
+    kind, _, n = id.partition("-")
+    n = int(n) if n.isdigit() else 1
+    if kind in ("hero", "troops", "commander"): return "H" if kind == "hero" else str(n) if kind == "troops" else "WXYZ"[n - 1]
+    return "ABCDEFGIJKLMNOPQRS"[n - 1] if n < 19 else id
 
 
 def place(view, text):
@@ -372,7 +375,7 @@ def legion(v):
         print(f"  {x['name']}, {x['kind'].split('.')[-1]} {x['level']}, {where}: " + ", ".join(f"{l['name']} {l['used']:g}/{l['has']:g}" for l in x["leadership"]))
     def stack(n, s):
         how = f"obey {s['control']:g}%" + (f", {s['short']} of them unled: 1 turn in {s['astray']:g} is their own{', strikes friends too' if s['wild'] else ''}{', act last' if s['late'] else ''}{', %d%% may leave' % s['leaves'] if s['leaves'] else ''}" if s["short"] else "")
-        print(f"  {n}. {s['bodies']} {s['name']} (tier {s['tier']}; each asks {', '.join('%g %s' % (a['amount'], a['name']) for a in s['asks'])}): {s['covered']} free, {s['led']} led; {how}")
+        print(f"  {n}. {s['bodies']} {s['name']} of level {s['level']} (tier {s['tier']}; each asks {', '.join('%g %s' % (a['amount'], a['name']) for a in s['asks'])}): {s['covered']} free, {s['led']} led; {how}")
     for n, s in enumerate(v["stacks"], 1): stack(n, s)
     for n, o in enumerate(v["others"], 1):
         print(f"resting {n}: {o['name']}")
@@ -488,9 +491,9 @@ def act(p, words):
         happened(r["map"], r["told"]); land(r["map"])
         return {"day": r["map"]["day"], "told": r["told"]}
     elif do == "attack":
-        whom = lettered(p.read("map")).get(rest[0])
-        if not whom: raise Refused("nobody by that letter")
-        p.send("land.meet", whom=whom["id"]); v = p.read("battle")
+        met = lettered(p.read("map")).get(rest[0])
+        if not met: raise Refused("nobody by that letter")
+        p.send("land.meet", whom=met["id"]); v = p.read("battle")
         if v["before"]: told(v, v["before"]["events"])
         field(v)
     elif do == "look": field(p.read("battle"))

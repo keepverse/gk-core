@@ -19,7 +19,7 @@ public sealed class GreedBalanceTests
     static readonly LegionPart Part = new();
     static readonly RpgRules Rules = new(RpgContent.Load(Pack.Folder, Part));
 
-    static RunState With(GrownHero hero, ulong seed, int each) => Kinds.Aggregate(hero.Run(seed) with { Stacks = Array.Empty<Stack>() }, (run, kind) => run.WithStack(kind, each));
+    static RunState With(GrownHero hero, ulong seed, int each) => Kinds.Aggregate(hero.Run(seed) with { Stacks = Array.Empty<Stack>() }, (run, kind) => run.WithStack(kind, each, xp: run.Hero.Xp));
 
     static int MostLed(GrownHero hero)
     {
