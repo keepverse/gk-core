@@ -161,6 +161,14 @@ internal sealed class Legions
 
     public const string New = "new";
 
+    /// <summary>Some of all who were beaten in a contract only went down, and would rather march with the winner. They are of the
+    /// kind there was most of.</summary>
+    public IReadOnlyList<Alive> Spares(FightStory story)
+    {
+        var beaten = story.Won && story.Fight.From == Offer.Maker ? story.Remains.Where(r => r.Side == Side.Enemy && !r.Unique).ToArray() : Array.Empty<Remains>();
+        return beaten.MaxBy(r => r.Started) is not { } most ? Array.Empty<Alive>() : new[] { new Alive(most.Species, Math.Clamp(beaten.Sum(r => r.Started) * T.Yields / 100, 1, most.Started)) };
+    }
+
     /// <summary>After any fight: the dead stay dead, whoever was hardly led may walk away, and beaten enemies may ask to
     /// come along. All of it is drawn from the seed, so loading a save changes nothing.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)
@@ -189,10 +197,7 @@ internal sealed class Legions
             left.Add(new(stack.Species, bodies));
             after = _tell(With(after, stack.Id, 0), new StackChange(StackChange.Left, stack.Id, null, bodies, bodies));
         }
-        var beaten = story.Won && story.Fight.From == Offer.Maker ? story.Remains.Where(r => r.Side == Side.Enemy && !r.Unique).ToArray() : Array.Empty<Remains>();
-        // Some of all who were beaten lay down their arms, and they are of the kind there was most of.
-        var most = beaten.OrderByDescending(r => r.Started).FirstOrDefault();
-        var yielded = most is null ? null : new Count(most.Species, Math.Clamp(beaten.Sum(r => r.Started) * T.Yields / 100, 1, most.Started)) { Xp = Levels.At(_content, story.Fight.Level) };
+        var yielded = story.Alive.Count == 0 ? null : new Count(story.Alive[0].Species, story.Alive[0].Bodies) { Xp = Levels.At(_content, story.Fight.Level) };
         return (LegionState.Of(after) with { After = new Aftermath(fell, down, left, yielded) }).In(after);
     }
 

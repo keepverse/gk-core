@@ -55,7 +55,7 @@ public sealed class Game
         var maker = _parts.FirstOrDefault(p => p.Id == run.Battle!.Fight.From) ?? throw new ContentException($"save: nobody here settles a fight of '{run.Battle!.Fight.From}'");
         var step = maker.Settle(run);
         if (step.Refusal is not null) return step;
-        var story = FightStory.Of(Rules, run);
+        var story = _parts.Aggregate(FightStory.Of(Rules, run), (told, part) => told.Sparing(part.Spares(run, told)));
         return step with { Run = _parts.Aggregate(step.Run, (after, part) => part.Ended(run, story, after)) };
     }
 

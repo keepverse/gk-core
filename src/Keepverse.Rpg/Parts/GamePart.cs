@@ -39,6 +39,9 @@ public interface IGamePart
     /// <summary>What comes of a fight this part has made, once the player walks off its field.</summary>
     RunStep Settle(RunState run) => throw new InvalidOperationException($"'{Id}' makes no fights");
 
+    /// <summary>Who of the beaten is not dead after all. It is asked before anybody counts the dead.</summary>
+    IReadOnlyList<Alive> Spares(RunState before, FightStory story) => Array.Empty<Alive>();
+
     /// <summary>Any fight is over and settled. Every part hears of it and may add its own to the run.</summary>
     /// <param name="before">The run as it stood on the field.</param>
     RunState Ended(RunState before, FightStory story, RunState after) => after;
