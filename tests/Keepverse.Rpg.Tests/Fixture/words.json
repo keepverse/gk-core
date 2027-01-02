@@ -29,7 +29,14 @@
   "march": "march",
   "brawn": "brawn",
   "flees": "flees",
-  "control": "control"
+  "control": "control",
+  "dodge": "dodge",
+  "accuracy": "accuracy",
+  "crit": "crit",
+  "critResist": "critResist",
+  "critDamage": "critDamage",
+  "critDamageResist": "critDamageResist",
+  "penetration": "penetration", "thrift": "thrift"
  },
  "phrases": {
   "gift.flat": "{0} {1}",

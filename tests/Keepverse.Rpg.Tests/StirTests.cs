@@ -61,7 +61,7 @@ public sealed class StirTests
         }
     }
 
-    static bool Frozen(BattleState s, Fighter f) => f.Statuses.Any(x => s.Content.Statuses[x.Id].FreezeAt is > 0 and var n && x.Stacks >= n && !x.Fresh);
+    static bool Frozen(BattleState s, Fighter f) => f.Statuses.Any(x => s.Content.Statuses[x.Id].FreezeAt is > 0 and var n && x.Stacks >= n);
 
     /// <summary>It can Strike someone now, or after one turn's walk, if nobody else moves and it does not bleed to death on the way.</summary>
     static bool Reaches(BattleState s, Fighter f, IReadOnlyDictionary<string, Hex> at)

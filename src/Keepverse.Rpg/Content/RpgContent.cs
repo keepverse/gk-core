@@ -28,6 +28,7 @@ public sealed class RpgContent
     public Book<PresetEntry> Presets { get; }
     public Book<GoodEntry> Goods { get; }
     public Book<RecipeEntry> Recipes { get; }
+    public BlowRules Blows { get; }
     public IReadOnlyDictionary<string, TriggerRule> Rules { get; }
 
     /// <summary>The ground with nothing on it.</summary>
@@ -37,7 +38,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "pools", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "words",
+        "tuning", "pools", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "blow", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -75,6 +76,7 @@ public sealed class RpgContent
         Recipes = Read("recipes", EntryReader.Recipe, only: true);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
+        Blows = BlowRules.Read(new Node(Root("blow"), "blow.json"), Vocabulary.Steps);
         Words = new Lexicon(new Node(Root("words"), "words.json"), Vocabulary);
         ContentCheck.Links(this);
         foreach (var part in Parts)
@@ -87,7 +89,7 @@ public sealed class RpgContent
 
     public string TextOf(string id) => WordOf(id)?.Text ?? "";
 
-    public Word? WordOf(string id) => Find(id) is { } e ? new Word(e.Name, e.Text) : Words.Rules.GetValueOrDefault(id) ?? Parts.Select(p => p.WordOf(id)).FirstOrDefault(w => w is not null);
+    public Word? WordOf(string id) => Find(id) is { } e ? new Word(e.Name, e.Text) : Words.Rules.GetValueOrDefault(id) ?? Blows.WordOf(id) ?? Parts.Select(p => p.WordOf(id)).FirstOrDefault(w => w is not null);
 
     /// <summary>The base of the weapon among these items.</summary>
     public string? WeaponOf(IEnumerable<Item> worn) => worn.FirstOrDefault(i => Bases[i.Base].Slot == GearSlot.Weapon)?.Base;

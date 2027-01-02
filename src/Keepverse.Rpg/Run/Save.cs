@@ -87,6 +87,8 @@ public static class Save
         if (Version() == 6) WithAptitudes(c, save);
         // Before version 8 nobody tired, and whoever is there begins with all they can have.
         if (Version() == 7) save["version"] = 8;
+        // Before version 9 fights went by turns and without chance; nothing outside of one has to be changed for it.
+        if (Version() == 8) save["version"] = 9;
         // Orders like "auto" and "end" stand under any rules, and would quietly fight another fight than the player had.
         if (older && save["battle"] is JsonObject battle) battle["commands"] = new JsonArray();
         return save;

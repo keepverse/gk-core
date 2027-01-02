@@ -5,8 +5,19 @@ namespace Keepverse.Rpg;
 /// <summary>What a trigger does beyond its moment and amount. Battle finds it by <see cref="Key"/>, which
 /// travels as the argument of the platform's trigger gift.</summary>
 /// <param name="Name">What the player sees when it fires; without one, the record's name.</param>
-public sealed record TriggerRule(string Key, Moment When, Effect Effect, string? What, string At, bool ByManaged, bool OfDamage, Limit Limit,
-    string? OtherHad, int Distance, IReadOnlyList<string> Ground, IReadOnlyList<string> Without, bool AnyRange, bool NoPush, string? Name);
+/// <param name="Met">What is asked before it answers.</param>
+/// <param name="Names">Records it speaks of, which have to exist.</param>
+public sealed record TriggerRule(string Key, string When, EffectKind Effect, string? What, string At, bool ByManaged, bool OfDamage, Limit Limit,
+    Condition Met, IReadOnlyList<(string Kind, string Id)> Names, bool AnyRange, bool NoPush, string? Name)
+{
+    /// <summary>The hex it is about; -1 for none.</summary>
+    public int PlaceOf(Happened h) => At switch
+    {
+        "self" => h.Owner.At,
+        "hex" => h.Hex,
+        _ => h.Other?.At ?? -1,
+    };
+}
 
 /// <summary>A gift as content writes it: one shape for every system.</summary>
 public sealed class GiftSpec
@@ -61,7 +72,7 @@ public sealed class GiftSpec
         else
         {
             var rule = ReadRule(n, key, words);
-            spec = new GiftSpec(a => new Gift.Trigger(rule.When.ToString(), rule.Effect.ToString(), rule.Key, a, scope), amounts, null, need, rule);
+            spec = new GiftSpec(a => new Gift.Trigger(rule.When, rule.Effect.Id, rule.Key, a, scope), amounts, null, need, rule);
         }
         n.End();
         return spec;
@@ -69,8 +80,9 @@ public sealed class GiftSpec
 
     static TriggerRule ReadRule(Node n, string key, Vocabulary words)
     {
-        var when = n.Word<Moment>("trigger");
-        var effect = n.Word<Effect>("effect");
+        var (when, does) = (n.Text("trigger"), n.Text("effect"));
+        if (!words.Moments.Contains(when)) throw n.Wrong($"'{when}' is not one of {string.Join(", ", words.Moments)}");
+        var effect = words.Effects.FirstOrDefault(e => e.Id == does) ?? throw n.Wrong($"'{does}' is not one of {string.Join(", ", words.Effects.Select(e => e.Id))}");
         var at = n.Text("at");
         if (!Words.Places.Contains(at)) throw n.Wrong($"unknown place '{at}'");
         var by = n.TextOrNull("by");
@@ -78,17 +90,10 @@ public sealed class GiftSpec
         var of = n.TextOrNull("of");
         if (of is not null and not "health" and not "damage") throw n.Wrong($"unknown share '{of}'");
         var what = n.TextOrNull("what");
-        if (what is null && effect is Effect.ApplyStatus or Effect.CopyStatus or Effect.SpendStatus or Effect.MakeGround or Effect.DelayedHit)
-            throw n.Wrong($"effect '{effect}' needs 'what'");
-        var (had, distance, ground, without) = ((string?)null, 0, (IReadOnlyList<string>)Array.Empty<string>(), (IReadOnlyList<string>)Array.Empty<string>());
-        if (n.Has("if"))
-        {
-            var c = n.Child("if");
-            (had, distance, ground, without) = (c.TextOrNull("otherHad"), c.Int("distance", 0), c.Texts("ground"), Tags(c, "without", words));
-            c.End();
-        }
-        return new TriggerRule(key, when, effect, what, at, by == "managed", of == "damage", n.Word("limit", Limit.Activation),
-            had, distance, ground, without, n.Flag("anyRange"), n.Flag("noPush"), n.TextOrNull("name"));
+        if (what is null && effect.What is not null) throw n.Wrong($"effect '{effect.Id}' needs 'what'");
+        var (met, names) = n.Has("if") ? Conditions.Read(n.Child("if"), words) : ((_, _, _) => true, Array.Empty<(string, string)>());
+        if (effect.What is { } kind) names = names.Append((kind, what!)).ToArray();
+        return new TriggerRule(key, when, effect, what, at, by == "managed", of == "damage", n.Word("limit", Limit.Activation), met, names, n.Flag("anyRange"), n.Flag("noPush"), n.TextOrNull("name"));
     }
 
     public static TagSet Scope(Node n, string field, Vocabulary words) => TagSet.From(Tags(n, field, words));

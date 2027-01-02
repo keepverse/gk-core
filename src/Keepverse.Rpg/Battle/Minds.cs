@@ -6,13 +6,15 @@ internal static class Minds
 {
     readonly record struct Option(decimal Score, int Action, int Target, int Hex, string? Skill, int At);
 
-    public static void Act(Resolver real, Fighter f)
+    public static void Act(Resolver real, Fighter who)
     {
-        var s = real.S;
-        real.Rouse(f);
+        real.Rouse(who);
+        // It thinks with what its side knows, and may run into somebody it does not know of.
+        var s = real.S.SeenBy(who.Side);
+        var f = s.All[who.Id];
         if (Runs(s, f) || s.BorneBy(f).Any())
         {
-            real.Leave(f);
+            real.Leave(who);
             return;
         }
         var alone = Alone(s, f);
@@ -22,7 +24,8 @@ internal static class Minds
         var plan = new List<Step>();
         if (best.Hex != f.At) plan.Add(new(null, best.Hex));
         if (best.Skill is { } skill) plan.Add(new(skill, best.At));
-        foreach (var step in WithQuick(s, f, plan, alone)) Take(real, f, step);
+        foreach (var step in WithQuick(s, f, plan, alone))
+            if (s == real.S || Can(real.S.SeenBy(who.Side), who, step)) Take(real, who, step);
     }
 
     static Option Best(IEnumerable<Option> options) => options.OrderByDescending(o => o.Score).ThenBy(o => o.Action).ThenBy(o => o.Target).ThenBy(o => o.Hex).First();
@@ -69,7 +72,7 @@ internal static class Minds
     /// Quick makes it impossible or opens something better. It never takes the place of walking or striking.</summary>
     static IReadOnlyList<Step> WithQuick(BattleState s, Fighter f, IReadOnlyList<Step> plan, bool alone)
     {
-        var quicks = f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a) is { Slot: Slot.Quick } q && f.CooldownOf(a) == 0
+        var quicks = f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a) is { Slot: Slot.Quick } q && s.CooldownOf(f, a) == 0
             && !(s.Waits(f) && (q.Skill.Swaps || q.Skill.Shape is Shape.Walk or Shape.Leap or Shape.Dash))).ToArray();
         if (quicks.Length == 0 || Unmet(s, f)) return plan;
         var best = plan;
@@ -130,24 +133,24 @@ internal static class Minds
     {
         var s = r.S;
         decimal sum = 0;
-        decimal Smoulders(Fighter f) => 100m * Math.Min(f.Hp, f.Statuses.Where(x => s.Content.Statuses[x.Id].StartTick > 0).Sum(x => x.Amount * x.Turns)) / f.MaxHp;
+        decimal Smoulders(Fighter f) => 100m * Math.Min(f.Hp, f.Statuses.Where(x => s.Content.Statuses[x.Id].StartTick > 0).Sum(x => x.Amount * s.Ticks(x))) / f.MaxHp;
         foreach (var o in s.Living)
         {
             if (o.Side == me.Side) { sum -= Smoulders(o); continue; }
             sum += Smoulders(o);
             foreach (var m in s.Marks.Where(m => s.All[m.Owner].Side == me.Side && m.Hexes.Contains(o.At)))
-                sum += Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), o) * s.Content.Tuning.MindPrepared;
+                sum += Share(s, s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), o) * s.Content.Tuning.MindPrepared;
             if (r.Frozen(o) || o.Stats.Strike is not { } id) continue;
             var strike = o.Stats.Ability(id);
             var from = Paths.Of(s, o).Reachable.Prepend(o.At).ToArray();
             decimal worst = 0, met = 0;
             foreach (var f in s.Living.Where(f => f.Side == me.Side && from.Any(h => Aim.Reaches(s, h, f.At, strike))))
             {
-                var hit = Share(o, strike, s.InPlaceOf(f).Who);
+                var hit = Share(s, o, strike, s.InPlaceOf(f).Who);
                 if (hit <= worst) continue;
                 worst = hit;
                 met = strike.Ranged || s.Adjacent(f, o) || f.Stats.Strike is not { } own ? 0
-                    : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect == Effect.Strike).Sum(t => t.Amount / 100 * Share(f, f.Stats.Ability(own), o));
+                    : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect.Id == Effects.Strike).Sum(t => t.Amount / 100 * Share(s, f, f.Stats.Ability(own), o));
             }
             sum += met - worst;
         }
@@ -155,12 +158,12 @@ internal static class Minds
     }
 
     /// <summary>What a blow would take of somebody, in percent of its health.</summary>
-    static decimal Share(Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Lands(by, on, a.Damage * on.Stats.Taken(a.Tags))) / on.MaxHp;
+    static decimal Share(BattleState s, Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Weigh(s, by, a, on)) / on.MaxHp;
 
     /// <summary>What a friend's charge, or a blow that cannot tell them apart, would do to this one where it stands. It can be pushed or called into that line, but never
     /// walks there by itself.</summary>
     static decimal InTheWay(BattleState s, Fighter me) => s.Marks.Where(m => m.Owner != me.Id && m.From >= 0 && !Aim.Lost(s, m) && s.All[m.Owner] is { Alive: true } o && o.Side == me.Side
-        && o.Stats.Ability(m.Skill).Skill is { Shape: Shape.Charge } or { Blind: true } && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
+        && o.Stats.Ability(m.Skill).Skill is { Shape: Shape.Charge } or { Blind: true } && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s, s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
 
     /// <summary>It has had enough.</summary>
     static bool Runs(BattleState s, Fighter f) => !s.Waits(f) && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
@@ -198,7 +201,7 @@ internal static class Minds
 
     /// <summary>Nobody of the other side has acted yet. A mind takes its place first and sees who comes, so no fight is decided
     /// before the first order.</summary>
-    static bool Unmet(BattleState s, Fighter f) => s.Round == 1 && !s.Order.Take(s.Turn).Concat(s.Order.Where(id => s.All[id].Held)).Any(id => s.All[id].Side != f.Side);
+    static bool Unmet(BattleState s, Fighter f) => s.Round == 1 && !s.All.Any(o => o.Side != f.Side && (o.Acted || o.Held));
 
     /// <summary>Where nobody of the other side could strike it in their next turn. Coming closer without striking would only be a
     /// gift.</summary>

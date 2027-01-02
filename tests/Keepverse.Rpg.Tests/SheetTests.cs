@@ -13,10 +13,11 @@ public sealed class SheetTests
         ["hero/skill.shove/push"] = b => new Scene(b).At(-4, 0).Foe("post", -3, 0).Use("shove", -3, 0)[1].Hex.Q + 3,
         ["hero/skill.arc/radius"] = b => (Battle.Area(new Scene(b).Foe("post", 4, 0).Start().State, "skill.arc", new(1, 0)).Count - 1) / 2m,
         ["hero/skill.storm/chains"] = b => new Scene(b).Foe("post", 2, 0).Foe("post", 3, 0).Foe("post", 4, 0).Use("storm", 2, 0).Events.OfType<Hit>().Count() - 1,
-        ["hero/skill.arc/cooldown"] = b => new Scene(b).Foe("post", 1, 0).Use("arc", 1, 0).Hero.CooldownOf("skill.arc"),
+        ["hero/skill.arc/cooldown"] = b => new Scene(b).Foe("post", 1, 0).Use("arc", 1, 0) is var s ? (s.Hero.Cooldowns.Single().Ready - s.State.Now) / 1000 : 0,
         ["hero/skill.fire/status"] = b => new Scene(b).Foe("post", 2, 0).Use("fire", 2, 0).End().Events.OfType<Tick>().Single().Amount * 20,
         ["hero/health"] = b => new Scene(b).Foe("post", 4, 0).Start().Hero.Hp,
-        ["hero/armour"] = b => 10 - new Scene(b).Foe("post", 1, 0).End().Events.OfType<Hit>().Single().Amount,
+        // Five blows of 10: armour of 10 leaves half of them.
+        ["hero/armour"] = b => Rounding.HalfUp(500m / new Scene(b).Foe("post", 1, 0, 5).End().Events.OfType<Hit>().Single().Amount - 10),
         ["hero/move"] = b => Battle.Moves(new Scene(b).At(-4, 0).Foe("post", 4, -4).Start().State).Max(h => h.DistanceTo(new(-4, 0))),
         ["hero/mains"] = b => Uses(b),
         ["hero/pincer"] = b => (new Scene(b).Troops(2, 0).Foe("post", 1, 0, 10).Use("hit", 1, 0).Events.OfType<Hit>().First().Amount - 10) * 10,

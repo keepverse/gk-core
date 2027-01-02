@@ -33,18 +33,25 @@ public sealed record LowRule(int Below, string Status);
 /// <param name="Swaps">Its owner and the one it is aimed at change places.</param>
 /// <param name="Stands">Nobody moves in this turn once they have used it.</param>
 /// <param name="Follows">It can only follow the Main of the same turn.</param>
+/// <param name="Time">What it takes on the clock, when that is not what its slot takes.</param>
 /// <param name="Blind">It strikes whoever stands there, friend or not.</param>
 /// <param name="Prepared">It is shown where it will land, and lands there when its owner acts again, whoever stands there then.</param>
 public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, IReadOnlyList<string> Tags, Shape Shape, int Range, int Radius,
     decimal Coef, int Cooldown, int Push, int Pull, int Chains, int Stacks, decimal Ward, decimal Heal, decimal Order, bool Cleanses, bool Prepared,
-    string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need, bool Blind = false) : Entry(Id, Name, Text);
+    string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need, bool Blind = false, int Time = 0) : Entry(Id, Name, Text)
+{
+    /// <summary>What one body gives for it, by pool; less than nothing is what it gets. It is paid when it is done, whatever comes of it.</summary>
+    public IReadOnlyDictionary<string, int> Costs { get; init; } = new Dictionary<string, int>();
+    /// <summary>Whoever pays with their health may die of it. Otherwise nobody gives their last.</summary>
+    public bool Deadly { get; init; }
+}
 
-/// <param name="Turns">Activations of the bearer it lasts; for a counted status, one is lost each.</param>
-/// <param name="Rounds">Or: round ends it outlives.</param>
+/// <param name="Rounds">How long it lasts, from the moment it is given; a counted status loses one stack each time.</param>
+/// <param name="EndsAt">Or: moments of the bearer that end it. What is for one turn ends when that is over; who hides is seen when it acts.</param>
 /// <param name="UntilTurn">Or: it lasts until whoever gave it acts again.</param>
 /// <param name="Redirects">Hits on the bearer land on whoever gave it, while they stand side by side.</param>
-public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, int Turns, int Rounds, int Max, Stacking Stacking,
-    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, decimal Rounds, int Max, Stacking Stacking,
+    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, IReadOnlyList<string> EndsAt, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
     string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);

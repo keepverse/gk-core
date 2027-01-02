@@ -172,7 +172,7 @@ def field(view):
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"] if not good(f)) + bears(a["facts"])
             print(f"{name[a['id']]} {a['name']}{' (captain)' if a['rank'] == 'elite' else ''} at {at(a['at'])}: {a['hp']['now']}/{a['hp']['max']}"
-                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}| {facts}")
+                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}{spent(a)}| {facts}")
     print("order: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "now" and t["state"] != "done")
           + " | next: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "next"))
     plans(view)
@@ -182,7 +182,15 @@ def field(view):
         print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}{'; or back' if choices['canTakeBack'] else ''}{'; or down, for the whole turn' if choices['canPutDown'] else ''}")
         for s in choices["skills"]:
             if s["open"]:
-                print(f"  {s['id'].split('.')[-1]} ({s['slot']}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
+                print(f"  {s['id'].split('.')[-1]} ({', '.join([s['slot']] + [price(c) for c in s['costs']])}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
+
+
+def spent(actor):
+    return "".join("%s %d/%d " % (p["name"], p["left"], p["most"]) for p in actor["pools"] if p["left"] < p["most"])
+
+
+def price(cost):
+    return ("gives back " if cost["amount"] < 0 else "") + "%d %s" % (abs(cost["amount"]), cost["name"])
 
 
 def piles(view):
@@ -245,13 +253,15 @@ def told(view, events):
     def who(id): return letter(id) if id else "nobody"
     for e in events:
         kind = e["type"]
-        if kind in ("RoundStart", "Turn"):
-            if line: print("  " + "; ".join(line))
-            line = [f"round {e['round']}" if kind == "RoundStart" else f"{who(e['actor'])}:"]
+        if kind in ("RoundStart", "RoundEnd", "Turn"):
+            if len(line) > 1 or line and not line[0].startswith("as round"): print("  " + "; ".join(line))
+            line = [f"round {e['round']}" if kind == "RoundStart" else f"as round {e['round']} ends:" if kind == "RoundEnd" else f"{who(e['actor'])}:"]
         elif kind == "Moved": line.append(f"{who(e['actor'])} {e['how']} to {at(e['path'][-1])}")
         elif kind == "Acted": line.append(word(view, e["skill"]) + (f" on {who(e['target'])}" if e.get("target") else ""))
         elif kind == "Prepared": line.append(f"{who(e['actor'])} prepares {word(view, e['skill'])} on {' '.join(at(h) for h in e['area'])}")
         elif kind == "Left": line.append(f"{who(e['actor'])} LEAVES with {e['bodies']} alive")
+        elif kind == "Hit" and not e["amount"]: line.append(f"{who(e['by'])} misses {who(e['actor'])} ({', '.join(word(view, b) for b in e['boosts'])})")
+        elif kind == "Pool": line.append(f"{who(e['actor'])} has {e['left']}/{e['most']} {e['pool']} left")
         elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' as a parting blow' if e['source'] == 'parting-blow' else ''}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
         elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
         elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
@@ -277,7 +287,7 @@ def outcome(view, preview):
         part += f" to {at(o['to'])}" if o["to"] else ""
         part += f" {statuses(view, o['statuses'])}" if o["statuses"] else ""
         parts.append(part + (f" [{', '.join(o['notes'])}]" if o["notes"] else ""))
-    return "; ".join(parts) or "nothing"
+    return ("; ".join(parts) or "nothing") + ("" if preview["sure"] else " -- on the whole: some of it hangs on chance")
 
 
 def changes(list):

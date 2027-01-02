@@ -22,13 +22,13 @@ public sealed class BattleState
     {
         var c = new BattleState(Rules, Radius, Field, Twists, Opening)
         {
-            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
+            Round = Round, Now = Now, Acting = Acting, Spent = Spent, Seed = Seed, Rolled = Rolled, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
         c.All.EnsureCapacity(All.Count + Arrivals.Count);
         foreach (var f in All) c.All.Add(f.Copy());
-        c.Strip.AddRange(Strip);
+        c.Done.AddRange(Done);
         c.Used.AddRange(Used);
         return c;
     }
@@ -59,15 +59,23 @@ public sealed class BattleState
     internal readonly GroundEntry[] Grounds;
     /// <summary>Round ends until a ground goes out; 0 means it never does.</summary>
     internal readonly int[] GroundLeft;
-    internal readonly List<int> Strip = new();
+    /// <summary>Who has had a turn in this round, each time they had one.</summary>
+    internal readonly List<int> Done = new();
     /// <summary>Limited things already done: by whom, what, and whether the round or the activation clears it.</summary>
     internal readonly List<(int Who, string What, bool Round)> Used = new();
 
     public IReadOnlyList<Fighter> Fighters => All;
     public int Round { get; internal set; }
-    /// <summary>This round's order, by fighter id.</summary>
-    public IReadOnlyList<int> Order => Strip;
-    public int Turn { get; internal set; }
+    /// <summary>The time on the clock, from the first moment of the battle.</summary>
+    public int Now { get; internal set; }
+    internal int RoundEnds => Round * Content.Tuning.Clock.Round;
+    /// <summary>Who has the turn, or -1 while time goes by.</summary>
+    internal int Acting = -1;
+    /// <summary>Where the chance of this fight comes from, and how often it was asked.</summary>
+    internal ulong Seed;
+    internal int Rolled;
+    /// <summary>What the Mains of this turn have taken.</summary>
+    internal int Spent;
     public Outcome Outcome { get; internal set; }
     public IReadOnlyList<Arrival> Arrivals { get; internal set; } = Array.Empty<Arrival>();
     public IReadOnlyList<Mark> Marks { get; internal set; } = Array.Empty<Mark>();
@@ -87,7 +95,7 @@ public sealed class BattleState
     internal bool Followed;
 
     /// <summary>Who acts now, while the battle runs.</summary>
-    public Fighter? Current => Outcome == Outcome.None && Turn < Strip.Count ? All[Strip[Turn]] : null;
+    public Fighter? Current => Outcome == Outcome.None && Acting >= 0 ? All[Acting] : null;
 
     public GroundEntry GroundAt(int hex) => Grounds[hex];
 
@@ -100,6 +108,23 @@ public sealed class BattleState
         return null;
     }
 
+    public bool Sees(Side side, Fighter f) => f.Side == side || !f.Hidden;
+
+    /// <summary>The fight as one side knows it: whoever hides from it is not in it. Everything that side is told or thinks of starts from
+    /// here, so nothing can give away who is hidden.</summary>
+    public BattleState SeenBy(Side side)
+    {
+        if (!All.Any(f => f.Alive && !Sees(side, f))) return this;
+        var c = Copy();
+        (c.Before, c.Unmoved) = (Before, Unmoved);
+        foreach (var f in c.All.Where(f => f.Alive && !Sees(side, f)).ToArray()) f.Veiled = true;
+        c.Marks = c.Marks.Where(m => !c.All[m.Owner].Veiled).ToArray();
+        return c;
+    }
+
+    /// <summary>The same, as whoever acts now knows it.</summary>
+    internal BattleState SeenByActing() => Current is { } f ? SeenBy(f.Side) : this;
+
     public bool Adjacent(Fighter a, Fighter b) => a.Hex.DistanceTo(b.Hex) == 1;
 
     public IEnumerable<Fighter> Beside(Fighter f) => Living.Where(o => o.Id != f.Id && Adjacent(o, f));
@@ -108,6 +133,39 @@ public sealed class BattleState
     internal (Fighter Who, string? Why) InPlaceOf(Fighter meant) =>
         meant.Statuses.FirstOrDefault(s => Content.Statuses[s.Id].Redirects) is { } given && All[given.By] is { Alive: true } stands && Adjacent(stands, meant) ? (stands, given.Id) : (meant, null);
 
-    /// <summary>The order a round starting now would have.</summary>
-    public IReadOnlyList<int> NextOrder() => Living.OrderBy(f => f.Stats.Control < Content.Tuning.Control.Late).ThenByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();
+    /// <summary>When somebody gets to act, if nothing changes. Who is hardly led is late.</summary>
+    public int When(Fighter f) => f.Next + Lag(f);
+    /// <summary>How far somebody is behind those who are led, all the time and not more with every turn.</summary>
+    internal int Lag(Fighter f) => f.Stats.Control < Content.Tuning.Control.Late ? Content.Tuning.Clock.Late : 0;
+    /// <summary>Whose turn is next. Of two at once the player's own are first, and then whoever came first.</summary>
+    internal Fighter Next() => Living.MinBy(f => (When(f), f.Side, f.Id))!;
+    /// <summary>When the next status ends.</summary>
+    internal int NextEnd() => Living.SelectMany(f => f.Statuses).Where(s => s.Ends > 0).Select(s => s.Ends).DefaultIfEmpty(int.MaxValue).Min();
+
+    /// <summary>The turns that are coming until then, if everybody takes whole ones and nothing changes: who, when, and how many
+    /// of their own come before it.</summary>
+    internal IReadOnlyList<(Fighter Who, int At, int After)> Coming(int until)
+    {
+        var (t, all) = (Content.Tuning.Clock, new List<(Fighter Who, int At, int After)>());
+        foreach (var f in Living)
+        {
+            var whole = Math.Max(1, f.Takes(t.Move + t.Main));
+            var (at, n) = (f == Current ? Now + whole : Math.Max(Now, When(f)), 0);
+            for (; at <= until; at += whole) all.Add((f, at, n++));
+        }
+        return all.OrderBy(x => x.At).ThenBy(x => x.Who.Side).ThenBy(x => x.Who.Id).ToArray();
+    }
+
+    /// <summary>How often a status that hurts at the end of a round still will.</summary>
+    public int Ticks(Status s) => s.Ends == 0 ? 0 : s.Ends / Content.Tuning.Clock.Round - Now / Content.Tuning.Clock.Round;
+    /// <summary>So long it lasts yet, in rounds, begun ones whole.</summary>
+    internal int RoundsTo(int time) => time <= Now ? 0 : (time - Now + Content.Tuning.Clock.Round - 1) / Content.Tuning.Clock.Round;
+
+    /// <summary>Rounds until a skill can be used again, or bodies that have to fall first.</summary>
+    public int CooldownOf(Fighter f, string skill)
+    {
+        foreach (var c in f.Cooldowns)
+            if (c.Skill == skill) return c.Falls > 0 ? c.Falls : RoundsTo(c.Ready);
+        return 0;
+    }
 }

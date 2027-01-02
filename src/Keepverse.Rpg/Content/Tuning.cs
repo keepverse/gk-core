@@ -44,6 +44,18 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 /// <param name="Late">Below this it acts after everyone who obeys.</param>
 /// <param name="Wild">Below this it strikes the nearest body, a friend's too, when it goes its own way.</param>
 /// <param name="Leaderless">The status of those whose manager has fallen.</param>
+/// <summary>How time passes in a battle. Everything that lasts is counted in it, so it means the same for the quick and the slow.</summary>
+/// <param name="Round">How long a round is. What burns, grows and closes in does so at its end.</param>
+/// <param name="Speed">The speed at which everything takes exactly as long as it says; twice as fast is half as long.</param>
+/// <param name="Slowest">Nobody is slower, whatever weighs on them.</param>
+/// <param name="First">What goes by before anybody's first turn.</param>
+/// <param name="Move">What walking takes.</param>
+/// <param name="Main">What a Main takes, unless the skill says otherwise. One that somebody has beside the first takes nothing more.</param>
+/// <param name="Least">What a turn takes in which less was done.</param>
+/// <param name="Hold">How long somebody waits who holds.</param>
+/// <param name="Late">How much later than others who are hardly led get to act.</param>
+public sealed record ClockTuning(int Round, int Speed, int Slowest, int First, int Move, int Main, int Least, int Hold, int Late);
+
 public sealed record ControlTuning(int Least, int Late, int Wild, string Leaderless);
 
 /// <summary>Packs on the ground.</summary>
@@ -102,9 +114,7 @@ public sealed class Tuning
     public int Outgrown { get; private set; }
     /// <summary>What people call a creature that is not like its kind.</summary>
     public IReadOnlyList<string> WildNames { get; private set; } = null!;
-    public decimal LeastShare { get; private set; }
     public decimal PartingBlow { get; private set; }
-    public int MomentumHexes { get; private set; }
     public decimal ImpactCoef { get; private set; }
     public int ImpactSteps { get; private set; }
     public int PushHexes { get; private set; }
@@ -113,6 +123,9 @@ public sealed class Tuning
     public int QuickCooldown { get; private set; }
     public int Rounds { get; private set; }
     public int ChainReach { get; private set; }
+    /// <summary>How many answers deep a chain may go.</summary>
+    public int ChainDepth { get; private set; }
+    public ClockTuning Clock { get; private set; } = null!;
     public decimal MindOwnLoss { get; private set; }
     public decimal MindDistance { get; private set; }
     public decimal MindAlone { get; private set; }
@@ -185,7 +198,7 @@ public sealed class Tuning
     void ReadBattle(Node n)
     {
         var hit = n.Child("hit");
-        (LeastShare, PartingBlow, MomentumHexes) = (hit.Number("leastShare"), hit.Number("partingBlow"), hit.Int("momentumHexes"));
+        PartingBlow = hit.Number("partingBlow");
         hit.End();
         var push = n.Child("push");
         (ImpactCoef, ImpactSteps, PushHexes, ImpactStatus) = (push.Number("impactCoef"), push.Int("impactSteps"), push.Int("maxHexes"), push.Text("status"));
@@ -193,12 +206,14 @@ public sealed class Tuning
         var cooldown = n.Child("cooldown");
         (MainCooldown, QuickCooldown) = (cooldown.Int("main"), cooldown.Int("quick"));
         cooldown.End();
-        (Rounds, ChainReach) = (n.Int("rounds"), n.Int("chainReach"));
+        (Rounds, ChainReach, ChainDepth) = (n.Int("rounds"), n.Int("chainReach"), n.Int("chainDepth"));
         var mind = n.Child("mind");
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();
         var piles = n.Child("piles");
         Piles = End(piles, new PileTuning(piles.Text("status"), piles.Number("near")));
+        var clock = n.Child("clock");
+        Clock = End(clock, new ClockTuning(clock.Int("round"), clock.Int("speed"), clock.Int("slowest"), clock.Int("first"), clock.Int("move"), clock.Int("main"), clock.Int("least"), clock.Int("hold"), clock.Int("late")));
         var control = n.Child("control");
         Control = End(control, new ControlTuning(control.Int("least"), control.Int("late"), control.Int("wild"), control.Text("leaderless")));
         var s = n.Child("starts");

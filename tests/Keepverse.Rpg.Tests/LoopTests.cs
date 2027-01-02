@@ -73,7 +73,7 @@ public sealed class LoopTests
                 var command = Greedy.Choose(p.Run.Live);
                 var preview = p.Preview("battle.act", command);
                 var step = p.Send("battle.act", command);
-                Assert.Equal(preview.GetProperty("intents").GetRawText(), step.GetProperty("view").GetProperty("intents").GetRawText());
+                if (preview.GetProperty("sure").GetBoolean()) Assert.Equal(preview.GetProperty("intents").GetRawText(), step.GetProperty("view").GetProperty("intents").GetRawText());
                 Explained(preview, step);
                 if (reload) Reload(p);
             }
@@ -111,7 +111,7 @@ public sealed class LoopTests
     }
 
     /// <summary>A screen finds words for every source and boost, and a preview holds what giving the command returned
-    /// before an enemy acted.</summary>
+    /// before an enemy acted, as far as that did not hang on chance.</summary>
     static void Explained(JsonElement preview, JsonElement step)
     {
         var (view, events) = (step.GetProperty("view"), step.GetProperty("events").EnumerateArray().ToArray());
@@ -123,7 +123,7 @@ public sealed class LoopTests
                 foreach (var b in boosts.EnumerateArray()) Assert.True(words.TryGetProperty(b.GetString()!, out _), e.GetRawText());
         }
         var mine = events.TakeWhile(e => e.GetProperty("type").GetString() != "Turn" || !e.GetProperty("actor").GetString()!.StartsWith("foe", StringComparison.Ordinal));
-        Assert.Equal(mine.Select(e => e.GetRawText()), preview.GetProperty("events").EnumerateArray().Select(e => e.GetRawText()));
+        if (preview.GetProperty("sure").GetBoolean()) Assert.Equal(mine.Select(e => e.GetRawText()), preview.GetProperty("events").EnumerateArray().Select(e => e.GetRawText()));
         Assert.Equal(JsonValueKind.String, view.GetProperty("actors")[0].GetProperty("weapon").ValueKind);
         Assert.True(view.GetProperty("contract").GetProperty("level").GetInt32() > 0);
     }

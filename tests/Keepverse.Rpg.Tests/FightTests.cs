@@ -85,23 +85,24 @@ public sealed class FightTests
     }
 
     [Fact]
-    public void Holding_moves_to_the_end_of_the_round_once_and_starts_no_second_turn()
+    public void Holding_waits_for_the_others_once_and_starts_no_second_turn()
     {
-        var s = new Scene().Foe("walker", 1, 0).Ground("coal", (0, 0)).Start();
-        Assert.Equal(1, s.Stacks(s.Hero, "burn"));
+        var s = new Scene().Foe("walker", 1, 0).Start();
         s.Do(BattleCommand.Hold);
-        Assert.Equal(s.Hero, s.State.Current);
-        Assert.Equal(1, s.Stacks(s.Hero, "burn"));
+        Assert.Equal(new[] { "foe-1", "hero" }, s.Events.OfType<Turn>().Select(t => t.Actor));
+        Assert.Equal((s.Hero, 1), (s.State.Current, s.State.Round));
         Assert.Equal(90, s.Hero.Hp);
         Assert.NotNull(Battle.Refuse(s.State, BattleCommand.Hold));
     }
 
+    static int Cooling(Scene s) => s.State.CooldownOf(s.Hero, "skill.arc");
+
     [Fact]
-    public void Cooldowns_count_your_own_turns()
+    public void Cooldowns_count_rounds()
     {
         var s = new Scene().Foe("post", 1, 0).Use("arc", 1, 0).End();
-        Assert.Equal("Ready in 2 turns.", Battle.Blocked(s.State, s.Hero, "skill.arc"));
-        Assert.Equal("Ready next turn.", Battle.Blocked(s.End().State, s.Hero, "skill.arc"));
+        Assert.Equal("Ready in 2 rounds.", Battle.Blocked(s.State, s.Hero, "skill.arc"));
+        Assert.Equal("Ready within a round.", Battle.Blocked(s.End().State, s.Hero, "skill.arc"));
         Assert.Null(Battle.Blocked(s.End().State, s.Hero, "skill.arc"));
     }
 
@@ -109,9 +110,9 @@ public sealed class FightTests
     public void In_still_air_only_a_fallen_body_brings_a_skill_back()
     {
         var s = new Scene(Small.Hero("mains more more more more more more")).Twist("still").Foe("post", 1, 0, 2).Use("arc", 1, 0);
-        Assert.Equal(1, s.Hero.CooldownOf("skill.arc"));
-        Assert.Equal(1, s.End().Hero.CooldownOf("skill.arc"));
-        Assert.Equal(0, s.Use("shove", 1, 0).Hero.CooldownOf("skill.arc"));
+        Assert.Equal(1, Cooling(s));
+        Assert.Equal(1, Cooling(s.End()));
+        Assert.Equal(0, Cooling(s.Use("shove", 1, 0)));
     }
 
     [Fact]

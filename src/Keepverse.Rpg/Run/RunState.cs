@@ -50,7 +50,7 @@ public readonly record struct Might(int Level, decimal Bodies);
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -179,7 +179,12 @@ public sealed record RunState
     public BattleSetup Meet(RpgRules rules, Fight fight, IReadOnlyList<string>? down = null)
     {
         var leaders = Leaders(rules);
-        return fight.Setup(rules.Content, leaders, March(rules, leaders)) with { Down = down };
+        return fight.Setup(rules.Content, leaders, March(rules, leaders)) with
+        {
+            Down = down,
+            // The same fight from the same place in the story falls the same way, however often a save is opened.
+            Seed = Draw("fight", FormattableString.Invariant($"{fight.Title}/{Hero.Xp}")).Next(),
+        };
     }
 }
 

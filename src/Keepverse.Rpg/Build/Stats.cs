@@ -13,6 +13,8 @@ public sealed record Ability(SkillEntry Skill, TagSet Tags, int Range, int Radiu
     public string Id => Skill.Id;
     public Slot Slot => Skill.Slot;
     public bool Ranged { get; } = Tags.Has("Ranged");
+    /// <summary>What one body gives for it, or gets when it is less than nothing.</summary>
+    public IReadOnlyList<(PoolEntry Pool, int Amount)> Costs { get; init; } = Array.Empty<(PoolEntry, int)>();
 }
 
 /// <summary>A trigger in force, with the record that gave it.</summary>
@@ -23,7 +25,7 @@ public sealed class Stats
 {
     readonly RpgContent _content;
     readonly ConcurrentDictionary<string, Ability> _abilities = new(StringComparer.Ordinal);
-    readonly ConcurrentDictionary<TagSet, decimal> _taken = new();
+    readonly ConcurrentDictionary<(string Channel, TagSet Tags), decimal> _scoped = new();
     readonly ConcurrentDictionary<string, int> _costs = new(StringComparer.Ordinal);
     readonly ConcurrentDictionary<string, decimal> _shares = new(StringComparer.Ordinal);
 
@@ -36,6 +38,7 @@ public sealed class Stats
         Armour = Exact("armour");
         Move = Whole("move");
         Speed = Whole("speed");
+        Pace = Exact("speed");
         Mains = Whole("mains");
         (Crowd, Sweep) = (Whole("crowd"), Whole("sweep"));
         Strike = actor.Actions.FirstOrDefault(a => content.Skills[a].Tags.Contains("Strike"));
@@ -48,11 +51,11 @@ public sealed class Stats
             .ToLookup(r => r.Rule.When);
     }
 
-    readonly ILookup<Moment, Ready> _triggers;
+    readonly ILookup<string, Ready> _triggers;
 
     public ResolvedActor Actor { get; }
 
-    public IEnumerable<Ready> Triggers(Moment when) => _triggers[when];
+    public IEnumerable<Ready> Triggers(string when) => _triggers[when];
     public int BodyHp { get; }
     public int StartBodies { get; }
 
@@ -67,6 +70,8 @@ public sealed class Stats
     public decimal Armour { get; }
     public int Move { get; }
     public int Speed { get; }
+    /// <summary>The same, not rounded: how fast the clock of a battle runs for it.</summary>
+    internal decimal Pace { get; }
     public int Mains { get; }
 
     /// <summary>The skill it hits with when something gives it a free blow.</summary>
@@ -98,16 +103,15 @@ public sealed class Stats
         return _abilities[id] = new Ability(s, tags, Whole("range", tags, s.Range), Whole("radius", tags, s.Radius), Whole("push", tags, s.Push), s.Pull, Whole("chains", tags, s.Chains),
             Math.Max(least, Whole("cooldown", tags, s.Cooldown)), s.Coef == 0 ? 0 : Heart * Exact("damage", tags, Power * s.Coef + MaxHp * Exact("brawn", tags) / 100),
             Heart * Exact("damage", impact, Power * t.ImpactCoef), impact, Heart * Exact("status", tags, 1),
-            tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0);
+            tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0)
+        {
+            Costs = s.Costs.Select(c => (Pool: _content.Pools[c.Key], c.Value)).Select(c => (c.Pool, c.Value <= 0 ? c.Value
+                : Math.Max(1, Rounding.HalfUp(c.Value * 100m / Math.Max(1, 100 + Exact("thrift", TagSet.From(tags.Tags.Concat(c.Pool.Tag.Tags)))))))).ToArray(),
+        };
     }
 
-    /// <summary>What a hit or tick with these tags is multiplied by when it lands here.</summary>
-    public decimal Taken(TagSet tags)
-    {
-        // Whoever is not led does not hold the line either: the others take what was meant for them.
-        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags) / Heart;
-        return v;
-    }
+    /// <summary>A number of this actor for something with these tags.</summary>
+    public decimal Share(string channel, TagSet tags) => _scoped.GetOrAdd((channel, tags), x => Exact(x.Channel, x.Tags));
 
     public int MostStacks(StatusEntry status) => Whole("stacks", status.Tag, status.Max);
 

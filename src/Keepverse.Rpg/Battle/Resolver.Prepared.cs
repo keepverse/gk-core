@@ -18,7 +18,7 @@ internal sealed partial class Resolver
             var a = f.Stats.Ability(m.Skill);
             var (prepared, charges) = (m.From >= 0, a.Skill.Shape == Shape.Charge);
             Beat();
-            if (prepared && (Frozen(f) || charges && f.At != m.From))
+            if (prepared && charges && f.At != m.From)
             {
                 Emit(RuleSource.Thwarted, new Triggered(f.Name, C.NameOf(RuleSource.Thwarted)));
                 continue;

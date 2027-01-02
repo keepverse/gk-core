@@ -10,37 +10,57 @@ internal sealed partial class Resolver
     {
         while (!Settled())
         {
-            if (S.Turn >= S.Strip.Count)
-            {
-                if (S.Round > 0) EndRound();
-                if (!Settled()) StartRound();
-                continue;
-            }
-            var f = S.All[S.Strip[S.Turn]];
-            if (!f.Alive) { S.Turn++; continue; }
+            if (S.Acting < 0 && !Pass()) continue;
+            var f = S.All[S.Acting];
+            if (!f.Alive) { S.Acting = -1; continue; }
             if (stop?.Invoke(f) == true) return;
-            var acts = Begin(f);
+            Begin(f);
             if (Settled()) return;
-            if (acts && Pulls(f)) Stray(f);
-            else if (acts && f.Side == Side.Warband) return;
-            else if (acts) Minds.Act(this, f);
+            if (f.Alive && Pulls(f)) Stray(f);
+            else if (f.Alive && f.Side == Side.Warband) return;
+            else if (f.Alive) Minds.Act(this, f);
             if (Settled()) return;
             Finish(f);
         }
     }
 
-    /// <summary>The active actor is done; its statuses and cooldowns move on.</summary>
+    /// <summary>Lets time go by until the next thing happens. Of what happens at once, a round ends first, then what has lasted long
+    /// enough, and then somebody acts.</summary>
+    /// <returns>True when that is somebody's turn.</returns>
+    bool Pass()
+    {
+        var (next, end) = (S.Next(), S.NextEnd());
+        var at = Math.Max(S.Now, S.When(next));
+        if (S.RoundEnds <= Math.Min(at, end))
+        {
+            S.Now = S.RoundEnds;
+            EndRound();
+            if (!Settled()) StartRound();
+            return false;
+        }
+        if (end <= at)
+        {
+            S.Now = Math.Max(S.Now, end);
+            EndStatuses();
+            return false;
+        }
+        (S.Now, S.Acting) = (at, next.Id);
+        return true;
+    }
+
+    /// <summary>The active actor is done. What it did says how long it takes until it acts again.</summary>
     public void Finish(Fighter f)
     {
         if (f.Alive)
         {
             Fire(new(Moment.ActivationEnd, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
             Beat();
-            AgeStatuses(f);
-            f.Cooldowns = f.Cooldowns.Select(c => c.Fresh ? c with { Fresh = false } : f.Stats.Is("Stilled") ? c : c with { Left = c.Left - 1 }).Where(c => c.Left > 0).ToArray();
             if (f.Alive) TakeUp(f);
+            f.Plan(Math.Max(T.Clock.Least, (S.Moved ? T.Clock.Move : 0) + S.Spent), Thaws(f) ?? S.Now - S.Lag(f));
         }
-        S.Turn++;
+        (f.Begun, f.Held, f.Acted) = (false, false, true);
+        S.Done.Add(f.Id);
+        S.Acting = -1;
     }
 
     /// <summary>Ends the waiting of an enemy that holds its ground, when the one about to act has a reason.</summary>
@@ -57,28 +77,21 @@ internal sealed partial class Resolver
     public void Hold(Fighter f)
     {
         f.Held = true;
-        S.Strip.RemoveAt(S.Turn);
-        S.Strip.Add(f.Id);
+        f.Plan(T.Clock.Hold, S.Now - S.Lag(f));
+        S.Acting = -1;
     }
 
-    /// <returns>False when it cannot act.</returns>
-    bool Begin(Fighter f)
+    void Begin(Fighter f)
     {
         S.Used.RemoveAll(u => !u.Round);
-        (S.Moved, S.Mains, S.Quicks, S.Travelled, S.Followed, _fresh) = (false, f.Stats.Mains, 1, 0, false, !f.Begun);
+        (S.Moved, S.Mains, S.Quicks, S.Travelled, S.Followed, S.Spent, _fresh) = (false, f.Stats.Mains, 1, 0, false, 0, !f.Begun);
         Beat();
         Emit(RuleSource.Turn, new Turn(f.Name));
-        if (!f.Begun)
-        {
-            f.Begun = true;
-            EndGiven(f);
-            LandMarks(f);
-            if (Living(f)) Wash(f);
-            if (Living(f)) TickAll(f, e => e.StartTick > 0);
-            if (Living(f)) Kindle(f);
-            if (Living(f)) Fire(new(Moment.ActivationStart, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
-        }
-        return f.Alive && !Frozen(f);
+        if (f.Begun) return;
+        f.Begun = true;
+        EndGiven(f);
+        LandMarks(f);
+        if (Living(f)) Fire(new(Moment.ActivationStart, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
     }
 
     bool Living(Fighter f) => f.Alive && Winner() == Outcome.None;
@@ -86,44 +99,57 @@ internal sealed partial class Resolver
     public void StartRound()
     {
         S.Round++;
-        S.Turn = 0;
         S.Used.Clear();
+        S.Done.Clear();
         Beat();
         Emit(RuleSource.Round, new RoundStart(S.Round));
         foreach (var a in S.Arrivals.Where(a => a.Round == S.Round)) Arrive(a);
         S.Arrivals = S.Arrivals.Where(a => a.Round > S.Round).ToArray();
-        foreach (var f in S.All) (f.Begun, f.Held) = (false, false);
-        S.Strip.Clear();
-        S.Strip.AddRange(S.NextOrder());
     }
+
+    /// <summary>Somebody is on the field now.</summary>
+    public void Begins(Fighter f) => Fire(new(Moment.Begins, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
 
     void Arrive(Arrival a)
     {
         var at = Enumerable.Range(0, S.Field.Count).Where(i => S.At(i) is null && !S.Grounds[i].BlocksMove)
             .OrderBy(i => S.Field.Hexes[i].DistanceTo(a.At)).ThenBy(i => i).First();
         var f = new Fighter(S.Rules, S.Field, S.All.Count, a.Name, a.Build, at, S.Twists);
+        f.Plan(T.Clock.First, S.Now);
         S.All.Add(f);
+        Begins(f);
         Beat();
         Emit(S.Twists.First(id => C.Twists[id].Late is not null), new Arrived(f.Name, f.Hex));
     }
 
     void EndRound()
     {
+        Beat();
+        Emit(RuleSource.Round, new RoundEnd(S.Round));
+        // Nobody burns more often for being quick, or heals more often.
+        foreach (var f in S.Living.ToArray())
+        {
+            if (Living(f)) Wash(f);
+            if (Living(f)) TickAll(f, e => e.StartTick > 0);
+            if (Living(f)) Kindle(f);
+            if (Living(f)) Breathe(f);
+            if (Living(f)) Fire(new(Moment.RoundEnd, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
+        }
+        if (Winner() != Outcome.None) return;
         EndRoundGround();
-        EndRoundStatuses();
         // Who has only thieves left to see off is not beaten: that ends when they are gone.
-        if (S.Round < T.Rounds || S.Living.All(f => f.Side == Side.Warband || S.BorneBy(f).Any())) return;
+        if (S.Round < T.Rounds || S.All.Where(f => f.Stands).All(f => f.Side == Side.Warband || S.BorneBy(f).Any())) return;
         S.Outcome = Outcome.Lost;
         Emit(RuleSource.Rounds, new Ended("lost"));
     }
 
     void CoolStilled()
     {
-        foreach (var f in S.Living.Where(f => f.Cooldowns.Count > 0 && f.Stats.Is("Stilled")))
-            f.Cooldowns = f.Cooldowns.Select(c => c with { Left = c.Left - 1 }).Where(c => c.Left > 0).ToArray();
+        foreach (var f in S.Living.Where(f => f.Cooldowns.Any(c => c.Falls > 0)))
+            f.Cooldowns = f.Cooldowns.Select(c => c with { Falls = Math.Max(0, c.Falls - 1) }).ToArray();
     }
 
-    Outcome Winner() => !S.Living.Any(f => f.Side == Side.Enemy) ? Outcome.Won : !S.Living.Any(f => f.Side == Side.Warband) ? Outcome.Lost : Outcome.None;
+    Outcome Winner() => !S.All.Any(f => f.Stands && f.Side == Side.Enemy) ? Outcome.Won : !S.All.Any(f => f.Stands && f.Side == Side.Warband) ? Outcome.Lost : Outcome.None;
 
     /// <summary>True once the battle is over. Both sides falling together is a win.</summary>
     public bool Settled()

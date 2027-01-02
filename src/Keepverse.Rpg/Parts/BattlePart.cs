@@ -19,10 +19,10 @@ internal sealed class BattlePart : IGamePart
     {
         new("battle.act", (run, give) => _run.Act(run, Given.As<BattleCommand>(give)))
         {
-            Shows = (before, step, give) => BattlePages.Preview(before.Live!, new BattleStep(step.Run.Live!, step.Events), Given.As<BattleCommand>(give)),
-            Gives = step => new BattleReport(step.Events, View(step.Run)),
+            Shows = (before, _, give) => Given.As<BattleCommand>(give) is var c ? BattlePages.Preview(before.Live!, Battle.Imagine(before.Live!, c), c) : null,
+            Gives = step => new BattleReport(BattlePages.Known(step.Events), View(step.Run)),
         },
-        new Command("battle.down", (run, give) => _run.Unload(run, Given.As<Unloading>(give).Who ?? Array.Empty<string>())) { Shows = (_, step, _) => View(step.Run), Gives = step => new BattleReport(step.Events, View(step.Run)) },
+        new Command("battle.down", (run, give) => _run.Unload(run, Given.As<Unloading>(give).Who ?? Array.Empty<string>())) { Shows = (_, step, _) => View(step.Run), Gives = step => new BattleReport(BattlePages.Known(step.Events), View(step.Run)) },
         new Command("battle.leave", (run, _) => run.Battle is null ? RunStep.No(run, "There is no battle.") : _settle(run)),
     };
 
