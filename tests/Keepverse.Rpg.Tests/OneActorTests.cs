@@ -18,6 +18,13 @@ public sealed class OneActorTests
     {
         var run = new Run(Pack.Rules);
         var step = run.Create(5, "Wren", species, null, C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+        // Nobody begins as a kind dearer than a whole warband, but one of them leads as well as anybody.
+        if (!C.Begins(C.Species[species]))
+        {
+            Assert.Contains("Nobody begins as", step.Refusal);
+            step = run.Create(5, "Wren", C.Species.All.First(C.Begins).Id, null, C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+            step = step with { Run = step.Run.With(RunState.HeroId, p => p with { Species = species }) };
+        }
         Assert.Null(step.Refusal);
         step = run.Take(step.Run, step.Run.Offers[0].Id);
         var (hero, blow) = (step.Run.Live!.Fighters[0], C.Species[species].Blow);
