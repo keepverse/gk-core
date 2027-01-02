@@ -20,7 +20,7 @@ public sealed record Way(string Road, string To, int Gone, int Since, Roamers? R
 /// <param name="Until">The last day they are there.</param>
 public sealed record Roamers(string Id, Fight Fight, int At, int Until);
 
-/// <param name="Free">Of whom nobody hears any more, by id, as long as they would still be there.</param>
+/// <param name="Free">Ids of those who were fought, and of whom nobody hears any more.</param>
 public sealed record RoadState(Way? Way, IReadOnlyList<string> Free)
 {
     public static RoadState Of(RunState run) => run.Kept.Of<RoadState>(NightSpent.Road) ?? new(null, Array.Empty<string>());
