@@ -23,6 +23,8 @@ public sealed class WorldTuning
     public int Landmarks { get; }
     /// <summary>So many days a track can be read.</summary>
     public int SignDays { get; }
+    /// <summary>So many days a contract keeps the band away.</summary>
+    public int Away { get; }
     /// <summary>So many days at least lie between one harm and the next.</summary>
     public int HarmGap { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
@@ -37,7 +39,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks, SignDays, HarmGap) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"));
+        (FallBack, Landmarks, SignDays, HarmGap, Away) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();

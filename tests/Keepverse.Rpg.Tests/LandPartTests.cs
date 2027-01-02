@@ -10,7 +10,7 @@ public class LandPartTests
     static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
+            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "away": 3, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
               "words": { "dry": { "least": 4, "most": 8 }, "wet": { "least": 2, "most": 4 }, "eager": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0 }, "open": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0 }, "wary": { "joins": 0, "leaves": 0, "flees": 100, "attacks": 0 }, "hostile": { "joins": 0, "leaves": 0, "flees": 0, "attacks": 100 },
                 "strength": { "near": 15, "far": 40 }, "notice": { "base": 2, "bodies": 8, "most": 6, "creeps": 2 }, "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
@@ -75,6 +75,19 @@ public class LandPartTests
         var tired = Do(Do(Do(run, "land.creep", new { creeps = false }), "land.creep", new { creeps = true }), "land.leave");
         Assert.Equal(11, Map(Do(tired, "land.enter")).Legions[0].Effort.Now);
         Assert.Equal(2, Map(Do(Do(run, "land.leave"), "land.enter")).Day);
+    }
+
+    [Fact]
+    public void While_the_band_is_away_on_a_contract_days_go_by_on_the_land()
+    {
+        var run = Do(Do(Start(), "land.enter"), "land.leave");
+        var before = run.Kept.Of<LandPart.Kept>("map")!.World;
+        run = new Run(Small.Rules).TakeDrop(run with { Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run;
+        run = Do(Do(run, "contract.take", new { contract = run.Offers[0].Id }), "battle.leave");
+        var after = run.Kept.Of<LandPart.Kept>("map")!.World;
+        Assert.Equal((before.Day + 3, "camp"), (after.Day, run.Place));
+        Assert.Contains(after.Of(Kinds.Wild), p => before.Find(p.Id) is { } was && was.At != p.At);
+        Assert.Equal(after.Day, Map(Do(run, "land.enter")).Day);
     }
 
     [Fact]

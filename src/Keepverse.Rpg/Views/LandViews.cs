@@ -6,10 +6,13 @@ namespace Keepverse.Rpg;
 /// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
 /// <param name="Ages">How many days ago each hex was last seen: 0 for today, -1 for never.</param>
 public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
-    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, SkyView Sky, IReadOnlyList<OmenView> Omens, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyList<TrackView> Tracks, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, SkyView Sky, IReadOnlyList<OmenView> Omens, IReadOnlyList<HeardView> Heard, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyList<TrackView> Tracks, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
+
+/// <summary>What people told today of the time nobody was out there.</summary>
+public sealed record HeardView(string Name, string Place, int Ago);
 
 /// <param name="Now">"dry" or "wet".</param>
 /// <param name="Since">How many days it has been so.</param>

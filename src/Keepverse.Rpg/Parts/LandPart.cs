@@ -12,7 +12,7 @@ public sealed class LandPart : IGamePart
     /// <summary>The one legion there is until the player can split it.</summary>
     const string Ours = "legion-1";
 
-    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
+    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
 
     /// <summary>What a save keeps of it.</summary>
     /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
@@ -91,7 +91,7 @@ public sealed class LandPart : IGamePart
         // Home and out again on one day is still one day.
         var effort = kept?.Spent is { } spent && spent.Day == w.Day ? spent.Effort : day;
         w = _land.Enter(w, new(Ours, Kinds.Legion, run.Hero.Species, 0, new Dictionary<string, int> { [Marching.Effort] = effort, [Marching.Day] = day, [Marching.Bodies] = Bodies(run), [Herds.Level] = level }), "enter");
-        return RunStep.To(Gone(With(run, w) with { Out = Name, News = null }, w, "out"));
+        return RunStep.To(Gone(News(With(run, w) with { Out = Name, News = null }, w), w, "out"));
     }
 
     RunStep Leave(RunState run, JsonElement give)
@@ -252,6 +252,24 @@ public sealed class LandPart : IGamePart
         return RunStep.To(With(after, w, null, parts)) with { Goes = Name };
     }
 
+    /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
+    public RunState Ended(RunState before, FightStory story, RunState after)
+    {
+        if (story.Fight.From == Name || after.Out is not null || Of(after) is not { } w) return after;
+        var step = _land.Days(w, _world.Tuning.Away, "away");
+        return Heard(With(after, step.World), step);
+    }
+
+    /// <summary>What people in the camp tell of the days the band was away: the last three things worth it.</summary>
+    static RunState News(RunState run, World.World w)
+    {
+        var facts = ChroniclePart.Of(run).Facts;
+        var home = facts.LastOrDefault(f => f.Kind == Went.Id && f.Words["way"] == "home")?.Number ?? 0;
+        foreach (var f in facts.Where(f => f.Number > home && f.Kind == Omen.Id && f.Words["what"] == "came").TakeLast(3).ToArray())
+            run = run with { Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(Rumour, $"heard/{f.Number}", w.Day, f.Place, f.Who, new Dictionary<string, int> { ["ago"] = w.Day - f.Day }, new Dictionary<string, string> { ["what"] = f.Who[0] }, new[] { Chronicle.Everyone }, f.Key)) };
+        return run;
+    }
+
     // ---- the page
 
     ToldView Told(World.World w, Happening h) => new(h.What, h.Day, w.Page.Grid.Hexes[h.At], h.Who, h.Whom, h.Numbers);
@@ -270,6 +288,7 @@ public sealed class LandPart : IGamePart
                 run.People.Where(p => p.Legion is null && p.Id != RunState.HeroId).Select(p => new MarchingStack(p.Species, p.Name, 1)).Concat(With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies))).ToArray())).ToArray(),
             Threatened(w), Sky(w),
             b.Pieces.Where(s => s.Piece.Kind == Kinds.Omen).Select(s => (Of: s.Piece, Rule: _world.Rules[s.Piece.What])).Select(o => new OmenView(o.Rule.Id, o.Rule.Name, o.Rule.Text, Place(o.Of.At), o.Of[Warden.Due] - w.Day, o.Rule.Lays)).ToArray(),
+            ChroniclePart.Of(run).Facts.Where(f => f.Kind == Rumour.Id && f.Day == w.Day).Select(f => new HeardView(_world.Rules[f.Words["what"]].Name, f.Place, f.Numbers["ago"])).ToArray(),
             _world.Deeds.All.Select(d => new DeedView(d.Id, d.Name, d.Text, us is null ? d.Effort : d.Price(us[Marching.Bodies], us[Marching.Day]), us is not null && (d.From.Count == 0 || us[d.Id] > 0),
                 _world.Grounds.Where(g => g.Changes.ContainsKey(d.Id)).ToDictionary(g => g.Id, g => g.Changes[d.Id]), Givers(d))).ToArray(),
             b.Pieces.Where(s => s.Piece.Kind is Kinds.Wild or Kinds.Thing).Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
