@@ -24,9 +24,10 @@ public sealed record LackView(string Id, string Name, decimal Left, decimal Asks
 /// <param name="Wild">On such a turn it strikes friends too.</param>
 /// <param name="Late">It acts after everyone who obeys.</param>
 /// <param name="Leaves">Percent chance that it walks away after a fight.</param>
-public sealed record StackView(string Id, string Kind, string Name, string Text, int Bodies, int Lent, int Tier, IReadOnlyList<AskView> Asks, int Covered, int Led, int Short, IReadOnlyList<LackView> Lacks, decimal Control,
+public sealed record StackView(string Id, string Kind, string Name, string Text, int Level, int Xp, int XpToNext, int Bodies, int Lent, int Tier, IReadOnlyList<AskView> Asks, int Covered, int Led, int Short, IReadOnlyList<LackView> Lacks, decimal Control,
     decimal? Astray, bool Wild, bool Late, int Leaves, IReadOnlyList<Fact> Facts);
-public sealed record CountView(string Kind, string Name, int Bodies);
+/// <param name="Level">Of those who come.</param>
+public sealed record CountView(string Kind, string Name, int Bodies, int Level);
 public sealed record AfterView(IReadOnlyList<CountView> Fell, IReadOnlyList<string> Down, IReadOnlyList<CountView> Left, CountView? Yielded);
 public sealed record OtherView(string Id, string Name, IReadOnlyList<StackView> Stacks);
 
@@ -53,7 +54,7 @@ internal sealed class LegionPages
         var standing = _part.Led(_rules, run, null);
         var mine = standing.Stacks;
         var builds = run.March(_rules, run.Leaders(_rules)).ToDictionary(b => b.Id!);
-        CountView Counted(Count c) => new(c.Species, c.Bodies == 1 ? C.Species[c.Species].One : C.Species[c.Species].Name, c.Bodies);
+        CountView Counted(Count c) => new(c.Species, c.Bodies == 1 ? C.Species[c.Species].One : C.Species[c.Species].Name, c.Bodies, Levels.Of(C, c.Xp));
         return new(run.Stacks.Where(s => s.Legion is null).Select(s => Stack(s, mine[s.Id], standing.Left[RunState.HeroId], _rules.Stats(builds[s.Id]))).ToArray(), t.Stacks, new(mine.Values.Sum(s => s.Covered), t.Free), t.FreeBelow,
             run.People.OrderBy(p => p.Legion is not null).Select(p => Leader(run, p, standing)).ToArray(), C.Tuning.Starts.Commanders.Count,
             state.Others.Select(l => (l, Shares: _part.Led(_rules, run, l.Id).Stacks)).Select(x => new OtherView(x.l.Id, x.l.Name, run.Stacks.Where(s => s.Legion == x.l.Id).Select(s => Stack(s, x.Shares[s.Id], new Dictionary<string, decimal>(), null)).ToArray())).ToArray(),
@@ -73,7 +74,7 @@ internal sealed class LegionPages
     {
         var (kind, control) = (C.Species[s.Species], C.Tuning.Control);
         var obeys = Math.Max(share.Control, control.Least);
-        return new(s.Id, s.Species, s.Bodies == 1 ? kind.One : kind.Name, kind.Text, s.Bodies, stats is null ? 0 : stats.StartBodies - s.Bodies, kind.Tier, _part.Tuning.Asks(kind).Select(a => new AskView(a.Key, C.Attributes[a.Key].Name, a.Value)).ToArray(),
+        return new(s.Id, s.Species, s.Bodies == 1 ? kind.One : kind.Name, kind.Text, s.Level(C), Levels.Within(C, s.Xp), Levels.ToNext(C, s.Level(C)), s.Bodies, stats is null ? 0 : stats.StartBodies - s.Bodies, kind.Tier, _part.Tuning.Asks(kind).Select(a => new AskView(a.Key, C.Attributes[a.Key].Name, a.Value)).ToArray(),
             share.Covered, share.Paid, share.Short, share.Short == 0 ? Array.Empty<LackView>() : _part.Tuning.Asks(kind).Where(a => left.GetValueOrDefault(a.Key) < a.Value)
                 .Select(a => new LackView(a.Key, C.Attributes[a.Key].Name, left.GetValueOrDefault(a.Key), a.Value)).ToArray(), obeys, obeys < 100 ? Math.Round(100 / (100 - obeys), 1) : null, obeys < control.Wild, obeys < control.Late,
             _legions.LeavingChance(share), stats is null ? Array.Empty<Fact>() : BattlePages.Numbers(C, stats, s.Bodies));
