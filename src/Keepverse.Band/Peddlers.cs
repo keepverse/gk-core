@@ -68,7 +68,8 @@ internal sealed class Peddlers
     }
 
     public long Worth(Peddler p, string good, int n) => Enumerable.Range(p.Given.GetValueOrDefault(good), n).Sum(had => Next(p, good, had));
-    public long Worth(Item i) => (long)WorthOf(i) * Whole;
+    /// <summary>What they give for a spare piece, which is only a part of what it is worth.</summary>
+    public long Worth(Item i) => (long)WorthOf(i) * Whole * T.Takes / 100;
     public long Asks(Item i) => Asks(WorthOf(i));
     /// <summary>For one body. Whoever is new knows nothing yet, so the hero's level makes none of them dearer.</summary>
     public long Asks(string species) => Asks(WorthOf(_part.Tuning, C.Species[species]));

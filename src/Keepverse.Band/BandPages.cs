@@ -21,9 +21,10 @@ public sealed record BackView(string Id, string Kind, string Name, bool Named, i
 public sealed record HolderView(string Back, string Name, decimal Each);
 /// <summary>Something that can be carried: a good, had or not, or a piece of spare gear.</summary>
 /// <param name="N">On backs now.</param>
+/// <param name="Worth">Of a good, to somebody who neither craves it nor has enough; of a spare piece, what a peddler gives for it.</param>
 /// <param name="Best">Everyone in the line, whoever holds most of it first.</param>
 /// <param name="Item">None for a good.</param>
-public sealed record WareView(string Id, string Name, string Text, int N, int Weight, int PerSlot, int Worth, IReadOnlyList<string> Tags, IReadOnlyList<HolderView> Best, ItemView? Item);
+public sealed record WareView(string Id, string Name, string Text, int N, int Weight, int PerSlot, decimal Worth, IReadOnlyList<string> Tags, IReadOnlyList<HolderView> Best, ItemView? Item);
 
 public sealed record ThingView(string Id, string Name, int N);
 /// <param name="From">"spoils" of the last fight, or "yours" before.</param>
@@ -55,6 +56,7 @@ public sealed record PeopleView(string Kind, string Name, string Text, int Bodie
 /// <param name="Given">Units they took already.</param>
 /// <param name="Until">Units left before they give less.</param>
 public sealed record YoursView(string Id, string Name, int Have, int Want, string Why, decimal Next, int Given, int Until);
+/// <param name="Worth">What they give for it.</param>
 public sealed record SpareView(ItemView Item, decimal Worth);
 /// <param name="Here">They are in camp now. What you carry has its price before that too.</param>
 public sealed record MarketView(PeddlerView Peddler, bool Here, IReadOnlyList<ForSaleView> Gear, IReadOnlyList<PeopleView> People, IReadOnlyList<YoursView> Yours, IReadOnlyList<SpareView> Spare);
@@ -108,7 +110,7 @@ internal sealed class BandPages
                 new(used.Weight / (decimal)Bulk.Hundredths, back.Has.Weight / (decimal)Bulk.Hundredths), new(Math.Round(used.Room / (decimal)Bulk.Slot, 2), Math.Round(back.Has.Room / (decimal)Bulk.Slot, 2)),
                 burden.Pack.Select(x => new CarriedView(x.Key, Name(x.Key), x.Value, hand?.GetValueOrDefault(x.Key) ?? 0, names.ContainsKey(x.Key))).ToArray());
         }
-        WareView Ware(Ware w, string text, ItemView? item) => new(w.Id, Name(w.Id), text, state.Backs.Values.Sum(b => b.Pack.GetValueOrDefault(w.Id)), w.Weight, w.PerSlot, w.Worth, w.Tags.Tags,
+        WareView Ware(Ware w, string text, ItemView? item) => new(w.Id, Name(w.Id), text, state.Backs.Values.Sum(b => b.Pack.GetValueOrDefault(w.Id)), w.Weight, w.PerSlot, item is null ? w.Worth : Peddlers.Told(_peddlers.Worth(run.Bag.First(i => i.Id == w.Id))), w.Tags.Tags,
             line.OrderByDescending(x => x.Back.Each(w.Id)).Select(x => new HolderView(x.Back.Id, x.Build.Name, Math.Round(x.Back.Each(w.Id) / 1000m, 1))).ToArray(), item);
 
         return new(line.Select(x => View(x.Build, x.Bare, x.Back)).ToArray(), goods.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(), gear.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(),

@@ -485,7 +485,7 @@ def burden(v):
 def wares(v):
     for g in v["goods"] + v["gear"]:
         best = [f"{h['each']:g} {h['name']}" for h in g["best"]]
-        print(f"  {g['n']} {g['name']} ({', '.join(g['tags']) or 'plain'}): weighs {g['weight']}, {g['perSlot']} to a slot, worth {g['worth']}. One body holds: {', '.join(dict.fromkeys(best))}")
+        print(f"  {g['n']} {g['name']} ({', '.join(g['tags']) or 'plain'}): weighs {g['weight']}, {g['perSlot']} to a slot, {'they give' if g['item'] else 'worth'} {g['worth']:g}. One body holds: {', '.join(dict.fromkeys(best))}")
 
 
 def market(v):
@@ -495,7 +495,7 @@ def market(v):
     for n, g in enumerate(v["gear"], 1): print(f"  cart {n}: asks {g['asks']:g} for {item(g['item'])}\n     worn: {changes(g['changes'])}")
     for h in v["people"]: print(f"  {h['bodies']} {h['name']} would march along, {h['asks']:g} each. {h['text']}")
     for y in v["yours"]: print(f"  yours: {y['have']} {y['name']}, {y['next']:g} for the next{'' if y['why'] == 'plain' else ' (%s)' % {'craved': 'craved', 'enough': 'they have enough'}[y['why']]}, less after {y['until']}")
-    for n, s in enumerate(v["spare"], 1): print(f"  yours: bag {n} {s['item']['name']}, {s['worth']:g}")
+    for n, s in enumerate(v["spare"], 1): print(f"  yours: bag {n} {s['item']['name']}, they give {s['worth']:g}")
 
 
 def scale(v):

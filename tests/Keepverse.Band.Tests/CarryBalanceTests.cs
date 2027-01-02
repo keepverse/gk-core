@@ -137,8 +137,9 @@ public sealed class CarryBalanceTests
 
     /// <summary>What one market day was.</summary>
     /// <param name="Brought">Worth of all goods carried there, at the prices of whoever came.</param>
+    /// <param name="Spare">What they would give for all spare gear, and <paramref name="Fresh"/> for what came since the last market day.</param>
     /// <param name="Kinds">Of people who came along.</param>
-    sealed record Day(decimal Brought, decimal Spare, int Gear, int Kinds, int Bodies, int Share, int Level, int Marching)
+    sealed record Day(decimal Brought, decimal Spare, decimal Fresh, int Gear, int Kinds, int Bodies, int Share, int Level, int Marching)
     {
         public int Things => Gear + Kinds;
     }
@@ -156,13 +157,15 @@ public sealed class CarryBalanceTests
         foreach (var g in seasons.GroupBy(s => s.Path).Append(seasons.GroupBy(_ => "all").Single()))
         {
             var d = g.SelectMany(s => s.Days).ToArray();
-            Say($"{g.Key,-8} won {100m * g.Sum(s => s.Won) / g.Sum(s => s.Entered.Count):0}%; a market day: {d.Average(x => x.Marching):0.0} bodies, backs {d.Average(x => x.Share):0}% full, goods {d.Average(x => x.Brought):0}, spare gear {d.Average(x => x.Spare):0}, bought {d.Average(x => x.Gear):0.00} gear and {d.Average(x => x.Bodies):0.0} bodies; left on the ground {g.Average(s => s.Laid):0} things a season");
+            Say($"{g.Key,-8} won {100m * g.Sum(s => s.Won) / g.Sum(s => s.Entered.Count):0}%; a market day: {d.Average(x => x.Marching):0.0} bodies, backs {d.Average(x => x.Share):0}% full, goods {d.Average(x => x.Brought):0}, spare gear {d.Average(x => x.Spare):0} of which new {d.Average(x => x.Fresh):0}, bought {d.Average(x => x.Gear):0.00} gear and {d.Average(x => x.Bodies):0.0} bodies; left on the ground {g.Average(s => s.Laid):0} things a season");
         }
         Say($"things bought: {string.Join(", ", days.GroupBy(d => d.Things).OrderBy(g => g.Key).Select(g => FormattableString.Invariant($"{g.Key} on {100m * g.Count() / days.Length:0}%")))}, {days.Average(d => d.Things):0.00} a day");
         foreach (var g in days.GroupBy(d => d.Level).OrderBy(g => g.Key)) Say($"level {g.Key,-2} {g.Count()} days: {g.Average(x => x.Marching):0} bodies, goods {g.Average(x => x.Brought):0}, spare gear {g.Average(x => x.Spare):0}, bought {g.Average(x => x.Gear):0.00} gear and {g.Average(x => x.Bodies):0.0} bodies, nothing {100m * g.Count(x => x.Things == 0) / g.Count():0}%");
         var entered = seasons.SelectMany(s => s.Entered).ToArray();
         foreach (var g in entered.GroupBy(e => e).OrderBy(g => g.Key)) Say($"entered with somebody {g.Key}: {100m * g.Count() / entered.Length:0}% of fights");
         Assert.InRange(days.Average(d => (decimal)d.Things), 0.7m, 2m);
+        // Carrying and selling goods is what pays.
+        Assert.True(days.Average(d => d.Brought) >= 1.5m * days.Average(d => d.Spare), "spare gear brings too much");
     }
 
     static Season Play(string path, ulong seed)
@@ -172,7 +175,7 @@ public sealed class CarryBalanceTests
         var game = new Game(RpgContent.Load(Pack.Folder, legion, band), () => seed, t => new LegionGamePart(legion, t), t => new BandGamePart(band, table = t));
         var (c, preset) = (game.Rules.Content, game.Rules.Content.Presets.All.Single(p => p.Name == path));
         var run = Send(null, "hero.create", new { name = path, species = preset.Species, weapon = preset.Weapon, stack = preset.Stack, attributes = preset.Scores });
-        var (days, entered, won, laid) = (new List<Day>(), new List<string>(), 0, 0);
+        var (days, entered, won, laid, known) = (new List<Day>(), new List<string>(), 0, 0, new HashSet<string>());
         for (var contract = 0; contract < 30; contract++)
         {
             Grow();
@@ -210,6 +213,7 @@ public sealed class CarryBalanceTests
             var (peddlers, p) = (new Peddlers(band, table), BandState.Of(run)!.Peddler!);
             var state = BandState.Of(run)!;
             var (brought, spare) = (run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value)) / 1000m, run.Bag.Sum(i => peddlers.Worth(i)) / 1000m);
+            var fresh = run.Bag.Where(i => !known.Contains(i.Id)).Sum(i => peddlers.Worth(i)) / 1000m;
             var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Hero.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);
             foreach (var g in m.Gear.Where(g => Gain(g.Changes) > 0).OrderByDescending(g => Gain(g.Changes)))
                 if (Buy(new[] { g.Item.Id }, new()))
@@ -221,7 +225,8 @@ public sealed class CarryBalanceTests
             foreach (var h in m.People)
                 for (var n = h.Bodies; n > 0; n--)
                     if (Buy(Array.Empty<string>(), new() { [h.Kind] = n })) { (kinds, bodies) = (kinds + 1, bodies + n); break; }
-            return new(brought, spare, gear, kinds, bodies, share, level, marching);
+            known.UnionWith(run.Bag.Select(i => i.Id));
+            return new(brought, spare, fresh, gear, kinds, bodies, share, level, marching);
         }
 
         bool Buy(string[] items, Dictionary<string, int> people)

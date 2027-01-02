@@ -93,6 +93,17 @@ public sealed class MarketTests
         Assert.Equal("A legion has 8 places for stacks, and all are taken.", Camp.No(full, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 1))));
     }
 
+    /// <summary>A spare piece fetches a quarter of its worth here, and every page says that and not what it is worth.</summary>
+    [Fact]
+    public void What_is_said_of_a_spare_piece_is_what_they_give_for_it()
+    {
+        var club = new Item("club-2", "item.club", Rarity.Wrought, 3, Array.Empty<string>());
+        var run = Camp.Later(Camp.Start(1, ("foe.post", 3)) with { Bag = new[] { club } }, 3);
+        // Worth 40 at level 1 and half as much again for each level: 80, and so 20.
+        var seen = Try(run, Deal(items: new[] { "club-2" }, buys: new[] { Camp.Market(run).Gear[0].Item.Id }));
+        Assert.Equal((20m, 20m, 20m), (Camp.Market(run).Spare.Single().Worth, Camp.Burden(run).Gear.Single().Worth, seen.Scale.Give.Single().Worth));
+    }
+
     /// <summary>Whoever always asks for somebody to lead them is not for hire.</summary>
     [Fact]
     public void Nobody_of_a_high_tier_rides_on_a_cart()

@@ -33,6 +33,7 @@ internal sealed class Burdens
     }
 
     public static Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
+    /// <summary>What to leave behind is chosen by all it is worth, not by what a peddler gives for it: it is not so easily had again.</summary>
     public Ware WareOf(Item i) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.WorthOf(i), spare.Tags) : null!;
 
     /// <summary>A back's numbers, read from the actor without its burden. Its bodies are the hub's too: whoever is sent home carries
