@@ -7,13 +7,17 @@ public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For)
 public sealed record AttributeEntry(string Id, string Name, string Text, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
 
 /// <summary>Something a body has so much of, spends and gets back. Everybody has every pool there is.</summary>
-/// <param name="Most">The channel that says how much one body can have.</param>
+/// <param name="Tag">What a gift to this pool and no other is limited to.</param>
+/// <param name="Most">How much one body can have before anything is added. None where a number of the body that was there before says it.</param>
 /// <param name="Back">What a night gives back of it.</param>
 /// <param name="InFight">What one round's time gives back in a fight. It is not for each turn of its own: speed may buy more of those.</param>
 /// <param name="Empty">The status of whoever has nothing left, in place of the one for little.</param>
-/// <param name="Words">Those channels, but for one that was there before the pool.</param>
-public sealed record PoolEntry(string Id, string Name, string Text, string Most, string Back, string InFight, LowRule? Low, string? Empty, IReadOnlyList<ChannelWord> Words) : Entry(Id, Name, Text)
+/// <param name="Is">The channel of that other number.</param>
+public sealed record PoolEntry(string Id, string Name, string Text, TagSet Tag, int Most, int Back, int InFight, LowRule? Low, string? Empty, string? Is) : Entry(Id, Name, Text)
 {
+    /// <summary>One number for all pools each. A gift says which of them it is for, and is for every one when it does not.</summary>
+    public const string MostChannel = "most", BackChannel = "back", InFightChannel = "inFight";
+
     /// <summary>The status it gives to whoever has so much left, or none.</summary>
     public string? StatusAt(int left, int most) => most <= 0 ? null : left <= 0 ? Empty ?? Low?.Status : Low is { } low && 100L * left < (long)low.Below * most ? low.Status : null;
 

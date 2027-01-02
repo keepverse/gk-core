@@ -10,6 +10,7 @@ internal static class ContentCheck
         foreach (var (where, gift) in c.AllGifts())
         {
             if (gift.Teaches is { } skill) Need(c.Skills, skill, where);
+            if (gift.From(where, c.Tuning).Gives is Gift.Number n) Reaches(c, where, n.Channel, n.For);
             if (gift.Rule is not { } rule) continue;
             switch (rule.Effect)
             {
@@ -20,6 +21,8 @@ internal static class ContentCheck
             if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
             foreach (var g in rule.Ground) Need(c.Grounds, g, where);
         }
+        foreach (var a in c.Attributes.All)
+            foreach (var p in a.PerPoint) Reaches(c, $"attributes.json, {a.Id}", p.Channel, p.For);
         foreach (var s in c.Skills.All)
         {
             Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
@@ -87,6 +90,14 @@ internal static class ContentCheck
         foreach (var g in c.Tuning.Board.Grounds) Need(c.Grounds, g, "tuning.json, board");
     }
 
+    /// <summary>A gift to a pool that is for none there is would silently do nothing.</summary>
+    static void Reaches(RpgContent c, string where, string channel, TagSet scope)
+    {
+        var bare = channel.StartsWith(Words.TroopPrefix, StringComparison.Ordinal) ? channel[Words.TroopPrefix.Length..] : channel;
+        if (bare is PoolEntry.MostChannel or PoolEntry.BackChannel or PoolEntry.InFightChannel && !c.Pools.All.Any(p => scope.Covers(p.Tag) && (bare != PoolEntry.MostChannel || p.Is is null)))
+            throw new ContentException($"{where}: '{channel}' for {scope} reaches no pool");
+    }
+
     /// <summary>To have little of something may make weak, and never keep itself from ending, by whatever way round.</summary>
     static void Pools(RpgContent c)
     {
@@ -102,11 +113,11 @@ internal static class ContentCheck
                 foreach (var gift in c.Statuses[id].Gifts.Select(g => g.From(id, c.Tuning).Gives))
                 {
                     if (gift is not (Gift.Number or Gift.Tag)) throw new ContentException($"{where}: '{id}' gives numbers and tags only");
-                    if (gift is not Gift.Number { Channel: var channel }) continue;
+                    if (gift is not Gift.Number { Channel: var channel, For: var scope }) continue;
                     if (channel.StartsWith(Words.TroopPrefix, StringComparison.Ordinal)) channel = channel[Words.TroopPrefix.Length..];
                     if (c.Attributes.Has(channel)) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for an attribute may feed what comes back");
-                    if (c.Pools.All.Any(o => o.Most == channel && o.Words.Any(w => w.Id == channel))) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for how little is left is measured by it");
-                    slows[p.Id].UnionWith(c.Pools.All.Where(o => channel == o.Back || channel == o.InFight).Select(o => o.Id));
+                    if (channel == PoolEntry.MostChannel) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for how little is left is measured by it");
+                    if (channel is PoolEntry.BackChannel or PoolEntry.InFightChannel) slows[p.Id].UnionWith(c.Pools.All.Where(o => scope.Covers(o.Tag)).Select(o => o.Id));
                 }
             }
         }

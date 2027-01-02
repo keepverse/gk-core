@@ -36,8 +36,13 @@ public sealed class Vocabulary
 
     public bool HasChannel(string id) => _channels.Contains(id);
 
-    /// <summary>The same with the channels of these pools.</summary>
-    internal Vocabulary With(IReadOnlyList<PoolEntry> pools) => new(Channels.Concat(pools.SelectMany(p => p.Words)).ToArray(), Tags, ActorTags, PerScore);
+    /// <summary>The same with the tags of these pools.</summary>
+    internal Vocabulary With(IReadOnlyList<PoolEntry> pools)
+    {
+        var tags = Tags.Concat(pools.SelectMany(p => p.Tag.Tags)).ToArray();
+        if (tags.Concat(ActorTags).GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new ContentException($"pools.json: the tag '{twice.Key}' is given twice");
+        return new(Channels, tags, ActorTags, PerScore);
+    }
 
     /// <summary>The same with a channel for each of these attributes wherever one was asked for.</summary>
     internal Vocabulary With(IReadOnlyList<AttributeEntry> attributes) => PerScore.Count == 0 ? this

@@ -22,7 +22,6 @@ internal sealed class EntryReader
 
     public static PoolEntry Pool(Node n, Vocabulary words)
     {
-        var (id, name) = (n.Text("id"), n.Text("name"));
         LowRule? low = null;
         string? empty = null;
         if (n.Has("low"))
@@ -37,16 +36,11 @@ internal sealed class EntryReader
             empty = e.Text("status");
             e.End();
         }
-        // What can never run low is nothing to look at, and what comes back in a fight is not told before a fight gives it.
-        var (own, word, listed) = (new List<ChannelWord>(), name.ToLowerInvariant(), low is not null || empty is not null);
-        string Own(string kind, string called, bool shown)
-        {
-            var channel = $"{kind}.{id}";
-            own.Add(new(channel, 0, called, shown, n.Int(kind) is var v and >= 0 ? v : throw n.Wrong($"field '{kind}' must be at least 0")));
-            return channel;
-        }
-        var most = !n.IsText("most") ? Own("most", word, listed) : n.Text("most") is var there && words.HasChannel(there) ? there : throw n.Wrong($"most: unknown channel '{there}'");
-        return new(id, name, n.Text("text"), most, Own("back", $"{word} back each night", listed), Own("inFight", $"{word} back each round", false), low, empty, own);
+        int Least0(string field) => n.Int(field) is var v and >= 0 ? v : throw n.Wrong($"field '{field}' must be at least 0");
+        // Health was a number of the body before there were pools.
+        var there = n.IsText("most") ? n.Text("most") : null;
+        if (there is not null && !words.HasChannel(there)) throw n.Wrong($"most: unknown channel '{there}'");
+        return new(n.Text("id"), n.Text("name"), n.Text("text"), TagSet.Of(n.Text("tag")), there is null ? Least0("most") : 0, Least0("back"), Least0("inFight"), low, empty, there);
     }
 
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),

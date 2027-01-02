@@ -1,6 +1,6 @@
 [
-  { "id": "hp", "name": "Health", "text": "-", "only": "-", "most": "hp", "back": 100000, "inFight": 0 },
-  { "id": "breath", "name": "Breath", "text": "-", "only": "-", "most": 100, "back": 40, "inFight": 5, "low": { "below": 50, "status": "status.weary" }, "empty": { "status": "status.spent" } },
-  { "id": "belly", "name": "Belly", "text": "-", "only": "-", "most": 100, "back": 25, "inFight": 0, "low": { "below": 50, "status": "status.hollow" } },
-  { "id": "nerve", "name": "Nerve", "text": "-", "only": "-", "most": 60, "back": 60, "inFight": 0 }
+  { "id": "hp", "tag": "Health", "name": "Health", "text": "-", "only": "-", "most": "hp", "back": 100000, "inFight": 0 },
+  { "id": "breath", "tag": "Breath", "name": "Breath", "text": "-", "only": "-", "most": 100, "back": 40, "inFight": 5, "low": { "below": 50, "status": "status.weary" }, "empty": { "status": "status.spent" } },
+  { "id": "belly", "tag": "Belly", "name": "Belly", "text": "-", "only": "-", "most": 100, "back": 25, "inFight": 0, "low": { "below": 50, "status": "status.hollow" } },
+  { "id": "nerve", "tag": "Nerve", "name": "Nerve", "text": "-", "only": "-", "most": 60, "back": 60, "inFight": 0 }
 ]

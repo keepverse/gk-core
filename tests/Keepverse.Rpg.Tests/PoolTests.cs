@@ -30,17 +30,18 @@ public class PoolTests
     {
         var content = With((file, json) =>
         {
-            if (file == "pools") json.AsArray().Add(JsonNode.Parse("""{ "id": "wonder", "name": "Wonder", "text": "-", "only": "-", "most": 20, "back": 7, "inFight": 2, "low": { "below": 50, "status": "status.dull" }, "empty": { "status": "status.blank" } }"""));
-            if (file == "attributes") Of(json, "red")["perPoint"]!.AsArray().Add(JsonNode.Parse("""{ "number": "most.wonder", "op": "flat", "amount": 10 }"""));
+            if (file == "pools") json.AsArray().Add(JsonNode.Parse("""{ "id": "wonder", "tag": "Wonder", "name": "Wonder", "text": "-", "only": "-", "most": 20, "back": 7, "inFight": 2, "low": { "below": 50, "status": "status.dull" }, "empty": { "status": "status.blank" } }"""));
+            if (file == "attributes") Of(json, "red")["perPoint"]!.AsArray().Add(JsonNode.Parse("""{ "number": "most", "op": "flat", "amount": 10, "for": ["Wonder"] }"""));
             if (file != "statuses") return;
             json.AsArray().Add(JsonNode.Parse("""{ "id": "status.dull", "only": "-", "name": "Dull", "text": "-", "bad": true, "max": 1, "stacking": "stronger", "gifts": [{ "number": "speed", "op": "flat", "amount": -3 }] }"""));
-            json.AsArray().Add(JsonNode.Parse("""{ "id": "status.blank", "only": "-", "name": "Blank", "text": "-", "bad": true, "max": 1, "stacking": "stronger", "gifts": [{ "number": "speed", "op": "flat", "amount": -9 }, { "number": "back.breath", "op": "flat", "amount": -1 }] }"""));
+            json.AsArray().Add(JsonNode.Parse("""{ "id": "status.blank", "only": "-", "name": "Blank", "text": "-", "bad": true, "max": 1, "stacking": "stronger", "gifts": [{ "number": "speed", "op": "flat", "amount": -9 }, { "number": "back", "op": "flat", "amount": -1, "for": ["Breath"] }] }"""));
         });
         var game = new Game(content, () => 1);
         var run = Start(game);
         // Who has an attribute that feeds it can have more, and everybody comes full.
         Assert.Equal(((50, 50), (20, 20)), (Left(run, "hero", "wonder"), Left(run, "stack-1", "wonder")));
-        Assert.Equal((7, 2), (game.Rules.Stats(run.HeroBuild(game.Rules)).Amount("back.wonder"), game.Rules.Stats(run.HeroBuild(game.Rules)).Amount("inFight.wonder")));
+        var (stats, wonder) = (game.Rules.Stats(run.HeroBuild(game.Rules)), content.Pools["wonder"]);
+        Assert.Equal((50, 7, 2), (stats.Most(wonder), stats.Back(wonder), stats.InFight(wonder)));
         Assert.Contains(Hero(game, run).Pools, p => p is { Id: "wonder", Left: 50, Most: 50, Status: null });
 
         // At half there is enough; one less is little.
@@ -67,7 +68,7 @@ public class PoolTests
     [Fact]
     public void What_is_left_is_cut_when_there_can_be_less_and_is_not_given_when_there_can_be_more()
     {
-        var game = new Game(With((file, json) => { if (file == "attributes") Of(json, "red")["perPoint"]!.AsArray().Add(JsonNode.Parse("""{ "number": "most.breath", "op": "flat", "amount": 10 }""")); }), () => 1);
+        var game = new Game(With((file, json) => { if (file == "attributes") Of(json, "red")["perPoint"]!.AsArray().Add(JsonNode.Parse("""{ "number": "most", "op": "flat", "amount": 10, "for": ["Breath"] }""")); }), () => 1);
         RunState Red(RunState run, int red) => game.Load(game.Save(run.With("hero", p => p with { Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 } })));
         var run = Start(game);
         Assert.Equal((130, 130), Left(run, "hero", "breath"));
@@ -78,23 +79,36 @@ public class PoolTests
     }
 
     [Theory]
-    [InlineData("back.breath", "pools.json, breath: to have little of it changes what comes back")]
-    [InlineData("inFight.breath", "pools.json, breath: to have little of it changes what comes back")]
-    [InlineData("troop:back.breath", "pools.json, breath: to have little of it changes what comes back")]
-    [InlineData("most.belly", "pools.json, breath: 'status.weary' cannot change 'most.belly'")]
-    [InlineData("red", "red")]
-    public void A_record_that_might_never_end_is_refused(string channel, string why)
+    [InlineData("back", "\"Breath\"", "pools.json, breath: to have little of it changes what comes back")]
+    [InlineData("inFight", "\"Breath\"", "pools.json, breath: to have little of it changes what comes back")]
+    [InlineData("troop:back", "\"Breath\"", "pools.json, breath: to have little of it changes what comes back")]
+    [InlineData("back", "", "pools.json, breath: to have little of it changes what comes back")]
+    [InlineData("most", "\"Belly\"", "pools.json, breath: 'status.weary' cannot change 'most'")]
+    [InlineData("most", "", "pools.json, breath: 'status.weary' cannot change 'most'")]
+    [InlineData("back", "\"Fire\"", "statuses.json, status.weary: 'back' for Fire reaches no pool")]
+    [InlineData("most", "\"Health\"", "statuses.json, status.weary: 'most' for Health reaches no pool")]
+    [InlineData("red", "", "red")]
+    public void A_record_that_might_never_end_or_does_nothing_is_refused(string channel, string scope, string why)
     {
-        void Weary(string file, JsonNode json) { if (file == "statuses") Of(json, "status.weary")["gifts"]!.AsArray().Add(JsonNode.Parse($$"""{ "number": "{{channel}}", "op": "flat", "amount": -1 }""")); }
+        void Weary(string file, JsonNode json) { if (file == "statuses") Of(json, "status.weary")["gifts"]!.AsArray().Add(JsonNode.Parse($$"""{ "number": "{{channel}}", "op": "flat", "amount": -1, "for": [{{scope}}] }""")); }
         Assert.Contains(why, Assert.Throws<ContentException>(() => With(Weary)).Message);
+    }
+
+    [Fact]
+    public void A_gift_that_does_not_say_which_pool_it_is_for_is_for_all_but_health()
+    {
+        var content = With((file, json) => { if (file == "attributes") Of(json, "red")["perPoint"]!.AsArray().Add(JsonNode.Parse("""{ "number": "most", "op": "increased", "amount": 10 }""")); });
+        var stats = new RpgRules(content).Stats(Small.Hero(red: 5));
+        Assert.Equal(new[] { 100, 150, 150, 90 }, content.Pools.All.Select(stats.Most));
+        Assert.Contains("is given twice", Assert.Throws<ContentException>(() => With((file, json) => { if (file == "pools") Of(json, "breath")["tag"] = "Fire"; })).Message);
     }
 
     [Fact]
     public void Two_pools_may_not_keep_each_other_low_and_a_status_of_one_has_gifts_only()
     {
         // To be out of breath may keep the belly from filling, as long as an empty belly does not take the breath.
-        void One(string file, JsonNode json) { if (file == "statuses") Of(json, "status.weary")["gifts"]!.AsArray().Add(JsonNode.Parse("""{ "number": "back.belly", "op": "flat", "amount": -1 }""")); }
-        void Both(string file, JsonNode json) { One(file, json); if (file == "statuses") Of(json, "status.hollow")["gifts"]!.AsArray().Add(JsonNode.Parse("""{ "number": "back.breath", "op": "flat", "amount": -1 }""")); }
+        void One(string file, JsonNode json) { if (file == "statuses") Of(json, "status.weary")["gifts"]!.AsArray().Add(JsonNode.Parse("""{ "number": "back", "op": "flat", "amount": -1, "for": ["Belly"] }""")); }
+        void Both(string file, JsonNode json) { One(file, json); if (file == "statuses") Of(json, "status.hollow")["gifts"]!.AsArray().Add(JsonNode.Parse("""{ "number": "back", "op": "flat", "amount": -1, "for": ["Breath"] }""")); }
         Assert.NotNull(With(One));
         Assert.Contains("it might never end", Assert.Throws<ContentException>(() => With(Both)).Message);
         Assert.Contains("gifts and nothing else", Assert.Throws<ContentException>(() => With((file, json) => { if (file == "pools") Of(json, "breath")["empty"]!["status"] = "status.burn"; })).Message);

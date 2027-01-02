@@ -29,6 +29,7 @@ public sealed class Sheet
         Troop = rules.Stats(_troop);
         var say = _content.Words;
         Actor(Hero, "hero", n => n);
+        Pools(Hero, "hero", n => n);
         Listed(Hero, "hero", n => n);
         Skills(Hero, "hero", n => n);
         Number("hero/mains", say.Say("number.mains"), Hero.Mains, 1, Hero, shown: Hero.Mains != 1, "mains");
@@ -37,6 +38,7 @@ public sealed class Sheet
         if (Troop.StartBodies > 0)
         {
             Actor(Troop, "troop", n => say.Say("number.troop", n));
+            Pools(Troop, "troop", n => say.Say("number.troop", n));
             Listed(Troop, "troop", n => say.Say("number.troop", n));
             Skills(Troop, "troop", n => say.Say("number.troop", n));
         }
@@ -91,6 +93,16 @@ public sealed class Sheet
         Number($"{who}/armour", name(say.Say("number.armour")), s.Armour, 1, s, true, "armour");
         Number($"{who}/move", name(say.Say("number.move")), s.Move, 1, s, true, "move");
         Number($"{who}/speed", name(say.Say("number.speed")), s.Speed, 1, s, true, "speed");
+    }
+
+    /// <summary>What they have to spend and what a night gives back of it, as far as anything has changed it. What nobody can run low of is
+    /// nothing to look at yet.</summary>
+    void Pools(Stats s, string who, Func<string, string> name)
+    {
+        foreach (var p in _content.Pools.All)
+            foreach (var (channel, amount) in new[] { (PoolEntry.MostChannel, s.Most(p)), (PoolEntry.BackChannel, s.Back(p)) })
+                if (Explain(s, p.Tag, new[] { channel }) is { Count: > 0 } from && (channel != PoolEntry.MostChannel || p.Is is null))
+                    _lines.Add(new($"{who}/{channel}/{p.Id}", name($"{p.Name} {_content.Words.Channel(channel)}"), Plain(amount), amount, 1, p.Statuses.Any(), from, s == Troop ? _troop.Species : null));
     }
 
     /// <summary>The channels other systems bring and want listed, as far as anything has changed them.</summary>

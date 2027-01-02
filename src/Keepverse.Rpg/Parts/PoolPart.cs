@@ -17,6 +17,7 @@ public sealed class PoolPart : IActorPart, IGamePart
     public PoolPart(GameTable table) => _rules = table.Rules;
 
     public string Id => Name;
+    public Vocabulary Words { get; } = new(new ChannelWord[] { new(PoolEntry.MostChannel, 0, "to spend"), new(PoolEntry.BackChannel, 0, "back each night"), new(PoolEntry.InFightChannel, 0, "back each round") });
 
     // ----- what it does to an actor
 
@@ -71,5 +72,5 @@ public sealed class PoolPart : IActorPart, IGamePart
         return now.Count == was.Who.Count && now.All(x => was.Who.TryGetValue(x.Key, out var w) && w.Same(x.Value)) ? run : new PoolState(now).In(run);
     }
 
-    Fills Right(Fills? was, Stats bare) => new(new SortedDictionary<string, Fill>(_rules!.Content.Pools.All.ToDictionary(p => p.Id, p => bare.Amount(p.Most) is var most && was?.By.GetValueOrDefault(p.Id) is { } f ? new Fill(Math.Min(f.Left, most), most) : new Fill(most, most)), StringComparer.Ordinal));
+    Fills Right(Fills? was, Stats bare) => new(new SortedDictionary<string, Fill>(_rules!.Content.Pools.All.ToDictionary(p => p.Id, p => bare.Most(p) is var most && was?.By.GetValueOrDefault(p.Id) is { } f ? new Fill(Math.Min(f.Left, most), most) : new Fill(most, most)), StringComparer.Ordinal));
 }
