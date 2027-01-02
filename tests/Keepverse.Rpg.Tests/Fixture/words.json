@@ -87,7 +87,7 @@
   "camp.board": "board",
   "tree.centre": "centre",
   "attribute.each": "{0} for each point",
-  "number.headcount": "{0} bodies {1}"
+  "number.headcount": "{0} bodies"
  },
  "titles": {
   "first": [

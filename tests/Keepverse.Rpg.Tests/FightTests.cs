@@ -8,9 +8,24 @@ public sealed class FightTests
     public void A_stack_hits_by_its_bodies_and_loses_them_from_one_pool()
     {
         var s = new Scene().Foe("post", 1, 0, bodies: 3).End();
-        Assert.Equal(100 - 20, s.Hero.Hp);
+        Assert.Equal(100 - 30, s.Hero.Hp);
         var cut = new Scene(Small.Hero("more more more more more more")).Foe("post", 1, 0, bodies: 2).Use("shove", 1, 0);
         Assert.Equal((200 - 114, 1), (cut[1].Hp, cut[1].Bodies));
+    }
+
+    /// <summary>However a stack is split, its bodies strike for as much together.</summary>
+    [Fact]
+    public void Splitting_neither_gives_nor_takes()
+    {
+        int Harm(params int[] stacks)
+        {
+            var s = new Scene(Small.Hero("health health health"));
+            foreach (var (bodies, i) in stacks.Select((n, i) => (n, i))) s.Foe("post", 1 - i, i, bodies);
+            s.Start();
+            var before = s.Hero.Hp;
+            return before - s.End().Hero.Hp;
+        }
+        Assert.Equal(Harm(4), Harm(2, 2));
     }
 
     [Fact]

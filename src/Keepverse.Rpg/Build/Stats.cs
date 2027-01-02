@@ -85,9 +85,6 @@ public sealed class Stats
     /// <summary>How much of a turn of its own each turn brings nearer.</summary>
     public decimal Slack => Whole100 - Control;
 
-    /// <summary>How many times one body's blow a stack lands.</summary>
-    public static decimal Headcount(int bodies) => (bodies + 1) / 2m;
-
     public bool Is(string tag) => Actor.Tags.Has(tag);
 
     public Ability Ability(string id)
