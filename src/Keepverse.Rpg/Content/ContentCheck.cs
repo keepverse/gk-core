@@ -1,3 +1,5 @@
+using Keepverse.Actor;
+
 namespace Keepverse.Rpg;
 
 /// <summary>Every id one record uses to name another must exist.</summary>
@@ -8,6 +10,7 @@ internal static class ContentCheck
         foreach (var (where, gift) in c.AllGifts())
         {
             if (gift.Teaches is { } skill) Need(c.Skills, skill, where);
+            if (gift.From(where, c.Tuning).Gives is Gift.Number n) Reaches(c, where, n.Channel, n.For);
             if (gift.Rule is not { } rule) continue;
             switch (rule.Effect)
             {
@@ -18,6 +21,8 @@ internal static class ContentCheck
             if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
             foreach (var g in rule.Ground) Need(c.Grounds, g, where);
         }
+        foreach (var a in c.Attributes.All)
+            foreach (var p in a.PerPoint) Reaches(c, $"attributes.json, {a.Id}", p.Channel, p.For);
         foreach (var s in c.Skills.All)
         {
             Maybe(c.Statuses, s.Status, $"skills.json, {s.Id}");
@@ -61,6 +66,9 @@ internal static class ContentCheck
         foreach (var g in c.Goods.All)
         {
             Maybe(c.Species, g.From, $"goods.json, {g.Id}");
+            foreach (var s in g.Off.Keys) Need(c.Species, s, $"goods.json, {g.Id}");
+            if (g.Holds is { } inside && c.Goods.Find(inside) is not { Waters: > 0 }) throw new ContentException($"goods.json, {g.Id}: '{inside}' is nothing that is filled where there is water");
+            if (g.Keeps > 0 && g.Feeds == 0) throw new ContentException($"goods.json, {g.Id}: only what somebody eats goes bad");
             foreach (var way in g.Asks.Concat(g.Spoils))
                 if (!c.Vocabulary.Tags.Contains(way) && !c.Statuses.Has(way)) throw new ContentException($"goods.json, {g.Id}: '{way}' is neither a tag nor a status");
         }
@@ -84,6 +92,48 @@ internal static class ContentCheck
         Need(c.Statuses, c.Tuning.Piles.Status, "tuning.json, piles");
         Need(c.Grounds, c.Tuning.Board.Stone, "tuning.json, board");
         foreach (var g in c.Tuning.Board.Grounds) Need(c.Grounds, g, "tuning.json, board");
+    }
+
+    /// <summary>A gift to a pool that is for none there is would silently do nothing.</summary>
+    static void Reaches(RpgContent c, string where, string channel, TagSet scope)
+    {
+        var bare = channel.StartsWith(Words.TroopPrefix, StringComparison.Ordinal) ? channel[Words.TroopPrefix.Length..] : channel;
+        if (bare is PoolEntry.MostChannel or PoolEntry.BackChannel or PoolEntry.InFightChannel && !c.Pools.All.Any(p => scope.Covers(p.Tag) && (bare != PoolEntry.MostChannel || p.Is is null)))
+            throw new ContentException($"{where}: '{channel}' for {scope} reaches no pool");
+    }
+
+    /// <summary>To have little of something may make weak, and never keep itself from ending, by whatever way round. It is asked last, for
+    /// a system that gives a pool back says by what.</summary>
+    public static void Pools(RpgContent c)
+    {
+        foreach (var (part, pool) in c.Parts.SelectMany(p => p.Tends.Keys.Select(k => (p, k)))) Need(c.Pools, pool, part.Id);
+        bool Decides(PoolEntry p, string channel, TagSet scope) => channel is PoolEntry.BackChannel or PoolEntry.InFightChannel ? scope.Covers(p.Tag) : c.Parts.Any(x => x.Tends.GetValueOrDefault(p.Id)?.Contains(channel) == true);
+        var slows = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var p in c.Pools.All)
+        {
+            slows[p.Id] = new(StringComparer.Ordinal);
+            foreach (var id in p.Statuses)
+            {
+                var where = $"pools.json, {p.Id}";
+                Need(c.Statuses, id, where);
+                if (c.Statuses[id] is not { Turns: 0, Rounds: 0, StartTick: 0, HexTick: 0, HitMore: 0, FreezeAt: 0, Absorbs: false, UntilTurn: false, Redirects: false }) throw new ContentException($"{where}: '{id}' goes when there is enough again, so it has gifts and nothing else");
+                foreach (var gift in c.Statuses[id].Gifts.Select(g => g.From(id, c.Tuning).Gives))
+                {
+                    if (gift is not (Gift.Number or Gift.Tag)) throw new ContentException($"{where}: '{id}' gives numbers and tags only");
+                    if (gift is not Gift.Number { Channel: var channel, For: var scope }) continue;
+                    if (channel.StartsWith(Words.TroopPrefix, StringComparison.Ordinal)) channel = channel[Words.TroopPrefix.Length..];
+                    if (c.Attributes.Has(channel)) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for an attribute may feed what comes back");
+                    if (channel == PoolEntry.MostChannel) throw new ContentException($"{where}: '{id}' cannot change '{channel}', for how little is left is measured by it");
+                    slows[p.Id].UnionWith(c.Pools.All.Where(o => Decides(o, channel, scope)).Select(o => o.Id));
+                }
+            }
+        }
+        foreach (var p in c.Pools.All)
+        {
+            var reached = new HashSet<string>(slows[p.Id], StringComparer.Ordinal);
+            while (reached.SelectMany(id => slows[id]).Except(reached).ToArray() is { Length: > 0 } more) reached.UnionWith(more);
+            if (reached.Contains(p.Id)) throw new ContentException($"pools.json, {p.Id}: to have little of it changes what comes back of it, so it might never end");
+        }
     }
 
     static void Need<T>(Book<T> book, string id, string where) where T : Entry

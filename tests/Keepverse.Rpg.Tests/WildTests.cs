@@ -112,7 +112,7 @@ public class WildTests
     public void A_part_may_ask_for_one_way_to_fall(string[] tags, int tusks, int shards)
     {
         var fell = new Fallen("foe-1", "foe.boar", Side.Enemy, tags);
-        int Gives(string good) => C.Goods[good].LeftBy(fell) ? 1 : 0;
+        int Gives(string good) => C.Goods[good].LeftBy(fell);
         Assert.Equal((1, tusks, shards), (Gives("good.hide"), Gives("good.tusk"), Gives("good.shard")));
     }
 

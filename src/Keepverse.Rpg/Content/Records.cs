@@ -7,6 +7,27 @@ public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For)
 /// <param name="Posture">The way of fighting it belongs to. It is a word to sort by and no rule reads it: how somebody fights is only where their points lie.</param>
 public sealed record AttributeEntry(string Id, string Name, string Text, string Posture, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
 
+/// <summary>Something a body has so much of, spends and gets back. Everybody has every pool there is.</summary>
+/// <param name="Tag">What a gift to this pool and no other is limited to.</param>
+/// <param name="Most">How much one body can have before anything is added. None where a number of the body that was there before says it.</param>
+/// <param name="Back">What a night gives back of it.</param>
+/// <param name="InFight">What one round's time gives back in a fight. It is not for each turn of its own: speed may buy more of those.</param>
+/// <param name="Empty">The status of whoever has nothing left, in place of the one for little.</param>
+/// <param name="Is">The channel of that other number.</param>
+public sealed record PoolEntry(string Id, string Name, string Text, TagSet Tag, int Most, int Back, int InFight, LowRule? Low, string? Empty, string? Is) : Entry(Id, Name, Text)
+{
+    /// <summary>One number for all pools each. A gift says which of them it is for, and is for every one when it does not.</summary>
+    public const string MostChannel = "most", BackChannel = "back", InFightChannel = "inFight";
+
+    /// <summary>The status it gives to whoever has so much left, or none.</summary>
+    public string? StatusAt(int left, int most) => most <= 0 ? null : left <= 0 ? Empty ?? Low?.Status : Low is { } low && 100L * left < (long)low.Below * most ? low.Status : null;
+
+    public IEnumerable<string> Statuses => new[] { Low?.Status, Empty }.OfType<string>();
+}
+
+/// <param name="Below">Percent of the most.</param>
+public sealed record LowRule(int Below, string Status);
+
 /// <param name="Makes">The ground it leaves on the hex it is aimed at.</param>
 /// <param name="Marks">The skill that lands there when its owner acts again.</param>
 /// <param name="Swaps">Its owner and the one it is aimed at change places.</param>
@@ -104,7 +125,23 @@ public sealed record GoodEntry(string Id, string Name, string One, string Text, 
     /// <summary>What so many of it are called.</summary>
     public string Called(int n) => n == 1 ? One : Name;
 
-    public bool LeftBy(Fallen f) => From == f.Species && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains);
+    /// <summary>Rations of food, or of water, in one of it.</summary>
+    public int Feeds { get; init; }
+    public int Waters { get; init; }
+    /// <summary>So many nights it keeps; 0 for what never goes bad.</summary>
+    public int Keeps { get; init; }
+    /// <summary>The good that comes in it: it is left when that is used up, and filled again where there is water.</summary>
+    public string? Holds { get; init; }
+    /// <summary>What comes off a body of several kinds, and how much of it off each.</summary>
+    public IReadOnlyDictionary<string, int> Off { get; init; } = new Dictionary<string, int>();
+
+    /// <summary>Everybody needs it. So it is never money, or nobody would carry anything else.</summary>
+    public bool Common => Feeds > 0 || Waters > 0 || Holds is not null;
+
+    public bool Of(string species) => From == species || Off.ContainsKey(species);
+
+    /// <summary>How much of it somebody who fell like that leaves.</summary>
+    public int LeftBy(Fallen f) => Of(f.Species) && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains) ? Off.GetValueOrDefault(f.Species, 1) : 0;
 }
 
 /// <param name="After">The recipe whose work it goes on with: what that made is used up in it.</param>

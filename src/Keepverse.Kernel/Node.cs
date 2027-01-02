@@ -24,6 +24,9 @@ public sealed class Node
 
     public bool Has(string name) => _json.TryGetProperty(name, out _);
 
+    /// <summary>A field that may be a number or the name of something says which.</summary>
+    public bool IsText(string name) => _json.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String;
+
     JsonElement Get(string name)
     {
         _unread.Remove(name);

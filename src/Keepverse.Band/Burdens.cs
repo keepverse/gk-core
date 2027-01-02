@@ -23,11 +23,11 @@ internal sealed class Burdens
 
     // ---- who marches, and what they hold
 
-    /// <summary>Those who march, as they are before any system adds what it knows of them: the hero, the commanders, then the stacks
-    /// in their order.</summary>
+    /// <summary>Those who march, as they are before their packs weigh on them: the hero, the commanders, then the stacks in their
+    /// order.</summary>
     public static IReadOnlyList<Build> Marching(RpgRules rules, RunState run)
     {
-        static Build Bare(Build b) => b with { Known = Kept.Nothing };
+        static Build Bare(Build b) => b with { Known = b.Known.Without(BandPart.Name) };
         var leaders = run.Leaders(rules).Select(Bare).ToArray();
         return leaders.Concat(run.March(rules, leaders).Select(Bare)).ToArray();
     }
@@ -132,11 +132,14 @@ internal sealed class Burdens
         if (run.Battle is not null) return SetOut(run, was ?? _peddlers.Tidied(run, BandState.New)) is var now && ReferenceEquals(now, was) ? run : now.In(run);
 
         var state = was ?? BandState.New;
+        if (state.Larder is null) (run, state) = Provided(run, state);
+        var counted = state.Larder!.Counted(C, id => run.Goods.GetValueOrDefault(id) + state.Ground.Where(h => h.Id == id).Sum(h => h.N));
+        if (counted != state.Larder) state = state with { Larder = counted };
         // What lies there only because nobody could carry it may find a back now.
         var waits = state.Ground.Where(h => !h.ByHand).ToArray();
         var (lying, wares) = (Packs.Of(waits.Select(h => (h.Id, h.N))), Wares(state, run.Goods.Keys.Union(waits.Where(h => h.Item is null).Select(h => h.Id)), run.Bag.Concat(waits.Select(h => h.Item).OfType<Item>())));
         var backs = Marching(_rules, run).Select(b => BackOf(b.Id!, b, wares.Values)).ToArray();
-        var packed = Packing.Of(backs, wares, Held(run).Plus(lying), state.ByHand, T.Levels.All.Select(l => l.UpTo).ToArray());
+        var packed = Packing.Of(backs, wares, Held(run).Plus(lying), state.ByHand, T.Levels.All.Select(l => l.UpTo).ToArray(), () => First(run, Held(run).Plus(lying)));
         foreach (var (id, n) in lying.Minus(packed.Left)) (run, state) = PickUp(run, state, id, n, h => !h.ByHand);
         if (packed.Left.Minus(lying) is { Count: > 0 } falls)
         {
@@ -151,6 +154,29 @@ internal sealed class Burdens
         if (run.Offers.Any(o => o.Fight.Foes.Any(f => f.Kept?.Of<Burden>(BandPart.Name) is null))) run = run with { Offers = run.Offers.Select(o => o with { Fight = Laden(run, o) }).ToArray() };
         state = _peddlers.Tidied(run, state);
         return ReferenceEquals(state, was) ? run : state.In(run);
+    }
+
+    /// <summary>Nobody sets out without food and water. A band of an older tale is given its first when it is opened.</summary>
+    (RunState, BandState) Provided(RunState run, BandState state) =>
+        (Take(run, Packs.Of(new[] { (T.Food, Nights.Food), (T.Water, Nights.Water) }.Select(x => (x.Item1.Good, Nights.Units(_rules, run, x.Item2, x.Item1.Good, x.Item1.Start)))), Array.Empty<Item>()), state with { Larder = Larder.Empty });
+
+    /// <summary>Food and water for the next days, which nobody leaves behind for a lump of ore. What goes bad soonest is eaten first, so it
+    /// is packed first too.</summary>
+    Pack First(RunState run, Pack all)
+    {
+        var first = new List<(string, int)>();
+        foreach (var (need, want) in new[] { (T.Food, Nights.Food), (T.Water, Nights.Water) })
+        {
+            var left = Nights.Needs(_rules, run, want) * need.First;
+            foreach (var g in all.Keys.Select(C.Goods.Find).OfType<GoodEntry>().Where(g => want.Gives(g) > 0 || g.Holds is { } inside && want.Gives(C.Goods[inside]) > 0).OrderBy(g => g.Holds is not null).ThenBy(g => g.Keeps == 0).ThenBy(g => g.Id, StringComparer.Ordinal))
+            {
+                var one = (long)want.Gives(C.Goods[g.Holds ?? g.Id]) * Larder.Ration;
+                var n = (int)Math.Min(all[g.Id], Math.Max(0, (left + one - 1) / one));
+                first.Add((g.Id, n));
+                left -= n * one;
+            }
+        }
+        return Packs.Of(first);
     }
 
     /// <summary>A fight begins: what lies on the ground is left behind, and so is the peddler.</summary>
@@ -181,8 +207,18 @@ internal sealed class Burdens
         // The fight itself says who will stand there.
         var setup = fight.Setup(C, Marching(_rules, run).Take(1).ToArray(), Array.Empty<Build>());
         var foes = fight.Late is { } late ? fight.Foes.Append(late.Foe).ToArray() : fight.Foes;
-        var backs = setup.Enemies.Select(p => p.Build).Concat(setup.Arrivals.Select(a => a.Build)).Select(b => BackOf("", b with { Known = Kept.Nothing }, goods.Select(WareOf))).ToArray();
+        var builds = setup.Enemies.Select(p => p.Build).Concat(setup.Arrivals.Select(a => a.Build)).Select(b => b with { Known = Kept.Nothing }).ToArray();
+        // They eat as well, all of them the same, and have it with them before anything else.
+        var (table, dishes) = (RandomStream.Of(run.Seed, $"rations/{offer.Id}"), t.Rations.SelectMany(g => Enumerable.Repeat(g.Key, g.Value)).ToArray());
+        var (food, days) = (dishes.Length == 0 ? null : C.Goods[table.Pick(dishes)], table.Between(t.Days));
+        var backs = builds.Select(b => BackOf("", b, goods.Concat(food is null ? Array.Empty<GoodEntry>() : new[] { food }).Select(WareOf))).ToArray();
         var (aims, full, packs) = (backs.Select(_ => draw.Between(t.Fills)).ToArray(), new Bulk[backs.Length], backs.Select(_ => new List<(string, int)>()).ToArray());
+        var has = backs.Select((b, n) =>
+        {
+            var units = food is null ? 0 : Math.Min((int)(((long)b.Bodies * _rules.Stats(builds[n]).Amount(BandPart.Eats) * days + food.Feeds * Larder.Ration - 1) / (food.Feeds * Larder.Ration)), b.Fits(food.Id, new Bulk(), t.Fills.Most));
+            if (units > 0) full[n] = full[n].Plus(b.Takes[food!.Id], units);
+            return units;
+        }).ToArray();
         var most = foes.Sum(f => f.Bodies * C.Species[f.Species].Cost + (f.Elite ? C.Tuning.EliteCost : 0)) * t.WorthPerPoint;
         decimal worth = 0;
         for (var more = true; more;)
@@ -201,7 +237,7 @@ internal sealed class Burdens
                     more = true;
                 }
         }
-        var loaded = foes.Select((f, b) => backs[b].Share(full[b]) is var share ? f with { Kept = (f.Kept ?? Kept.Nothing).With(BandPart.Name, new Burden(T.At(share).Id, share, Packs.Of(packs[b]))) } : f).ToArray();
+        var loaded = foes.Select((f, b) => backs[b].Share(full[b]) is var share ? f with { Kept = (f.Kept ?? Kept.Nothing).With(BandPart.Name, new Burden(T.At(share).Id, share, Packs.Of(packs[b].Append((food?.Id ?? "", has[b]))))) } : f).ToArray();
         return fight with { Foes = loaded.Take(fight.Foes.Count).ToArray(), Late = fight.Late is { } comes ? comes with { Foe = loaded[^1] } : null };
     }
 

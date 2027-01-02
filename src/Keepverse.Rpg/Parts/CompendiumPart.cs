@@ -100,7 +100,7 @@ internal sealed class CompendiumPart : IGamePart
     {
         var c = _content;
         var one = _rules.Stats(Build.Stack(c, s.Id, run.Hero.Level(c), 1, Side.Enemy));
-        var parts = c.Goods.All.Where(g => g.From == s.Id).ToArray();
+        var parts = c.Goods.All.Where(g => g.Of(s.Id)).ToArray();
         return new(s.Id, s.Name, s.Text, days >= c.Tuning.Watch ? s.Wild!.Habit : null, new(Math.Min(days, c.Tuning.Watch), c.Tuning.Watch),
             s.Skills.Select(id => c.Skills[id]).Select(k => new HeroSkill(k.Id, k.Name, k.Slot.ToString(), CampPages.SkillTags(one, k), k.Text, true, "", Array.Empty<NeedView>())).ToArray(),
             BattlePages.Numbers(c, one, 1), parts.Select(g => new GoodView(g.Id, g.Name, g.Text, run.Goods.GetValueOrDefault(g.Id), c.Recipes.All.Where(r => r.Needs.ContainsKey(g.Id)).Select(r => c.Bases[r.Makes].Name).ToArray())).ToArray(),

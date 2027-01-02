@@ -23,6 +23,7 @@ public sealed class Game
 
     readonly CampPages _pages;
     readonly IReadOnlyList<IGamePart> _parts;
+    readonly GameTable _table;
     readonly IReadOnlyDictionary<string, Page> _readable;
     readonly IReadOnlyDictionary<string, Command> _commands;
 
@@ -33,8 +34,8 @@ public sealed class Game
         Rules = new RpgRules(content);
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
-        var table = new GameTable(Rules, run.Begin, () => _parts!) { Pages = _pages };
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed, table), new BuildsPart(table), new ContractPart(run, _pages, table), new BattlePart(run, Settle), new CompendiumPart(Rules, _pages), new ChroniclePart(Named) }.Concat(more.Select(make => make(table))).ToArray();
+        var table = _table = new GameTable(Rules, run.Begin, () => _parts!) { Pages = _pages };
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed, table), new BuildsPart(table), new ContractPart(run, _pages, table), new BattlePart(run, Settle), new PoolPart(table), new CompendiumPart(Rules, _pages), new ChroniclePart(Named) }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
@@ -58,7 +59,9 @@ public sealed class Game
         var step = maker.Settle(run);
         if (step.Refusal is not null) return step;
         var story = _parts.Aggregate(FightStory.Of(Rules, run), (told, part) => told.Sparing(part.Spares(run, told)));
-        return step with { Run = _parts.Aggregate(step.Run, (after, part) => part.Ended(run, story, after)) };
+        var after = _parts.Aggregate(step.Run, (now, part) => part.Ended(run, story, now));
+        // A contract takes days. They go by once everybody has what came of it, for it is eaten on the way home.
+        return step with { Run = maker.Id == Offer.Maker ? _table.Days(after, NightSpent.Contract) : after };
     }
 
     public RpgRules Rules { get; }
@@ -91,7 +94,7 @@ public sealed class Game
     /// matter most to another.</param>
     public GameAnswer Preview(RunState? run, string command, JsonElement give, string? page = null) => Given(run, command, (c, now) =>
     {
-        if (page is not null) return Done(c, now, give) is var then && then.Refusal is null ? Read(then.Run, page) : new(null, then.Refusal);
+        if (page is not null) return Done(c, now, give) is var then && then.Refusal is null ? Read(c.Expects is { } expects ? Tidied(expects(now, give)) : then.Run, page) : new(null, then.Refusal);
         if (c.Foresees?.Invoke(now, give) is { } seen) return seen;
         var step = Done(c, now, give);
         return step.Refusal is not null ? new(null, step.Refusal) : new(c.Shows?.Invoke(now, step, give));

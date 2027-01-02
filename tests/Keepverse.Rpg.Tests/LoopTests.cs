@@ -321,6 +321,22 @@ public sealed class LoopTests
     }
 
     [Fact]
+    public void A_battle_of_an_older_version_starts_again_though_every_order_still_stands()
+    {
+        var p = new Player();
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
+        p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
+        var start = p.Game.Save(p.Run!);
+        for (var n = 0; n < 3; n++) p.Send("battle.act", new { @do = "auto" });
+        var now = p.Game.Save(p.Run!);
+        Assert.Equal(now, p.Game.Save(p.Game.Load(now)));
+        var old = System.Text.Json.Nodes.JsonNode.Parse(now)!;
+        Assert.Equal(3, old["battle"]!["commands"]!.AsArray().Count);
+        old["version"] = RunState.CurrentVersion - 1;
+        Assert.Equal(start, p.Game.Save(p.Game.Load(old.ToJsonString())));
+    }
+
+    [Fact]
     public void Boards_follow_the_rules_of_the_ladder_and_the_seed()
     {
         var c = Pack.Content;
