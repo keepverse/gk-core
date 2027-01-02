@@ -302,7 +302,7 @@ def land(v):
     for age in sorted({t["age"] for t in v["tracks"]}):
         print(f"  tracks of {'last night' if age == 0 else '%d nights ago' % (age + 1)}: " + ", ".join(f"{spot(t['at'])} to {spot(t['to'])} ({t['bodies']} {t['name']})" for t in v["tracks"] if t["age"] == age))
     for l in v["legions"]:
-        print(f"{l['name']} and {', '.join(str(s['bodies']) + ' ' + s['name'] for s in l['stacks'])} at {spot(l['at'])}{' (camp)' if l['atCamp'] else ''}: effort {l['effort']['now']}/{l['effort']['max']}{', creeping (every step costs double)' if l['creeps'] else ''}{', on the way to ' + spot(l['goal']) if l['goal'] else ''}; a fight costs {v['costs']['fight']}, getting down {v['costs']['crouch']}; noticed {l['noticedAt']} hexes off")
+        print(f"{l['name']}{' and ' if l['stacks'] else ', alone,'}{', '.join(str(s['bodies']) + ' ' + s['name'] for s in l['stacks'])} at {spot(l['at'])}{' (camp)' if l['atCamp'] else ''}: effort {l['effort']['now']}/{l['effort']['max']}{', creeping (every step costs double)' if l['creeps'] else ''}{', on the way to ' + spot(l['goal']) if l['goal'] else ''}; a fight costs {v['costs']['fight']}, getting down {v['costs']['crouch']}; noticed {l['noticedAt']} hexes off")
 
 
 def quests(v):

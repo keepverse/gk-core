@@ -103,9 +103,12 @@ public sealed class Herds : IWorldPart
     {
         var (w, hero, sight) = (door.World, Math.Max(1, door.World.Notes.GetValueOrDefault(Known)), Sight.Of(_world, door.World));
         foreach (var p in w.Of(Kinds.Wild).Where(p => p.State is null && !sight.Contains(p.At)).ToArray())
-            if (p[Level] + _content.Tuning.Outgrown <= Math.Max(1, hero + LandPart.Rule(_content, w.Page.ZoneAt(p[Home] > 0 ? p[Home] - 1 : p.At).Strength).Levels)
+            if (p[Level] + _content.Tuning.Outgrown <= Math.Max(1, hero + LandPart.Rule(_content, StrengthAt(w, p[Home] > 0 ? p[Home] - 1 : p.At)).Levels)
                 && RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/on/{p.Id}/{w.Day}")).Chance(20)) door.Through(Hand.Sim, Id, new World.Change.Take(p.Id));
     }
+
+    /// <summary>Some settle right behind the tents, where nobody is expected: they are like those of the first part after it.</summary>
+    string StrengthAt(World.World w, int hex) => w.Page.ZoneAt(hex) is { Depth: > 0 } zone ? zone.Strength : _world.Lands[w.Page.Land].Zones[1];
 
     /// <summary>Where the land has room for a legion and there is none, one comes in some night, from where nobody looks.</summary>
     void Arrive(Door door)
