@@ -5,10 +5,12 @@ namespace Keepverse.World;
 /// <param name="Hides">It cannot be looked through.</param>
 /// <param name="Sign">How a page writes it.</param>
 /// <param name="Tracks">Whoever crosses it can be followed.</param>
+/// <param name="Holds">A creature that goes over it is held there for a day, and it is spent.</param>
 /// <param name="Changes">What a deed makes of it, by the deed's id.</param>
+/// <param name="Gives">What a deed leaves to carry away, by the deed's id.</param>
 /// <param name="After">What time makes of it, once something has laid it there; a land as it was forged stays.</param>
 /// <param name="Spreads">How it takes the ground beside it.</param>
-public sealed record LandGround(string Id, int? Cost, bool Hides, char Sign, bool Tracks, IReadOnlyDictionary<string, string> Changes, Later? After, Spread? Spreads);
+public sealed record LandGround(string Id, int? Cost, bool Hides, char Sign, bool Tracks, bool Holds, IReadOnlyDictionary<string, string> Changes, IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> Gives, Later? After, Spread? Spreads);
 
 /// <param name="Over">The grounds that catch.</param>
 /// <param name="Chance">In a hundred, for each night and each hex it touches.</param>
@@ -22,10 +24,11 @@ public sealed record Spread(IReadOnlyList<string> Over, string To, int Chance, i
 /// <param name="Harms">Two of these never follow each other closely.</param>
 /// <param name="Ground">What it begins in, and <paramref name="Beside"/> which.</param>
 /// <param name="Lays">What it makes of that hex; the rest is for the laws of that ground.</param>
+/// <param name="Stays">It is foretold only when that weather will hold until it comes, so rain never makes a warning of fire a lie.</param>
 /// <param name="Within">How far around that hex it makes the same of the same ground.</param>
 /// <param name="Puts">Or the thing it puts there. One rule does one of the two.</param>
 /// <param name="Shows">Everybody sees it come.</param>
-public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string? Lays, int Within, string? Puts, bool Shows) : Entry(Id, Name, Text);
+public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string? Lays, int Within, string? Puts, bool Shows, bool Stays) : Entry(Id, Name, Text);
 
 /// <summary>Something a legion can do to the land beside it.</summary>
 /// <param name="From">What gives the power to do it, in words of the game: one of them is enough. None: anyone can.</param>
@@ -72,8 +75,12 @@ public sealed record Later(int Days, string? To);
 /// <param name="Spare">How many ways there are beside those that are needed.</param>
 /// <param name="Gates">How many of the ways between its parts are grown over.</param>
 /// <param name="Names">What its parts may be called.</param>
+/// <param name="Opens">What has to be done before anybody knows the way there; nothing for the first.</param>
 public sealed record LandEntry(string Id, string Name, string Text, int Wide, int High, IReadOnlyList<string> Zones, string Spare, string Ridges, string Gates, string Brush, string Water,
-    string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names) : Entry(Id, Name, Text);
+    string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names, WayIn? Opens) : Entry(Id, Name, Text);
+
+/// <summary>The way to a land is known to whoever has seen so many parts of another.</summary>
+public sealed record WayIn(string Land, int Parts);
 
 /// <param name="Zone">How deep in the land: 0 is the camp's own part.</param>
 /// <param name="Near">It stands where one comes by, not where one has to look for it.</param>

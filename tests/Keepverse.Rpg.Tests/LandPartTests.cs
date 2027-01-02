@@ -163,7 +163,7 @@ public class LandPartTests
         // Against a worth of ten, ten bodies are wary, and the wary of the tests always run.
         var run = Do(Start(), "land.enter");
         var (w, wild) = (run.Kept.Of<LandPart.Kept>("map")!.World, run.Kept.Of<LandPart.Kept>("map")!.World.Of(Kinds.Wild).First());
-        var (moods, grid) = (new Moods(Small.Rules.Content, World), w.Page.Grid);
+        var (moods, grid) = (new Moods(Small.Rules, World), w.Page.Grid);
         var land = new Land(World, moods);
         var far = new List<int>();
         for (var time = 0; time < 3; time++)
@@ -185,12 +185,110 @@ public class LandPartTests
         Assert.True(far[0] > far[1] && far[1] > far[2] && far[2] == 0, string.Join(" ", far));
     }
 
+    [Fact]
+    public void Another_land_opens_to_whoever_has_seen_enough_and_the_first_lives_on_meanwhile()
+    {
+        var run = Do(Do(Start(), "land.enter"), "land.leave");
+        LandBrief Far(RunState r) => ((LandsView)G.Read(r, "lands").Value!).Lands.Single(l => l.Id == "land.far");
+        Assert.Equal("Nobody knows the way there yet. Whoever has seen 2 parts of small finds it; you have seen 1.", No(run, "land.enter", new { land = "land.far" }));
+        Assert.Equal((1, 4, null, true), (Far(run).Seen + 1, Far(run).Parts, Far(run).Ago, Far(run).Closed is not null));
+        // Somebody has seen the middle of every part.
+        var door = new Door(World, run.Kept.Of<LandPart.Kept>("map")!.World);
+        door.See(door.World.Page.Zones.Select(z => z.Centre).ToHashSet());
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        var first = door.World;
+        var there = Do(run, "land.enter", new { land = "land.far" });
+        Assert.Equal(("far", first.Day), (Map(there).Name, Map(there).Day));
+        for (var day = 0; day < 9; day++) there = Do(there, "land.end");
+        there = Do(there, "land.leave");
+        Assert.Equal((0, null), (Far(there).Ago, Far(there).Closed));
+        // Whoever comes back finds nine days gone by, the same as if they had gone by one after another.
+        var back = G.Load(G.Save(Do(there, "land.enter", new { land = "land.small" }))).Kept.Of<LandPart.Kept>("map")!;
+        var lived = new Land(World, new Herds(Small.Rules, World), new Moods(Small.Rules, World)).Days(first, 9).World;
+        Assert.Equal(first.Day + 9, back.World.Day);
+        string Wild(World.World w) => JsonSerializer.Serialize(w.Of(Kinds.Wild));
+        Assert.Equal(Wild(lived), Wild(back.World));
+        Assert.Equal("land.far", Assert.Single(back.Elsewhere).Page.Land);
+    }
+
+    [Fact]
+    public void A_herd_that_goes_over_a_pit_is_held_a_day_and_neither_runs_nor_looks_up()
+    {
+        var (run, _) = Find(Do(Start(), "land.enter"), "wild");
+        var (w, grid) = (run.Kept.Of<LandPart.Kept>("map")!.World, run.Kept.Of<LandPart.Kept>("map")!.World.Page.Grid);
+        var herd = w.Of(Kinds.Wild).First();
+        // Pits on every side of them, and the legion out of their way.
+        var door = new Door(World, w);
+        door.Through(Hand.Player, "test", new World.Change.Move("legion-1", Enumerable.Range(0, grid.Count).First(h => grid.Distance(h, herd.At) is 3 && w.Pieces.All(p => p.At != h) && Land.GroundAt(World, w, h).Cost is not null)));
+        foreach (var h in Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, herd.At) == 1 && w.Pieces.All(p => p.At != h))) door.Through(Hand.Player, "test", new World.Change.Ground(h, "ground.hole"));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        // Some night they set out.
+        var held = (World.World?)null;
+        for (var night = 0; night < 4 && held is null; night++)
+        {
+            var reply = G.Send(run, "land.end", Give(new { }));
+            run = reply.Run!;
+            if (run.Place != "map") return;
+            if (run.Kept.Of<LandPart.Kept>("map")!.World is var now && now.Find(herd.Id)![Herds.Held] >= now.Day) held = now;
+        }
+        var sits = held!.Find(herd.Id)!;
+        Assert.Equal((1, "ground.bare"), (grid.Distance(sits.At, herd.At), Land.GroundAt(World, held, sits.At).Id));
+        // Whoever walks up to them, upright and in plain sight, finds them so.
+        door = new Door(World, held);
+        door.Through(Hand.Player, "test", new World.Change.Move("legion-1", Enumerable.Range(0, grid.Count).First(h => grid.Distance(h, sits.At) == 1 && held.Pieces.All(p => p.At != h) && Land.GroundAt(World, held, h).Cost is not null)), new World.Change.Count("legion-1", Marching.Effort, 12), new World.Change.Count("legion-1", Marching.Creeps, 0));
+        door.See(Sight.Of(World, door.World));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        Assert.True(Map(run).Pieces.Single(p => p.Id == herd.Id).Held);
+        Assert.True(((MeetPreview)G.Preview(run, "land.meet", Give(new { whom = herd.Id })).Value!).Resting);
+        // A day later they have climbed out.
+        Assert.False(Do(run, "land.end").Kept.Of<LandPart.Kept>("map")!.World is var later && later.Find(herd.Id)![Herds.Held] >= later.Day);
+    }
+
+    sealed class Watch : IGamePart
+    {
+        public sealed record Log(IReadOnlyList<NightSpent> Nights);
+        public static IReadOnlyList<NightSpent> Of(RunState run) => run.Kept.Of<Log>("watch")?.Nights ?? Array.Empty<NightSpent>();
+        public string Id => "watch";
+        public RunState Night(RunState run, NightSpent night) => run with { Kept = run.Kept.With("watch", new Log(Of(run).Append(night).ToArray())) };
+    }
+
+    [Fact]
+    public void Every_part_hears_of_every_night_once_wherever_the_band_spent_it()
+    {
+        var game = new Game(Small.Rules.Content, () => 1, LandPart.With(World), _ => new Watch());
+        RunState Send(RunState run, string command, object? give = null) { var r = game.Send(run, command, Give(give ?? new { })); Assert.Null(r.Refusal); return r.Run!; }
+        var run = Send(Send(Start(), "land.enter"), "land.end");
+        // At the tents there is water, and nobody has walked.
+        Assert.Equal(new NightSpent(1, NightSpent.Camp, true, true), Assert.Single(Watch.Of(run)));
+        run = Send(run, "land.leave") with { Spoils = new Spoils(new[] { Small.Item("club") }) };
+        run = Send(run, "drop.take", new { item = "club" });
+        run = Send(Send(run, "contract.take", new { contract = run.Offers[0].Id }), "battle.leave");
+        Assert.Equal(new[] { 2, 3, 4 }, Watch.Of(run).Skip(1).Select(n => n.Day));
+        Assert.All(Watch.Of(run).Skip(1), n => Assert.Equal((NightSpent.Contract, false), (n.Where, n.Rested)));
+    }
+
+    [Fact]
+    public void A_deed_may_leave_something_to_carry_away_and_says_so_before()
+    {
+        var run = Do(Start(), "land.enter");
+        var w = run.Kept.Of<LandPart.Kept>("map")!.World;
+        var at = Enumerable.Range(0, 6).Select(d => w.Page.Grid.Neighbour(w.Page.Camp, d)).First(h => h >= 0 && w.Pieces.All(p => p.At != h));
+        var door = new Door(World, w);
+        door.Through(Hand.Sim, "test", new World.Change.Ground(at, "ground.coal"));
+        door.See(Sight.Of(World, door.World));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        var cut = new { deed = "deed.cut", to = w.Page.Grid.Hexes[at] };
+        Assert.Equal(("good.tusk", 4), ((DeedPreview)G.Preview(run, "land.do", Give(cut)).Value!).Gives.Select(g => (g.Id, g.Have)).Single());
+        run = Do(run, "land.do", cut);
+        Assert.Equal((4, "ground.coal"), (run.Goods["good.tusk"], run.Kept.Of<Chronicle>("chronicle")!.Read(kinds: new[] { "took" }).Single().Words["thing"]));
+    }
+
     static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });
 
     [Fact]
     public void A_mood_goes_by_who_is_stronger_and_by_what_this_very_legion_has_been_through()
     {
-        var moods = new Moods(Small.Rules.Content, World);
+        var moods = new Moods(Small.Rules, World);
         // Ten bodies of price one against a worth of ten are even, and the boars of the tests are open.
         Assert.Equal(new[] { "eager", "eager", "open", "wary", "hostile" }, new[] { 90, 16, 10, 6, 3 }.Select(worth => moods.MoodOf(Boars(10), worth)));
         Assert.Equal("wary", moods.MoodOf(Boars(10, fought: 1), 10));

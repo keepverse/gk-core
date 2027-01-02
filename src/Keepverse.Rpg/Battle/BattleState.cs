@@ -9,22 +9,25 @@ public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes, int
 /// <summary>A battle at one moment. Callers treat it as a value: every command gives a new one.</summary>
 public sealed class BattleState
 {
-    internal BattleState(RpgRules rules, int radius, IReadOnlyList<string> twists, OpeningEntry? opening = null)
-    {
-        (Rules, Radius, Field, Twists, Opening) = (rules, radius, Grid.Hexagon(radius), twists, opening);
-        (Grounds, GroundLeft) = (new GroundEntry[Field.Count], new int[Field.Count]);
+    internal BattleState(RpgRules rules, int radius, IReadOnlyList<string> twists, OpeningEntry? opening = null) : this(rules, radius, Grid.Hexagon(radius), twists, opening) =>
         Array.Fill(Grounds, rules.Content.PlainGround);
+
+    BattleState(RpgRules rules, int radius, Grid field, IReadOnlyList<string> twists, OpeningEntry? opening)
+    {
+        (Rules, Radius, Field, Twists, Opening) = (rules, radius, field, twists, opening);
+        (Grounds, GroundLeft) = (new GroundEntry[Field.Count], new int[Field.Count]);
     }
 
     internal BattleState Copy()
     {
-        var c = new BattleState(Rules, Radius, Twists, Opening)
+        var c = new BattleState(Rules, Radius, Field, Twists, Opening)
         {
             Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
-        c.All.AddRange(All.Select(f => f.Copy()));
+        c.All.EnsureCapacity(All.Count + Arrivals.Count);
+        foreach (var f in All) c.All.Add(f.Copy());
         c.Strip.AddRange(Strip);
         c.Used.AddRange(Used);
         return c;

@@ -11,6 +11,15 @@ public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
 
+/// <summary>The lands one can go out to.</summary>
+public sealed record LandsView(HeroBrief Hero, int Day, IReadOnlyList<LandBrief> Lands);
+
+/// <param name="Closed">Why nobody can go there yet; null for a land that is open.</param>
+/// <param name="Seen">How many of its parts somebody has been in, out of <paramref name="Parts"/>.</param>
+/// <param name="Ago">Days since anybody was there; null for never.</param>
+/// <param name="Kinds">Creatures that are known to live there.</param>
+public sealed record LandBrief(string Id, string Name, string Text, string? Closed, int Seen, int Parts, int? Ago, IReadOnlyList<string> Kinds);
+
 /// <summary>What people told today of the time nobody was out there.</summary>
 /// <param name="Name">What came about: a rule, or what a fortune made of somebody.</param>
 /// <param name="Who">Of a fortune: who came by it, and by which <paramref name="Thing"/>.</param>
@@ -33,7 +42,8 @@ public sealed record DeedView(string Id, string Name, string Text, int Effort, b
 
 /// <param name="Makes">The ground that will be there.</param>
 /// <param name="Threatened">Hexes that may burn tonight, then.</param>
-public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened);
+/// <param name="Gives">What can be carried away from it.</param>
+public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened, IReadOnlyList<GoodView> Gives);
 
 /// <summary>What a fight would begin like.</summary>
 /// <param name="Resting">They are found resting, because somebody crept up on them.</param>
@@ -70,8 +80,9 @@ public sealed record TrackView(Hex At, Hex To, int Age, string What, string Name
 /// <param name="Mood">How a wild legion would meet this one, as far as anybody can tell: eager, open, wary or hostile.</param>
 /// <param name="State">How a thing is now.</param>
 /// <param name="Asks">They would come along today, each for so many souls; null when they would not.</param>
+/// <param name="Held">They sit in a pit today: they neither run nor come at anybody, and are found resting.</param>
 /// <param name="Home">Where they live, once their kind has been watched long enough.</param>
-public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune, int? Asks, Hex? Home);
+public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune, int? Asks, Hex? Home, bool Held);
 
 /// <param name="Bodies">How many would come along, out of <paramref name="Of"/>.</param>
 /// <param name="Left">Souls that are left then.</param>

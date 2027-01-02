@@ -43,6 +43,10 @@ public interface IGamePart
     /// <param name="before">The run as it stood on the field.</param>
     RunState Ended(RunState before, FightStory story, RunState after) => after;
 
+    /// <summary>A night is over for the player's band. It is asked once for every night, in order, by whoever let the day pass; a part
+    /// changes what is its own, and never lets a day pass from in here.</summary>
+    RunState Night(RunState run, NightSpent night) => run;
+
     /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
@@ -76,12 +80,25 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
     public const string Came = "came";
 }
 
+/// <summary>How the band spent a night.</summary>
+/// <param name="Day">The day that ended with it.</param>
+/// <param name="Where"><see cref="Land"/>, <see cref="Camp"/>, <see cref="Contract"/>, or a word of whoever brings another way to spend one.</param>
+/// <param name="Water">There was water where they slept.</param>
+/// <param name="Rested">They had not marched that day.</param>
+public sealed record NightSpent(int Day, string Where, bool Water, bool Rested)
+{
+    public const string Land = "land", Camp = "camp", Contract = "contract";
+}
+
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
 /// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
 public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome)
 {
+    /// <summary>Lets every part hear that a night is over; for whoever lets a day pass.</summary>
+    public Func<RunState, NightSpent, RunState> Night { get; init; } = (run, _) => run;
+
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;
 
