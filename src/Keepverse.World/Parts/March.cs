@@ -81,16 +81,18 @@ internal sealed class March : IWorldPart
             if (who[Marching.Effort] < cost) return;
             door.Through(Hand.Player, because, new Change.Move(id, next), new Change.Count(id, Marching.Effort, who[Marching.Effort] - cost), new Change.Count(id, Marching.Rest, Math.Max(0, who[Marching.Rest] - plain)));
             door.Tell("moved", next, id, null, Hand.Player, because, ("effort", cost));
-            if (Look(door, id, because)) Stop();
+            if (Look(door, id, because) is not { } seen || next == goal - 1) continue;
+            Stop();
+            door.Tell("stopped", goal - 1, id, seen.Id, Hand.Player, because);
         }
     }
 
-    /// <summary>Whether something new came in sight.</summary>
-    bool Look(Door door, string id, string because)
+    /// <summary>What came in sight that is new.</summary>
+    Piece? Look(Door door, string id, string because)
     {
         var fresh = door.See(Sight.Of(_content, door.World));
         foreach (var p in fresh) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
-        return fresh.Count > 0;
+        return fresh.FirstOrDefault();
     }
 
     int Price(int cost, Piece who) => cost * (who[Marching.Creeps] > 0 ? _content.Tuning.CreepCost : 1);

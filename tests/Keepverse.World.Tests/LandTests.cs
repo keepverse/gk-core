@@ -26,7 +26,9 @@ public class LandTests
     {
         var step = Small.Land.Send(Small.Draw("C.....W....."), Go(11));
         Assert.Equal(3, Small.Us(step.World).At);
-        Assert.Equal(("sighted", "wild-6"), (step.Told[^1].What, step.Told[^1].Whom));
+        Assert.Equal(("sighted", "wild-6"), (step.Told[^2].What, step.Told[^2].Whom));
+        // And why they stopped, and where they were going.
+        Assert.Equal(("stopped", "wild-6", 11), (step.Told[^1].What, step.Told[^1].Whom, step.Told[^1].At));
         // Seen once it stops nobody again, and whoever goes to them goes up to them.
         Assert.Equal(5, Small.Us(Send(step.World, "go", 6).World).At);
     }

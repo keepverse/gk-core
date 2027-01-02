@@ -286,6 +286,7 @@ def happened(v, told):
         if t["what"] == "sighted": print(f"  SEEN: {names.get(t['whom'], t['whom'])} at {spot(t['at'])}")
         elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {names.get(g, g)}' for g, n in t['numbers'].items())}" if t["numbers"] else "  looked around from the top")
         elif t["what"] == "changed": print(f"  {spot(t['at'])} is {v['words'][ground(v, t['at'])]['name']} now")
+        elif t["what"] == "stopped": print(f"  They stopped on the way to {spot(t['at'])} because of {names.get(t['whom'], 'it')}. `walk {spot(t['at'])}` goes on.")
         elif t["what"] == "barred": print("  the way is barred")
         elif t["what"] == "longer": print(f"  They stopped: that way is barred, and the way round costs {t['numbers']['effort']} effort. Order it again to take it.")
         elif t["what"] == "roamed": print(f"  {names.get(t['who'], t['who'])} moved to {spot(t['at'])}")
@@ -414,7 +415,10 @@ def act(p, words):
         sought = " ".join(rest).lower().replace(" ", "-"); same = [w for w in words if w["id"].split(".")[-1] == sought] or [find(words, sought, "id", "name")]
         for w in {w["text"]: w for w in same}.values(): print(f"  {w['name']}: {w['text']}")
     elif do in ("out", "map", "home"):
-        if do == "home": p.send("land.leave"); page(p, "camp"); return
+        if do == "home":
+            v = p.read("map"); way = None if v["legions"][0]["atCamp"] else p.preview("land.go", to=v["camp"])
+            if way: raise Refused(f"the camp is {way['effort']} effort away" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else "") + f". `walk {spot(v['camp'])}` goes there")
+            p.send("land.leave"); page(p, "camp"); return
         if do == "out": p.send("land.enter")
         land(p.read("map"))
     elif do == "deeds":
@@ -442,6 +446,9 @@ def act(p, words):
     elif do == "plans": plans(p.read("battle"))
     elif do == "try" and rest[0] in ("burn", "freeze", "smash", "clear"):
         v = p.read("map"); d = p.preview("land.do", deed=deed(v, rest[0]), to=hexed(rest[1])); print(f"  {v['words'][d['makes']]['name']}, for {d['effort']} effort" + (f"; may burn tonight: {' '.join(spot(h) for h in d['threatened'])}" if d["threatened"] else ""))
+    elif do == "try" and rest[0] == "attack":
+        v = p.read("map"); whom = lettered(v).get(rest[1]) or {"id": rest[1]}; p.preview("land.meet", whom=whom["id"])
+        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if v['legions'][0]['creeps'] else 'they come at you'}")
     elif do == "try" and rest[0] == "walk":
         way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today") + f"; {way['left']} effort at hand there")
     elif do == "try":
