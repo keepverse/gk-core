@@ -19,12 +19,14 @@ public sealed class Ways
         Array.Fill(w._cost, -1);
         w._cost[start] = 0;
         // Who was found first goes on first, even when a cheaper way to it was found later.
-        var (found, waiting) = (new int[grid.Count], new List<int>?[most + 1]);
-        waiting[0] = new List<int> { start };
-        var count = 0;
+        Span<int> found = grid.Count <= 1024 ? stackalloc int[grid.Count] : new int[grid.Count];
+        found[0] = start;
+        var count = 1;
         for (var spent = 0; spent <= most; spent++)
-            foreach (var h in waiting[spent]?.Where(h => w._cost[h] == spent).OrderBy(h => found[h]).ToArray() ?? Array.Empty<int>())
+            for (var (i, known) = (0, count); i < known; i++)
             {
+                var h = found[i];
+                if (w._cost[h] != spent) continue;
                 if (h != start && ends?.Invoke(h) == true) continue;
                 for (var d = 0; d < 6; d++)
                 {
@@ -32,9 +34,8 @@ public sealed class Ways
                     if (next < 0 || cost(next) is not { } price) continue;
                     var all = spent + price;
                     if (all > most || (w._cost[next] >= 0 && w._cost[next] <= all)) continue;
-                    if (w._cost[next] < 0) found[next] = ++count;
+                    if (w._cost[next] < 0) found[count++] = next;
                     (w._cost[next], w._from[next]) = (all, h);
-                    (waiting[all] ??= new List<int>()).Add(next);
                 }
             }
         return w;

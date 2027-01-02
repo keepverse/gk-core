@@ -36,6 +36,9 @@ dotnet run --project src/Keepverse.Server                      # http://127.0.0.
 To test rules rather than looks, play the same saves in text: `scripts/play.py --help`. It draws the field in
 letters, previews every choice at once (`tries`) and logs each command with what came of it.
 
+To see what the numbers of a pack do, let the machine play: `dotnet run -c Release --project tools/Balance -- survey` rates every
+record and every way to build in under a minute, and `-- income` says what a won fight pays. No number is set by feeling.
+
 ## What does NOT belong here
 
 - **Web frontend** → `gk-web`

@@ -1,4 +1,6 @@
-namespace Keepverse.Rpg.Tests;
+using Keepverse.Rpg;
+
+namespace Keepverse.Balance;
 
 /// <summary>A player who takes whatever looks best right now. It sees the board and its own options, and never
 /// looks at what the enemy will answer, so a thinking player should do better.</summary>
