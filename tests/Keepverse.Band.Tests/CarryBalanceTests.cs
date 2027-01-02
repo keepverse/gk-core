@@ -135,6 +135,40 @@ public sealed class CarryBalanceTests
         return each == 0 ? own : new Run(Pack.Rules).TakeDrop(new[] { "species.spearman", "species.bowman", "species.swordsman" }.Aggregate(own with { Stacks = Array.Empty<Stack>() }, (r, kind) => r.WithStack(kind, each, xp: r.Hero.Xp)) with { Spoils = new Spoils(new[] { hero.Gear[0] with { Id = "spare" } }) }, "spare").Run;
     }
 
+    /// <summary>The three notices of a board differ by what is carried and by risk, and not by many times in worth: a thousand boards,
+    /// with the ceiling on what a contract carries and without it. KEEPVERSE_CEILING tries another.</summary>
+    [Fact]
+    public void No_notice_of_a_board_is_worth_many_times_another()
+    {
+        var json = File.ReadAllText(Path.Combine(Pack.Folder, "band.json"));
+        Burdens With(int ceiling)
+        {
+            var (band, root) = (new BandPart(), System.Text.Json.Nodes.JsonNode.Parse(json)!);
+            root["foes"]!["worthPerPoint"] = ceiling;
+            band.Read("band", new Node(System.Text.Json.JsonDocument.Parse(root.ToJsonString()).RootElement, "band.json"), Pack.Content);
+            return new(band, Pack.Rules, new Peddlers(band, new(Pack.Rules, null!, null!, null!)));
+        }
+        var ways = new[] { ("without", With(1_000_000)), ("with", With(Setting("KEEPVERSE_CEILING", Pack.Band.Tuning.Foes.WorthPerPoint))) };
+        var boards = new ConcurrentBag<(string How, decimal Safe, decimal Even, decimal Bold)>();
+        Parallel.ForEach(from seed in Enumerable.Range(1, 28) from path in Presets from at in new[] { 3, 5, 8, 10 } from each in new[] { 0, 4, 20 } select (seed, path, at, each), x =>
+        {
+            var run = Warband(x.path, x.at, x.seed, x.each) with { Bag = Array.Empty<Item>() };
+            foreach (var (how, burdens) in ways)
+            {
+                var offers = burdens.Tidied(run).Offers;
+                decimal Of(string kind) => offers.Single(o => o.Kind == kind).Fight is var f ? (f.Late is { } late ? f.Foes.Append(late.Foe) : f.Foes).SelectMany(e => e.Kept!.Of<Burden>("band")!.Pack).Sum(g => (decimal)g.Value * Pack.Content.Goods[g.Key].Worth) : 0;
+                boards.Add((how, Of("Safe"), Of("Even"), Of("Bold")));
+            }
+        });
+        decimal[] Spread(string how) => boards.Where(b => b.How == how).Select(b => new[] { b.Safe, b.Even, b.Bold }).Select(w => w.Max() / Math.Max(1, w.Min())).OrderBy(x => x).ToArray();
+        foreach (var (how, _) in ways)
+        {
+            var (all, spread) = (boards.Where(b => b.How == how).ToArray(), Spread(how));
+            Say($"{how} a ceiling, {all.Length} boards: safe {all.Average(b => b.Safe):0}, even {all.Average(b => b.Even):0}, bold {all.Average(b => b.Bold):0}; the most against the least: {spread[spread.Length / 2]:0.0} times at the middle, {spread[spread.Length * 9 / 10]:0.0} at nine in ten, {spread[^1]:0.0} at the most; five times or more on {100m * spread.Count(x => x >= 5) / spread.Length:0.0}%");
+        }
+        Assert.True(Spread("with")[boards.Count / 2 * 9 / 10] < 4);
+    }
+
     /// <summary>What one market day was.</summary>
     /// <param name="Brought">Worth of all goods carried there, at the prices of whoever came.</param>
     /// <param name="Spare">What they would give for all spare gear, and <paramref name="Fresh"/> for what came since the last market day.</param>

@@ -158,7 +158,8 @@ internal sealed class Burdens
     static bool Same<T>(IReadOnlyDictionary<string, T> a, IReadOnlyDictionary<string, T> b, Func<T, T, bool> same) => a.Count == b.Count && a.All(x => b.TryGetValue(x.Key, out var other) && same(x.Value, other));
 
     /// <summary>The same fight with a pack on every back of the enemy: one or two goods for all of them, as full as the seed
-    /// says. Their captain carries like anybody.</summary>
+    /// says. Their captain carries like anybody. All of it together is worth no more than goes with the strength of the contract,
+    /// so that one large back full of something small is no windfall.</summary>
     Fight Laden(RunState run, Offer offer)
     {
         var (fight, t) = (offer.Fight, T.Foes);
@@ -172,28 +173,29 @@ internal sealed class Burdens
         }
         // The fight itself says who will stand there.
         var setup = fight.Setup(C, Marching(_rules, run).Take(1).ToArray(), Array.Empty<Build>());
-        Foe Loaded(Foe foe, Build build)
+        var foes = fight.Late is { } late ? fight.Foes.Append(late.Foe).ToArray() : fight.Foes;
+        var backs = setup.Enemies.Select(p => p.Build).Concat(setup.Arrivals.Select(a => a.Build)).Select(b => BackOf("", b with { Known = Kept.Nothing }, goods.Select(WareOf))).ToArray();
+        var (aims, full, packs) = (backs.Select(_ => draw.Between(t.Fills)).ToArray(), new Bulk[backs.Length], backs.Select(_ => new List<(string, int)>()).ToArray());
+        var most = foes.Sum(f => f.Bodies * C.Species[f.Species].Cost + (f.Elite ? C.Tuning.EliteCost : 0)) * t.WorthPerPoint;
+        decimal worth = 0;
+        for (var more = true; more;)
         {
-            var back = BackOf("", build with { Known = Kept.Nothing }, goods.Select(WareOf));
-            var (full, pack, aim) = (new Bulk(), new List<(string, int)>(), draw.Between(t.Fills));
-            bool Put(string id, int percent)
-            {
-                if (back.Fits(id, full, percent) == 0) return false;
-                full = full.Plus(back.Takes[id], 1);
-                pack.Add((id, 1));
-                return true;
-            }
-            while (goods.Count(g => Put(g.Id, aim)) > 0) { }
-            // One body may hold so little of it that the aim lies between two units.
-            while (back.Share(full) < t.Fills.Least && goods.Any(g => Put(g.Id, t.Fills.Most))) { }
-            var share = back.Share(full);
-            return foe with { Kept = (foe.Kept ?? Kept.Nothing).With(BandPart.Name, new Burden(T.At(share).Id, share, Packs.Of(pack))) };
+            more = false;
+            // Each in turn, so the small backs have theirs before the large one ends the matter. Nobody who can carry goes without.
+            for (var b = 0; b < backs.Length; b++)
+                foreach (var g in goods)
+                {
+                    if (packs[b].Count > 0 && worth + g.Worth > most) continue;
+                    // One body may hold so little of it that the aim lies between two units.
+                    if (backs[b].Fits(g.Id, full[b], backs[b].Share(full[b]) < t.Fills.Least ? t.Fills.Most : aims[b]) == 0) continue;
+                    full[b] = full[b].Plus(backs[b].Takes[g.Id], 1);
+                    packs[b].Add((g.Id, 1));
+                    worth += g.Worth;
+                    more = true;
+                }
         }
-        return fight with
-        {
-            Foes = fight.Foes.Zip(setup.Enemies, (f, p) => Loaded(f, p.Build)).ToArray(),
-            Late = fight.Late is { } late ? late with { Foe = Loaded(late.Foe, setup.Arrivals[0].Build) } : null,
-        };
+        var loaded = foes.Select((f, b) => backs[b].Share(full[b]) is var share ? f with { Kept = (f.Kept ?? Kept.Nothing).With(BandPart.Name, new Burden(T.At(share).Id, share, Packs.Of(packs[b]))) } : f).ToArray();
+        return fight with { Foes = loaded.Take(fight.Foes.Count).ToArray(), Late = fight.Late is { } comes ? comes with { Foe = loaded[^1] } : null };
     }
 
     // ---- a fight is over

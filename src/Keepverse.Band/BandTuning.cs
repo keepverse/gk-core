@@ -12,8 +12,9 @@ public sealed record SpareTuning(int Weight, int PerSlot, TagSet Tags);
 
 /// <param name="Fills">Percent of each back of an enemy.</param>
 /// <param name="TwoKinds">Percent of contracts that carry two goods and not one.</param>
+/// <param name="WorthPerPoint">All that a contract's people carry is worth at most so much for each point they cost, whatever would fit.</param>
 /// <param name="Goods">What enemies carry, and how often one is drawn against the others.</param>
-public sealed record FoesTuning((int Least, int Most) Fills, int TwoKinds, Pack Goods);
+public sealed record FoesTuning((int Least, int Most) Fills, int TwoKinds, int WorthPerPoint, Pack Goods);
 
 /// <param name="Every">It comes after so many fights.</param>
 /// <param name="Kinds">So many goods it craves, and as many it has enough of.</param>
@@ -77,7 +78,7 @@ public sealed record BandTuning(Book<BurdenLevel> Levels, IReadOnlyDictionary<Ge
             if (good.From is { } from) throw n.Wrong($"goods: '{id}' is a part of '{from}', so nobody else can carry it");
         }
         var fills = Pair(n, "fills");
-        return fills.Most > first.UpTo ? throw n.Wrong($"fills: an enemy is never more than {first.Name}, so at most {first.UpTo}") : new(fills, n.Int("twoKinds"), goods);
+        return fills.Most > first.UpTo ? throw n.Wrong($"fills: an enemy is never more than {first.Name}, so at most {first.UpTo}") : new(fills, n.Int("twoKinds"), Least(n, "worthPerPoint"), goods);
     }
 
     static int Least(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");

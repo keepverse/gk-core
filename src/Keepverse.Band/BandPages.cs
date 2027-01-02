@@ -26,10 +26,11 @@ public sealed record HolderView(string Back, string Name, decimal Each);
 /// <param name="Item">None for a good.</param>
 public sealed record WareView(string Id, string Name, string Text, int N, int Weight, int PerSlot, decimal Worth, IReadOnlyList<string> Tags, IReadOnlyList<HolderView> Best, ItemView? Item);
 
-public sealed record ThingView(string Id, string Name, int N);
+/// <param name="Item">The piece itself, when it is gear, also when it is the band's no longer.</param>
+public sealed record ThingView(string Id, string Name, int N, ItemView? Item = null);
 /// <param name="From">"spoils" of the last fight, or "yours" before.</param>
 /// <param name="ByHand">The player put it there, so it stays. Anything else is picked up as soon as there is room.</param>
-public sealed record LyingView(string Id, string Name, int N, string From, bool ByHand, bool Gear);
+public sealed record LyingView(string Id, string Name, int N, string From, bool ByHand, bool Gear, ItemView? Item = null);
 /// <param name="Taken">From the backs of the beaten.</param>
 /// <param name="Parts">From their bodies.</param>
 /// <param name="Lost">On the field: spoiled, or left there.</param>
@@ -89,6 +90,7 @@ internal sealed class BandPages
     (RunState Run, BandState State) Of(RunState run) => _burdens.Tidied(run) is var right ? (right, BandState.Of(right)!) : default;
 
     string NameOf(RunState run, string id) => C.Goods.Find(id)?.Name ?? (run.Bag.FirstOrDefault(i => i.Id == id) is { } item ? NameOf(run, item) : id);
+    ItemView? LookOf(RunState run, Heap h) => h.Item is { } item ? _table.Look(run, item) : null;
     string NameOf(RunState run, Item item) => _table.Look(run, item).Name;
 
     public BurdenView Burden(RunState given)
@@ -129,12 +131,12 @@ internal sealed class BandPages
         _ => null,
     };
 
-    IReadOnlyList<LyingView> Lying(RunState run, BandState state) => state.Ground.Select(h => new LyingView(h.Id, h.Item is { } i ? NameOf(run, i) : C.Goods[h.Id].Name, h.N, h.From!, h.ByHand, h.Item is not null)).ToArray();
+    IReadOnlyList<LyingView> Lying(RunState run, BandState state) => state.Ground.Select(h => new LyingView(h.Id, h.Item is { } i ? NameOf(run, i) : C.Goods[h.Id].Name, h.N, h.From!, h.ByHand, h.Item is not null, LookOf(run, h))).ToArray();
 
     BroughtView Brought(RunState run, Brought b)
     {
         IReadOnlyList<ThingView> Goods(Pack pack) => pack.Select(x => new ThingView(x.Key, C.Goods[x.Key].Name, x.Value)).ToArray();
-        IReadOnlyList<ThingView> Heaps(IReadOnlyList<Heap> all) => all.Select(h => new ThingView(h.Id, h.Item is { } i ? NameOf(run, i) : C.Goods[h.Id].Name, h.N)).ToArray();
+        IReadOnlyList<ThingView> Heaps(IReadOnlyList<Heap> all) => all.Select(h => new ThingView(h.Id, h.Item is { } i ? NameOf(run, i) : C.Goods[h.Id].Name, h.N, LookOf(run, h))).ToArray();
         return new(b.Won, Goods(b.Taken), Goods(b.Parts), Heaps(b.Lost), Heaps(b.Gone));
     }
 

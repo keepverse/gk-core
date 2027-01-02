@@ -287,6 +287,35 @@ public sealed class BurdenTests
     }
 
     [Fact]
+    public void All_that_a_contract_carries_is_worth_no_more_than_goes_with_its_strength()
+    {
+        var camp = new Camp((file, json) =>
+        {
+            if (file == "band") json["foes"]!["worthPerPoint"] = 4;
+            if (file == "tuning") json["contract"]!["budget"] = 30;
+        });
+        for (var seed = 1UL; seed <= 30; seed++)
+        {
+            var foes = camp.Start(seed, ("foe.post", 3)).Offers[0].Fight.Foes;
+            var worth = foes.SelectMany(f => f.Kept!.Of<Burden>("band")!.Pack).Sum(x => x.Value * camp.Content.Goods[x.Key].Worth);
+            // Everybody costs 1 in this pack. What is left under the ceiling is less than one more of anything.
+            Assert.InRange(worth, foes.Sum(f => f.Bodies) * 4 - 10, foes.Sum(f => f.Bodies) * 4);
+        }
+    }
+
+    /// <summary>What a piece was is kept when it is lost, so that a page can name and draw it.</summary>
+    [Fact]
+    public void Gear_lost_with_a_pack_is_told_as_what_it_was()
+    {
+        var run = Camp.Tidied(Camp.Start(1) with { Bag = new[] { new Item("i7", "item.mail", Rarity.Wrought, 2, new[] { "affix.sharp" }) } });
+        run = Camp.Send(run, "contract.take", new { contract = run.Offers[0].Id });
+        run = Camp.Send(Camp.Send(run, "battle.down", new { who = new[] { "hero" } }), "battle.leave");
+        var lost = Camp.Burden(run).Last!.Lost.Single();
+        Assert.Equal(("i7", "Sharp mail", "item.mail", "wrought"), (lost.Id, lost.Name, lost.Item!.Base, lost.Item.Rarity));
+        Assert.Empty(run.Bag);
+    }
+
+    [Fact]
     public void An_old_save_opens_and_what_does_not_fit_lies_on_the_ground()
     {
         var run = Camp.Start(1, ("foe.post", 1));
