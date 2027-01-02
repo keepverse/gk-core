@@ -76,8 +76,8 @@ public class WildTests
     public void A_legion_the_hero_has_outgrown_moves_on_and_another_takes_its_place()
     {
         var run = Do(Meet(Start()), "battle.leave", new { });
-        var (before, next) = (Herd(run), Herd(run with { Xp = 200 }));
-        Assert.Equal((1, before.Id), (before.Level, Herd(run with { Xp = 100 }).Id));
+        var (before, next) = (Herd(run), Herd(run.With(RunState.HeroId, p => p with { Xp = 200 })));
+        Assert.Equal((1, before.Id), (before.Level, Herd(run.With(RunState.HeroId, p => p with { Xp = 100 })).Id));
         Assert.NotEqual(before.Id, next.Id);
         Assert.Equal(3, next.Level);
     }

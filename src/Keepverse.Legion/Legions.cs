@@ -93,10 +93,14 @@ internal sealed class Legions
         if (who == RunState.HeroId) return No(run, "The hero always marches.");
         if (run.Find(who) is not { } p) return No(run, "There is nobody of that name.");
         if (p.Legion is null == marches) return No(run, marches ? $"{p.Name} marches already." : $"{p.Name} rests already.");
+        if (marches && Recovering.Of(run, p) is > 0 and var rest) return No(run, $"{p.Name} fell, and rests for {rest} more {(rest == 1 ? "fight" : "fights")}.");
         var places = _content.Tuning.Starts.Commanders.Count;
         if (marches && run.People.Count(x => x.Legion is null) > places) return No(run, $"A legion has {places} places for commanders, and all are taken.");
-        return Done(Under(run.With(who, x => x with { Legion = marches ? null : Person.Resting }), s => !marches && s.Leader == who, null));
+        return Done(marches ? run.With(who, x => x with { Legion = null }) : Rests(run, who));
     }
+
+    /// <summary>To camp; whom they led is the hero's again.</summary>
+    static RunState Rests(RunState run, string who) => Under(run.With(who, x => x with { Legion = Person.Resting }), s => s.Leader == who, null);
 
     static RunState Under(RunState run, Func<Stack, bool> which, string? leader) => run with { Stacks = run.Stacks.Select(s => which(s) ? s with { Leader = leader } : s).ToArray() };
 
@@ -159,9 +163,16 @@ internal sealed class Legions
     /// come along. All of it is drawn from the seed, so loading a save changes nothing.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
-        var (fell, left) = (new List<Count>(), new List<Count>());
+        var (fell, down, left) = (new List<Count>(), new List<string>(), new List<Count>());
         foreach (var f in before.Live!.Fighters.Where(f => f.Side == Side.Warband && f.Build.Id is not null and not RunState.HeroId))
         {
+            if (after.Find(f.Build.Id!) is { } leader)
+            {
+                if (!f.Fell) continue;
+                down.Add(leader.Id);
+                after = Rests(after.With(leader.Id, p => p with { Kept = p.Kept.With(LegionPart.Name, new Recovering(before.Contract + 1 + T.Recovers, T.Recovers)) }), leader.Id);
+                continue;
+            }
             var stack = after.Stacks.First(s => s.Id == f.Build.Id);
             // A body that only an item lent them is not theirs to keep.
             var bodies = f.Fell ? 0 : Math.Min(f.Bodies, stack.Bodies);
@@ -179,7 +190,7 @@ internal sealed class Legions
         // Some of all who were beaten lay down their arms, and they are of the kind there was most of.
         var most = beaten.OrderByDescending(r => r.Started).FirstOrDefault();
         var yielded = most is null ? null : new Count(most.Species, Math.Clamp(beaten.Sum(r => r.Started) * T.Yields / 100, 1, most.Started));
-        return (LegionState.Of(after) with { After = new Aftermath(fell, left, yielded) }).In(after);
+        return (LegionState.Of(after) with { After = new Aftermath(fell, down, left, yielded) }).In(after);
     }
 
     static RunState With(RunState run, string stack, int bodies) => run with
