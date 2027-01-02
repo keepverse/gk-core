@@ -184,7 +184,8 @@ public static class BattlePages
         facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build, f.Stats));
-        if (!f.Down) facts.AddRange(c.Parts.SelectMany(p => p.Tells(c, f.Build.Known)));
+        // Of what lies on the ground nothing weighs on them any more.
+        facts.AddRange(c.Parts.Where(p => !f.Down || !p.Lies(c, f.Build.Known).Any()).SelectMany(p => p.Tells(c, f.Build.Known)));
         return facts;
     }
 

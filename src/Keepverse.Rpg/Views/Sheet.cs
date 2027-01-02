@@ -93,10 +93,10 @@ public sealed class Sheet
         Number($"{who}/speed", name(say.Say("number.speed")), s.Speed, 1, s, true, "speed");
     }
 
-    /// <summary>The channels other systems bring and want listed.</summary>
+    /// <summary>The channels other systems bring and want listed, as far as anything has changed them.</summary>
     void Listed(Stats s, string who, Func<string, string> name)
     {
-        foreach (var c in _content.Vocabulary.Channels.Where(c => c.Listed && s.Actor.Number(c.Id) != 0))
+        foreach (var c in _content.Vocabulary.Channels.Where(c => c.Listed && s.Actor.Number(c.Id) != c.Base))
             if (_content.Words.Channel(c.Id) is var word) Number($"{who}/{c.Id}", name(char.ToUpperInvariant(word[0]) + word[1..]), (decimal)s.Actor.Number(c.Id), 1, s, true, c.Id);
     }
 
@@ -145,7 +145,7 @@ public sealed class Sheet
             _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
         }
         // Of a listed channel, what no number above can show.
-        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => (s.Actor.Number(c.Id) == 0 ? new[] { c.Id } : Array.Empty<string>()).Concat(Troop.Actor.Number(c.Id) == 0 ? new[] { Words.TroopPrefix + c.Id } : Array.Empty<string>()));
+        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => (s.Actor.Number(c.Id) == c.Base ? new[] { c.Id } : Array.Empty<string>()).Concat(Troop.Actor.Number(c.Id) == c.Base ? new[] { Words.TroopPrefix + c.Id } : Array.Empty<string>()));
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" }.Concat(listed))
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Species))
                 _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));

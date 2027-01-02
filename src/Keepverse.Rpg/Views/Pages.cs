@@ -69,6 +69,10 @@ public sealed record WornView(
     [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] ItemView? Weapon,
     [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] ItemView? Armour,
     [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] ItemView? Charm);
+/// <summary>What one body of somebody has left of a pool that can run low.</summary>
+/// <param name="Status">What that makes of them; none while they have enough.</param>
+/// <param name="Takes">The same in numbers.</param>
+public sealed record PoolView(string Id, string Name, int Left, int Most, Word? Status, IReadOnlyList<string> Takes);
 public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attributes, IReadOnlyList<NumberView> Numbers, IReadOnlyList<HeroSkill> Skills,
     WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked)
 {
@@ -76,6 +80,7 @@ public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attri
     public int SkillPlaces { get; init; }
     /// <summary>Souls for taking all points or all nodes back now.</summary>
     public int AgainPrice { get; init; }
+    public IReadOnlyList<PoolView> Pools { get; init; } = Array.Empty<PoolView>();
 }
 
 public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing);

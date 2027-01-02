@@ -11,7 +11,7 @@ public sealed class RpgRules
     {
         Content = content;
         var (t, parts) = (content.Tuning, content.Parts);
-        var channels = content.Vocabulary.All.Select(c => new Channel(c.Id, t.Base.GetValueOrDefault(c.Id), c.Least)).Concat(content.Attributes.All.Select(a => new Channel(a.Id)));
+        var channels = content.Vocabulary.All.Select(c => new Channel(c.Id, t.Base.GetValueOrDefault(c.Id, c.Base), c.Least)).Concat(content.Attributes.All.Select(a => new Channel(a.Id)));
         var contributors = parts.Select(p => p.Contributor(content, s => _hub!.Resolve(s))).OfType<IContributor<Subject>>().ToArray();
         // What the pack cannot do without must be among them, or the hub refuses to start.
         var rules = new ActorRules(t.Needs.Union(contributors.Select(c => c.Id)), channels, content.Attributes.All.Select(a => a.Id), parts.SelectMany(p => p.PerPoint(content)));

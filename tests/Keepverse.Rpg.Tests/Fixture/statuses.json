@@ -10,5 +10,8 @@
   {"id": "status.set", "only": "-", "name": "Set", "text": "-", "bad": false, "max": 1, "stacking": "stronger", "untilTurn": true, "gifts": [{"trigger": "EnemyAdjacent", "effect": "Strike", "amount": 50, "at": "other"}]},
   {"id": "status.pin", "only": "-", "name": "Pin", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "stronger", "gifts": [{"number": "move", "op": "flat", "amount": -2}]},
   {"id": "status.cover", "only": "-", "name": "Cover", "text": "-", "bad": false, "max": 1, "stacking": "stronger", "untilTurn": true, "redirects": true},
+  { "id": "status.weary", "only": "-", "name": "Weary", "text": "-", "bad": true, "max": 1, "stacking": "stronger", "gifts": [{ "number": "speed", "op": "flat", "amount": -2 }] },
+  { "id": "status.spent", "only": "-", "name": "Spent", "text": "-", "bad": true, "max": 1, "stacking": "stronger", "gifts": [{ "number": "speed", "op": "flat", "amount": -6 }, { "number": "damage", "op": "more", "amount": -50 }] },
+  { "id": "status.hollow", "only": "-", "name": "Hollow", "text": "-", "bad": true, "max": 1, "stacking": "stronger", "gifts": [{ "number": "damage", "op": "more", "amount": -10 }] },
   { "id": "status.stuck", "only": "-", "name": "Stuck", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "count", "freezeAt": 1 }
 ]

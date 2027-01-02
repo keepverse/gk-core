@@ -103,6 +103,9 @@ public sealed class ContentTests
             var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = new[] { "ground.ash", "ground.bramble", "ground.pit" }[random.Next(3)] } : g).ToArray();
             // Everybody has a light pack, and it lies on the ground.
             run = (BandState.New with { Backs = run.Stacks.Select(s => s.Id).Append(RunState.HeroId).ToDictionary(id => id, _ => new Burden(Pack.Band.Tuning.Levels.All[0].Id, 50, new Dictionary<string, int>())) }).In(run);
+            // Some fight with little left of what they spend, and some with nothing.
+            var left = new Fills(c.Pools.All.ToDictionary(p => p.Id, _ => new Fill(seed % 3 * 30, 100)));
+            run = new PoolState(run.Stacks.Select(s => s.Id).Append(RunState.HeroId).ToDictionary(id => id, _ => left)).In(run);
             var meet = run.Meet(Pack.Rules, offer.Fight with { Ground = ground });
             var step = Battle.Start(Pack.Rules, meet with { Down = meet.Warband.Select(p => p.Name).ToArray() });
             foreach (var g in ground) Use(g.Ground);

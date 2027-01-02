@@ -81,6 +81,8 @@ public static class Save
         if (Version() == 4) WithPeople(save);
         // Before version 6 nobody could put a pack down, and nothing has to be changed for it.
         if (Version() == 5) save["version"] = 6;
+        // Before version 7 nobody tired, and whoever is there begins with all they can have.
+        if (Version() == 6) save["version"] = 7;
         WithLevels(save);
         return save;
     }

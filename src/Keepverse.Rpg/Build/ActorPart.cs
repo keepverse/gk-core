@@ -46,7 +46,7 @@ internal static class ActorParts
         new Part((c, _) => new TraitContributor(c), "traits"),
         new Part((_, _) => new AttributeContributor(), "attributes") { Points = c => c.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For))) },
         new Part((c, _) => new GearContributor(c), "gear"), new Part((c, _) => new TreeContributor(c), "tree"), new Part((c, _) => new SkillContributor(c), "skills"),
-        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"),
+        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"), new PoolPart(),
     };
 
     sealed record Part(Func<RpgContent, Func<Subject, ResolvedActor>, IContributor<Subject>> Make, string Id) : IActorPart

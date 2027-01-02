@@ -20,6 +20,35 @@ internal sealed class EntryReader
         return gift;
     }).ToArray());
 
+    public static PoolEntry Pool(Node n, Vocabulary words)
+    {
+        var (id, name) = (n.Text("id"), n.Text("name"));
+        LowRule? low = null;
+        string? empty = null;
+        if (n.Has("low"))
+        {
+            var l = n.Child("low");
+            low = new LowRule(l.Int("below") is var below and >= 1 and <= 100 ? below : throw l.Wrong("field 'below' must be from 1 to 100"), l.Text("status"));
+            l.End();
+        }
+        if (n.Has("empty"))
+        {
+            var e = n.Child("empty");
+            empty = e.Text("status");
+            e.End();
+        }
+        // What can never run low is nothing to look at, and what comes back in a fight is not told before a fight gives it.
+        var (own, word, listed) = (new List<ChannelWord>(), name.ToLowerInvariant(), low is not null || empty is not null);
+        string Own(string kind, string called, bool shown)
+        {
+            var channel = $"{kind}.{id}";
+            own.Add(new(channel, 0, called, shown, n.Int(kind) is var v and >= 0 ? v : throw n.Wrong($"field '{kind}' must be at least 0")));
+            return channel;
+        }
+        var most = !n.IsText("most") ? Own("most", word, listed) : n.Text("most") is var there && words.HasChannel(there) ? there : throw n.Wrong($"most: unknown channel '{there}'");
+        return new(id, name, n.Text("text"), most, Own("back", $"{word} back each night", listed), Own("inFight", $"{word} back each round", false), low, empty, own);
+    }
+
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
         n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.Flag("prepared"), n.TextOrNull("status"),

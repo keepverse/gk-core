@@ -6,6 +6,23 @@ public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For)
 
 public sealed record AttributeEntry(string Id, string Name, string Text, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
 
+/// <summary>Something a body has so much of, spends and gets back. Everybody has every pool there is.</summary>
+/// <param name="Most">The channel that says how much one body can have.</param>
+/// <param name="Back">What a night gives back of it.</param>
+/// <param name="InFight">What one round's time gives back in a fight. It is not for each turn of its own: speed may buy more of those.</param>
+/// <param name="Empty">The status of whoever has nothing left, in place of the one for little.</param>
+/// <param name="Words">Those channels, but for one that was there before the pool.</param>
+public sealed record PoolEntry(string Id, string Name, string Text, string Most, string Back, string InFight, LowRule? Low, string? Empty, IReadOnlyList<ChannelWord> Words) : Entry(Id, Name, Text)
+{
+    /// <summary>The status it gives to whoever has so much left, or none.</summary>
+    public string? StatusAt(int left, int most) => most <= 0 ? null : left <= 0 ? Empty ?? Low?.Status : Low is { } low && 100L * left < (long)low.Below * most ? low.Status : null;
+
+    public IEnumerable<string> Statuses => new[] { Low?.Status, Empty }.OfType<string>();
+}
+
+/// <param name="Below">Percent of the most.</param>
+public sealed record LowRule(int Below, string Status);
+
 /// <param name="Makes">The ground it leaves on the hex it is aimed at.</param>
 /// <param name="Marks">The skill that lands there when its owner acts again.</param>
 /// <param name="Swaps">Its owner and the one it is aimed at change places.</param>

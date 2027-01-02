@@ -97,7 +97,7 @@ internal sealed class CampPages
             _content.SkillsOf(run.BuildOf(_rules, p) with { Learns = _content.Tuning.Learn }).Select(id => _content.Skills[id]).Select(s => (Skill: s, Learned: Skillset.Places(_content, p.Species, s.Id)))
                 .Select(x => new HeroSkill(x.Skill.Id, x.Skill.Name, x.Skill.Slot.ToString(), SkillTags(sheet.Hero, x.Skill), x.Skill.Text,
                     !x.Learned || earned.Contains(x.Skill.Id), NeedText.Of(_content, x.Skill.Need), GiftText.Needs(_content, x.Skill.Need, p.Scores)) { Carried = sheet.Hero.Actor.Actions.Contains(x.Skill.Id), Places = x.Learned }).ToArray(),
-            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, p.Scores)).ToArray(), sheet.Locked) { SkillPlaces = _content.Tuning.SkillPlaces, AgainPrice = Run.PriceOfAgain(_content, p) };
+            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, p.Scores)).ToArray(), sheet.Locked) { SkillPlaces = _content.Tuning.SkillPlaces, AgainPrice = Run.PriceOfAgain(_content, p), Pools = PoolPart.View(_content, run.BuildOf(_rules, p).Known) };
     }
 
     public TreeView Tree(RunState run, string who = RunState.HeroId)

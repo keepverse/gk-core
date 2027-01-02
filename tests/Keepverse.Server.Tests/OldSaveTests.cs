@@ -14,6 +14,7 @@ public class OldSaveTests
     [InlineData("v2-battle")]
     [InlineData("v4-after-a-loss")]
     [InlineData("v5-battle")]
+    [InlineData("v6-battle")]
     public void Every_page_of_an_old_tale_opens(string save)
     {
         var game = WholeGame.In(Beside("content"), () => 1);

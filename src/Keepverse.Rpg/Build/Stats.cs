@@ -114,6 +114,9 @@ public sealed class Stats
     /// <summary>Remembered, because a path asks it of every hex.</summary>
     public int CostOf(GroundEntry ground) => _costs.GetOrAdd(ground.Id, _ => Whole("cost", ground.Tag, ground.Cost));
 
+    /// <summary>A number of one of its bodies that is counted whole.</summary>
+    public int Amount(string channel) => Whole(channel);
+
     public decimal Share(string channel) => _shares.GetOrAdd(channel, c => Exact(c));
 
     /// <summary>The skill's own tags, its slot, and every tag a gift adds to skills like it.</summary>
