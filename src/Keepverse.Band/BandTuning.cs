@@ -47,9 +47,13 @@ public sealed record BandTuning(Book<BurdenLevel> Levels, IReadOnlyDictionary<Ge
         spare.End();
         var t = new BandTuning(levels, slots, gear, perLevel, Least(n, "bodyWorth"), End(n.Child("foes"), f => ReadFoes(f, c, levels.All[0])), End(n.Child("peddler"), p => new PeddlerTuning(
             Least(p, "every"), p.Int("kinds"), p.Int("craved"), p.Int("enough"), Pair(p, "step"), p.Int("tires"), p.Int("least"), p.Int("asks"), Least(p, "takes"), p.Int("gear"), p.Int("peoples"), p.Int("belowTier"), Pair(p, "bodies"), p.Texts("names"))));
+        // What only the land gives. Nobody has it on a back who has not been there.
+        var found = n.Texts("found");
+        foreach (var id in found) if (c.Goods.Find(id) is null || t.Foes.Goods.ContainsKey(id)) throw n.Wrong($"found: '{id}' is no good, or somebody carries it");
         n.End();
         if (t.Peddler.Names.Count < 2) throw n.Wrong("peddler: at least two names, for each one is somebody else");
-        if (c.Goods.All.FirstOrDefault(g => g.From is null && !t.Foes.Goods.ContainsKey(g.Id)) is { } lost) throw new ContentException($"goods.json, {lost.Id}: it has no source: nobody in band.json carries it, and it comes from no species");
+        if (c.Goods.All.FirstOrDefault(g => g.From is null && !t.Foes.Goods.ContainsKey(g.Id) && !found.Contains(g.Id)) is { } lost)
+            throw new ContentException($"goods.json, {lost.Id}: it has no source: nobody in band.json carries it, it is not found on the land, and it comes from no species");
         return t;
     }
 

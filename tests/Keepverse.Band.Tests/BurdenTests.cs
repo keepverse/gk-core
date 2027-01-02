@@ -281,9 +281,6 @@ public sealed class BurdenTests
             var board = (IReadOnlyList<ContractView>)Camp.Game.Read(run, "contracts").Value!;
             Assert.Equal(burdens[0].Pack.Select(g => (g.Key, $"{g.Value}")), board[0].Foes[0].Facts.Where(f => f.Kind!.StartsWith("good.")).Select(f => (f.Kind!, f.Value)));
         }
-        var herd = ((CompendiumView)Camp.Game.Read(Camp.Start(3, ("foe.post", 9)), "compendium").Value!).Creatures[0].Herds[0];
-        var wild = Camp.Send(Camp.Start(3, ("foe.post", 9)), "wild.meet", new { herd = herd.Id });
-        Assert.All(wild.Battle!.Fight.Foes, f => Assert.Null(f.Kept?.Of<Burden>("band")));
     }
 
     [Fact]

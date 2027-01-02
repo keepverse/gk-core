@@ -54,6 +54,9 @@ public interface IGamePart
     /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
     RunStep? Welcome(RunState run, string species, int bodies) => null;
 
+    /// <summary>What an id of this part's records is called, or null when it is none of them.</summary>
+    string? Named(string id) => null;
+
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
 }

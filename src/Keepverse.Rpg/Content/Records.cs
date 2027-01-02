@@ -45,11 +45,16 @@ public sealed record FoeRule(int From, bool Champion, bool Support, int Chance);
 /// <summary>It lives on its own out there.</summary>
 /// <param name="Habit">What the compendium says of its days.</param>
 /// <param name="Least">It is never met in fewer bodies, unless the others are dead.</param>
+/// <param name="Mood">How it meets strangers of its own strength.</param>
 /// <param name="SleepsIn">The ground they lie down in.</param>
-/// <param name="DrinksAt">The ground they go to beside it, every <paramref name="DrinksEvery"/> days.</param>
-/// <param name="Range">How far from home they sleep, in effort.</param>
+/// <param name="DrinksAt">The ground they go to when they are thirsty, and stand beside.</param>
+/// <param name="Rounds">Where each of their days has them, over and over.</param>
+/// <param name="Range">How far from home they go, in effort.</param>
 /// <param name="Roams">What they walk in one night, in effort.</param>
-public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds, string SleepsIn, string DrinksAt, int DrinksEvery, int Range, int Roams);
+public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds, string Mood, string SleepsIn, string DrinksAt, IReadOnlyList<Haunt> Rounds, int Range, int Roams);
+
+/// <summary>Where a day has wild creatures: lying where their kind lies, at the nearest water, at home, or anywhere within their range.</summary>
+public enum Haunt { Sleep, Drink, Home, Far }
 
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>

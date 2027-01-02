@@ -19,6 +19,7 @@
     <Compile Include="..\Keepverse.Rpg.Tests\Greedy.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\Paths.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\Pack.cs" />
+    <Compile Include="..\Keepverse.Rpg.Tests\SmallLand.cs" />
   </ItemGroup>
   <!-- The tiny pack of the game's own tests, with goods and carriers of its own. -->
   <ItemGroup>

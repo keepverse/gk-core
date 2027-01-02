@@ -1,5 +1,5 @@
 using Keepverse.Rpg;
-using Keepverse.World;
+using Keepverse.Rpg.Tests;
 using Xunit;
 
 namespace Keepverse.Band.Tests;
@@ -7,33 +7,10 @@ namespace Keepverse.Band.Tests;
 /// <summary>The land gives goods too, and they have to go on a back like any other.</summary>
 public sealed class LandTests
 {
-    /// <summary>A small land with a heap of two tusks in every zone.</summary>
-    static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
-    {
-        ["tuning"] = """
-            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
-              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
-            """,
-        ["deeds"] = """
-            [ { "id": "deed.cut", "name": "cut", "text": "-", "only": "-", "effort": 8, "shared": true } ]
-            """,
-        ["grounds"] = """
-            [ { "id": "ground.bare", "cost": 2, "sign": "." }, { "id": "ground.grass", "cost": 3, "hides": true, "sign": "g" }, { "id": "ground.lake", "cost": 6, "sign": "~" }, { "id": "ground.rock", "hides": true, "sign": "#" }, { "id": "ground.coal", "hides": true, "sign": "&", "on": { "deed.cut": "ground.bare" } } ]
-            """,
-        ["things"] = """
-            [ { "id": "thing.heap", "name": "heap", "text": "-", "only": "-", "start": "full", "states": {
-                "full": { "name": "full", "text": "-", "on": [{ "with": "hand", "to": "bare", "effort": 1, "gives": { "good.tusk": 2 } }] }, "bare": { "name": "bare", "text": "-" } } } ]
-            """,
-        ["lands"] = """
-            [ { "id": "land.small", "name": "small", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "only", "only", "only"], "spare": "some", "ridges": "mixed", "gates": "some", "brush": "some", "water": "some", "stone": "some",
-                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["A", "B", "C", "D"] } ]
-            """,
-    });
-
     [Fact]
     public void A_full_band_that_picks_something_up_leaves_something_and_says_what()
     {
-        var camp = new Camp(land: LandPart.With(World));
+        var camp = new Camp(land: LandPart.With(SmallLand.World));
         // Two bodies hold 10 each, and every bead weighs 1.
         var run = camp.With(camp.Start(5, ("foe.post", 1)), ("good.bead", 20));
         Assert.All(camp.Burden(run).Line, b => Assert.Equal(100, b.Share));

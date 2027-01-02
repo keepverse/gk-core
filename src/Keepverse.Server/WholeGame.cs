@@ -12,8 +12,9 @@ public static class WholeGame
     /// <param name="content">The folder of the pack's records, with the land's in <c>world</c>.</param>
     public static Game In(string content, Func<ulong> newSeed)
     {
-        var (legion, altar, band) = (new LegionPart(), new AltarPart(), new BandPart());
+        var land = Path.Combine(content, "world");
+        var (legion, altar, band, world) = (new LegionPart(), new AltarPart(), new BandPart(), WorldContent.Load(land));
         return new Game(RpgContent.Load(content, legion, altar, band), newSeed, table => new LegionGamePart(legion, table), table => new AltarPart(altar, table),
-            LandPart.With(WorldContent.Load(Path.Combine(content, "world"))), table => new BandGamePart(band, table));
+            LandPart.With(world), QuestPart.With(world, Path.Combine(land, "quests.json")), table => new BandGamePart(band, table));
     }
 }
