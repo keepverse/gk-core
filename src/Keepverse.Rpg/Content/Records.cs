@@ -44,6 +44,8 @@ public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, 
     public IReadOnlyDictionary<string, int> Costs { get; init; } = new Dictionary<string, int>();
     /// <summary>Whoever pays with their health may die of it. Otherwise nobody gives their last.</summary>
     public bool Deadly { get; init; }
+    /// <summary>Whoever they are, they know it.</summary>
+    public bool Everybody { get; init; }
 }
 
 /// <param name="Rounds">How long it lasts, from the moment it is given; a counted status loses one stack each time.</param>

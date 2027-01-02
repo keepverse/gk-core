@@ -36,7 +36,9 @@ public static class Forecast
             if (!told) continue;
             // Once it has one, it is counted from there how long it still takes.
             sure &= !r.Open;
-            intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure) with { Off = !r.S.BorneBy(next).Any() ? null : next.Left ? 1 : 1 + Resolver.TurnsToLeave(r.S, next) });
+            var bears = r.S.BorneBy(next).Any();
+            var goes = bears && (next.Left || Minds.Leaves(r.S, next));
+            intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure) with { Off = !goes ? null : next.Left ? 1 : 1 + Resolver.TurnsToLeave(r.S, next), Stays = bears && !goes });
         }
         return intents;
     }
@@ -78,11 +80,12 @@ public static class Forecast
         var hits = main.OfType<Hit>().Where(h => h.By == f.Name).ToArray();
         var harms = Harms(turn);
         var healed = main.OfType<Healed>().FirstOrDefault(h => h.Source == act?.Skill);
-        var target = act is null ? null : hits.FirstOrDefault()?.Actor ?? healed?.Actor;
+        // What it does to itself alone is aimed at itself.
+        var target = act is null ? null : hits.FirstOrDefault()?.Actor ?? healed?.Actor ?? (act.Target == f.Name ? f.Name : null);
         var (ready, leaves) = (turn.OfType<Prepared>().LastOrDefault(p => p.Actor == f.Name && p.Source != quick?.Skill), turn.OfType<Left>().Any(l => l.Actor == f.Name));
         var with = quick is null ? null : new QuickIntent(quick.Skill, quick.Target, Steps(m => m.Source == quick.Skill) is { Count: > 0 } steps ? steps : quick.Area, act is null || Array.IndexOf(turn, quick) < Array.IndexOf(turn, act));
         // At whom it will lower its head is its own thought until it does. Whoever looks along the lines can guess.
         if (ready is not null && target is null) return new(f.Name, Array.Empty<Hex>(), null, ready.Skill, 0, sure) { Harms = harms };
-        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? Harms(main).First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms, Takes = turn.OfType<TakenUp>().Where(t => t.Actor == f.Name).Select(t => new TakeView(t.Owner, t.At)).ToArray() };
+        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? Harms(main).First(h => h.Actor == target).Amount : healed?.Amount ?? 0, sure) { Leaves = leaves, Quick = with, Harms = harms, Takes = turn.OfType<TakenUp>().Where(t => t.Actor == f.Name).Select(t => new TakeView(t.Owner, t.At)).ToArray() };
     }
 }

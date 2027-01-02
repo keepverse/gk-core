@@ -111,9 +111,13 @@ public static class Battle
         if (a.Skill.Follows && !s.Followed) return "Only after a Main skill.";
         foreach (var (pool, amount) in a.Costs.Where(c => c.Amount > 0))
             if ((pool.Is is null ? f.Fills.By.GetValueOrDefault(pool.Id)?.Left ?? 0 : a.Skill.Deadly ? int.MaxValue : (f.Hp - 1) / Math.Max(1, f.Bodies)) is var has && has < amount)
-                return $"Needs {amount} {pool.Name}, and there is {has}.";
+                return $"Needs {amount} {pool.Name}, and there is {has}.{GetsBack(f, pool)}";
         return null;
     }
+
+    /// <summary>What one can do to have more of it, as a sentence to follow the refusal; nothing when there is no such thing.</summary>
+    static string GetsBack(Fighter f, PoolEntry pool) => f.Stats.Actor.Actions.Select(f.Stats.Ability).Where(a => a.Costs.Any(c => c.Pool.Id == pool.Id && c.Amount < 0)).Select(a => a.Skill.Name).ToArray()
+        is { Length: > 0 } names ? $" {string.Join(" or ", names)} gives it back." : "";
 
     /// <summary>Every legal command, in a fixed order.</summary>
     public static IReadOnlyList<BattleCommand> Legal(BattleState s)

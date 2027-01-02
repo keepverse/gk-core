@@ -23,8 +23,9 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
 /// is no longer told.</summary>
 /// <param name="Side">Whose it was.</param>
 /// <param name="By">The enemy who has it.</param>
-/// <param name="Off">In which of its next turns that one is over the rim with it, if nobody stops it; none when it gets nowhere.</param>
-public sealed record PileView(Hex At, string Owner, string Side, IReadOnlyList<Fact> Holds, string? By = null, int? Off = null);
+/// <param name="Off">In which of its next turns that one is over the rim with it, if nobody stops it; none when it gets nowhere or does not go.</param>
+/// <param name="Stays">That one fights on with it for now: what it bears is not worth what it would give up.</param>
+public sealed record PileView(Hex At, string Owner, string Side, IReadOnlyList<Fact> Holds, string? By = null, int? Off = null, bool Stays = false);
 public sealed record TakeView(string Owner, Hex At);
 public sealed record TileView(Hex At, string Ground);
 /// <param name="Astray">It will do as it likes in that turn, if nothing changes.</param>
@@ -43,8 +44,10 @@ public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? T
     /// <summary>Packs it ends its turn on, and takes.</summary>
     public IReadOnlyList<TakeView> Takes { get; init; } = Array.Empty<TakeView>();
     /// <summary>In which of its turns it is over the rim with the packs it has or takes now, this one being the first. None when it
-    /// has none, or gets nowhere.</summary>
+    /// has none, gets nowhere, or does not go yet.</summary>
     public int? Off { get; init; }
+    /// <summary>It has packs and fights on with them for now.</summary>
+    public bool Stays { get; init; }
 }
 /// <param name="Hexes">Where it takes its owner, step by step, or else what it covers.</param>
 /// <param name="First">It comes before the Main.</param>
@@ -73,7 +76,13 @@ public sealed record BattleView(string Title, int Round, int LastRound, int Radi
 }
 
 public sealed record Change(int Before, int After);
-public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes);
+public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes)
+{
+    /// <summary>What it would have left of whatever it spends, where that changes.</summary>
+    public IReadOnlyList<PoolOutcome> Pools { get; init; } = Array.Empty<PoolOutcome>();
+}
+/// <param name="Status">What having so little would do to it.</param>
+public sealed record PoolOutcome(string Pool, string Name, Change Left, int Most, Word? Status);
 public sealed record BattlePreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Area, IReadOnlyList<ActorOutcome> Outcomes, IReadOnlyList<TileView> Grounds, IReadOnlyList<IntentView> Intents,
     IReadOnlyList<BattleEvent> Events)
 {
@@ -101,7 +110,7 @@ public static class BattlePages
 
     static IReadOnlyList<PileView> Piles(BattleState s) => s.Piles.Select(p => (Pile: p, Of: s.Fighters[p.Owner], By: p.By is { } by ? s.Fighters[by] : null)).Where(x => x.By?.Left != true)
         .Select(x => new PileView(x.By?.Hex ?? s.Field.Hexes[x.Pile.At], x.Of.Name, x.Of.Side == Side.Warband ? "warband" : "enemy", s.Content.Parts.SelectMany(p => p.Lies(s.Content, x.Of.Build.Known)).ToArray(),
-            x.By?.Name, x.By is null ? null : Resolver.TurnsToLeave(s, x.By))).ToArray();
+            x.By?.Name, x.By is null || !Minds.Leaves(s, x.By) ? null : Resolver.TurnsToLeave(s, x.By), x.By is not null && !Minds.Leaves(s, x.By))).ToArray();
 
     /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
     /// that anyone here, or still to come, is made of.</summary>
@@ -143,8 +152,10 @@ public static class BattlePages
         var moved = now.At != was.At;
         IEnumerable<Status> Wards(Fighter f) => f.Statuses.Where(s => c.Statuses[s.Id].Absorbs);
         if (warded && Wards(was).SequenceEqual(Wards(now))) notes = notes.Append(c.Words.Say("note.ward")).ToArray();
-        if (was.Hp == now.Hp && was.Ward == now.Ward && !moved && before.SequenceEqual(after) && notes.Count == 0) return null;
-        return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && now.Fell, after, notes);
+        var had = PoolPart.View(c, was.Fills).ToDictionary(p => p.Id, p => p.Left);
+        var pools = PoolPart.View(c, now.Fills).Where(p => had.GetValueOrDefault(p.Id) != p.Left).Select(p => new PoolOutcome(p.Id, p.Name, new(had.GetValueOrDefault(p.Id), p.Left), p.Most, p.Status)).ToArray();
+        if (was.Hp == now.Hp && was.Ward == now.Ward && !moved && before.SequenceEqual(after) && notes.Count == 0 && pools.Length == 0) return null;
+        return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && now.Fell, after, notes) { Pools = pools };
     }
 
     /// <summary>What comes more seldom than this, in percent, is not worth a note.</summary>
