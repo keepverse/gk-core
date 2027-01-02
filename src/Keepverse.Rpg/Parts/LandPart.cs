@@ -361,7 +361,7 @@ public sealed class LandPart : IGamePart
         var herds = InIt(w, wild).Select(p => (new Herd(p.Id, p.What, p[Herds.Level], p[Marching.Bodies], p.State), p[Herds.Stacks])).ToArray();
         var place = w.Page.ZoneAt(wild.At).Name;
         return WildMaker.Make(_content, draw, herds, opening, foes => LandField.Around(_content, _world, w, wild.At, us.At, opening, foes), resting ? _world.Tuning.Nearer : 0) with
-        { From = Name, Title = FormattableString.Invariant($"{string.Join(" and ", herds.Select(h => _content.Species[h.Item1.Species].Name))} at {place}"), Day = w.Day, Where = place };
+        { From = Name, Title = FormattableString.Invariant($"{string.Join(" and ", herds.Select(h => _content.Species[h.Item1.Species].Called(h.Item1.Bodies)))} at {place}"), Day = w.Day, Where = place };
     }
 
     public RunStep Settle(RunState run)
@@ -469,7 +469,7 @@ public sealed class LandPart : IGamePart
         if (p.Kind == Kinds.Wild)
         {
             var species = _content.Species[p.What];
-            return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], _moods.MoodOf(p, WorthOf(run)), null, Array.Empty<UseView>(),
+            return new(p.Id, p.Kind, p.What, species.Called(p[Marching.Bodies]), species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], _moods.MoodOf(p, WorthOf(run)), null, Array.Empty<UseView>(),
                 p.State is { } trait ? FortuneOf(Fortunes.First(f => f.Makes == trait), WildMaker.NameOf(_content, p.Id)) : null, asks, p[Herds.Home] > 0 && Watched(run, p.What) >= _content.Tuning.Watch ? Of(run)!.Page.Grid.Hexes[p[Herds.Home] - 1] : null, p[Herds.Held] >= day);
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);

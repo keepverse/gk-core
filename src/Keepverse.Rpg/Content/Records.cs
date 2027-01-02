@@ -79,6 +79,9 @@ public sealed record SpeciesEntry(string Id, string Name, string One, string Tex
     public const int WholeShare = 1000;
 
     public bool Melee => Blow.Range == 1;
+
+    /// <summary>What so many of them are called.</summary>
+    public string Called(int bodies) => bodies == 1 ? One : Name;
 }
 
 /// <summary>What one actor can have and its kind has not.</summary>
