@@ -7,7 +7,8 @@ using System.Text.Json.Serialization;
 namespace Keepverse.Rpg;
 
 /// <summary>A run as text and back. A battle is replayed from its commands, so a save cannot hold a battle the
-/// rules would not have given. When the rules have changed since and a command no longer stands, the fight starts again.</summary>
+/// rules would not have given. When the save is of an older version, or a command
+/// no longer stands, the fight starts again.</summary>
 public static class Save
 {
     internal static readonly JsonSerializerOptions Options = new()
@@ -75,6 +76,7 @@ public static class Save
     {
         var save = JsonNode.Parse(json) as JsonObject ?? throw new JsonException("it is not an object");
         int Version() => save["version"]?.GetValue<int>() ?? 0;
+        var older = Version() < RunState.CurrentVersion;
         if (Version() == 1) save = WithStacks(c, save);
         if (Version() == 2) WithFights(c, save);
         if (Version() == 3) WithIds(save);
@@ -85,6 +87,8 @@ public static class Save
         if (Version() == 6) WithAptitudes(c, save);
         // Before version 8 nobody tired, and whoever is there begins with all they can have.
         if (Version() == 7) save["version"] = 8;
+        // Orders like "auto" and "end" stand under any rules, and would quietly fight another fight than the player had.
+        if (older && save["battle"] is JsonObject battle) battle["commands"] = new JsonArray();
         return save;
     }
 
