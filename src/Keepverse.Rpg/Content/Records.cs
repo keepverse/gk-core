@@ -26,6 +26,7 @@ public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
     string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);
 
+/// <param name="Cover">Percent less from ranged hits that come from <paramref name="CoverFrom"/> hexes away or further; below nothing, more.</param>
 public sealed record GroundEntry(string Id, string Name, string Text, bool Plain, bool BlocksMove, bool BlocksSight, bool Breaks, decimal Cover, int CoverFrom,
     TagSet Tag, int Cost, int Slides, string? Grants, decimal GrantShare, string? Clears, int Lasts, string? SpreadsTo) : Entry(Id, Name, Text);
 
