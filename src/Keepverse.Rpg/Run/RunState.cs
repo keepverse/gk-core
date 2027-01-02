@@ -50,7 +50,7 @@ public readonly record struct Might(int Level, decimal Bodies);
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 8;
+    public const int CurrentVersion = 9;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
