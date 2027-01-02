@@ -27,6 +27,8 @@ public static class Marching
     public const string Creeps = "creeps";
     /// <summary>One more than the hex it is on its way to, or 0.</summary>
     public const string Goal = "goal";
+    /// <summary>What the rest of that way should cost, as it looked when it was chosen.</summary>
+    public const string Rest = "rest";
     public const string Bodies = "bodies";
 }
 

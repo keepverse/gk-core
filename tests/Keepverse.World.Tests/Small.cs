@@ -8,7 +8,7 @@ static class Small
     public static readonly WorldContent Content = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "fallBack": 2, "landmarks": 1, "rumourDays": 3, "ridge": "stone", "stream": "water", "thicket": "brush",
+            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "ridge": "stone", "stream": "water", "thicket": "brush",
               "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["grounds"] = """

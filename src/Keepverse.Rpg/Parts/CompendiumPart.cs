@@ -60,7 +60,7 @@ internal sealed class CompendiumPart : IGamePart
 
     RunStep Meet(RunState run, JsonElement give)
     {
-        if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
+        if (run.Place != "camp") return RunStep.No(run, run.Out is null ? "Finish what you are at first." : "You are out on the land already. Walk up to them there.");
         var (id, book) = (Given.Text(give, "herd"), Of(run));
         if (book.Wild.Herds.FirstOrDefault(h => h.Id == id) is not { } herd) return RunStep.No(run, "They are not there any more.");
         return _begin(run with { Kept = run.Kept.With(Name, book with { Parts = null }), News = null }, WildMaker.Meet(_content, run, herd));
@@ -83,7 +83,7 @@ internal sealed class CompendiumPart : IGamePart
 
     RunStep Make(RunState run, JsonElement give)
     {
-        if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
+        if (run.Battle is not null || run.Spoils is not null) return RunStep.No(run, "Finish what you are at first.");
         if (_content.Recipes.Find(Given.Text(give, "recipe")) is not { } recipe) return RunStep.No(run, "Nobody knows how to make that.");
         if (!Next(run, recipe)) return RunStep.No(run, Came(run, recipe) ? "You have one already, or something better made of it." : $"It is made of a {Before(recipe)!.Name}. Make that first.");
         var old = Owned(run, recipe) ?? (recipe.After is { } first ? Owned(run, _content.Recipes[first]) : null);

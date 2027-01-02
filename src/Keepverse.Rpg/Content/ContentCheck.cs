@@ -57,7 +57,7 @@ internal static class ContentCheck
             if (!c.Tuning.StartStacks.Contains(p.Stack)) throw new ContentException($"presets.json, {p.Id}: nobody starts with '{p.Stack}'");
         }
         foreach (var s in c.Species.All.Where(s => s.Wild is not null))
-            foreach (var g in s.Wild!.Grounds) Need(c.Grounds, g, $"species.json, {s.Id}");
+            foreach (var g in s.Wild!.Grounds.Append(s.Wild.SleepsIn).Append(s.Wild.DrinksAt)) Need(c.Grounds, g, $"species.json, {s.Id}");
         foreach (var g in c.Goods.All)
         {
             Maybe(c.Species, g.From, $"goods.json, {g.Id}");

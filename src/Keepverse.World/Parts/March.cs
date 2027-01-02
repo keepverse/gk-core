@@ -31,8 +31,9 @@ internal sealed class March : IWorldPart
             to = beside[0];
         }
         if (belief.CostAt(to) is null) return "Nobody can stand there.";
-        if (!All(belief, who).Reaches(to)) return "No way leads there that anyone knows of.";
-        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Goal, to + 1));
+        var ways = All(belief, who);
+        if (!ways.Reaches(to)) return "No way leads there that anyone knows of.";
+        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Goal, to + 1), new Change.Count(who.Id, Marching.Rest, ways.CostOf(to)));
         Walk(door, who.Id, order.Key);
         return null;
     }
@@ -47,7 +48,8 @@ internal sealed class March : IWorldPart
     string? Creep(Door door, Piece who, Order order, int creeps)
     {
         if (who[Marching.Creeps] == creeps) return creeps > 0 ? "They creep already." : "They walk upright already.";
-        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Creeps, creeps));
+        if (creeps > 0 && who[Marching.Effort] < _content.Tuning.Crouch) return "They are too tired for that today. End the day first.";
+        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Creeps, creeps), new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - creeps * _content.Tuning.Crouch));
         Look(door, who.Id, order.Key);
         return null;
     }
@@ -71,10 +73,13 @@ internal sealed class March : IWorldPart
             var belief = new Belief(_content, door.World);
             var ways = All(belief, who);
             if (who.At == goal - 1 || !ways.Reaches(goal - 1)) { if (who.At != goal - 1) door.Tell("barred", who.At, id, null, Hand.Player, because); Stop(); return; }
+            // The way they chose is not there. Whether another one is worth it is not for them to say.
+            if (ways.CostOf(goal - 1) > who[Marching.Rest] + _content.Tuning.Detour) { door.Tell("longer", who.At, id, null, Hand.Player, because, ("effort", ways.CostOf(goal - 1))); Stop(); return; }
             var next = ways.To(goal - 1)[0];
-            var cost = Price(Land.GroundAt(_content, door.World, next).Cost!.Value, who);
+            var plain = Land.GroundAt(_content, door.World, next).Cost!.Value;
+            var cost = Price(plain, who);
             if (who[Marching.Effort] < cost) return;
-            door.Through(Hand.Player, because, new Change.Move(id, next), new Change.Count(id, Marching.Effort, who[Marching.Effort] - cost));
+            door.Through(Hand.Player, because, new Change.Move(id, next), new Change.Count(id, Marching.Effort, who[Marching.Effort] - cost), new Change.Count(id, Marching.Rest, Math.Max(0, who[Marching.Rest] - plain)));
             door.Tell("moved", next, id, null, Hand.Player, because, ("effort", cost));
             if (Look(door, id, because)) Stop();
         }

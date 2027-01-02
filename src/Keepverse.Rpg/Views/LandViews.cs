@@ -5,7 +5,10 @@ namespace Keepverse.Rpg;
 /// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
 /// <param name="Ages">How many days ago each hex was last seen: 0 for in sight, -1 for never.</param>
 public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
-    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods);
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+
+/// <summary>How the last fight out there went, until something else is done.</summary>
+public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
 
 /// <param name="Seen">Somebody has been where the name is written; otherwise it is only told of.</param>
 public sealed record PlaceName(string Name, Hex At, bool Seen);

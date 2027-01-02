@@ -38,8 +38,20 @@ public class LandTests
         Assert.Empty(w.Memory.Pieces);
         var low = Send(w, "creep").World;
         Assert.Equal("bush-4", Assert.Single(low.Memory.Pieces).Piece.Id);
-        Assert.Equal(3, Small.Us(Send(low, "go", 9).World).At);
+        // One of six for getting down, and two for each hex.
+        Assert.Equal((2, 1), (Small.Us(Send(low, "go", 9).World).At, Small.Us(Send(low, "go", 9).World)[Marching.Effort]));
         Assert.Equal("They creep already.", Send(low, "creep").Refusal);
+    }
+
+    [Fact]
+    public void A_way_that_turns_out_much_longer_is_asked_about()
+    {
+        var w = Small.Draw("C...#....", "....#....", "....#....", "....#....", "....#....", ".........");
+        var step = Send(w, "go", 8);
+        Assert.Equal(("longer", 0), (step.Told[^1].What, Small.Us(step.World)[Marching.Goal]));
+        Assert.True(Small.Us(step.World)[Marching.Effort] > 0);
+        // Ordered again, now that it is known, it is walked.
+        Assert.True(Small.Us(Send(step.World, "go", 8).World)[Marching.Goal] > 0);
     }
 
     [Fact]
@@ -182,7 +194,7 @@ public class LandTests
             Assert.All(Enumerable.Range(0, w.Page.Grid.Count).Where(h => Land.GroundAt(Small.Content, w, h).Cost is not null), h => Assert.True(steps[h] >= 0));
             Assert.Equal(5, w.Pieces.Count);
             Assert.Equal(0, w.Page.ZoneAt(w.Page.Camp).Depth);
-            Assert.True(Assert.Single(w.Memory.Pieces).Hearsay);
+            Assert.Equal(2, w.Memory.Names.Count);
         }
     }
 }

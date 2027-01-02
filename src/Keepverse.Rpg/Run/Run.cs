@@ -63,7 +63,8 @@ public sealed class Run
 
     public RunStep Take(RunState run, string offer)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
+        if (run.Out is not null) return RunStep.No(run, "The board hangs in the camp. Go back there first.");
         if (run.Offers.FirstOrDefault(o => o.Id == offer) is not { } chosen) return RunStep.No(run, "That contract is not on the board.");
         return Begin(run with { Taken = chosen, Offers = Array.Empty<Offer>(), News = null }, chosen.Fight);
     }
@@ -110,21 +111,21 @@ public sealed class Run
 
     public RunStep Wear(RunState run, string item)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
         if (run.Bag.FirstOrDefault(i => i.Id == item) is not { } chosen) return RunStep.No(run, "That item is not in your bag.");
         return RunStep.To(run with { Worn = WornWith(run, chosen), Bag = run.Bag.Where(i => i.Id != item).Concat(run.Worn.Where(i => SlotOf(i) == SlotOf(chosen))).ToArray() });
     }
 
     public RunStep Remove(RunState run, GearSlot slot)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
         if (run.Worn.FirstOrDefault(i => SlotOf(i) == slot) is not { } worn) return RunStep.No(run, "Nothing is worn there.");
         return RunStep.To(run with { Worn = run.Worn.Where(i => i != worn).ToArray(), Bag = run.Bag.Append(worn).ToArray() });
     }
 
     public RunStep Raise(RunState run, string attribute)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
         if (!_content.Attributes.Has(attribute)) return RunStep.No(run, "There is no such attribute.");
         if (run.PointsLeft(_content) <= 0) return RunStep.No(run, $"You have no point to spend. Each level gives {_content.Tuning.PointsPerLevel}.");
         return RunStep.To(run with { Scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? 1 : 0)), StringComparer.Ordinal) });
@@ -134,14 +135,14 @@ public sealed class Run
     /// whose need is no longer met closes, and so does one that hung on it.</summary>
     public RunStep ResetAttributes(RunState run)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
         var scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, _ => 1), StringComparer.Ordinal);
         return RunStep.To(run with { Scores = scores, Nodes = Tree.Standing(_content, run.Nodes, scores) });
     }
 
     public RunStep OpenNode(RunState run, string node)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
         if (_content.Nodes.Find(node) is not { } entry) return RunStep.No(run, "There is no such node.");
         if (run.Nodes.Contains(node)) return RunStep.No(run, "That node is already open.");
         if (!Tree.Linked(_content, run.Nodes, entry)) return RunStep.No(run, "Open a node next to it first.");
@@ -150,7 +151,7 @@ public sealed class Run
         return RunStep.To(run with { Nodes = run.Nodes.Append(node).ToArray() });
     }
 
-    public RunStep ResetNodes(RunState run) => NotAtCamp(run) is { } why ? RunStep.No(run, why) : RunStep.To(run with { Nodes = Array.Empty<string>() });
+    public RunStep ResetNodes(RunState run) => Busy(run) is { } why ? RunStep.No(run, why) : RunStep.To(run with { Nodes = Array.Empty<string>() });
 
     /// <summary>One line about where a run stands, for a list of saves.</summary>
     internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
@@ -159,11 +160,10 @@ public sealed class Run
 
     internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
 
-    static string? NotAtCamp(RunState run) => run.Place switch
+    static string? Busy(RunState run) => run.Place switch
     {
         "battle" => "Finish the battle first.",
         "drop" => "Choose your reward first.",
-        "camp" => null,
-        _ => "Go back to camp first.",
+        _ => null,
     };
 }

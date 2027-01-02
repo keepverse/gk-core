@@ -13,12 +13,14 @@ public sealed class WorldTuning
     public int CreepSight { get; }
     /// <summary>Creeping costs so many times the effort.</summary>
     public int CreepCost { get; }
+    /// <summary>Getting down costs so much, and getting up nothing.</summary>
+    public int Crouch { get; }
+    /// <summary>A way that turns out so much dearer than it looked is not simply walked.</summary>
+    public int Detour { get; }
     /// <summary>A beaten legion falls back so many steps.</summary>
     public int FallBack { get; }
     /// <summary>Of a land never entered, so many parts are known by name.</summary>
     public int Landmarks { get; }
-    /// <summary>How long ago a rumour saw what it tells of.</summary>
-    public int RumourDays { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
     public string Ridge { get; }
     public string Stream { get; }
@@ -28,7 +30,8 @@ public sealed class WorldTuning
     internal WorldTuning(Node n)
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
-        (FallBack, Landmarks, RumourDays) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("rumourDays"));
+        (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
+        (FallBack, Landmarks) = (n.Int("fallBack"), n.Int("landmarks"));
         (Ridge, Stream, Thicket) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();

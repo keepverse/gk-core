@@ -134,13 +134,11 @@ public sealed class Forge
                 : new(FormattableString.Invariant($"thing-{n + 1}"), kind, stand.What, at, new Dictionary<string, int>(), _content.Things[stand.What].Start, 1));
         }
 
-        // 9. What people in the camp tell.
-        draw = Draw("rumours");
-        var known = draw.Pick(Enumerable.Range(1, zones.Length - 1).ToArray(), t.Landmarks).Append(0).OrderBy(z => z).ToArray();
-        var told = pieces.Where(p => p.Kind == Kinds.Wild).Take(1).Select(p => new Sighting(p with { At = Astray(grid, draw, p.At, h => _content[ground[h]].Cost is not null && ground[h] != water) }, 1 - t.RumourDays, Hearsay: true)).ToArray();
+        // 9. Some parts are known by name before anyone has been there.
+        var known = Draw("names/known").Pick(Enumerable.Range(1, zones.Length - 1).ToArray(), t.Landmarks).Append(0).OrderBy(z => z).ToArray();
         IReadOnlyList<string> Lines(Func<int, char> of) => Enumerable.Range(0, land.High).Select(r => new string(Enumerable.Range(r * land.Wide, land.Wide).Select(of).ToArray())).ToArray();
         return new(new Page(land.Id, Version, seed, Lines(h => ground[h]), Lines(h => (char)('a' + part[h])), zones, middles[0]), 1,
-            new Dictionary<int, string>(), pieces, new Memory(new int[grid.Count], new Dictionary<int, string>(), told, known), Array.Empty<Done>());
+            new Dictionary<int, string>(), pieces, new Memory(new int[grid.Count], new Dictionary<int, string>(), Array.Empty<Sighting>(), known), Array.Empty<Done>());
     }
 
     /// <summary>What makes a land not worth walking, or null.</summary>
@@ -234,6 +232,4 @@ public sealed class Forge
         }
         return patch;
     }
-
-    static int Astray(Grid grid, RandomStream draw, int at, Func<int, bool> fits) => draw.Pick(Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, at) is 1 or 2 && fits(h)).DefaultIfEmpty(at).ToArray());
 }

@@ -10,7 +10,7 @@ public class LandPartTests
     static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "fallBack": 3, "landmarks": 1, "rumourDays": 3, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass",
+            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass",
               "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["grounds"] = """
@@ -60,11 +60,15 @@ public class LandPartTests
         Assert.Equal("Nobody of yours is out there.", G.Read(Start(), "map").Refusal);
         var run = Do(Start(), "land.enter");
         Assert.Equal(("map", 1, true), (run.Place, Map(run).Day, Map(run).Legions[0].AtCamp));
-        Assert.Equal("Go back to camp first.", No(run, "attribute.reset"));
+        // A band can change what it wears wherever it is, but the board hangs in the camp.
+        Assert.Null(No(run, "attribute.reset"));
+        Assert.Equal("The board hangs in the camp. Go back there first.", No(run, "contract.take", new { contract = "x" }));
         run = Do(Do(run, "land.creep", new { creeps = true }), "land.end");
         Assert.Equal((2, true, 12), (Map(run).Day, Map(run).Legions[0].Creeps, Map(run).Legions[0].Effort.Now));
         Assert.Equal("camp", Do(run, "land.leave").Place);
-        // The land goes on from where it was.
+        // The land goes on from where it was, and a day that was spent is not given twice.
+        var tired = Do(Do(Do(run, "land.creep", new { creeps = false }), "land.creep", new { creeps = true }), "land.leave");
+        Assert.Equal(11, Map(Do(tired, "land.enter")).Legions[0].Effort.Now);
         Assert.Equal(2, Map(Do(Do(run, "land.leave"), "land.enter")).Day);
     }
 

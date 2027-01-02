@@ -99,6 +99,12 @@ public sealed class Door
         return fresh;
     }
 
+    /// <summary>Somebody tells of a piece. It is believed until somebody looks; what has been seen since is not unlearned.</summary>
+    public void Hear(Sighting told) => World = World with
+    {
+        Memory = World.Memory with { Pieces = World.Memory.Pieces.Where(s => s.Piece.Id != told.Piece.Id).Append(told with { Hearsay = true }).OrderBy(s => s.Piece.Id, StringComparer.Ordinal).ToArray() },
+    };
+
     internal void Remember(Done order) => World = World with { Orders = World.Orders.Where(o => o.Day >= World.Day - 1).Append(order).ToArray() };
 
     /// <summary>A night passes.</summary>

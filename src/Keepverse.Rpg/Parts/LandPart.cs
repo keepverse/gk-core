@@ -15,31 +15,37 @@ public sealed class LandPart : IGamePart
     static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
 
     /// <summary>What a save keeps of it.</summary>
-    public sealed record Kept(World.World World);
+    /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
+    /// <param name="Parts">What the last fight out there gave, until something else is done.</param>
+    public sealed record Kept(World.World World, DayLeft? Spent = null, IReadOnlyDictionary<string, int>? Parts = null);
+    public sealed record DayLeft(int Day, int Effort);
 
     readonly RpgRules _rules;
     readonly RpgContent _content;
     readonly WorldContent _world;
     readonly Land _land;
+    readonly Herds _herds;
     readonly CampPages _pages;
     readonly Func<RunState, Fight, RunStep> _begin;
 
     LandPart(GameTable table, WorldContent world)
     {
-        (_rules, _content, _world, _land, _pages, _begin) = (table.Rules, table.Rules.Content, world, new Land(world), table.Pages, table.Begin);
+        (_rules, _content, _world, _pages, _begin) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin);
+        (_herds, _land) = (new Herds(_content, world), new Land(world, new Herds(_content, world)));
         foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
         foreach (var good in world.Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses).SelectMany(u => u.Gives.Keys)) _ = _content.Goods[good];
         foreach (var l in world.Lands.All)
         {
             foreach (var s in l.Wild) if (_content.Species[s.What].Wild is null) throw new ContentException($"lands.json, {l.Id}: '{s.What}' is not wild");
-            foreach (var z in l.Zones.Skip(1)) _ = Rule(z);
+            foreach (var z in l.Zones.Skip(1)) _ = Rule(_content, z);
         }
     }
 
     /// <summary>For a host to hand to the game.</summary>
     public static Func<GameTable, IGamePart> With(WorldContent world) => table => new LandPart(table, world);
 
-    OfferRule Rule(string strength) => _content.Tuning.Offers.FirstOrDefault(o => o.Id == strength) ?? throw new ContentException($"lands.json: tuning.json has no strength '{strength}'");
+    /// <summary>The land's words of strength are those of the contract board.</summary>
+    internal static OfferRule Rule(RpgContent c, string strength) => c.Tuning.Offers.FirstOrDefault(o => o.Id == strength) ?? throw new ContentException($"lands.json: tuning.json has no strength '{strength}'");
 
     public string Id => Name;
 
@@ -59,14 +65,14 @@ public sealed class LandPart : IGamePart
     sealed record On(bool Creeps);
 
     static World.World? Of(RunState run) => run.Kept.Of<Kept>(Name)?.World;
-    static RunState With(RunState run, World.World w) => run with { Kept = run.Kept.With(Name, new Kept(w)) };
+    static RunState With(RunState run, World.World w, DayLeft? spent = null, IReadOnlyDictionary<string, int>? parts = null) => run with { Kept = run.Kept.With(Name, new Kept(w, spent, parts)) };
 
     public RunState Opened(RunState run)
     {
-        if (Of(run) is not { } w) return run;
+        if (run.Kept.Of<Kept>(Name) is not { World: var w } kept) return run;
         _ = _world.Lands[w.Page.Land];
         foreach (var p in w.Pieces.Where(p => p.Kind == Kinds.Thing)) _ = _world.Things[p.What];
-        return With(run, w);
+        return With(run, w, kept.Spent, kept.Parts);
     }
 
     // ---- going out and coming home
@@ -74,13 +80,11 @@ public sealed class LandPart : IGamePart
     RunStep Enter(RunState run, JsonElement give)
     {
         if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
-        var w = Of(run) ?? new World.Forge(_world, (what, strength, draw) =>
-        {
-            var rule = Rule(strength);
-            var (level, bodies) = WildMaker.Census(_content, _content.Species[what], rule, run.Level(_content), draw);
-            return new Dictionary<string, int> { [Marching.Bodies] = bodies, ["full"] = bodies, ["level"] = level, ["stacks"] = rule.Wild.Stacks };
-        }).Make(_world.Lands.All[0].Id, run.Seed).World;
-        w = _land.Enter(w, new(Ours, Kinds.Legion, run.Species, 0, new Dictionary<string, int> { [Marching.Effort] = _world.Tuning.Effort, [Marching.Day] = _world.Tuning.Effort, [Marching.Bodies] = Bodies(run) }), "enter");
+        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Level(_content), _world.Tuning.Effort);
+        var w = kept?.World ?? new World.Forge(_world, (what, strength, draw) => _herds.Census(what, strength, level, draw)).Make(_world.Lands.All[0].Id, run.Seed).World;
+        // Home and out again on one day is still one day.
+        var effort = kept?.Spent is { } spent && spent.Day == w.Day ? spent.Effort : day;
+        w = _land.Enter(w, new(Ours, Kinds.Legion, run.Species, 0, new Dictionary<string, int> { [Marching.Effort] = effort, [Marching.Day] = day, [Marching.Bodies] = Bodies(run), [Herds.Level] = level }), "enter");
         return RunStep.To(Gone(With(run, w) with { Out = Name, News = null }, w, "out"));
     }
 
@@ -89,7 +93,7 @@ public sealed class LandPart : IGamePart
         if (run.Place != Name || Of(run) is not { } w || w.Find(Ours) is not { } us) return RunStep.No(run, "Nobody of yours is out there.");
         if (us.At != w.Page.Camp) return RunStep.No(run, "The camp is not here. Walk back to it first.");
         w = _land.Leave(w, Ours, "leave");
-        return RunStep.To(Gone(With(run, w) with { Out = null }, w, "home"));
+        return RunStep.To(Gone(With(run, w, new(w.Day, us[Marching.Effort])) with { Out = null }, w, "home"));
     }
 
     RunState Gone(RunState run, World.World w, string way) => Tell(run, w, Went, FormattableString.Invariant($"went/{way}/{w.Day}/{ChroniclePart.Of(run).Facts.Count}"), w.Page.Camp, new[] { "hero" }, new(), new() { ["land"] = w.Page.Land, ["way"] = way }, way);
@@ -102,10 +106,11 @@ public sealed class LandPart : IGamePart
     {
         if (run.Place != Name || Of(run) is not { } w) return RunStep.No(run, "Nobody of yours is out there.");
         var step = _land.Send(w, Keyed(w, give, read(Who(give), give)));
-        return step.Refusal is { } why ? RunStep.No(run, why) : RunStep.To(Heard(With(run, step.World), step)) with { Told = step.Told };
+        return step.Refusal is { } why ? RunStep.No(run, why) : RunStep.To(Heard(With(run, step.World) with { News = null }, step)) with { Told = step.Told };
     })
     {
-        Gives = step => new MapReport(step.Told.OfType<Happening>().Select(h => Told(Of(step.Run)!, h)).ToArray(), View(step.Run, Of(step.Run)!)),
+        // What creatures do is told only where somebody of ours can see it.
+        Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.What != "roamed" || b.InSight(h.At)).Select(h => Told(w, h)).ToArray(), View(step.Run, w)) : null,
     };
 
     static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("legion", out var v) && v.GetString() is { } who ? who : Ours;
@@ -163,12 +168,12 @@ public sealed class LandPart : IGamePart
         var step = _land.Send(w, order);
         if (step.Refusal is { } why) return RunStep.No(run, why);
         var (us, wild) = (step.World.Find(order.Who)!, step.World.Find(order.With)!);
-        var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"meet/{wild.Id}/{wild["met"]}"));
+        var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"meet/{wild.Id}/{w.Day}"));
         // Whoever creeps up finds them resting; whoever walks up is met.
         var opening = _content.Openings.All.FirstOrDefault(o => o.Hold is not null == us[Marching.Creeps] > 0) ?? _content.Openings.All[0];
-        var herd = new Herd(wild.Id, wild.What, "", wild["level"], wild[Marching.Bodies], wild["met"], wild["full"]);
+        var herd = new Herd(wild.Id, wild.What, "", wild[Herds.Level], wild[Marching.Bodies], 0, wild[Herds.Full]);
         var place = w.Page.ZoneAt(wild.At).Name;
-        var fight = WildMaker.Make(_content, draw, herd, wild["stacks"], opening, foes => LandField.Around(_content, _world, step.World, wild.At, us.At, opening, foes)) with
+        var fight = WildMaker.Make(_content, draw, herd, wild[Herds.Stacks], opening, foes => LandField.Around(_content, _world, step.World, wild.At, us.At, opening, foes)) with
         { From = Name, Title = FormattableString.Invariant($"{_content.Species[wild.What].Name} at {place}"), Day = w.Day, Where = place };
         return _begin(With(run, step.World) with { News = null }, fight);
     }
@@ -177,10 +182,10 @@ public sealed class LandPart : IGamePart
     {
         var (w, story) = (Of(run)!, FightStory.Of(_rules, run));
         int Left(Side side) => story.Remains.Where(r => r.Side == side).Sum(r => r.Bodies);
-        var (after, _) = WildMaker.Paid(_content, run, story);
+        var (after, parts) = WildMaker.Paid(_content, run, story);
         // Losses of the player last once a legion can lose somebody for good; until then the warband is whole again.
         w = _land.Fought(w, FormattableString.Invariant($"fight/{w.Day}/{story.Fight.About}"), Ours, story.Fight.About!, Bodies(after), Left(Side.Enemy), story.Won);
-        return RunStep.To(With(after, w)) with { Goes = Name };
+        return RunStep.To(With(after, w, null, parts)) with { Goes = Name };
     }
 
     // ---- the page
@@ -202,7 +207,8 @@ public sealed class LandPart : IGamePart
             b.Pieces.Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
             new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost },
             _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),
-            run.Goods.Select(g => Good(g.Key, g.Value)).ToArray());
+            run.Goods.Select(g => Good(g.Key, g.Value)).ToArray(),
+            run.News is { } news && run.Kept.Of<Kept>(Name)?.Parts is { } parts ? new FightNews(news.Won, news.Xp, news.Levelled, parts.Select(g => Good(g.Key, g.Value)).ToArray()) : null);
     }
 
     GoodView Good(string id, int n) => new(id, _content.Goods[id].Name, _content.Goods[id].Text, n, Array.Empty<string>());
@@ -213,7 +219,7 @@ public sealed class LandPart : IGamePart
         if (p.Kind == Kinds.Wild)
         {
             var species = _content.Species[p.What];
-            return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p["level"], null, Array.Empty<UseView>());
+            return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], null, Array.Empty<UseView>());
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
         return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, state.Name, state.Uses.Select(u => new UseView(u.With, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray());

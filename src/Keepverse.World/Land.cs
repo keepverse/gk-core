@@ -17,6 +17,9 @@ public interface IWorldPart
     /// everything as it was.</summary>
     IReadOnlyDictionary<string, Func<Door, Piece, Order, string?>> Orders => new Dictionary<string, Func<Door, Piece, Order, string?>>();
 
+    /// <summary>Somebody leaves the camp: what people there have heard lately.</summary>
+    void Camp(Door door, RandomStream draw) { }
+
     /// <summary>The day is over for the player: what was begun goes on.</summary>
     void Evening(Door door, string because) { }
 
@@ -50,10 +53,11 @@ public sealed class Land
 
     public static LandGround GroundAt(WorldContent c, World w, int hex) => w.Grounds.TryGetValue(hex, out var now) ? c[now] : c[w.Page.SignAt(hex)];
 
-    /// <summary>A legion sets foot on the land.</summary>
+    /// <summary>A legion sets foot on the land, with what the people of the camp know.</summary>
     public World Enter(World w, Piece legion, string because)
     {
         var door = new Door(Content, w);
+        foreach (var p in _parts) p.Camp(door, RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{w.Page.Land}/{p.Id}/camp/{w.Day}")));
         door.Through(Hand.Player, because, new Change.Put(legion with { At = w.Page.Camp }));
         Look(door);
         return door.World;
@@ -92,13 +96,17 @@ public sealed class Land
         return new(door.World, door.Told);
     }
 
-    void Pass(Door door, string because)
+    /// <param name="laws">Without them only the player's own goes on: what the land will do is for nobody to foresee.</param>
+    void Pass(Door door, string because, bool laws = true)
     {
         foreach (var p in _parts) p.Evening(door, because);
-        foreach (var p in _parts) p.Night(door, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{door.World.Page.Land}/{p.Id}/{door.World.Day}")));
+        if (laws) foreach (var p in _parts) p.Night(door, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{door.World.Page.Land}/{p.Id}/{door.World.Day}")));
         door.Dawn();
         foreach (var p in _parts) p.Morning(door, because);
+        var known = door.World.Memory.Pieces;
         Look(door);
+        foreach (var s in known.Where(s => s.Day == door.World.Day - 1 && !s.Hearsay && door.World.Memory.Pieces.All(n => n.Piece.Id != s.Piece.Id)))
+            door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Sim, because);
     }
 
     /// <summary>What a fight left. Whoever lost falls back: a legion towards the camp, a wild one away from who beat it.</summary>
@@ -128,7 +136,9 @@ public sealed class Land
         var told = step.Told.ToList();
         for (var i = 0; step.Refusal is null && i < most && step.World.Of(Kinds.Legion).Any(l => l[Marching.Goal] > 0); i++)
         {
-            step = Days(step.World, 1);
+            var door = new Door(Content, step.World);
+            Pass(door, "foreseen", laws: false);
+            step = new(door.World, door.Told);
             told.AddRange(step.Told);
         }
         return step with { Told = told };

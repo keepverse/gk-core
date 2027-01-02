@@ -11,7 +11,10 @@ namespace Keepverse.Rpg.Tests;
 public class LandVerdictTests
 {
     static readonly WorldContent World = WorldContent.Load(Path.Combine(Path.GetDirectoryName(Pack.Folder)!, "world"));
-    static readonly Land Land = new(World);
+    static readonly Herds Herds = new(Pack.Content, World);
+    static readonly Land Land = new(World, Herds);
+    static readonly Forge Forge = new(World, (what, strength, draw) => Herds.Census(what, strength, 3, draw));
+    static World.World Enter(World.World w) => Land.Enter(w, new("us", Kinds.Legion, "us", 0, new Dictionary<string, int> { [Marching.Effort] = 16, [Marching.Day] = 16, [Marching.Bodies] = 4, [Herds.Level] = 3 }), "enter");
     readonly ITestOutputHelper _out;
     public LandVerdictTests(ITestOutputHelper output) => _out = output;
 
@@ -20,13 +23,12 @@ public class LandVerdictTests
     [Theory, MemberData(nameof(Lands))]
     public void A_thousand_seeds_give_a_thousand_lands_worth_walking(string land)
     {
-        var forge = new Forge(World, (_, _, draw) => new Dictionary<string, int> { [Marching.Bodies] = draw.Between((3, 9)) });
         var (first, clock, gate) = (0, Stopwatch.StartNew(), new object());
         var bad = new List<string>();
         Parallel.For(1, 1001, seed =>
         {
-            var forged = forge.Make(land, (ulong)seed);
-            var w = Land.Enter(forged.World, new("us", Kinds.Legion, "us", 0, new Dictionary<string, int> { [Marching.Effort] = 12, [Marching.Day] = 12, [Marching.Bodies] = 4 }), "enter");
+            var forged = Forge.Make(land, (ulong)seed);
+            var w = Enter(forged.World);
             // Some steps into it, ten days at once and one by one.
             var draw = RandomStream.Of((ulong)seed, "test");
             for (var i = 0; i < 4; i++) w = Land.Send(w, new($"k{i}", "go", "us", draw.Below(w.Page.Grid.Count))).World;
@@ -42,5 +44,33 @@ public class LandVerdictTests
         _out.WriteLine($"{land}: {first / 10.0:0.0}% passed the first time, {clock.Elapsed.TotalSeconds:0} s");
         Assert.Empty(bad);
         Assert.True(first >= 700, $"only {first} of 1000 passed the first time: the forge is weak, whatever its second tries hide");
+    }
+
+    [Theory, MemberData(nameof(Lands))]
+    public void Who_knows_their_habits_knows_where_they_are_and_an_empty_place_fills_again(string land)
+    {
+        var (days, right, came) = (0, 0, 0);
+        for (var seed = 1UL; seed <= 20; seed++)
+        {
+            var w = Enter(Forge.Make(land, seed).World);
+            for (var d = 0; d < 15; d++)
+            {
+                w = Land.Days(w, 1).World;
+                foreach (var p in w.Of(Kinds.Wild))
+                {
+                    var wild = Pack.Content.Species[p.What].Wild!;
+                    string At(int h) => Keepverse.World.Land.GroundAt(World, w, h).Id;
+                    var thirsty = (w.Day + p[Herds.Thirst]) % wild.DrinksEvery == 0;
+                    days++;
+                    if (thirsty ? Enumerable.Range(0, 6).Select(x => w.Page.Grid.Neighbour(p.At, x)).Any(n => n >= 0 && At(n) == wild.DrinksAt) : At(p.At) == wild.SleepsIn) right++;
+                }
+            }
+            // Somebody empties the land, and waits.
+            foreach (var p in w.Of(Kinds.Wild).ToArray()) w = Land.Fought(w, "test", "us", p.Id, 4, 0, won: true);
+            if (Land.Days(w, 20).World.Of(Kinds.Wild).Any()) came++;
+        }
+        _out.WriteLine($"{land}: {100 * right / days}% of days where their habit has them; newcomers in {came} of 20 emptied lands within 20 days");
+        Assert.True(right * 100 >= days * 60);
+        Assert.True(came >= 18);
     }
 }
