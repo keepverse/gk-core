@@ -91,7 +91,7 @@ internal sealed class Nights
     /// turn comes is not counted.</summary>
     public (decimal Food, decimal Water, long Eats, long Drinks) Lasts(RunState run, BandState state)
     {
-        var road = Way.Of(run) is { } way ? _table.Web(run)!.Road(way.Road) : null;
+        var (road, where) = Way.Of(run) is { } way ? (_table.Web(run)!.Road(way.Road), NightSpent.Road) : (null, NightSpent.Land);
         var (mouths, pools, all) = (Everyone(_table.Rules, run, road?.Ground).Where(m => m.Bodies > 0).ToArray(), PoolState.Of(run), Packs.Of(run.Goods.Select(g => (g.Key, g.Value))));
         decimal Days(Want want, int finds, long first)
         {
@@ -108,7 +108,7 @@ internal sealed class Nights
             }
             return Longest;
         }
-        return (Days(Food, road?.Finds ?? T.Food.Finds.Values.Min(), Owed(mouths, pools).Sum(x => x.Needs)), Days(Water, T.Water.Finds.Values.Min(), 0), mouths.Sum(m => m.Needs(Food)), mouths.Sum(m => m.Needs(Water)));
+        return (Days(Food, road?.Finds ?? T.Food.Found(where), Owed(mouths, pools).Sum(x => x.Needs)), Days(Water, T.Water.Found(where), 0), mouths.Sum(m => m.Needs(Food)), mouths.Sum(m => m.Needs(Water)));
     }
     /// <summary>Nobody counts further than that.</summary>
     const int Longest = 99;

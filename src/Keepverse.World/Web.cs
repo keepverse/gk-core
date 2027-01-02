@@ -3,8 +3,8 @@ namespace Keepverse.World;
 /// <summary>One road between two places.</summary>
 public sealed record Road(string Id, RoadEntry Kind, string A, string B, int Days);
 
-/// <summary>Which roads join the places of one tale, and how long each is. Every place can be reached by roads with water, and one
-/// great road without any is shorter than the way round it.</summary>
+/// <summary>Which roads join the places of one tale, and how long each is. Every place can be reached by roads with water, and those
+/// everybody knows of by roads everybody knows of. One great road without any is shorter than the way round it.</summary>
 public sealed class Web
 {
     /// <summary>So many roads meet at a place, one with another, as far as there are places for them.</summary>
@@ -31,7 +31,7 @@ public sealed class Web
 
     static IReadOnlyList<Road>? Once(WorldContent content, RandomStream draw)
     {
-        var (places, wet, dry) = (content.Places.All.Select(p => p.Id).ToArray(), content.Roads.All.Where(r => r.Water).ToArray(), content.Roads.All.Single(r => r.Great));
+        var (places, wet, dry) = (content.Places.All.OrderBy(p => p.Opens is not null).Select(p => p.Id).ToArray(), content.Roads.All.Where(r => r.Water).ToArray(), content.Roads.All.Single(r => r.Great));
         if (wet.Length == 0) throw new ContentException("roads.json: none of them has water");
         var (roads, left) = (new List<Road>(), (from a in Enumerable.Range(0, places.Length) from b in Enumerable.Range(a + 1, places.Length - a - 1) select (A: places[a], B: places[b])).ToList());
         void Join((string A, string B) ends, RoadEntry kind)
@@ -39,14 +39,9 @@ public sealed class Web
             left.Remove(ends);
             roads.Add(new(FormattableString.Invariant($"road-{roads.Count + 1}"), kind, ends.A, ends.B, draw.Between(kind.Days)));
         }
-        // First every place is joined to those before it by a road with water, then as many more as there shall be.
-        var joined = new HashSet<string> { places[0] };
-        while (joined.Count < places.Length)
-        {
-            var ends = draw.Pick(left.Where(x => joined.Contains(x.A) != joined.Contains(x.B)).ToArray());
-            Join(ends, draw.Pick(wet));
-            joined.UnionWith(new[] { ends.A, ends.B });
-        }
+        // First every place is joined to one before it by a road with water, those last that somebody has to find out about: so nobody's first road
+        // is a dry one. Then as many more as there shall be.
+        for (var n = 1; n < places.Length; n++) Join((places[draw.Below(n)], places[n]), draw.Pick(wet));
         var others = content.Roads.All.Where(r => !r.Great).ToArray();
         for (var more = Math.Min(left.Count, places.Length * Ends / 2 - roads.Count); more > 1; more--) Join(draw.Pick(left), draw.Pick(others));
         if (left.Count == 0) return null;
