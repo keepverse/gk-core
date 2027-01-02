@@ -129,7 +129,7 @@ public sealed class Forge
             var spots = Enumerable.Range(0, grid.Count).Where(h => part[h] == zone && walk[h] > 4 && _content[ground[h]].Cost is not null && ground[h] != water && pieces.All(p => grid.Distance(p.At, h) >= 3)).ToArray();
             if (spots.Length == 0) continue;
             // Creatures keep away from where one comes in; things lie where one has to look for them.
-            var at = draw.Pick(spots, 6).OrderBy(h => stand.Near ? far.CostOf(h) : -far.CostOf(h)).First();
+            var at = stand.Near ? draw.Pick(spots.OrderBy(far.CostOf).ThenBy(h => h).Take(8).ToArray()) : draw.Pick(spots, 6).OrderByDescending(far.CostOf).First();
             pieces.Add(kind == Kinds.Wild ? new(FormattableString.Invariant($"wild-{n + 1}"), kind, stand.What, at, _census(stand.What, zones[zone].Strength, draw))
                 : new(FormattableString.Invariant($"thing-{n + 1}"), kind, stand.What, at, new Dictionary<string, int>(), _content.Things[stand.What].Start, 1));
         }

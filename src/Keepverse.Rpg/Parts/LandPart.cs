@@ -205,7 +205,7 @@ public sealed class LandPart : IGamePart
             b.Legions.Select(l => new LegionView(l.Id, run.Name, run.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp,
                 With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies)).ToArray())).ToArray(),
             b.Pieces.Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
-            new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost },
+            new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost, ["crouch"] = _world.Tuning.Crouch },
             _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),
             run.Goods.Select(g => Good(g.Key, g.Value)).ToArray(),
             run.News is { } news && run.Kept.Of<Kept>(Name)?.Parts is { } parts ? new FightNews(news.Won, news.Xp, news.Levelled, parts.Select(g => Good(g.Key, g.Value)).ToArray()) : null);

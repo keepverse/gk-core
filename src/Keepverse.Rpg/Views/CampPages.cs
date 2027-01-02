@@ -105,7 +105,7 @@ internal sealed class CampPages
     {
         var level = run.Level(_content);
         return new(run.Name, run.Species, level, Levels.Within(_content, run.Xp), Levels.ToNext(_content, level), run.PointsLeft(_content), run.NodesLeft(_content),
-            Outfit(_content, run.Worn), run.Save);
+            Outfit(_content, run.Worn), run.Save, run.Out ?? "camp");
     }
 
     public static OutfitView Outfit(RpgContent c, IReadOnlyList<Item> worn)
