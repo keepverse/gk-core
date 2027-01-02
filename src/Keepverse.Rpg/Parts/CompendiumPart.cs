@@ -77,8 +77,7 @@ internal sealed class CompendiumPart : IGamePart
         var herds = book.Wild.Herds.Where(h => h != herd || left > 0).Select(h => h == herd ? h with { Bodies = left, Met = h.Met + 1 } : h).ToArray();
         var parts = WildMaker.PartsOf(_content, story.Fallen);
         var t = _content.Tuning.Contract;
-        // By the worth of those who fell, against a plain contract of their level: few pay little, whatever the page calls them.
-        var worth = (start - left) * _content.Species[herd.Species].Cost / (t.Budget + t.BudgetPerLevel * (herd.Level - 1));
+        var worth = (start - left) * _content.Species[herd.Species].Cost / WildMaker.Plain(_content, herd.Level);
         var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * herd.Level) * worth);
         var after = run with
         {

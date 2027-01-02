@@ -35,6 +35,10 @@ internal static class WildMaker
         return new(c.Tuning.Offers.Select(o => herds.First(h => h.Strength == o.Id)).ToArray(), drawn);
     }
 
+    /// <summary>What an ordinary wild legion of this level is worth. All of it pays what a contract does, and a part of it a part:
+    /// few pay little, whatever their strength is called.</summary>
+    public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? OfferMaker.Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
+
     /// <summary>Time has passed elsewhere, as much as one fight takes: those who lost some have young.</summary>
     public static Wild Bred(Wild wild, string? except) => wild with { Herds = wild.Herds.Select(h => h.Id == except || h.Bodies >= h.Full ? h : h with { Bodies = Math.Min(h.Full, h.Bodies + Math.Max(1, h.Full / 5)) }).ToArray() };
 
