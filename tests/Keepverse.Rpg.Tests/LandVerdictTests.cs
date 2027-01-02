@@ -76,4 +76,15 @@ public class LandVerdictTests
         Assert.True(right * 100 >= days * 60);
         Assert.True(came >= 9);
     }
+
+    [Fact]
+    public void Who_was_fought_and_goes_on_in_the_night_the_herds_grow_is_simply_gone()
+    {
+        var w = Enter(Forge.Make("land.birch-hollow", 1).World) with { Day = 6 };
+        var at = Enumerable.Range(0, w.Page.Grid.Count).Last(h => Keepverse.World.Land.GroundAt(World, w, h).Cost is not null && w.Pieces.All(p => p.At != h));
+        var door = new Door(World, w);
+        // Nothing has burnt here, so there is no ash for them to stay for.
+        door.Through(Hand.Sim, "test", new World.Change.Put(new("wild-4.1", Kinds.Wild, "species.ash-hart", at, new Dictionary<string, int> { [Marching.Bodies] = 3, [Herds.Full] = 9, [Herds.Level] = 3, [Herds.Stacks] = 2 })));
+        Assert.Null(Land.Days(door.World, 1).World.Find("wild-4.1"));
+    }
 }
