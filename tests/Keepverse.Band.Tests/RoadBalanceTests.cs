@@ -68,6 +68,12 @@ public sealed class RoadBalanceTests
             for (var n = 0; n < 10; n++) _ = tale.Road;
             Say($"{stacks} stacks: the page takes {clock.ElapsedMilliseconds / 10.0:0} ms, {(Process.GetCurrentProcess().TotalProcessorTime - before).TotalMilliseconds / 10:0} of them at work, for {tale.Road.Choices.Count} roads of {string.Join(" and ", tale.Road.Choices.Select(c => c.Days))} days");
         }
+        // Who comes to a land late finds that it has lived all that time.
+        var late = new Tale(7, "Captain");
+        late.Run = late.Run with { Day = 60 };
+        var enters = Stopwatch.StartNew();
+        late.Do("land.enter");
+        Say($"to go out to a land for the first time on day 60 takes {enters.ElapsedMilliseconds} ms");
     }
 
     /// <summary>Walks a road to an end of it, and says every evening what is left.</summary>
