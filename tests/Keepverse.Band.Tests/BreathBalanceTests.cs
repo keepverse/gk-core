@@ -176,7 +176,7 @@ public sealed class BreathBalanceTests
     /// <summary>Takes the knowledge of resting from one of the warband, or gives it back. It is a mind of before: it neither does it nor counts
     /// on doing it later.</summary>
     static void Knows(Fighter f, bool resting) => typeof(Fighter).GetProperty(nameof(Fighter.Cooldowns))!.SetValue(f,
-        f.Cooldowns.Where(c => c.Skill != Breath).Concat(resting ? Array.Empty<Cooldown>() : new[] { new Cooldown(Breath, int.MaxValue, 0) }).ToArray());
+        f.Cooldowns.Where(c => c.Skill != Breath).Concat(resting ? Array.Empty<Cooldown>() : new[] { new Cooldown(Breath, int.MaxValue / 2, 0) }).ToArray());
 
     /// <param name="without">Whether the order of this number is given by somebody who does not know of resting.</param>
     static Played Fought(BattleSetup setup, Func<int, bool> without, bool tell = false)
@@ -244,7 +244,7 @@ public sealed class BreathBalanceTests
     {
         var all = new ConcurrentBag<(string How, string Where, BattleSetup Setup, Played With, Played Never, Played? ButOne)>();
         var comes = new[] { "fresh", "after a day's march", "after a march under heavy packs" };
-        Each(from x in Heroes(Fights(6)) from offer in new[] { "Even", "Bold" } from marched in new[] { 0, 1, 2 } select (x.Path, x.At, x.Seed, offer, marched), x =>
+        Each(from x in Heroes(Fights(6)) from offer in new[] { "Even", "Bold" } from marched in new[] { 0, 1, 2 }.Where(m => m == Setting("KEEPVERSE_COMES", m)) select (x.Path, x.At, x.Seed, offer, marched), x =>
         {
             var setup = Setup(Pack.Rules, GrownHero.Of(x.Path, x.At).Run((ulong)x.Seed * 7919), x.offer);
             if (x.marched > 0) setup = Marched(setup, x.marched > 1);
@@ -258,6 +258,7 @@ public sealed class BreathBalanceTests
             Say($"{how.Key}: {n} fights, somebody of the warband rested in {rested.Length}. Against never resting: won {how.Count(a => a.With.Won)} to {how.Count(a => a.Never.Won)}; a loss turned into a win {how.Count(a => a.With.Won && !a.Never.Won)}, a win into a loss {how.Count(a => !a.With.Won && a.Never.Won)}; health lost {how.Average(a => a.With.Loss):0.0}% to {how.Average(a => a.Never.Loss):0.0}%");
             Say($"    only the first rest left out: a loss turned into a win {rested.Count(a => a.With.Won && !a.ButOne!.Won)}, a win into a loss {rested.Count(a => !a.With.Won && a.ButOne!.Won)}; health lost where it was won both times {rested.Where(a => a.With.Won && a.ButOne!.Won).Select(a => a.With.Loss).DefaultIfEmpty(0).Average():0.0}% to {rested.Where(a => a.With.Won && a.ButOne!.Won).Select(a => a.ButOne!.Loss).DefaultIfEmpty(0).Average():0.0}%");
         }
+        if (!all.Any(a => a.ButOne is not null)) return;
         var (_, where, best, first, _, _) = all.Where(a => a.ButOne is not null).OrderByDescending(a => (a.With.Won && !a.ButOne!.Won ? 1000 : 0) + (a.ButOne!.Loss - a.With.Loss) - a.With.Rounds * 3).ThenBy(a => a.Where, StringComparer.Ordinal).First();
         Say($"The fight: {where}. Order {first.Rests[0] + 1} is the only difference.");
         foreach (var (how, without) in new (string, Func<int, bool>)[] { ("with the rest", _ => false), ("without it", n => n == first.Rests[0]) })
