@@ -35,6 +35,15 @@ internal sealed class Paths
     /// <summary>The hexes entered on the way, the last included.</summary>
     public IReadOnlyList<int> To(int hex) => (_safe.Reaches(hex) ? _safe : _any).To(hex);
 
+    /// <summary>What the way from a hex to the rim costs, past actors but through nothing that takes more than a whole turn to enter.</summary>
+    public static Func<int, int> ToRim(BattleState s, Fighter f)
+    {
+        var (flies, move) = (f.Flies, f.Stats.Move);
+        int? Cost(int hex) => flies ? 1 : !s.Grounds[hex].BlocksMove && f.Stats.CostOf(s.Grounds[hex]) is var cost && cost <= move ? cost : null;
+        var rim = Enumerable.Range(0, s.Field.Count).Where(i => s.Field.Hexes[i].DistanceTo(default) == s.Radius).ToArray();
+        return hex => Ways.From(s.Field, hex, s.Field.Count, Cost) is var ways && rim.Where(ways.Reaches).ToArray() is { Length: > 0 } open ? open.Min(ways.CostOf) : int.MaxValue;
+    }
+
     /// <summary>Walking steps from a hex to everywhere, past actors but not through what blocks movement.</summary>
     public static int[] Steps(BattleState s, int from, bool flies) => s.Field.Steps(from, h => flies || !s.Grounds[h].BlocksMove);
 }

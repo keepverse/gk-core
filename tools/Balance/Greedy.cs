@@ -8,17 +8,17 @@ static class Greedy
 {
     public static BattleCommand Choose(BattleState s) => Choose(s, null);
 
-    /// <param name="fits">Where it will not go, whatever might come of it, this is false.</param>
-    public static BattleCommand Choose(BattleState s, Func<BattleState, bool>? fits)
+    /// <param name="also">What else it cares for, in the worth of a percent of somebody's health.</param>
+    public static BattleCommand Choose(BattleState s, Func<BattleState, decimal>? also)
     {
+        decimal Value(BattleState of) => Greedy.Value(of) + (also?.Invoke(of) ?? 0);
         var (best, bestValue) = (BattleCommand.End, Value(s));
         foreach (var c in Sensible(s, leaps: true))
         {
             var next = Battle.Apply(s, c).State;
-            if (fits?.Invoke(next) == false) continue;
             var value = Value(next) + 0.01m;
             if (c.Do == "move" && next.Outcome == Outcome.None && next.Current?.Id == s.Current!.Id)
-                foreach (var then in Sensible(next, leaps: false)) if (Battle.Apply(next, then).State is var last && fits?.Invoke(last) != false) value = Math.Max(value, Value(last));
+                foreach (var then in Sensible(next, leaps: false)) value = Math.Max(value, Value(Battle.Apply(next, then).State));
             if (value > bestValue) (best, bestValue) = (c, value);
         }
         return best;

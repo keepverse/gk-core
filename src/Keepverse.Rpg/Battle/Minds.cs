@@ -10,7 +10,7 @@ internal static class Minds
     {
         var s = real.S;
         real.Rouse(f);
-        if (Runs(s, f))
+        if (Runs(s, f) || s.BorneBy(f).Any())
         {
             real.Leave(f);
             return;
@@ -35,7 +35,7 @@ internal static class Minds
         var blows = options.Where(o => o.Skill is not null && s.All[o.Target].Side != f.Side).ToArray();
         if (blows.Length > 0) return Best(blows);
         // One that is at a pack has found what it wants.
-        if (s.Content.Species[f.Build.Species].Mind.Packs > 0 && s.Piles.Any(p => p.At == f.At && s.Wants(f, p))) return null;
+        if (s.Piles.Any(p => p.At == f.At && s.Wants(f, p))) return null;
         var ways = options.Where(o => o.Hex != f.At).Select(o => (Option: o, Near: NearOnceThere(s, f, o.Hex))).Where(x => x.Near is not null).ToArray();
         var nearer = ways.Where(x => x.Near < Nearest(s, f)).ToArray();
         return ways.Length == 0 ? null : Best((nearer.Length > 0 ? nearer : ways).Select(x => x.Option));
@@ -251,10 +251,19 @@ internal static class Minds
         return score - t.MindDistance * Math.Abs(near - mind.Keep);
     }
 
-    /// <summary>How good a place this is for one who is after packs, from nothing to 1: most of it where a full one lies, a little
-    /// nearby, and less of both with every time somebody has been at it.</summary>
-    static decimal Lure(BattleState s, Fighter me) => s.Piles.Where(p => s.Wants(me, p)).GroupBy(p => p.At)
-        .Select(g => Math.Min(1, g.Sum(p => p.Full * s.Content.Tuning.Piles.Left(p.Times)) / 10000) * (me.At == g.Key ? 1 : s.Content.Tuning.Piles.Near / me.Hex.DistanceTo(s.Field.Hexes[g.Key]))).DefaultIfEmpty(0).Max();
+    /// <summary>How good a place this is for one who is after packs, from nothing to 1: all of it where a full one lies, and a
+    /// part of that for every turn it is away.</summary>
+    static decimal Lure(BattleState s, Fighter me)
+    {
+        var (move, near) = (me.Stats.Move, s.Content.Tuning.Piles.Near);
+        decimal Worth(IGrouping<int, Pile> there)
+        {
+            var far = me.Hex.DistanceTo(s.Field.Hexes[there.Key]);
+            if (far > 0 && move <= 0) return 0;
+            return Enumerable.Repeat(near, far == 0 ? 0 : (far + move - 1) / move).Aggregate(Math.Min(1, there.Sum(p => p.Full) / 100m), (worth, part) => worth * part);
+        }
+        return s.Piles.Where(p => s.Wants(me, p)).GroupBy(p => p.At).Select(Worth).DefaultIfEmpty(0).Max();
+    }
 
     /// <summary>This close, it has begun the fight.</summary>
     const int Contact = 2;
