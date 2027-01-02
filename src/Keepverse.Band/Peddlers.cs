@@ -14,9 +14,9 @@ internal sealed class Peddlers
 {
     readonly BandPart _part;
     readonly RpgRules _rules;
-    readonly Func<RunState, string, int, RunStep> _welcome;
+    readonly GameTable _table;
 
-    public Peddlers(BandPart part, GameTable table) => (_part, _rules, _welcome) = (part, table.Rules, table.Welcome);
+    public Peddlers(BandPart part, GameTable table) => (_part, _rules, _table) = (part, table.Rules, table);
 
     PeddlerTuning T => _part.Tuning.Peddler;
     RpgContent C => _rules.Content;
@@ -51,9 +51,30 @@ internal sealed class Peddlers
         return p with { Gear = gear, People = people };
     }
 
+    // ---- promises
+
+    /// <summary>What is promised of each good, and the days until the first of those who wait stops.</summary>
+    public IReadOnlyDictionary<string, (int N, int Days)> Promised(RunState run) =>
+        _table.Awaited(run).GroupBy(w => w.Good).ToDictionary(g => g.Key, g => (g.Sum(w => w.N), g.Min(w => w.Days)), StringComparer.Ordinal);
+
     // ---- worth
 
-    public Amount WorthOf(Item i) => _part.Tuning is var t ? Amount.Of(t.GearWorth[i.Rarity] * (100 + t.GearPerLevel * (i.Level - 1)) / 100) : default;
+    /// <summary>What went into a piece that was made, all steps of it; null for one that was found.</summary>
+    public Pack? Parts(Item i)
+    {
+        var all = new List<(string, int)>();
+        for (var recipe = C.Recipes.All.FirstOrDefault(r => r.Makes == i.Base); recipe is not null; recipe = recipe.After is { } first ? C.Recipes[first] : null)
+            all.AddRange(recipe.Needs.Select(n => (n.Key, n.Value)));
+        return all.Count == 0 ? null : Packs.Of(all);
+    }
+
+    /// <summary>Worth is effort: a made piece counts at least what its recipe asked.</summary>
+    public Amount WorthOf(Item i)
+    {
+        var t = _part.Tuning;
+        var found = Amount.Of(t.GearWorth[i.Rarity] * (100 + t.GearPerLevel * (i.Level - 1)) / 100);
+        return Parts(i) is { } parts ? Amounts.Max(found, parts.Sum(g => Amount.Of(C.Goods[g.Key].Worth) * g.Value)) : found;
+    }
     public static Amount WorthOf(BandTuning t, SpeciesEntry s) => Amount.Of((int)(s.Cost * t.BodyWorth));
 
     int Want(Peddler p, string good) => p.Craves.Contains(good) ? T.Craved : p.Enough.Contains(good) ? T.Enough : 100;
@@ -70,17 +91,35 @@ internal sealed class Peddlers
 
     /// <param name="after">So many others of it that they take first.</param>
     public Amount Worth(Peddler p, string good, int n, int after = 0) => Enumerable.Range(p.Given.GetValueOrDefault(good) + after, n).Sum(had => Next(p, good, had));
-    /// <summary>What they give for a spare piece, which is only a part of what it is worth.</summary>
-    public Amount Worth(Item i) => WorthOf(i).Percent(T.Takes);
+    /// <summary>What a peddler gives for a spare piece at most, which is only a part of what it is worth.</summary>
+    Amount Spared(Item i) => WorthOf(i).Percent(Parts(i) is null ? T.Takes : T.TakesMade);
+    /// <summary>What they give for a spare piece. For a made one never more than they would give for its parts, so that making and
+    /// selling gains nothing.</summary>
+    /// <param name="before">What they take before it, which tires them of its parts.</param>
+    public Amount Worth(Peddler p, Item i, Pack? before = null) => Parts(i) is not { } parts ? Spared(i)
+        : Amounts.Min(Spared(i), parts.Sum(g => Worth(p, g.Key, g.Value, before?.GetValueOrDefault(g.Key) ?? 0)));
+    /// <summary>What the made pieces among these fetch, one after the other, once the goods are on the scale.</summary>
+    Amount Made(RunState run, Peddler p, IEnumerable<string> items, Pack goods)
+    {
+        var sum = default(Amount);
+        foreach (var piece in items.OrderBy(id => id, StringComparer.Ordinal).Select(id => run.Bag.First(i => i.Id == id)))
+            if (Parts(piece) is { } parts)
+            {
+                sum += Worth(p, piece, goods);
+                goods = goods.Plus(parts);
+            }
+        return sum;
+    }
     /// <summary>What it is worth to keep it.</summary>
-    public Amount Keep(Item i, BandState state) => state.Fresh?.Contains(i.Id) == true ? WorthOf(i) : Worth(i);
+    public Amount Keep(Item i, BandState state) => state.Fresh?.Contains(i.Id) == true ? WorthOf(i) : Spared(i);
     /// <summary>The same of a good: what it fetches elsewhere, and more when whoever comes next craves it.</summary>
     Amount Keep(string good, Peddler next) => Amount.Of(C.Goods[good].Worth).Percent(Math.Max(100, Want(next, good)));
     public Amount Asks(Item i) => WorthOf(i).Percent(T.Asks);
     /// <summary>For one body. Whoever is new knows nothing yet, so the hero's level makes none of them dearer.</summary>
     public Amount Asks(string species) => WorthOf(_part.Tuning, C.Species[species]).Percent(T.Asks);
 
-    public Amount Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value)) + d.Items.Sum(id => Worth(run.Bag.First(i => i.Id == id)));
+    public Amount Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value))
+        + d.Items.Select(id => run.Bag.First(i => i.Id == id)).Where(i => Parts(i) is null).Sum(Spared) + Made(run, p, d.Items, d.Goods);
     public Amount Asks(Peddler p, Deal d) => d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => Asks(b.Key) * b.Value);
 
     /// <summary>Why they give as much as they do for so many of a good: of "craved", "enough" and "tiring".</summary>
@@ -97,15 +136,23 @@ internal sealed class Peddlers
     /// they crave first, and goes as far as that one goes before it asks for the next; spare gear comes last. Empty when all of it would not do.</summary>
     public IReadOnlyList<Pack> Ways(RunState run, BandState state, Amount asks)
     {
-        var p = state.Peddler!;
-        var goods = run.Goods.Select(g => (Id: g.Key, N: g.Value, All: Worth(p, g.Key, g.Value))).OrderByDescending(g => Want(p, g.Id)).ThenByDescending(g => g.All).ThenBy(g => g.Id, StringComparer.Ordinal).ToArray();
-        var gear = run.Bag.DistinctBy(i => i.Id).OrderBy(i => state.Fresh?.Contains(i.Id) == true).ThenByDescending(Worth).Select(i => (i.Id, Worth: Worth(i))).ToArray();
+        var (p, promised) = (state.Peddler!, Promised(run));
+        // What somebody waits for is not offered up.
+        var goods = run.Goods.Select(g => (Id: g.Key, N: g.Value - promised.GetValueOrDefault(g.Key).N)).Where(g => g.N > 0).Select(g => (g.Id, g.N, All: Worth(p, g.Id, g.N))).OrderByDescending(g => Want(p, g.Id)).ThenByDescending(g => g.All).ThenBy(g => g.Id, StringComparer.Ordinal).ToArray();
+        var gear = run.Bag.DistinctBy(i => i.Id).OrderBy(i => state.Fresh?.Contains(i.Id) == true).ThenByDescending(i => Worth(p, i)).ToArray();
         Pack? Way(int first)
         {
             var (way, left) = (new List<(string, int)>(), asks);
             foreach (var g in goods.Skip(first).Take(1).Concat(goods.Where((_, n) => n != first)))
                 for (var n = 0; n < g.N && left > default(Amount); n++) { way.Add((g.Id, 1)); left -= Next(p, g.Id, p.Given.GetValueOrDefault(g.Id) + n); }
-            foreach (var i in gear) if (left > default(Amount)) { way.Add((i.Id, 1)); left -= i.Worth; }
+            var (on, pieces) = (Packs.Of(way), new List<string>());
+            foreach (var i in gear)
+                if (left > default(Amount))
+                {
+                    way.Add((i.Id, 1));
+                    left -= Parts(i) is null ? Spared(i) : Made(run, p, pieces.Append(i.Id), on) - Made(run, p, pieces, on);
+                    pieces.Add(i.Id);
+                }
             return left > default(Amount) ? null : Packs.Of(way);
         }
         // Whoever can pay with one good alone is told that before anything that is made up of several.
@@ -130,15 +177,26 @@ internal sealed class Peddlers
     {
         var p = state.Peddler!;
         var (missing, on, items) = (Asks(p, d) - Gives(run, p, d), d.Goods.ToDictionary(g => g.Key, g => g.Value), d.Items.ToHashSet());
-        Bit Unit(string good, int at) => new(good, Next(p, good, p.Given.GetValueOrDefault(good) + at), Keep(good, next), Want(p, good) < 100 && Want(next, good) > 100, false);
-        Bit Piece(Item i) => new(i.Id, Worth(i), Keep(i, state), false, true);
+        var promised = Promised(run);
+        // The unit that would leave fewer than are promised.
+        bool Owed(Bit b) => !b.Gear && promised.ContainsKey(b.Id) && run.Goods.GetValueOrDefault(b.Id) - on.GetValueOrDefault(b.Id) < promised.GetValueOrDefault(b.Id).N;
+        // What one more or one less changes on the scale. A made piece on it fetches less when more of its parts lie beside it.
+        Amount Pieces(IEnumerable<string> ids, string? good = null, int n = 0)
+        {
+            var goods = on.Where(g => g.Key != good).Select(g => (g.Key, g.Value));
+            return Made(run, p, ids, Packs.Of(good is null ? goods : goods.Append((good, n))));
+        }
+        Bit Unit(string good, int at) => new(good, Next(p, good, p.Given.GetValueOrDefault(good) + at) + Pieces(items, good, at + 1) - Pieces(items, good, at), Keep(good, next), Want(p, good) < 100 && Want(next, good) > 100, false);
+        Bit Piece(Item i) => new(i.Id, Parts(i) is null ? Spared(i) : Pieces(items.Append(i.Id).Distinct()) - Pieces(items.Where(id => id != i.Id)), Keep(i, state), false, true);
+        var asks = Asks(p, d);
+        bool Suffices(IReadOnlyList<Bit> bits) => Gives(run, p, d with { Goods = d.Goods.Plus(Packs.Of(bits.Where(b => !b.Gear).Select(b => (b.Id, 1)))), Items = d.Items.Concat(bits.Where(b => b.Gear).Select(b => b.Id)).ToArray() }) >= asks;
         void Put(Bit b, int way) { if (!b.Gear) on[b.Id] = on.GetValueOrDefault(b.Id) + way; else if (way > 0) items.Add(b.Id); else items.Remove(b.Id); }
 
         if (missing <= default(Amount))
         {
             var back = new List<Bit>();
             while (on.Where(g => g.Value > 0).Select(g => Unit(g.Key, g.Value - 1)).Concat(run.Bag.Where(i => items.Contains(i.Id)).Select(Piece)).Where(b => missing + b.Worth <= default(Amount))
-                .OrderByDescending(b => b.Waste).ThenByDescending(b => b.Loss).ThenByDescending(b => b.Worth).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault() is { } idle)
+                .OrderByDescending(Owed).ThenByDescending(b => b.Waste).ThenByDescending(b => b.Loss).ThenByDescending(b => b.Worth).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault() is { } idle)
             {
                 back.Add(idle);
                 missing += idle.Worth;
@@ -148,8 +206,10 @@ internal sealed class Peddlers
         }
 
         var (added, tried) = (new List<Bit>(), new HashSet<string>(StringComparer.Ordinal));
+        // What somebody waits for never goes onto the scale by itself.
+        var free = run.Goods.ToDictionary(g => g.Key, g => g.Value - promised.GetValueOrDefault(g.Key).N, StringComparer.Ordinal);
         IReadOnlyList<Bit>? best = null;
-        while (run.Goods.Where(g => g.Value > on.GetValueOrDefault(g.Key)).Select(g => Unit(g.Key, on.GetValueOrDefault(g.Key))).Concat(run.Bag.Where(i => !items.Contains(i.Id)).Select(Piece)).Where(b => !tried.Contains(b.Id))
+        while (free.Where(g => g.Value > on.GetValueOrDefault(g.Key)).Select(g => Unit(g.Key, on.GetValueOrDefault(g.Key))).Concat(run.Bag.Where(i => !items.Contains(i.Id)).Select(Piece)).Where(b => !tried.Contains(b.Id))
             .OrderBy(b => b.Waste).ThenBy(b => b.Loss).ThenBy(b => b.Gear).ThenByDescending(b => b.Gear ? 100 : Want(p, b.Id)).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault() is { } one && !(one.Waste && best is not null))
             if (one.Worth < missing)
             {
@@ -161,21 +221,23 @@ internal sealed class Peddlers
             {
                 // With this it would be level. Something that is worth less may do as well, so the others are tried too.
                 tried.Add(one.Id);
-                var all = Needed(added.Append(one), one.Worth - missing);
+                var all = Needed(added.Append(one), Suffices);
                 if (best is null || all.Sum(b => b.Keep) < best.Sum(b => b.Keep)) best = all;
             }
         return best is null ? null : (Packs.Of(best.Select(b => (b.Id, 1))), Packs.Empty);
     }
 
     /// <summary>The last piece may have made an earlier one needless. Of one good only the last unit can go, for that one is worth least.</summary>
-    static IReadOnlyList<Bit> Needed(IEnumerable<Bit> added, Amount over)
+    static IReadOnlyList<Bit> Needed(IEnumerable<Bit> added, Func<IReadOnlyList<Bit>, bool> suffices)
     {
         var all = added.ToList();
-        while (all.GroupBy(b => b.Id).Select(g => g.Last()).Where(b => b.Worth <= over).MaxBy(b => b.Keep) is { } idle)
+        List<Bit> Without(Bit bit)
         {
-            all.RemoveAt(all.FindLastIndex(b => b.Id == idle.Id));
-            over -= idle.Worth;
+            var rest = all.ToList();
+            rest.RemoveAt(rest.FindLastIndex(b => b.Id == bit.Id));
+            return rest;
         }
+        while (all.GroupBy(b => b.Id).Select(g => g.Last()).Where(b => suffices(Without(b))).MaxBy(b => b.Keep) is { } idle) all = Without(idle);
         return all;
     }
 
@@ -208,10 +270,12 @@ internal sealed class Peddlers
     public RunStep Bartered(RunState run, BandState state, Deal d)
     {
         var p = state.Peddler!;
+        // Whoever takes a made piece has had its parts.
+        var had = d.Items.Select(id => Parts(run.Bag.First(i => i.Id == id))).OfType<Pack>().Aggregate(d.Goods, Packs.Plus);
         (run, _) = Burdens.Give(run, d.Goods.Plus(Packs.Of(d.Items.Select(id => (id, 1)))));
         run = Burdens.Take(run, Packs.Empty, p.Gear!.Where(i => d.Buys.Contains(i.Id)));
-        run = (state with { Fresh = d.Buys.Count > 0 ? (state.Fresh ?? Array.Empty<string>()).Concat(d.Buys).ToArray() : state.Fresh, Peddler = p with { Given = p.Given.Plus(d.Goods), Gear = p.Gear!.Where(i => !d.Buys.Contains(i.Id)).ToArray(),
+        run = (state with { Fresh = d.Buys.Count > 0 ? (state.Fresh ?? Array.Empty<string>()).Concat(d.Buys).ToArray() : state.Fresh, Peddler = p with { Given = p.Given.Plus(had), Gear = p.Gear!.Where(i => !d.Buys.Contains(i.Id)).ToArray(),
             People = p.People!.Select(h => h with { Bodies = h.Bodies - d.Bodies.GetValueOrDefault(h.Species) }).Where(h => h.Bodies > 0).ToArray() } }).In(run);
-        return d.Bodies.Aggregate(Burdens.Done(run), (at, b) => at.Refusal is null ? _welcome(at.Run, b.Key, b.Value) : at);
+        return d.Bodies.Aggregate(Burdens.Done(run), (at, b) => at.Refusal is null ? _table.Welcome(at.Run, b.Key, b.Value) : at);
     }
 }

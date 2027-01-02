@@ -283,8 +283,8 @@ public sealed class CarryBalanceTests
             var m = (MarketView)Read("market");
             var (peddlers, p) = (new Peddlers(band, table), BandState.Of(run)!.Peddler!);
             var state = BandState.Of(run)!;
-            var (brought, spare) = (Number(run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value))), Number(run.Bag.Sum(i => peddlers.Worth(i))));
-            var fresh = Number(run.Bag.Where(i => !known.Contains(i.Id)).Sum(i => peddlers.Worth(i)));
+            var (brought, spare) = (Number(run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value))), Number(run.Bag.Sum(i => peddlers.Worth(p, i))));
+            var fresh = Number(run.Bag.Where(i => !known.Contains(i.Id)).Sum(i => peddlers.Worth(p, i)));
             var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Hero.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);
             foreach (var g in m.Gear.Where(g => Gain(g.Changes) > 0).OrderByDescending(g => Gain(g.Changes)))
                 if (Buy(new[] { g.Item.Id }, new()))

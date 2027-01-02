@@ -57,6 +57,12 @@ public interface IGamePart
     /// back; null from everybody else.</summary>
     RunState? Days(RunState run, string where) => null;
 
+    /// <summary>How many days that is; null from everybody else.</summary>
+    int? Takes => null;
+
+    /// <summary>What whoever is in the camp should hear before setting out.</summary>
+    IEnumerable<string> Warns(RunState run) => Array.Empty<string>();
+
     /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
@@ -84,12 +90,19 @@ public interface IGamePart
     /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
     RunStep? Welcome(RunState run, string species, int bodies) => null;
 
+    /// <summary>Goods that somebody waits for from the player, as far as this part knows of it.</summary>
+    IEnumerable<Pledged> Awaits(RunState run) => Array.Empty<Pledged>();
+
     /// <summary>What an id of this part's records is called, or null when it is none of them.</summary>
     string? Named(string id) => null;
 
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
 }
+
+/// <summary>So many of a good that somebody waits for.</summary>
+/// <param name="Days">Days until they stop waiting.</param>
+public sealed record Pledged(string Good, int N, int Days);
 
 /// <summary>Something happened to a stack of the player. The run is already changed.</summary>
 /// <param name="Stack">Whose it was; for <see cref="Came"/>, where they are now.</param>
@@ -148,16 +161,28 @@ public sealed class GameTable
     /// <summary>Lets every part hear that a night is over; for whoever lets a day pass.</summary>
     public RunState Night(RunState run, NightSpent night) => _parts().Aggregate(run, (now, part) => now.Over is null ? part.Night(now, night) : now);
 
+    /// <summary>How many days a contract takes, when nobody who keeps the world says.</summary>
+    const int Unwatched = 3;
+
+    /// <summary>How many days a contract takes.</summary>
+    public int Takes => _parts().Select(p => p.Takes).FirstOrDefault(days => days is not null) ?? Unwatched;
+
+    /// <summary>What to hear before setting out, from every part.</summary>
+    public IReadOnlyList<string> Warnings(RunState run) => _parts().SelectMany(p => p.Warns(run)).ToArray();
+
     /// <summary>Lets as many days go by as a contract takes, and the world goes on meanwhile.</summary>
     /// <param name="where">How they are spent: a word of <see cref="NightSpent"/>.</param>
     public RunState Days(RunState run, string where) => _parts().Select(p => p.Days(run, where)).FirstOrDefault(r => r is not null)
-        ?? Enumerable.Range(1, 3).Aggregate(run, (now, day) => Night(now, new(day, where, Water: true, Rested: where == NightSpent.Camp)));
+        ?? Enumerable.Range(1, Takes).Aggregate(run, (now, day) => Night(now, new(day, where, Water: true, Rested: where == NightSpent.Camp)));
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);
 
     /// <summary>Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</summary>
     public string? Keeps(RunState run, string who) => _parts().Select(p => p.Keeps(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>All the goods somebody waits for, whoever knows of it.</summary>
+    public IReadOnlyList<Pledged> Awaited(RunState run) => _parts().SelectMany(p => p.Awaits(run)).ToArray();
 
     /// <summary>Takes bodies in beside the hero, whoever sends them, or says why there is no room.</summary>
     public RunStep Welcome(RunState run, string species, int bodies) => _parts().Select(p => p.Welcome(run, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(run.WithStack(species, bodies));
