@@ -12,7 +12,7 @@
   "cooldown": { "main": 0, "quick": 1 },
   "rounds": 10,
   "clock": { "round": 1000, "speed": 10, "slowest": 3, "first": 500, "move": 0, "main": 1000, "least": 1000, "hold": 400, "late": 400 }, "chainReach": 2, "chainDepth": 6,
-  "mind": { "ownLoss": 1, "distance": 3, "alone": 60, "outlook": 0.5, "prepared": 0.8 },
+  "mind": { "ownLoss": 1, "distance": 3, "alone": 60, "outlook": 0.5, "prepared": 0.8, "turns": 4, "ahead": 0.8 },
   "level": { "xp": 100, "xpStep": 0 }, "point": { "xp": 100, "worth": 10 }, "nodesOfOthers": 1,
   "learning": { "first": 100, "perLevel": 0, "perTwist": 0, "there": 50, "beneath": 50, "passed": 50 },
   "creation": { "points": 2, "max": 3 },

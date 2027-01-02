@@ -12,6 +12,8 @@ static class Greedy
     public static BattleCommand Choose(BattleState s, Func<BattleState, decimal>? also)
     {
         decimal Value(BattleState of) => Greedy.Value(of) + (also?.Invoke(of) ?? 0);
+        // Who cannot pay for a Strike gets their breath back, as anybody would.
+        if (Spent(s) is { } rest) return rest;
         var (best, bestValue) = (BattleCommand.End, Value(s));
         foreach (var c in Sensible(s, leaps: true))
         {
@@ -23,6 +25,9 @@ static class Greedy
         }
         return best;
     }
+
+    static BattleCommand? Spent(BattleState s) => s.Current is { } f && f.Stats.Strike is { } id && f.Stats.Ability(id).Costs.Any(c => c.Pool.Is is null && c.Amount > f.Fills.By[c.Pool.Id].Left)
+        ? Battle.Legal(s).FirstOrDefault(c => c.Do == "skill" && f.Stats.Ability(c.Skill!).Costs.Any(x => x.Amount < 0)) : null;
 
     static IEnumerable<BattleCommand> Sensible(BattleState s, bool leaps) => Battle.Legal(s).Where(c => c.Do == "move" || c.Do == "skill" && Worth(s, c, leaps));
 
@@ -56,7 +61,7 @@ static class Greedy
             {
                 // What waits for the enemy is worth the enemies it can wait for.
                 var coming = foes.Count(o => o.Hex.DistanceTo(f.Hex) is > 1 and var d && d <= o.Stats.Move + 1 && o.Stats.Ability(o.Stats.Strike!).Range == 1);
-                foreach (var e in f.Statuses.Select(x => s.Content.Statuses[x.Id]).Where(e => e.UntilTurn)) value += e.Redirects ? f.Lone && coming > 0 ? 12 : 0 : 12 * coming;
+                foreach (var e in f.Statuses.Select(x => s.Content.Statuses[x.Id]).Where(e => e.UntilTurn && !e.Bad)) value += e.Redirects ? f.Lone && coming > 0 ? 12 : 0 : 12 * coming;
                 value += 15 * s.Marks.Where(m => m.Owner == f.Id).Sum(m => foes.Count(o => m.Hexes.Contains(o.At)));
             }
             if (f.Side == Side.Warband && foes.Length > 0)
