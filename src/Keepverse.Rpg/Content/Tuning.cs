@@ -9,7 +9,8 @@ public sealed record WildStrength(int Stacks, int Worth);
 /// warband of that size.</param>
 /// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
 /// <param name="BudgetPerLevel">And as many for each level above the first.</param>
-public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
+/// <param name="EliteFrom">The level captains appear at: that of every contract, unless this strength waits longer.</param>
+public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors, int EliteFrom);
 
 public sealed record CountFrom(int From, int Count);
 
@@ -196,7 +197,7 @@ public sealed class Tuning
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"), c.Int("eliteEvery"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
         Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("share"), o.Int("levels"), o.Number("budget"), o.Number("budgetPerLevel", 0), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
-            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();
+            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors"), o.Has("eliteFrom") ? o.Int("eliteFrom") : Contract.EliteFrom))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
             d.Map("affixes", (x, k) => x.Int(k)).ToDictionary(x => Enum.Parse<Rarity>(x.Key, ignoreCase: true), x => x.Value), d.Int("tiers"), d.Int("levelsPerTier")));

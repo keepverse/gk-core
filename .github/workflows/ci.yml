@@ -44,8 +44,8 @@ jobs:
       - name: Who may depend on whom
         run: python3 scripts/guard-repo-boundary.py
 
-      - name: Build the server
-        run: dotnet build src/Keepverse.Server -c Release
+      - name: Build the server, and the tool that measures balance
+        run: dotnet build tools/Balance -c Release
 
       # The filter brings in the tests that read the real pack, which a plain run leaves out.
       - name: Test every Keepverse project

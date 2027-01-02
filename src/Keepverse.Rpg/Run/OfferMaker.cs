@@ -45,7 +45,7 @@ internal static class OfferMaker
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
         var draw = run.Draw("contract", rule.Id);
         // Whoever marches with far less than a beginner has lost enough: only a contract that is known for it has a captain then.
-        var elite = level >= t.EliteFrom && (rule.EliteSure || run.Worth(c) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
+        var elite = level >= rule.EliteFrom && (rule.EliteSure || run.Worth(c) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         // Whoever comes late needs a place as well.
         var places = MostStacks(c) - (twists.Any(id => c.Twists[id].Late is not null) ? 1 : 0);
@@ -171,7 +171,7 @@ internal static class OfferMaker
     /// out there is as many as its place feeds.</summary>
     /// <param name="worth">None for a warband as it first sets out.</param>
     public static decimal Budget(RpgContent c, OfferRule rule, int level, decimal? worth = null) => c.Tuning.Contract is var t
-        ? t.Budget + t.BudgetPerLevel * (level - 1) + (worth ?? c.Tuning.StartWorth) * rule.Share / 100 + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
+        ? t.Budget + t.BudgetPerLevel * (level - 1) + (worth ?? c.Tuning.StartWorth) * rule.Share / 100 + (level >= rule.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
 
     static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, int places, IReadOnlyList<string> captains, RandomStream draw)
     {

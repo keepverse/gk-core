@@ -16,7 +16,8 @@
     <ProjectReference Include="..\..\src\Keepverse.Band\Keepverse.Band.csproj" />
     <ProjectReference Include="..\..\src\Keepverse.Legion\Keepverse.Legion.csproj" />
     <Using Include="Keepverse.Kernel" />
-    <Compile Include="..\Keepverse.Rpg.Tests\Greedy.cs" />
+    <Using Include="Keepverse.Balance" />
+    <Compile Include="..\..\tools\Balance\Greedy.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\Paths.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\Pack.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\SmallLand.cs" />
