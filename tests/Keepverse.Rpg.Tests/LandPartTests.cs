@@ -238,7 +238,7 @@ public class LandPartTests
         door.Through(Hand.Player, "test", new World.Change.Move("legion-1", Enumerable.Range(0, grid.Count).First(h => grid.Distance(h, sits.At) == 1 && held.Pieces.All(p => p.At != h) && Land.GroundAt(World, held, h).Cost is not null)), new World.Change.Count("legion-1", Marching.Effort, 12), new World.Change.Count("legion-1", Marching.Creeps, 0));
         door.See(Sight.Of(World, door.World));
         run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
-        Assert.True(Map(run).Pieces.Single(p => p.Id == herd.Id).Held);
+        Assert.Equal("pit", Map(run).Pieces.Single(p => p.Id == herd.Id).Bound);
         Assert.True(((MeetPreview)G.Preview(run, "land.meet", Give(new { whom = herd.Id })).Value!).Resting);
         // A day later they have climbed out.
         Assert.False(Do(run, "land.end").Kept.Of<LandPart.Kept>("map")!.World is var later && later.Find(herd.Id)![Herds.Held] >= later.Day);

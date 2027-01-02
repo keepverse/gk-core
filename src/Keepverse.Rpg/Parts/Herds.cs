@@ -120,6 +120,15 @@ public sealed class Herds : IWorldPart
     /// <summary>Somebody it lives on, right beside that hex. The last of a herd gets away, and so does one that is not like the others.</summary>
     static Piece? Beside(World.World w, Hunting hunts, int hex) => w.Of(Kinds.Wild).Where(o => hunts.Eats.Contains(o.What) && o.State is null && o[Marching.Bodies] > 1 && w.Page.Grid.Distance(o.At, hex) == 1).OrderBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault();
 
+    /// <summary>What they have eyes for today instead of whoever comes: a pit they sit in, or each other, when one lies beside what it
+    /// eats. Nobody else is noticed then, run from or gone at.</summary>
+    public static string? Bound(RpgContent c, World.World w, Piece p)
+    {
+        if (p[Held] >= w.Day) return "pit";
+        Hunting? Hunts(Piece x) => c.Species[x.What].Wild!.Hunts;
+        return Hunts(p) is { } own && Beside(w, own, p.At) is not null || w.Of(Kinds.Wild).Any(o => w.Page.Grid.Distance(o.At, p.At) == 1 && Hunts(o) is { } other && Beside(w, other, o.At)?.Id == p.Id) ? "prey" : null;
+    }
+
     void Eat(Door door, Piece? p)
     {
         if (p is null || _content.Species[p.What].Wild!.Hunts is not { } hunts || p[Held] > door.World.Day || Beside(door.World, hunts, p.At) is not { } prey) return;
