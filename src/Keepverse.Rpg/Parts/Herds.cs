@@ -58,6 +58,12 @@ public sealed class Herds : IWorldPart
             near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost : Cost(h));
         }
         var around = Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Stand(h) && Ground(h).Id != wild.DrinksAt).ToArray();
+        // Who only came for what the land had become goes on when that is over, unless somebody of ours is looking.
+        if (_world.Lands[w.Page.Land].Wild.Any(s => s.Later && s.What == p.What) && !Enumerable.Range(0, grid.Count).Any(h => near.Reaches(h) && Ground(h).Id == wild.SleepsIn) && !Sight.Of(_world, w).Contains(p.At))
+        {
+            door.Through(Hand.Sim, Id, new World.Change.Take(p.Id));
+            return;
+        }
         int? goal = Today(wild, p, w.Day + 1) switch
         {
             // Nobody forgets to drink, or to come home. On any other day they go for what they smell.
@@ -98,7 +104,8 @@ public sealed class Herds : IWorldPart
             if (w.Pieces.Any(p => p.Id == place || p.Id.StartsWith(place + ".", StringComparison.Ordinal)) ) continue;
             // A draw of its own, so that one empty place has no say in who comes to another.
             var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/{place}/{w.Day}"));
-            if (!draw.Chance(20)) continue;
+            // A land that has become what somebody likes does not wait long for them.
+            if (!draw.Chance(land.Wild[i].Later ? 40 : 20)) continue;
             var (what, grid) = (land.Wild[i].What, w.Page.Grid);
             var sight = Sight.Of(_world, w);
             var zones = w.Page.Zones.Where(z => z.Depth >= Math.Min(land.Wild[i].Zone, w.Page.Zones.Max(x => x.Depth))).ToArray();

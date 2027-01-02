@@ -77,4 +77,5 @@ public sealed record LandEntry(string Id, string Name, string Text, int Wide, in
 /// <param name="Zone">How deep in the land: 0 is the camp's own part.</param>
 /// <param name="Near">It stands where one comes by, not where one has to look for it.</param>
 /// <param name="Beside">The ground it stands next to.</param>
-public sealed record Stand(string What, int Zone, bool Near, string? Beside);
+/// <param name="Later">Nobody of them is there at first: they come when the land has become what they like, and go when it is so no more.</param>
+public sealed record Stand(string What, int Zone, bool Near, string? Beside, bool Later);
