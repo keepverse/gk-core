@@ -30,7 +30,7 @@ internal sealed class Burdens
         return run.Stacks.Where(s => s.Legion is null).Select(s => Build.Stack(c, s.Species, hero.Level, s.Bodies, Side.Warband, hero) with { Id = s.Id }).Prepend(hero).ToArray();
     }
 
-    public Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
+    public static Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
     public Ware WareOf(Item i) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.WorthOf(i), spare.Tags) : null!;
 
     /// <summary>A back's numbers, read from the actor without its burden. Its bodies are the hub's too: whoever is sent home carries

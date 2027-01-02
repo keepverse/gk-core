@@ -92,7 +92,7 @@ internal sealed class BandPages
         var (run, state) = Of(given);
         var items = run.Bag.DistinctBy(i => i.Id).Select(i => (Item: i, View: _table.Look(run, i))).ToArray();
         var names = items.ToDictionary(i => i.Item.Id, i => i.View.Name, StringComparer.Ordinal);
-        var (goods, gear) = (C.Goods.All.Select(g => (Ware: _burdens.WareOf(g), g.Text, Item: (ItemView?)null)).ToArray(), items.Select(i => (Ware: _burdens.WareOf(i.Item), Text: C.Bases[i.Item.Base].Text, Item: (ItemView?)i.View)).ToArray());
+        var (goods, gear) = (C.Goods.All.Select(g => (Ware: Burdens.WareOf(g), g.Text, Item: (ItemView?)null)).ToArray(), items.Select(i => (Ware: _burdens.WareOf(i.Item), Text: C.Bases[i.Item.Base].Text, Item: (ItemView?)i.View)).ToArray());
         var wares = goods.Concat(gear).Select(x => x.Ware).ToArray();
         string Name(string id) => names.GetValueOrDefault(id) ?? C.Goods[id].Name;
         var line = Burdens.Marching(C, run).Select(b => (Build: b, Bare: _table.Rules.StatsWithout(b, BandPart.Name), Back: _burdens.BackOf(b.Id!, b, wares))).ToArray();
