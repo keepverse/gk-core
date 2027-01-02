@@ -115,6 +115,94 @@ public class LandTests
     }
 
     [Fact]
+    public void A_fire_is_foretold_burns_when_ignored_stops_at_a_strip_and_does_not_come_to_a_cleared_place()
+    {
+        var content = Small.With("""
+            [ { "id": "fire", "name": "Fire", "text": "-", "only": "-", "when": { "weather": "dry", "days": 1 }, "chance": 100, "rest": 90, "warns": 2, "harms": true, "ground": "brush", "lays": "ember" } ]
+            """);
+        var land = new Land(content);
+        World Until(World w, Func<WorldStep, bool> happens)
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                var step = land.Days(w, 1);
+                w = step.World;
+                if (happens(step)) return w;
+            }
+            throw new InvalidOperationException("it did not come");
+        }
+        int Burnt(World w) => w.Grounds.Values.Count(g => g.Ground is "ember" or "ash");
+        var w = Until(Small.Draw("C.......bbbbbbb"), s => s.Told.Any(t => t.What == "foretold"));
+        var omen = Assert.Single(w.Memory.Pieces, s => s.Piece.Kind == Kinds.Omen);
+        // Two days before, and known to all at once, though nobody has been there.
+        Assert.Equal((true, w.Day + 2, 0), (omen.Hearsay, omen.Piece["due"], w.Memory.Days[omen.Piece.At]));
+
+        // Nobody cares: it burns, and goes on.
+        var ignored = Until(w, s => s.Told.Any(t => t.What == "came"));
+        Assert.Equal(1, Burnt(ignored));
+        Assert.True(Burnt(land.Days(ignored, 2).World) >= 3);
+
+        World Cleared(World x, params int[] hexes)
+        {
+            var door = new Door(content, x);
+            foreach (var h in hexes) door.Through(Hand.Player, "clear", new Change.Ground(h, "open"));
+            return door.World;
+        }
+        // A strip on both sides: only that hex burns.
+        Assert.Equal(1, Burnt(land.Days(Until(Cleared(w, omen.Piece.At - 1, omen.Piece.At + 1), s => s.Told.Any(t => t.What == "came")), 2).World));
+        // Whoever clears it sees at once that it is turned away.
+        var near = new Door(content, w);
+        near.Through(Hand.Player, "test", new Change.Move("us", omen.Piece.At - 1), new Change.Count("us", Marching.Effort, 6));
+        var cut = land.Send(near.World, new("cut", "do", "us", omen.Piece.At, "cut"));
+        Assert.Equal((null, true, 0), (cut.Refusal, cut.Told.Any(t => t.What == "averted" && Omens.Known(t)), cut.World.Of(Kinds.Omen).Count()));
+        // The place itself cleared: it does not come at all.
+        Assert.Equal(0, Burnt(land.Days(Until(Cleared(w, omen.Piece.At), s => s.Told.Any(t => t.What == "averted")), 4).World));
+    }
+
+    [Fact]
+    public void Whoever_stays_near_a_fortune_may_take_it_and_what_befell_others_has_no_say_in_it()
+    {
+        static int Finds(World w, string who) => Enumerable.Range(1, 60).First(days => Small.Land.Days(w, days).World.Find(who)!.State == "lucky");
+        var w = Small.Draw("C............", ".............", ".F.W....F..W.");
+        var (near, far) = (w.Of(Kinds.Wild).First().Id, w.Of(Kinds.Wild).Last().Id);
+        var day = Finds(w, near);
+        var step = Small.Land.Days(w, day);
+        Assert.Equal(("found", near, "cap-27"), step.Told.Where(t => t.What == "found" && t.Who == near).Select(t => (t.What, t.Who, t.Whom!)).Single());
+        Assert.Equal("eaten", step.World.Find("cap-27")!.State);
+        Assert.Null(Small.Land.Days(step.World, 3).World.Find("cap-27"));
+        // The others were beaten, or are gone: theirs comes on the same day.
+        foreach (var left in new[] { 0, 1 }) Assert.Equal(day, Finds(Small.Land.Fought(w, "fight", "us", far, 3, left, won: true), near));
+        // Who is there first has it, and nobody else.
+        var taken = Send(Send(Small.Land.Days(Send(w, "go", 14).World, 1).World, "go", 14).World, "use", -1, "cap-27/hand");
+        Assert.Null(taken.Refusal);
+        Assert.Equal((null, null), (Small.Land.Days(taken.World, 60).World.Find(near)!.State, Small.Land.Days(taken.World, 60).World.Find("cap-27")));
+    }
+
+    [Fact]
+    public void A_rule_puts_a_thing_on_the_land_one_at_a_time_and_everybody_sees_it_come()
+    {
+        var land = new Land(Small.With("""
+            [ { "id": "star", "name": "Star", "text": "-", "only": "-", "when": { "weather": "dry", "days": 1 }, "chance": 100, "rest": 1, "warns": 0, "shows": true, "ground": "open", "puts": "cap" } ]
+            """));
+        var step = land.Days(Small.Draw("C............"), 15);
+        var star = Assert.Single(step.World.Of(Kinds.Thing));
+        Assert.Equal((star.At, "came"), step.Told.Where(t => t.Because == "star").Select(t => (t.At, t.What)).Single());
+        Assert.True(star.At >= 6);
+        Assert.True(Assert.Single(step.World.Memory.Pieces).Hearsay);
+    }
+
+    [Fact]
+    public void Weather_is_the_same_for_everybody_and_its_forecast_is_true()
+    {
+        var page = Small.Forge.Make("heath", 3).World.Page;
+        for (var day = 1; day < 60; day++)
+        {
+            var (today, tomorrow) = (Weather.On(Small.Content, page, day), Weather.On(Small.Content, page, day + 1));
+            Assert.Equal(today.Left > 0 ? (today.Word, today.Since + 1, today.Left - 1) : (today.Word == "dry" ? "wet" : "dry", 1, tomorrow.Left), (tomorrow.Word, tomorrow.Since, tomorrow.Left));
+        }
+    }
+
+    [Fact]
     public void What_is_frozen_melts_and_who_cannot_do_it_is_told_so()
     {
         var w = Small.Draw("C~.");
@@ -145,6 +233,34 @@ public class LandTests
         var cut = Send(w, "use", with: "dam-1/cut");
         Assert.Equal("...."+"~", string.Concat(Enumerable.Range(0, 5).Select(h => Land.GroundAt(Small.Content, cut.World, h).Sign)));
         Assert.Equal((2, "gone", 4), (cut.Told.Count(t => t.What == "changed"), cut.World.Find("dam-1")!.State, Small.Us(cut.World)[Marching.Effort]));
+    }
+
+    /// <summary>Somebody who walks from hex to hex at night, as a system of its own.</summary>
+    sealed class Walker : IWorldPart
+    {
+        public string Id => "walker";
+        public void Night(Door door, RandomStream draw)
+        {
+            foreach (var p in door.World.Of(Kinds.Wild).Where(p => p.At + 1 < door.World.Page.Wide).ToArray())
+            {
+                door.Through(Hand.Sim, Id, new Change.Move(p.Id, p.At + 1));
+                door.Tell(Signs.Trod, p.At, p.Id, null, Hand.Sim, Id, (Marching.Way, 0), (Marching.Bodies, p[Marching.Bodies]));
+            }
+        }
+    }
+
+    [Fact]
+    public void Who_passes_leaves_tracks_that_point_the_way_fade_and_are_seen_only_by_who_looks()
+    {
+        var land = new Land(Small.Content, new Walker());
+        var w = land.Days(Small.Draw("C.W.........", "............"), 1).World;
+        var track = Assert.Single(w.Memory.Pieces, s => s.Piece.Kind == Kinds.Sign).Piece;
+        Assert.Equal((2, "boar", 0, 4, 2), (track.At, track.What, track[Marching.Way], track[Marching.Bodies], track.Since));
+        // One may walk over them, and they stop nobody.
+        Assert.Equal(1, Small.Us(land.Send(w, new("t", "go", "us", 1)).World).At);
+        var later = land.Days(w, 4).World;
+        Assert.Equal(new[] { 5, 6 }, later.Of(Kinds.Sign).Select(s => s.At).OrderBy(a => a));
+        Assert.DoesNotContain(later.Memory.Pieces, s => s.Piece.At == 6);
     }
 
     [Fact]

@@ -8,15 +8,28 @@ namespace Keepverse.Rpg.Tests;
 public class WildTests
 {
     static readonly RpgContent C = Small.Rules.Content;
-    static readonly Game G = new(C, () => 1);
+    static readonly Game G = new(C, () => 1, LandPart.With(LandPartTests.World));
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Start(int red = 1) => new()
     {
         Seed = 5, Stacks = new[] { new Stack("stack-1", "foe.post", 3) }, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { Small.Item("club") } } }, };
     static CompendiumView Book(RunState run) => (CompendiumView)G.Read(run, "compendium").Value!;
-    static HerdView Herd(RunState run) => Assert.Single(Assert.Single(Book(run).Creatures).Herds);
     static RunState Do(RunState run, string command, object give) { var r = G.Send(run, command, Give(give)); Assert.Null(r.Refusal); return r.Run!; }
-    static RunState Meet(RunState run) => Do(run, "wild.meet", new { herd = Herd(run).Id });
+
+    /// <summary>Out on the land, right beside the only herd there is, and at it.</summary>
+    static RunState Meet(RunState run, int? bodies = null)
+    {
+        run = Do(run, "land.enter", new { });
+        var w = run.Kept.Of<LandPart.Kept>("map")!.World;
+        var (herd, door) = (w.Of(Kinds.Wild).First(), new Door(LandPartTests.World, w));
+        door.Through(Hand.Player, "test", new World.Change.Move("legion-1", Enumerable.Range(0, 6).Select(d => w.Page.Grid.Neighbour(herd.At, d)).First(h => h >= 0 && Land.GroundAt(LandPartTests.World, w, h).Cost is not null)));
+        if (bodies is { } n) door.Through(Hand.Sim, "test", new World.Change.Count(herd.Id, Marching.Bodies, n));
+        door.See(Sight.Of(LandPartTests.World, door.World));
+        run = Do(run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) }, "land.meet", new { whom = herd.Id });
+        // On bare ground, so that nothing but the blows decides.
+        var bare = run.Battle!.Fight with { Ground = Array.Empty<GroundAt>() };
+        return run with { Battle = run.Battle with { Fight = bare }, Live = Battle.Start(Small.Rules, run.Meet(Small.Rules, bare)).State };
+    }
 
     static RunState FightOn(RunState run, Func<BattleState, BattleCommand> how, int most = 400)
     {
@@ -36,50 +49,43 @@ public class WildTests
     }
 
     [Fact]
-    public void The_same_legion_is_found_by_looking_twice_and_split_into_stacks_that_count_as_many()
+    public void The_book_holds_who_was_seen_and_tells_their_days_once_they_were_watched()
     {
-        var run = Start();
-        Assert.Equal(Herd(run), Herd(run) with { Grounds = Herd(run).Grounds }, new SameHerd());
-        var fight = Meet(run).Battle!.Fight;
-        Assert.Equal((Herd(run).Bodies, "compendium", Herd(run).Id), (fight.Foes.Sum(f => f.Bodies), fight.From, fight.About));
-        Assert.InRange(fight.Foes.Count, 1, C.Tuning.Offers[0].Wild.Stacks);
-        Assert.All(fight.Foes, f => Assert.Equal("foe.boar", f.Species));
-    }
-
-    sealed class SameHerd : IEqualityComparer<HerdView>
-    {
-        public bool Equals(HerdView? a, HerdView? b) => (a!.Id, a.Bodies, a.Level) == (b!.Id, b.Bodies, b.Level);
-        public int GetHashCode(HerdView h) => h.Bodies;
-    }
-
-    [Fact]
-    public void Who_is_left_is_there_again_in_the_same_number_and_only_the_dead_give_parts()
-    {
-        var run = Start();
-        var before = Herd(run);
-        run = Meet(run);
-        run = UntilOneFalls(run, Greedy.Choose);
-        var left = run.Live.Fighters.Where(f => f.Side == Side.Enemy).Sum(f => f.Bodies);
-        Assert.Equal(("compendium", left), (((NowAt)G.Send(run, "battle.leave", Give(new { })).Result!).Place, before.Bodies - 1));
-        run = G.Load(G.Save(Do(run, "battle.leave", new { })));
-        Assert.Equal((before.Id, left, 1, "camp"), (Herd(run).Id, Herd(run).Bodies, Herd(run).Met, run.Place));
-        Assert.InRange(run.Goods.Values.Sum(), 1, 2);
-        // Left alone for a fight elsewhere they have young, up to as many as they were.
-        var camp = new Run(Small.Rules).TakeDrop(run with { Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run;
-        camp = Do(Do(camp, "contract.take", new { contract = camp.Offers[0].Id }), "battle.leave", new { });
-        Assert.Equal((before.Id, before.Bodies), (Herd(camp).Id, Herd(camp).Bodies));
-        var tale = Book(run).Last!;
-        Assert.Equal((false, 1, left), (tale.Won, tale.Fell, tale.Escaped));
+        Assert.Equal((0, 1), (Book(Start()).Creatures.Count, Book(Start()).Unknown));
+        var run = Do(Meet(Start()), "battle.leave", new { });
+        var boar = Assert.Single(Book(run).Creatures);
+        Assert.Equal((null, "foe.boar", 0), (boar.Habit, boar.Kind, Assert.Single(boar.Where).Ago));
+        // Seen on two days, which is what it takes here.
+        var saw = run.Kept.Of<Chronicle>("chronicle")!;
+        foreach (var day in new[] { 7, 7, 8 })
+            saw = saw.Write(new FactKind("saw", new[] { "bodies" }, new[] { "what", "trait" }), $"test/{day}/{saw.Facts.Count}", day, "A", new[] { "legion-1", "wild-1" }, new Dictionary<string, int> { ["bodies"] = 3 }, new Dictionary<string, string> { ["what"] = "foe.boar", ["trait"] = "" }, new[] { Chronicle.Everyone });
+        Assert.Equal((C.Species["foe.boar"].Wild!.Habit, new Watched(2, 2)), (Book(run with { Kept = run.Kept.With("chronicle", saw) }).Creatures[0].Habit, Book(run with { Kept = run.Kept.With("chronicle", saw) }).Creatures[0].Watched));
     }
 
     [Fact]
     public void A_legion_the_hero_has_outgrown_moves_on_and_another_takes_its_place()
     {
-        var run = Do(Meet(Start()), "battle.leave", new { });
-        var (before, next) = (Herd(run), Herd(run.With(RunState.HeroId, p => p with { Xp = 200 })));
-        Assert.Equal((1, before.Id), (before.Level, Herd(run.With(RunState.HeroId, p => p with { Xp = 100 })).Id));
-        Assert.NotEqual(before.Id, next.Id);
-        Assert.Equal(3, next.Level);
+        var herds = new Herds(Small.Rules, LandPartTests.World);
+        var land = new Land(LandPartTests.World, herds);
+        var w = Do(Start(), "land.enter", new { }).Kept.Of<LandPart.Kept>("map")!.World;
+        World.World After(int level)
+        {
+            var door = new Door(LandPartTests.World, w);
+            door.Through(Hand.Player, "test", new World.Change.Count("legion-1", Herds.Level, level));
+            return land.Days(door.World, 60).World;
+        }
+        var first = w.Of(Kinds.Wild).Single();
+        Assert.Equal((first.Id, 1), (After(2).Of(Kinds.Wild).Single().Id, first[Herds.Level]));
+        var next = After(5).Of(Kinds.Wild).Single();
+        Assert.Equal((false, 5), (next.Id == first.Id, next[Herds.Level]));
+    }
+
+    [Fact]
+    public void The_chronicle_can_be_read_and_names_whoever_is_in_it()
+    {
+        var page = (ChronicleView)G.Read(Do(Meet(Start()), "battle.leave", new { }), "chronicle").Value!;
+        Assert.Equal(new[] { "went", "fight" }, page.Facts.Select(f => f.Kind).Where(k => k != "saw"));
+        Assert.Equal(C.Species["foe.boar"].Name, page.Names["foe.boar"]);
     }
 
     [Fact]
@@ -115,9 +121,9 @@ public class WildTests
     [InlineData("skill.storm", 1, 1)]
     public void How_a_body_falls_decides_what_it_gives(string with, int hides, int tusks)
     {
-        var run = Meet(Start());
+        var run = Meet(Start(red: 9), bodies: 1);
         run = UntilOneFalls(run, s => Battle.Legal(s).FirstOrDefault(c => c.Skill == with && s.At(s.Field.IndexOf(c.At!.Value))!.Side == Side.Enemy)
-            ?? (Greedy.Choose(s) is { Do: "move" } walk ? walk : BattleCommand.End));
+            ?? (Greedy.Choose(s) is var c && (c.Do == "move" || s.Fighters.Where(f => f.Side == Side.Enemy).All(f => f.Hp > 40)) ? c : BattleCommand.End));
         run = Do(run, "battle.leave", new { });
         Assert.Equal((hides, tusks), (run.Goods.GetValueOrDefault("good.hide"), run.Goods.GetValueOrDefault("good.tusk")));
     }
@@ -143,8 +149,8 @@ public class WildTests
         run = FightOn(Meet(run), Greedy.Choose);
         var (won, rounds) = (run.Live!.Outcome == Outcome.Won, run.Live.Round);
         run = G.Load(G.Save(Do(run, "battle.leave", new { })));
-        var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Facts);
-        Assert.Equal((won ? "won" : "lost", "compendium", "foe.boar", rounds), (fact.Words["result"], fact.Words["from"], fact.Words["foe"], fact.Numbers["rounds"]));
+        var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Facts, f => f.Kind == "fight");
+        Assert.Equal((won ? "won" : "lost", "map", "foe.boar", rounds), (fact.Words["result"], fact.Words["from"], fact.Words["foe"], fact.Numbers["rounds"]));
         Assert.Contains("first", fact.Notable);
         // A contract is a fight like any other.
         var camp = new Run(Small.Rules).TakeDrop(Start() with { Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run;
