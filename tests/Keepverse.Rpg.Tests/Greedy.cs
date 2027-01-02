@@ -4,8 +4,10 @@ namespace Keepverse.Rpg.Tests;
 /// looks at what the enemy will answer, so a thinking player should do better.</summary>
 static class Greedy
 {
-    /// <param name="fits">What it will not do has no value, whatever comes of it.</param>
-    public static BattleCommand Choose(BattleState s, Func<BattleState, bool>? fits = null)
+    public static BattleCommand Choose(BattleState s) => Choose(s, null);
+
+    /// <param name="fits">Where it will not go, whatever might come of it, this is false.</param>
+    public static BattleCommand Choose(BattleState s, Func<BattleState, bool>? fits)
     {
         var (best, bestValue) = (BattleCommand.End, Value(s));
         foreach (var c in Sensible(s, leaps: true))
