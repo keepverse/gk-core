@@ -19,6 +19,8 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   wounds | tend WHO | stay [N]                              who is hurt and how long; a wound one step better for souls; rest in camp
   pacts | bind WHO | release WHO | honour WHO | room        who serves you and how gladly; a ritual for them; a place for one more
   patron [WHO] | renown | captures                           who stands behind you from camp; what each has done; who could be taken alive
+  fusion | star WHO A B... | rise WHO                       the book and the stars; a star out of others; one rung higher, once
+  try fuse A B [TRAIT...] | fuse A B [TRAIT...]             what two would become, and make it; named traits are kept for sure
   rename WHO NAME | lock WHO                                a name of your own; held fast
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
   take safe|even|bold                                       take a contract
@@ -331,6 +333,9 @@ def page(p, name):
         for x in v["people"]: print(f"  {x['name']}: {'serves' if x['bound'] else 'free'}, loyalty {x['loyalty']}/{x['most']} ({x['rank'] or 'no faith'}{', next ' + x['next'] + ' at ' + str(x['nextAt']) if x['next'] else ''}), {x['temper']['name']}: {x['temper']['text']} {'; '.join(g['text'] for g in x['gifts'])}{' WILL NOT MARCH' if x['refuses'] else ''} ({x['price']} souls bring {x['brings']})")
     elif name == "renown":
         for x in v: print(f"  {x['name']}: {x['fights']} fights, {x['won']} won, {x['felled']} felled, fell {x['fell']} times. " + "; ".join({'captain': 'felled ' + (m['name'] or ''), 'greatest': 'felled a ' + (m['name'] or ''), 'last': 'stood last', 'fell': 'fell' + (' to ' + m['name'] if m['name'] else '')}[m['kind']] + ' at ' + m['where'] for m in x["memories"]))
+    elif name == "fusion":
+        for x in v["people"]: print(f"  {x['name']}: {x['rung']}, {x['stars']} of {x['mostStars']} stars (+{x['strength']:g}%){'; the next takes %d people and %d souls, and gives %g%%' % (x['takes'], v['starPrice'], x['next']) if x['takes'] else ''}{'; can rise for %d souls' % x['rises'] if x['rises'] else ''}{'; into them went ' + ', '.join(x['given']) if x['given'] else ''}")
+        for r in v["book"]: print(f"  {' + '.join(k['name'] if k else '?' for k in r['of'])} -> {r['name'] or 'somebody'} ({r['rung']}), {r['price']} souls{'; you have ' + str(len(r['ready'])) + ' who could' if r['ready'] else ''}")
     elif name == "captures":
         for x in v["here"]: print(f"  {x['name']} ({letter(x['actor'])}): {x['chance']}% to serve you{', SEALED' if x['bound'] else ''}")
         for x in v["last"]: print(f"  {x['name']}: {x['chance']}%, {'serves you now' if x['who'] else 'got away'}")
@@ -447,6 +452,15 @@ def act(p, words):
         p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)
         page(p, "camp")
     elif do in ("camp", "hero", "tree", "legion", "altar", "people", "wounds", "pacts", "renown", "captures"): page(p, do)
+    elif do == "fusion": page(p, do)
+    elif do == "star": p.send("fusion.star", who=whom(p, rest[0]), given=[whom(p, w) for w in rest[1:]]); page(p, "fusion")
+    elif do == "rise": p.send("fusion.rise", who=whom(p, rest[0])); page(p, "fusion")
+    elif do == "fuse" or do == "try" and rest and rest[0] == "fuse":
+        a, b, *keep = rest[1:] if do == "try" else rest
+        give = {"first": whom(p, a), "second": whom(p, b)}; seen = p.preview("fusion.make", **give)
+        give["keep"] = [find([x | x["word"] for x in seen["picks"]], k, "trait", "name")["trait"] for k in keep]; seen = p.preview("fusion.make", **give)
+        print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, {seen['traits']} traits, {seen['price']} souls. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({x['price']})" for x in seen["picks"]))
+        if do == "fuse": p.send("fusion.make", **give); page(p, "people")
     elif do == "tend": p.send("wound.tend", who=whom(p, rest[0])); page(p, "wounds")
     elif do == "stay":
         for _ in range(int(rest[0]) if rest else 1): p.send("camp.rest")
