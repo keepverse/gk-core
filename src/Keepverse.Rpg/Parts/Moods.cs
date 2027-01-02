@@ -9,6 +9,8 @@ public sealed class Moods : IWorldPart
 {
     /// <summary>The day it last answered somebody, and how often it was fought and lived.</summary>
     public const string Noticed = "noticed", Fought = "fought";
+    /// <summary>The day it would have come along, if somebody had asked.</summary>
+    public const string Willing = "willing";
     /// <summary>How strong the player's legion is, in the prices of bodies.</summary>
     public const string Worth = "worth";
 
@@ -59,7 +61,13 @@ public sealed class Moods : IWorldPart
             door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Noticed, door.World.Day));
             var (mood, draw) = (MoodOf(p, legion[Worth]), RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{Id}/{p.Id}/{door.World.Day}")).Below(100));
             var (joins, leaves, flees) = (Means(mood, "joins"), Means(mood, "leaves"), Means(mood, "flees"));
-            // Whoever would join has nobody to ask yet, and lets them be.
+            // Whoever has come by a fortune follows nobody.
+            if (draw < joins && p.State is null)
+            {
+                door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Willing, door.World.Day));
+                door.Tell("willing", p.At, p.Id, legion.Id, Hand.Sim, Id);
+                continue;
+            }
             if (draw < joins + leaves) { door.Tell("watched", p.At, p.Id, legion.Id, Hand.Sim, Id); continue; }
             if (draw < joins + leaves + flees && Flee(door, p, legion)) continue;
             // They go for them, or they cannot get away.

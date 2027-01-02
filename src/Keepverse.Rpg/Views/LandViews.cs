@@ -63,7 +63,8 @@ public sealed record TrackView(Hex At, Hex To, int Age, string What, string Name
 /// <param name="Hearsay">Nobody has seen it; somebody told.</param>
 /// <param name="Mood">How a wild legion would meet this one, as far as anybody can tell: eager, open, wary or hostile.</param>
 /// <param name="State">How a thing is now.</param>
-public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune);
+/// <param name="Willing">They would come along if somebody asked them today.</param>
+public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune, bool Willing);
 
 /// <summary>Of a thing: what it would make of a creature that stays near it. Of a wild legion: what it has made of one of them.</summary>
 /// <param name="Name">What people call that one.</param>

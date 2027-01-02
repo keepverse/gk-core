@@ -159,6 +159,23 @@ public class LandPartTests
         Assert.DoesNotContain(run.Kept.Of<LandPart.Kept>("map")!.World.Of(Kinds.Wild), p => p.State is not null);
     }
 
+    [Fact]
+    public void Who_is_willing_comes_along_when_asked_that_day_and_is_on_the_land_no_more()
+    {
+        var (run, boars) = Find(Do(Start(), "land.enter"), "wild");
+        Assert.Equal("They would not come along.", No(run, "land.welcome", new { whom = boars.Id }));
+        var w = run.Kept.Of<LandPart.Kept>("map")!.World;
+        var door = new Door(World, w);
+        door.Through(Hand.Sim, "test", new World.Change.Count(boars.Id, Moods.Willing, w.Day));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        Assert.True(Map(run).Pieces.Single(p => p.Id == boars.Id).Willing);
+        // Tomorrow they have thought better of it, or have gone.
+        Assert.NotNull(No(Do(run, "land.end"), "land.welcome", new { whom = boars.Id }));
+        run = Do(run, "land.welcome", new { whom = boars.Id });
+        Assert.Equal(boars.Bodies, run.Stacks.Single(s => s.Species == "foe.boar").Bodies);
+        Assert.DoesNotContain(Map(run).Pieces, p => p.Id == boars.Id);
+    }
+
     static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });
 
     [Fact]

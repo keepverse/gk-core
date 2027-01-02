@@ -60,7 +60,12 @@ public sealed class Land
     public World Enter(World w, Piece legion, string because)
     {
         var door = new Door(Content, w);
-        foreach (var p in _parts) p.Camp(door, RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{w.Page.Land}/{p.Id}/camp/{w.Day}")));
+        // People tell what they know once a day, however often somebody goes in and out.
+        if (w.Notes.GetValueOrDefault("told") != w.Day)
+        {
+            foreach (var p in _parts) p.Camp(door, RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{w.Page.Land}/{p.Id}/camp/{w.Day}")));
+            door.Through(Hand.Sim, because, new Change.Note("told", w.Day));
+        }
         door.Through(Hand.Player, because, new Change.Put(legion with { At = w.Page.Camp }));
         Look(door);
         return door.World;
