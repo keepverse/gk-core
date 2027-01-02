@@ -19,6 +19,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   rename WHO NAME | lock WHO                                a name of your own; held fast
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
   take safe|even|bold                                       take a contract
+  sets | feed NAME                                          what belongs together when it is worn, and what makes it grow
   creatures | make NAME | chronicle                         the book of wild creatures; what their parts make; what has happened
   lands | out [LAND] | map | home                           the lands one can go to; leave camp for one; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
@@ -509,6 +510,10 @@ def act(p, words):
         field(v)
     elif do == "creatures": page(p, "compendium")
     elif do == "chronicle": page(p, "chronicle")
+    elif do in ("sets", "feed"):
+        v = p.send("set.feed", set=find(p.read("sets"), " ".join(rest), "id", "name")["id"]) if do == "feed" else p.read("sets")
+        for x in v:
+            print(f"  {x['name']}: " + " and ".join(f"{w['name']}{' (worn)' if w['worn'] else ' (in the bag)' if w['have'] else ' (not made yet)'}" for w in x["pieces"]) + f". {x['does'] if x['whole'] else 'Worn together: ' + x['does']}" + (f" `feed {x['id'].split('.')[-1]}`: {x['next']} For " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in x["needs"]) if x["next"] else ""))
     elif do == "make":
         r = find([r for c in p.read("compendium")["creatures"] for r in c["recipes"]], " ".join(rest), "id"); p.send("good.make", recipe=r["id"])
         page(p, "hero"); return {"made": r["makes"]["name"]}

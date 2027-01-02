@@ -17,6 +17,9 @@ public interface IActorPart
     /// <summary>One of them, once everything else is read.</summary>
     void Read(string file, Node root, RpgContent content) { }
 
+    /// <summary>What a record of its own is called, for whoever shows where a number comes from.</summary>
+    Word? WordOf(string id) => null;
+
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
