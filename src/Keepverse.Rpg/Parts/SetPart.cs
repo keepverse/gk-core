@@ -97,7 +97,7 @@ public sealed class SetPart : IActorPart, IGamePart
 
     static int Fed(RunState run, SetEntry s) => run.Kept.Of<SetSteps>(Name)?.Fed.GetValueOrDefault(s.Id) ?? 0;
     static bool Worn(RunState run, IReadOnlyList<string> piece) => run.Hero.Worn.Any(i => piece.Contains(i.Base));
-    static IEnumerable<(string Good, int Needs)> Costs(RunState run, SetEntry s) => s.Feeds.Select(f => (f.Key, f.Value * (Fed(run, s) + 1)));
+    static IReadOnlyDictionary<string, int> Costs(RunState run, SetEntry s) => s.Feeds.ToDictionary(f => f.Key, f => f.Value * (Fed(run, s) + 1));
 
     RunStep Feed(RunState run, JsonElement give)
     {
@@ -105,25 +105,19 @@ public sealed class SetPart : IActorPart, IGamePart
         if (Sets.Find(Given.Text(give, "set")) is not { } set) return RunStep.No(run, "Nobody knows of such a set.");
         if (!set.Pieces.All(p => Worn(run, p))) return RunStep.No(run, "Wear all of it first.");
         if (Fed(run, set) + 1 >= set.Texts.Count) return RunStep.No(run, "It cannot grow any further.");
-        foreach (var (good, needs) in Costs(run, set))
-            if (run.Goods.GetValueOrDefault(good) is var have && have < needs) return RunStep.No(run, $"Needs {needs - have} more {C.Goods[good].Name}.");
-        var cost = Costs(run, set).ToDictionary(x => x.Good, x => x.Needs);
+        if (Stock.Short(C, run, Costs(run, set)) is { } poor) return RunStep.No(run, poor);
         var fed = new SortedDictionary<string, int>((run.Kept.Of<SetSteps>(Name)?.Fed ?? new Dictionary<string, int>()).ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal) { [set.Id] = Fed(run, set) + 1 };
-        return RunStep.To(run with
-        {
-            Goods = run.Goods.Select(g => (g.Key, Value: g.Value - cost.GetValueOrDefault(g.Key))).Where(g => g.Value > 0).ToDictionary(g => g.Key, g => g.Value),
-            Kept = run.Kept.With(Name, new SetSteps(fed)),
-        });
+        return RunStep.To(Stock.Pays(run, Costs(run, set)) with { Kept = run.Kept.With(Name, new SetSteps(fed)) });
     }
 
     IReadOnlyList<SetView> View(RunState run) => Sets.All.Select(s =>
     {
         var (step, whole) = (Fed(run, s), s.Pieces.All(p => Worn(run, p)));
-        var needs = step + 1 < s.Texts.Count ? Costs(run, s).Select(x => new RecipeNeed(x.Good, C.Goods[x.Good].Name, x.Needs, run.Goods.GetValueOrDefault(x.Good))).ToArray() : Array.Empty<RecipeNeed>();
+        var needs = step + 1 < s.Texts.Count ? Stock.Needs(C, run, Costs(run, s)) : Array.Empty<RecipeNeed>();
         return new SetView(s.Id, s.Name, s.Kind, s.Pieces.Select(p =>
         {
             var mine = run.Hero.Worn.Concat(run.Bag).FirstOrDefault(i => p.Contains(i.Base))?.Base ?? p[0];
             return new SetPieceView(mine, C.Bases[mine].Name, Worn(run, p), run.Hero.Worn.Concat(run.Bag).Any(i => p.Contains(i.Base)));
-        }).ToArray(), whole, s.Texts[step], needs.Length > 0 ? s.Texts[step + 1] : null, needs, whole && needs.Length > 0 && needs.All(n => n.Have >= n.Needs));
+        }).ToArray(), whole, s.Texts[step], needs.Count > 0 ? s.Texts[step + 1] : null, needs, whole && needs.Count > 0 && needs.All(n => n.Have >= n.Needs));
     }).ToArray();
 }

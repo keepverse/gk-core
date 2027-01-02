@@ -63,11 +63,9 @@ internal sealed class CompendiumPart : IGamePart
         if (!Next(run, recipe)) return RunStep.No(run, Came(run, recipe) ? "You have one already, or something better made of it." : $"It is made of a {Before(recipe)!.Name}. Make that first.");
         var old = Owned(run, recipe) ?? (recipe.After is { } first ? Owned(run, _content.Recipes[first]) : null);
         if (old?.Base == recipe.Makes && !Betters(run, recipe, old)) return RunStep.No(run, "Yours is as good as you can make it.");
-        foreach (var (good, needs) in recipe.Needs)
-            if (run.Goods.GetValueOrDefault(good) is var have && have < needs) return RunStep.No(run, $"Needs {needs - have} more {_content.Goods[good].Name}.");
-        var goods = run.Goods.Select(g => (g.Key, Value: g.Value - recipe.Needs.GetValueOrDefault(g.Key))).Where(g => g.Value > 0).ToDictionary(g => g.Key, g => g.Value);
+        if (Stock.Short(_content, run, recipe.Needs) is { } poor) return RunStep.No(run, poor);
         // What it takes the place of was worn or in the bag, and there it is now.
-        var (made, kept) = (Made(run, recipe), run with { Goods = new SortedDictionary<string, int>(goods, StringComparer.Ordinal) });
+        var (made, kept) = (Made(run, recipe), Stock.Pays(run, recipe.Needs));
         IReadOnlyList<Item> Anew(IReadOnlyList<Item> items) => items.Select(i => i == old ? made : i).ToArray();
         var after = old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) };
         var (w, told) = (run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World, ChroniclePart.Of(run));
@@ -114,7 +112,7 @@ internal sealed class CompendiumPart : IGamePart
     RecipeView Recipe(RunState run, RecipeEntry r)
     {
         var item = Made(run, r);
-        var needs = r.Needs.Select(n => new RecipeNeed(n.Key, _content.Goods[n.Key].Name, n.Value, run.Goods.GetValueOrDefault(n.Key))).ToArray();
+        var needs = Stock.Needs(_content, run, r.Needs);
         var own = Owned(run, r);
         return new(r.Id, _pages.Item(item, run.Hero.Scores), needs, (own is null || Betters(run, r, own)) && needs.All(n => n.Have >= n.Needs), own?.Level, own is null ? Before(r)?.Name : null, _pages.Changes(run, run.With(RunState.HeroId, p => p with { Worn = p.WornWith(_content, item) })));
     }

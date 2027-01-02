@@ -330,8 +330,8 @@ public sealed class LandPart : IGamePart
         return Clash(run, step.World, order.Who, order.With, resting: Resting(step.World, order));
     }
 
-    /// <summary>Whoever creeps up on them finds them so, and whoever comes while they sit in a pit.</summary>
-    static bool Resting(World.World w, Order order) => w.Find(order.Who)![Marching.Creeps] > 0 || w.Find(order.With)![Herds.Held] >= w.Day;
+    /// <summary>Whoever creeps up on them finds them so, and whoever comes while they have eyes for something else.</summary>
+    bool Resting(World.World w, Order order) => w.Find(order.Who)![Marching.Creeps] > 0 || Herds.Bound(_content, w, w.Find(order.With)!) is not null;
 
     /// <summary>The field it would be fought on, as far as anybody can see it, and whether they would be found resting.</summary>
     GameAnswer? ForeseeMeet(RunState run, JsonElement give)
@@ -474,10 +474,12 @@ public sealed class LandPart : IGamePart
         {
             var species = _content.Species[p.What];
             return new(p.Id, p.Kind, p.What, species.Called(p[Marching.Bodies]), species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], _moods.MoodOf(p, WorthOf(run)), null, Array.Empty<UseView>(),
-                p.State is { } trait ? FortuneOf(Fortunes.First(f => f.Makes == trait), WildMaker.NameOf(_content, p.Id)) : null, asks, p[Herds.Home] > 0 && Watched(run, p.What) >= _content.Tuning.Watch ? Of(run)!.Page.Grid.Hexes[p[Herds.Home] - 1] : null, p[Herds.Held] >= day);
+                p.State is { } trait ? FortuneOf(Fortunes.First(f => f.Makes == trait), WildMaker.NameOf(_content, p.Id)) : null, asks, p[Herds.Home] > 0 && Watched(run, p.What) >= _content.Tuning.Watch ? Of(run)!.Page.Grid.Hexes[p[Herds.Home] - 1] : null,
+                // Of whom they have eyes for, no more is told than anybody of ours can see.
+                ago == 0 && !s.Hearsay ? Herds.Bound(_content, Of(run)! with { Pieces = Of(run)!.Memory.Pieces.Where(x => x.Day == day && !x.Hearsay).Select(x => x.Piece).ToArray() }, p) : null);
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
-        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, null, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray(), state.Finds is { } finds ? FortuneOf(finds, null) : null, null, null, false);
+        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, null, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray(), state.Finds is { } finds ? FortuneOf(finds, null) : null, null, null, null);
     }
 }
 

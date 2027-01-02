@@ -93,6 +93,8 @@ public sealed class PatronPart : IActorPart, IGamePart
         return Purse.Short(run, price) is { } poor ? RunStep.No(run, poor) : RunStep.To(Purse.Pays(run with { Kept = run.Kept.With(Name, new PatronState(who, state.Changed + 1)) }, price));
     }
 
+    public string? Keeps(RunState run, string who) => Of(run).Who == who ? $"{run.Find(who)!.Name} stands behind you. Name another patron first." : null;
+
     /// <summary>A patron is asked to march like anyone else, and says no as long as they are one.</summary>
     public string? Objects(RunState run, string who) => Of(run).Who == who ? $"{run.Find(who)!.Name} stands behind you, and stays in camp for as long as they do." : null;
 }

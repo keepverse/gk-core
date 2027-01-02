@@ -1,0 +1,82 @@
+{
+  "stars": {
+    "chaff": 2,
+    "sprout": 2,
+    "grafted": 2,
+    "cultivated": 2,
+    "fused": 2,
+    "chimeric": 2,
+    "heirloom": 2,
+    "firstseed": 2,
+    "sunwoven": 2,
+    "almanac": 2
+  },
+  "atFive": 15,
+  "rise": {
+    "chaff": {
+      "good.hide": 1
+    },
+    "sprout": {
+      "good.hide": 2
+    },
+    "grafted": {
+      "good.hide": 3
+    },
+    "cultivated": {
+      "good.hide": 4
+    },
+    "fused": {
+      "good.hide": 5
+    },
+    "chimeric": {
+      "good.hide": 6
+    },
+    "heirloom": {
+      "good.hide": 7
+    },
+    "firstseed": {
+      "good.hide": 8
+    },
+    "sunwoven": {
+      "good.hide": 9
+    }
+  },
+  "pick": {
+    "trait.still": {
+      "good.tusk": 2
+    }
+  },
+  "traits": {
+    "chaff": 1,
+    "sprout": 1,
+    "grafted": 1,
+    "cultivated": 2,
+    "fused": 2,
+    "chimeric": 2,
+    "heirloom": 2,
+    "firstseed": 3,
+    "sunwoven": 3,
+    "almanac": 3
+  },
+  "rungs": {
+    "chaff": "chaff",
+    "sprout": "sprout",
+    "grafted": "grafted",
+    "cultivated": "cultivated",
+    "fused": "fused",
+    "chimeric": "chimeric",
+    "heirloom": "heirloom",
+    "firstseed": "firstseed",
+    "sunwoven": "sunwoven",
+    "almanac": "almanac"
+  },
+  "recipes": [
+    {
+      "makes": "foe.bird",
+      "of": [
+        "foe.boar",
+        "kin.plain"
+      ]
+    }
+  ]
+}

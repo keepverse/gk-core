@@ -66,7 +66,7 @@ public sealed class Moods : IWorldPart
         if (told.What == "fought" && door.World.Find(told.Who) is { } survivor) door.Through(Hand.Sim, Id, new World.Change.Count(survivor.Id, Fought, survivor[Fought] + 1));
         if (told.What != "moved" || told.By != Hand.Player || door.World.Find(told.Who) is not { Kind: Kinds.Legion } legion) return;
         var grid = door.World.Page.Grid;
-        foreach (var p in door.World.Of(Kinds.Wild).Where(p => p[Noticed] != door.World.Day && p[Herds.Held] < door.World.Day && grid.Distance(p.At, legion.At) <= NoticedAt(legion)).OrderBy(p => grid.Distance(p.At, legion.At)).ThenBy(p => p.Id, StringComparer.Ordinal).ToArray())
+        foreach (var p in door.World.Of(Kinds.Wild).Where(p => p[Noticed] != door.World.Day && Herds.Bound(_content, door.World, p) is null && grid.Distance(p.At, legion.At) <= NoticedAt(legion)).OrderBy(p => grid.Distance(p.At, legion.At)).ThenBy(p => p.Id, StringComparer.Ordinal).ToArray())
         {
             // Nobody is set upon by somebody they could not have seen.
             if (!Sight.From(_world, door.World, legion.At, _world.Tuning.Sight).Contains(p.At)) continue;

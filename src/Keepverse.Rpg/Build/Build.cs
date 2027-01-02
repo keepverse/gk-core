@@ -26,9 +26,10 @@ public sealed record Build(string Species, string Name, int Level, Side Side, in
     public bool Unique => Scores.Count > 0;
 
     /// <summary>Someone with scores, nodes and gear of their own.</summary>
+    /// <param name="carries">The learned skills they take into a fight; without it those that asked most of them.</param>
     public static Build Of(RpgContent content, string name, string species, int level, IReadOnlyDictionary<string, int> scores,
-        IReadOnlyList<string> nodes, IReadOnlyList<Item> gear) =>
-        new(species, name, level, Side.Warband, 1, scores, nodes, gear, content.Tuning.Learn, Array.Empty<string>());
+        IReadOnlyList<string> nodes, IReadOnlyList<Item> gear, IReadOnlyList<string>? carries = null) =>
+        new(species, name, level, Side.Warband, 1, scores, nodes, gear, Skillset.Carried(content, species, scores, carries), Array.Empty<string>());
 
     /// <summary>Nameless bodies of one species.</summary>
     public static Build Stack(RpgContent content, string species, int level, int bodies, Side side, Build? manager = null) =>
