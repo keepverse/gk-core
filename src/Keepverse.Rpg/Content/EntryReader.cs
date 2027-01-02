@@ -49,7 +49,7 @@ internal sealed class EntryReader
         if (n.Has("foe"))
         {
             var f = n.Child("foe");
-            foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"));
+            foe = new FoeRule(f.Int("from"), f.Flag("champion"), f.Flag("support"), f.Int("chance", 100));
             f.End();
         }
         WildRule? wild = null;

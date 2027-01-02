@@ -37,7 +37,8 @@ public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lo
 public sealed record Blow(decimal Power, int Range, IReadOnlyList<string> Tags);
 
 /// <summary>How a species is drawn as an enemy of a contract. One without this never is.</summary>
-public sealed record FoeRule(int From, bool Champion, bool Support);
+/// <param name="Chance">Percent of the contracts it may turn up in at all.</param>
+public sealed record FoeRule(int From, bool Champion, bool Support, int Chance);
 
 /// <summary>It lives on its own out there.</summary>
 /// <param name="Habit">What the compendium says of its days.</param>

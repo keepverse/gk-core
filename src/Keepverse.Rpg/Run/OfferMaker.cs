@@ -140,7 +140,7 @@ internal static class OfferMaker
         var last = run.Captains.Select(x => x.Species).ToHashSet();
         var budget = Budget(c, rule, level, run.Worth(c));
         // Nobody brings a kind of which a single body would be nearly all they have.
-        var open = Ranks(c, level).Where(s => s.Cost <= budget * t.DearestShare / 100).ToArray();
+        var open = Ranks(c, level).Where(s => s.Cost <= budget * t.DearestShare / 100 && (s.Foe!.Chance == 100 || draw.Chance(s.Foe.Chance))).ToArray();
         // A large enemy comes as many stacks, not as a few huge ones, as far as the field has places.
         // The more commanders come, the more captains wait for them.
         var elites = elite ? 1 + run.People.Count(p => p.Legion is null && p.Id != RunState.HeroId) / t.EliteEvery : 0;
