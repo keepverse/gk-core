@@ -70,6 +70,9 @@ public sealed record RunState
     public Spoils? Spoils { get; init; }
     public News? News { get; init; }
 
+    /// <summary>Why this tale is at its end: it can be read, and nothing more can be done in it.</summary>
+    public string? Over { get; init; }
+
     /// <summary>What parts of the game keep in a save, each under its own id.</summary>
     public Kept Kept { get; init; } = Kept.Nothing;
 

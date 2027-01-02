@@ -64,6 +64,9 @@ public sealed class Run
         return run with { Offers = offers, Seen = prizes.Seen, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 
+    /// <summary>Stays in camp for as long as a fight takes. Others take the contracts of this board meanwhile.</summary>
+    public RunStep Rest(RunState run) => NotAtCamp(run) is { } why ? RunStep.No(run, why) : RunStep.To(Board(run with { Contract = run.Contract + 1, News = null }));
+
     public RunStep Take(RunState run, string offer)
     {
         if (NotAtCamp(run) is { } why) return RunStep.No(run, why);

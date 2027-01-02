@@ -34,8 +34,9 @@ public sealed class Game
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
         var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)),
-            (at, species, bodies) => _parts!.Select(p => p.Welcome(at, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(at.WithStack(species, bodies)));
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
+            (at, species, bodies) => _parts!.Select(p => p.Welcome(at, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(at.WithStack(species, bodies)),
+            (at, who) => _parts!.Select(p => p.Objects(at, who)).FirstOrDefault(why => why is not null));
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages, at => _parts!.Aggregate(at, (now, part) => part.Rested(now))), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
@@ -101,6 +102,7 @@ public sealed class Game
     {
         if (!_commands.TryGetValue(command, out var c)) return refuse($"There is no command '{command}'.");
         if (run is null && !c.Begins) return refuse(Nobody);
+        if (run?.Over is { } end && !c.Begins) return refuse(end);
         try { return go(c, run ?? new RunState()); }
         catch (JsonException e) { return refuse($"That command cannot be read: {e.Message}"); }
     }
