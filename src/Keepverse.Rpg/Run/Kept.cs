@@ -26,7 +26,7 @@ public sealed class Kept
     /// <summary>What a part cannot read any more is a broken save like any other, and no reason for anything else to stop.</summary>
     static T Read<T>(string part, JsonElement text) where T : class
     {
-        try { return text.Deserialize<T>(Save.Options) ?? throw new ContentException($"save: what '{part}' keeps is empty"); }
+        try { return Save.Filled(text.Deserialize<T>(Save.Options) ?? throw new ContentException($"save: what '{part}' keeps is empty")); }
         catch (JsonException e) { throw new ContentException($"save: what '{part}' keeps cannot be read: {e.Message}"); }
     }
 
