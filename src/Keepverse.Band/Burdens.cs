@@ -151,7 +151,7 @@ internal sealed class Burdens
         var byHand = packed.ByHand.Where(x => x.Value.Count > 0).ToDictionary(x => x.Key, x => x.Value);
         if (!Same(byHand, state.ByHand, Packs.Same)) state = state with { ByHand = byHand };
 
-        if (run.Offers.Any(o => o.Fight.Foes.Any(f => f.Kept?.Of<Burden>(BandPart.Name) is null))) run = run with { Offers = run.Offers.Select(o => o with { Fight = Laden(run, o) }).ToArray() };
+        if (run.Offers.Any(o => o.Fight.Foes.Any(f => f.Kept?.Of<Burden>(BandPart.Name) is null))) run = run with { Offers = run.Offers.Select(o => o with { Fight = Laden(run, o.Fight, o.Id) }).ToArray() };
         state = _peddlers.Tidied(run, state);
         return ReferenceEquals(state, was) ? run : state.In(run);
     }
@@ -193,10 +193,11 @@ internal sealed class Burdens
     /// <summary>The same fight with a pack on every back of the enemy: one or two goods for all of them, as full as the seed
     /// says. Their captain carries like anybody. All of it together is worth no more than goes with the strength of the contract,
     /// so that one large back full of something small is no windfall.</summary>
-    Fight Laden(RunState run, Offer offer)
+    /// <param name="id">What the seed knows that fight by.</param>
+    internal Fight Laden(RunState run, Fight fight, string id)
     {
-        var (fight, t) = (offer.Fight, T.Foes);
-        var draw = RandomStream.Of(run.Seed, $"carried/{offer.Id}");
+        var t = T.Foes;
+        var draw = RandomStream.Of(run.Seed, $"carried/{id}");
         var goods = new List<GoodEntry>();
         for (var kinds = draw.Chance(t.TwoKinds) ? 2 : 1; goods.Count < kinds && goods.Count < t.Goods.Count;)
         {
@@ -209,7 +210,7 @@ internal sealed class Burdens
         var foes = fight.Late is { } late ? fight.Foes.Append(late.Foe).ToArray() : fight.Foes;
         var builds = setup.Enemies.Select(p => p.Build).Concat(setup.Arrivals.Select(a => a.Build)).Select(b => b with { Known = Kept.Nothing }).ToArray();
         // They eat as well, all of them the same, and have it with them before anything else.
-        var (table, dishes) = (RandomStream.Of(run.Seed, $"rations/{offer.Id}"), t.Rations.SelectMany(g => Enumerable.Repeat(g.Key, g.Value)).ToArray());
+        var (table, dishes) = (RandomStream.Of(run.Seed, $"rations/{id}"), t.Rations.SelectMany(g => Enumerable.Repeat(g.Key, g.Value)).ToArray());
         var (food, days) = (dishes.Length == 0 ? null : C.Goods[table.Pick(dishes)], table.Between(t.Days));
         var backs = builds.Select(b => BackOf("", b, goods.Concat(food is null ? Array.Empty<GoodEntry>() : new[] { food }).Select(WareOf))).ToArray();
         var (aims, full, packs) = (backs.Select(_ => draw.Between(t.Fills)).ToArray(), new Bulk[backs.Length], backs.Select(_ => new List<(string, int)>()).ToArray());
@@ -336,26 +337,19 @@ internal sealed class Burdens
         return Done((state with { Ground = Array.Empty<Heap>(), ByHand = BandState.New.ByHand }).In(run));
     }
 
+    /// <summary>A fight of a save, whose packs are no longer text from here on.</summary>
+    internal Fight Read(Fight f)
+    {
+        Foe Known(Foe foe) => foe.Kept?.Of<Burden>(BandPart.Name) is { } burden && T.Levels[burden.Level] is not null ? foe with { Kept = foe.Kept.With(BandPart.Name, burden) } : foe;
+        return f with { Foes = f.Foes.Select(Known).ToArray(), Late = f.Late is { } late ? late with { Foe = Known(late.Foe) } : null };
+    }
+
     /// <summary>A save was opened: every name in it must still mean something, and from here on it is no longer text.</summary>
     public RunState Opened(RunState run)
     {
-        Fight Read(Fight f)
-        {
-            Foe Known(Foe foe)
-            {
-                if (foe.Kept?.Of<Burden>(BandPart.Name) is not { } burden) return foe;
-                Check(burden);
-                return foe with { Kept = foe.Kept.With(BandPart.Name, burden) };
-            }
-            return f with { Foes = f.Foes.Select(Known).ToArray(), Late = f.Late is { } late ? late with { Foe = Known(late.Foe) } : null };
-        }
-        void Check(Burden b)
-        {
-            _ = T.Levels[b.Level];
-        }
         if (run.Offers.Count > 0) run = run with { Offers = run.Offers.Select(o => o with { Fight = Read(o.Fight) }).ToArray() };
         if (BandState.Of(run) is not { } state) return run;
-        foreach (var b in state.Backs.Values) Check(b);
+        foreach (var b in state.Backs.Values) _ = T.Levels[b.Level];
         foreach (var h in state.Ground.Where(h => h.Item is null)) _ = C.Goods[h.Id];
         foreach (var i in state.Ground.Select(h => h.Item).Concat(state.Peddler?.Gear ?? Array.Empty<Item>()).OfType<Item>()) _ = C.Bases[i.Base];
         if (state.Peddler is { } p)

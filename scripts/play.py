@@ -41,6 +41,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   road | try road NAME | road NAME                          where the camp is and what each road would leave you with; the same for
                                                             everybody in the line; set out. NAME is a road or the place at its end
   on | go | rest | back                                     on the road: one more day; until something happens; stay a day; turn round
+  slip | fight                                              past whoever stands in the way, when everybody is Light; or through them
   lands | out | map | home                                  the lands there are; out to the one around the camp; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
   on                                                        goes on with a way of several days until they are there or something happens
@@ -391,16 +392,24 @@ def road(v):
     w, at = v["way"], v["at"]
     if w: print(f"Day {v['day']}, on {roads[w['road']]['name']}, {days(w['gone'])} from {names[w['from']]['name']} and {days(w['left'])} from {names[w['to']]['name']}" + (". HALF OF YOU ARE WORN OUT" if w["worn"] else ". Somebody has nothing left, so you go half as far in a day" if w["limps"] else ""))
     else: print(f"Day {v['day']}, the camp stands at {at['name']}. {at['text']}")
+    if w and w["met"]: print("  IN YOUR WAY: " + roams(w["met"]))
     for c in v["choices"]:
         r = roads[c["road"]]
+        if c["order"] in ("road.slip", "road.fight"): print(f"  {c['order'][5:]}" + (f": {c['no']}" if c["no"] else "")); continue
         if c["order"] == "road.rest": print("  rest: " + (c["no"] or "a day where you are")); continue
         do = {"road.take": f"road {short(r['name']).split()[0].lower()}", "road.on": "on or go", "road.back": "back"}[c["order"]]
         print(f"  {do}: {r['name']} to {names[c['to']]['name']}, {days(c['days'])}, over {v['words'][r['ground']]}, {'water on the way' if r['water'] else 'NO WATER'}, {r['finds']}% of your food grows there." + (f" {r['text']}" if not w else ""))
+        if c["roamers"]: print("     they say: " + roams(c["roamers"]))
         if c["no"]: print(f"     {c['no']}"); continue
         ahead(c["ahead"], back=c["order"] != "road.back")
     for x in v["places"]:
         if x["closed"]: print(f"  another place: {x['closed']}")
     print("  " + stores(v["stores"]))
+
+
+def roams(r):
+    return (f"{', '.join(str(x['bodies']) + ' ' + x['name'] for x in r['who'])} of level {r['level']} roam there until day {r['until']}, with {things(r['carry']) or 'nothing'}. "
+            + (f"They would stand before you on day {r['day']} of the way; whoever is Light all through may slip past" if r["day"] else "They are gone before you get there"))
 
 
 def ahead(a, back=True):
@@ -412,9 +421,10 @@ def ahead(a, back=True):
 
 def walked(p, r):
     """What came of an order on the road."""
-    why = {"arrived": "You are there", "tired": f"{r['who']} gets weary", "worn": "Half of you have nothing left", "food": "There is little food left", "water": "There is little water left", "over": "", "day": ""}[r["why"]]
-    print(f"{days(r['days'])} went by. {why}" if r["days"] else "You turn round.")
-    if not last(p): road(r["road"])
+    why = {"arrived": "You are there", "tired": f"{r['who']} gets weary", "worn": "Half of you have nothing left", "food": "There is little food left", "water": "There is little water left", "over": "", "met": "Somebody stands in your way, and has not heard you", "fight": "They have heard you coming", "day": "" if r["days"] else "You turn round"}[r["why"]]
+    print(". ".join(x for x in (f"{days(r['days'])} went by" if r["days"] else "", why) if x))
+    if r["place"] == "battle": field(p.read("battle"))
+    elif not last(p): road(r["road"])
 
 
 def onroad(p):
@@ -865,10 +875,10 @@ def act(p, words):
     elif do in ("road", "try") and rest and (do == "road" or rest[0] == "road"):
         v = p.read("road"); names = {x["id"]: x["name"] for x in v["places"] + v["roads"]}
         taken = find([c | {"name": short(names[c["road"]]), "place": names[c["to"]]} for c in v["choices"]], " ".join(rest if do == "road" else rest[1:]), "name", "place")
-        if do == "road": r = p.send("road.take", road=taken["road"]); walked(p, r); return {"why": r["why"], "day": r["road"]["day"]}
+        if do == "road": r = p.send("road.take", road=taken["road"]); walked(p, r); return {"why": r["why"]}
         ahead(p.preview("road.take", road=taken["road"]))
         nights(p.read("burden"), p.call("preview", command="road.take", give={"road": taken["road"]}, page="burden"))
-    elif do in ("on", "go", "rest", "back") and not rest and onroad(p): r = p.send(f"road.{do}"); walked(p, r); return {"why": r["why"], "day": r["road"]["day"]}
+    elif do in ("on", "go", "rest", "back", "slip", "fight") and not rest and onroad(p): r = p.send(f"road.{do}"); walked(p, r); return {"why": r["why"]}
     elif do == "try" and rest and rest[0] == "barter": scale(p.preview("market.barter", **deal(p, rest)))
     elif do == "try" and rest and rest[0] in ("move", "pack"): command, give = load(p, rest); burden(p.preview(command, **give))
     elif do == "barter":
@@ -1090,7 +1100,7 @@ def act(p, words):
         if last(p): return
         mourn(p, p.read("wounds")); stepped(p, p.read("companies"))
         if where != "drop": brought(b["last"])
-        outside(p, p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
+        outside(p, p.read("map")) if where == "map" else road(p.read("road")) if where == "road" else page(p, where if where in ("drop", "compendium") else "camp")
         if where in ("map", "compendium"): backs(b)
     elif do == "pick":
         i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])

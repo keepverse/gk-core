@@ -182,4 +182,64 @@ public sealed class RoadTests
         for (var n = 0; n < 2; n++) (rich, poor) = (Camp.Send(rich, "camp.rest"), Camp.Send(poor, "camp.rest"));
         Assert.Equal((0, 30), (Belly(rich), Belly(poor)));
     }
+
+    static readonly Camp Roamed = new((file, json) => { Hungry(file, json); if (file == "band") json["roams"]!["chance"] = 100; }, land: LandPart.With(SmallLand.World));
+
+    /// <summary>Whoever roams a road is known at both of its ends, stands there on one day of the way, and lets those pass who are Light.</summary>
+    [Fact]
+    public void Somebody_on_the_road_is_heard_of_before_and_met_on_that_day()
+    {
+        RoadsView See(RunState run) => (RoadsView)Roamed.Game.Read(run, "road").Value!;
+        RoadReport Do(ref RunState run, string command, object? give = null)
+        {
+            var reply = Roamed.Game.Send(run, command, Camp.Give(give ?? new { }));
+            Assert.Null(reply.Refusal);
+            var saved = Roamed.Game.Save(reply.Run!);
+            run = Roamed.Game.Load(saved);
+            Assert.Equal(saved, Roamed.Game.Save(run));
+            return (RoadReport)reply.Result!;
+        }
+        var days = new HashSet<int?>();
+        for (var seed = 1ul; seed <= 12; seed++)
+        {
+            var run = Roamed.With(Roamed.Start(seed, ("foe.post", 9)), ("good.bread", 6), ("good.drink", 5));
+            var choice = See(run).Choices[0];
+            var (road, them) = (See(run).Roads.Single(r => r.Id == choice.Road), choice.Roamers!);
+            Assert.Equal((10, true), (them.Until, them.Who.Count > 0 && them.Carry.Count > 0));
+            days.Add(them.Day);
+            // At the other end they say the same of the same people.
+            var other = See(Roamed.Tidied(run with { At = choice.To })).Choices.Single(c => c.Road == road.Id).Roamers!;
+            Assert.Equal((Said(them), road.Days + 1), (Said(other), them.Day + other.Day));
+
+            // Everybody is Light, so those on the road hear nobody.
+            var light = run;
+            var report = Do(ref light, "road.take", new { road = road.Id });
+            for (var day = 2; day < them.Day; day++) report = Do(ref light, "road.on");
+            if (them.Day > 1) { Assert.Null(report.Road!.Way!.Met); report = Do(ref light, "road.on"); }
+            Assert.Equal(("met", 0, them.Day), (report.Why, report.Days, light.Day));
+            Assert.Equal(new[] { "road.slip", "road.fight" }, report.Road!.Choices.Select(c => c.Order));
+            Assert.Equal("Somebody stands in your way. Slip past them, or fight.", Roamed.No(light, "road.on"));
+            var past = light;
+            Do(ref past, "road.slip");
+            Assert.Equal(them.Day + 1, past.Day);
+            if (past.Out is not null) Assert.Equal("Nobody stands in your way.", Roamed.No(past, "road.slip"));
+
+            // With lead on their backs they are heard, and it is a fight on the ground of that road, with those who were told of.
+            var loud = Roamed.With(run, ("good.bread", 6), ("good.drink", 5), ("good.lead", 12));
+            Assert.NotEqual("Light", Roamed.Burden(loud).Line.MaxBy(b => b.Share)!.Level.Name);
+            report = Do(ref loud, "road.take", new { road = road.Id });
+            while (loud.Battle is null) report = Do(ref loud, "road.on");
+            Assert.Equal(("fight", "battle", true, them.Day), (report.Why, report.Place, report.Road is null, loud.Day));
+            var fight = loud.Battle!.Fight;
+            Assert.Equal(("road", them.Who.Sum(w => w.Bodies), road.Name), (fight.From, fight.Foes.Sum(f => f.Bodies) + (fight.Late?.Foe.Bodies ?? 0), fight.Where));
+            Assert.Equal("Finish the battle first.", Roamed.No(loud, "road.go"));
+            loud = Roamed.Send(loud, "battle.leave");
+            Assert.Equal(("road", them.Day), (loud.Place, loud.Day));
+            // From then on the road is free, for whoever comes back this way too.
+            while (loud.Out is not null) { var next = See(loud).Choices.First(c => c.No is null); Assert.Null(next.Roamers); Do(ref loud, next.Order); }
+            if (loud.Day <= 10) Assert.Null(See(loud).Choices.Single(c => c.Road == road.Id).Roamers);
+        }
+        Assert.True(days.Count > 1);
+        static string Said(RoamersView r) => System.Text.Json.JsonSerializer.Serialize(r with { Day = null });
+    }
 }

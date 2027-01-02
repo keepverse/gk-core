@@ -178,6 +178,13 @@ public sealed class GameTable
 
     internal Run Runs { get; init; } = null!;
 
+    /// <summary>A fight with somebody who roams over that ground, as strong as a contract for whoever marches now.</summary>
+    /// <param name="number">Of whom; the same number is the same people.</param>
+    public Fight Roaming(RunState run, string ground, int number) => OfferMaker.Roaming(Rules, run, ground, number);
+
+    /// <summary>The run after a fight that was no contract: what it taught, and what the bodies of the beaten give.</summary>
+    public RunState Paid(RunState run) => WildMaker.Paid(Rules.Content, run, FightStory.Of(Rules, run)).Run;
+
     /// <summary>Starts any fight for the player.</summary>
     public RunStep Begin(RunState run, Fight fight) => _begin(run, fight);
 

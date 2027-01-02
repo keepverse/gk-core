@@ -3,8 +3,6 @@ namespace Keepverse.Rpg;
 /// <summary>Draws the ground of a contract.</summary>
 internal static class BoardMaker
 {
-    public static IReadOnlyList<GroundAt> Draw(RpgContent c, RunState run, string offer, IReadOnlyList<Foe> foes, OpeningEntry opening) => Draw(c, run.Draw("board", offer), foes, opening, c.Tuning.Board.Grounds);
-
     /// <param name="grounds">Two of these lie on it, beside stone.</param>
     public static IReadOnlyList<GroundAt> Draw(RpgContent c, RandomStream draw, IReadOnlyList<Foe> foes, OpeningEntry opening, IReadOnlyList<string> grounds)
     {
@@ -15,7 +13,7 @@ internal static class BoardMaker
             if (tries <= t.Tries && !Connected(c, board, foes)) continue;
             if (opening.Cover is { } cover)
                 foreach (var f in foes.Where(f => !c.Species[f.Species].Melee)) board[field.IndexOf(f.At)] = cover;
-            return board.OrderBy(g => g.Key).Select(g => new GroundAt(field.Hexes[g.Key], g.Value)).ToArray();
+            return board.Where(g => !c.Grounds[g.Value].Plain).OrderBy(g => g.Key).Select(g => new GroundAt(field.Hexes[g.Key], g.Value)).ToArray();
         }
     }
 

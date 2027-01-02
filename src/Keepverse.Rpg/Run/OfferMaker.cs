@@ -19,6 +19,16 @@ internal static class OfferMaker
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
     }
 
+    /// <summary>Somebody who roams a road, written like a contract for whoever marches now, and fought on the ground of that road. Nobody with a
+    /// name is among them, and they promise nothing.</summary>
+    /// <param name="number">Of no board: whatever is drawn for them is numbered by it.</param>
+    public static Fight Roaming(RpgRules rules, RunState run, string ground, int number)
+    {
+        var (c, drawn) = (rules.Content, run with { Contract = number });
+        var d = Write(rules, drawn, drawn.Draw("roams").Pick(c.Tuning.Offers), Array.Empty<string>(), led: false);
+        return FightOf(c, drawn, d, Openings(c, drawn, new[] { d })[0], null, new[] { ground, ground });
+    }
+
     /// <summary>Everybody of a kind who leads in this tale: some with a name of their own, and then those who come after them.</summary>
     internal static IReadOnlyList<string> LeadersOf(RpgContent c, ulong seed, string species)
     {
@@ -45,13 +55,14 @@ internal static class OfferMaker
     }
 
     /// <param name="captains">Species that already lead a contract of this board.</param>
-    static Draft Write(RpgRules rules, RunState run, OfferRule rule, IReadOnlyList<string> captains)
+    /// <param name="led">Somebody with a name may lead them.</param>
+    static Draft Write(RpgRules rules, RunState run, OfferRule rule, IReadOnlyList<string> captains, bool led = true)
     {
         var c = rules.Content;
         var (t, level) = (c.Tuning.Contract, Math.Max(1, run.Might(c).Level + rule.Levels));
         var draw = run.Draw("contract", rule.Id);
         // Whoever marches with far less than a beginner has lost enough: only a contract that is known for it has a captain then.
-        var elite = level >= rule.EliteFrom && (rule.EliteSure || Followers(c, run) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
+        var elite = led && level >= rule.EliteFrom && (rule.EliteSure || Followers(c, run) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         // Whoever comes late needs a place as well.
         var places = MostStacks(c) - (twists.Any(id => c.Twists[id].Late is not null) ? 1 : 0);
@@ -141,13 +152,14 @@ internal static class OfferMaker
         return run.Draw("opening").Pick(ways.Where(w => w.Distinct().Count() == most).ToArray());
     }
 
-    static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening, Item promised)
+    static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening, Item promised) => new($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, FightOf(c, run, d, opening, promised, c.Tuning.Board.Grounds), promised);
+
+    static Fight FightOf(RpgContent c, RunState run, Draft d, OpeningEntry opening, Item? promised, IReadOnlyList<string> grounds)
     {
         var (melee, ranged) = (new Queue<Hex>(opening.Melee), new Queue<Hex>(opening.Ranged));
         Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = ReferenceEquals(f, d.Foes.FirstOrDefault(x => x.Elite)) ? promised : null };
         var foes = d.Foes.Select(At).ToArray();
-        var fight = new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), opening.Id);
-        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, promised);
+        return new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run.Draw("board", d.Rule.Id), foes, opening, grounds), opening.Id);
     }
 
     /// <summary>Every opening must have a place for each of them, whether it strikes near or far.</summary>

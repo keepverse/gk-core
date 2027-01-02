@@ -160,13 +160,13 @@ public sealed class RoadBalanceTests
     [Fact]
     public void A_careless_band_can_always_do_something()
     {
-        var tales = new System.Collections.Concurrent.ConcurrentBag<(int Worn, int Roads, int Turned, int Great, int GreatTurned, int Refused)>();
+        var tales = new System.Collections.Concurrent.ConcurrentBag<(int Worn, int Roads, int Turned, int Great, int GreatTurned, int Refused, int Fights)>();
         Parallel.ForEach(Enumerable.Range(1, Runs(20)), new ParallelOptions { MaxDegreeOfParallelism = 6 }, seed =>
         {
             var draw = RandomStream.Of((ulong)seed, "careless");
             var kinds = new[] { "species.spearman", "species.bowman", "species.swordsman", "species.lancer", "species.reed-witch", "species.gryphon" };
             var tale = new Tale((ulong)seed * 7919, draw.Pick(new[] { "Ram", "Kiln", "Captain" }), draw.Pick(kinds, draw.Between((1, 3))).Select(k => (k, draw.Between((2, 12)))).ToArray());
-            var (worn, longest, roads, turned, great, greatTurned, refused, forced, kind) = (0, 0, 0, 0, 0, 0, 0, false, "");
+            var (worn, longest, roads, turned, great, greatTurned, refused, fights, forced, kind) = (0, 0, 0, 0, 0, 0, 0, 0, false, "");
             void Pack() => tale.Carry(("good.grain", draw.Between((0, 20))), ("good.water", draw.Between((0, 15))), ("good.ore", draw.Between((0, 30))), ("good.hides", draw.Between((0, 30))));
             // Some of them begin where others first have to find the way to.
             tale.At(draw.Pick(tale.Road.Places).Id);
@@ -181,21 +181,29 @@ public sealed class RoadBalanceTests
                     if (tale.Try("road.take", new { road = road.Id }, out _) is null) { roads++; great += kind == Great ? 1 : 0; forced = false; }
                     else { refused++; tale.Do("camp.rest"); }
                 }
+                else if (tale.Run.Battle is not null)
+                {
+                    // They walk off at once, and leave behind what an enemy gets at.
+                    fights++;
+                    tale.Do("battle.leave");
+                }
                 else
                 {
-                    var orders = new[] { "road.on", "road.on", "road.on", "road.on", "road.go", "road.go", "road.rest", "road.back" };
+                    var orders = new[] { "road.on", "road.on", "road.on", "road.on", "road.go", "road.go", "road.rest", "road.back", "road.slip", "road.fight" };
                     if (tale.Try(draw.Pick(orders), null, out _) is not null)
                     {
                         refused++;
-                        if (tale.Try("road.on", null, out _) is not null) { tale.Do("road.back"); tale.Do("road.on"); forced = true; }
+                        // Whoever stands in the way is walked past or fought; otherwise one of two directions is open.
+                        if (Way.Of(tale.Run)!.Met) { if (tale.Try("road.slip", null, out _) is not null) tale.Do("road.fight"); }
+                        else if (tale.Try("road.on", null, out _) is not null) { tale.Do("road.back"); tale.Do("road.on"); forced = true; }
                     }
                     if (tale.Run.Out is null && forced && tale.Run.At == from) { turned++; greatTurned += kind == Great ? 1 : 0; }
                 }
                 longest = Math.Max(longest, worn = tale.Worn ? worn + tale.Run.Day - day : 0);
                 if (tale.Run.Out is null && draw.Chance(60)) Pack();
             }
-            tales.Add((longest, roads, turned, great, greatTurned, refused));
+            tales.Add((longest, roads, turned, great, greatTurned, refused, fights));
         });
-        Say($"{tales.Count} webs of 60 days: {tales.Sum(t => t.Roads)} roads taken, turned back on {100m * tales.Sum(t => t.Turned) / tales.Sum(t => t.Roads):0.0}%, of {tales.Sum(t => t.Great)} times on the great one {100m * tales.Sum(t => t.GreatTurned) / Math.Max(1, tales.Sum(t => t.Great)):0}%; {tales.Average(t => t.Refused):0.0} orders refused a tale and always another open; worn out for {tales.Max(t => t.Worn)} days at the longest, {tales.Average(t => t.Worn):0.0} on the average");
+        Say($"{tales.Count} webs of 60 days: {tales.Sum(t => t.Roads)} roads taken, turned back on {100m * tales.Sum(t => t.Turned) / tales.Sum(t => t.Roads):0.0}%, of {tales.Sum(t => t.Great)} times on the great one {100m * tales.Sum(t => t.GreatTurned) / Math.Max(1, tales.Sum(t => t.Great)):0}%; {tales.Average(t => t.Refused):0.0} orders refused a tale and always another open, {tales.Average(t => t.Fights):0.0} fights; worn out for {tales.Max(t => t.Worn)} days at the longest, {tales.Average(t => t.Worn):0.0} on the average");
     }
 }
