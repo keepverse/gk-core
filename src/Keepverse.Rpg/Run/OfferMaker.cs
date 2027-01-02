@@ -119,8 +119,13 @@ internal static class OfferMaker
     /// captain in the same way as on the board before.</summary>
     static IReadOnlyList<OpeningEntry> Openings(RpgContent c, RunState run, IReadOnlyList<Draft> drafts)
     {
-        IEnumerable<OpeningEntry> Open(Draft d) => c.Openings.All.Where(o => o.From <= d.Level
-            && !d.Foes.Any(f => f.Elite && run.Captains.Contains(new Captain(f.Species, o.Id))));
+        OpeningEntry[] Open(Draft d)
+        {
+            var all = c.Openings.All.Where(o => o.From <= d.Level).ToArray();
+            var fresh = all.Where(o => !d.Foes.Any(f => f.Elite && run.Captains.Contains(new Captain(f.Species, o.Id)))).ToArray();
+            // With several captains every way may have been seen; then any of them will do.
+            return fresh.Length > 0 ? fresh : all;
+        }
         IEnumerable<IReadOnlyList<OpeningEntry>> ways = new[] { Array.Empty<OpeningEntry>() };
         foreach (var d in drafts) ways = ways.SelectMany(w => Open(d).Select(o => w.Append(o).ToArray())).ToArray();
         var most = ways.Max(w => w.Distinct().Count());
