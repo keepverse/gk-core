@@ -20,9 +20,10 @@ public sealed record Heap(string Id, int N, string? From = null, Item? Item = nu
 /// <summary>What the last fight brought, and what it cost.</summary>
 /// <param name="Taken">From the backs of the beaten.</param>
 /// <param name="Parts">From their bodies.</param>
-/// <param name="Lost">Carried off by an enemy; after a defeat, all that came off a back.</param>
+/// <param name="Lost">Left behind on a field that was lost.</param>
 /// <param name="Gone">With those who left.</param>
-public sealed record Brought(bool Won, Pack Taken, Pack Parts, IReadOnlyList<Heap> Lost, IReadOnlyList<Heap> Gone)
+/// <param name="Stolen">Carried off by an enemy, whoever won.</param>
+public sealed record Brought(bool Won, Pack Taken, Pack Parts, IReadOnlyList<Heap> Lost, IReadOnlyList<Heap> Gone, IReadOnlyList<Heap>? Stolen = null)
 {
     public static readonly Brought Nothing = new(false, Packs.Empty, Packs.Empty, Array.Empty<Heap>(), Array.Empty<Heap>());
 }
@@ -41,7 +42,8 @@ public sealed record Peddler(int Number, string Name, IReadOnlyList<string> Crav
 /// <param name="ByHand">What the player put on a back, by the same ids.</param>
 /// <param name="Ground">What does not fit, or was put down. Of no use to anyone until it is picked up, and gone when the next fight begins.</param>
 /// <param name="Fights">How many have ended since the last peddler went.</param>
-public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler)
+/// <param name="Fresh">Ids of gear won in the last fight or bought since. Until the next one it is not taken for old gear.</param>
+public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler, IReadOnlyList<string>? Fresh = null)
 {
     public static readonly BandState New = new(new Dictionary<string, Burden>(), new Dictionary<string, Pack>(), Array.Empty<Heap>(), null, 0, null);
     public static BandState? Of(RunState run) => run.Kept.Of<BandState>(BandPart.Name);

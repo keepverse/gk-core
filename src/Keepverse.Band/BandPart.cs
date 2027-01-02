@@ -40,7 +40,7 @@ public sealed class BandPart : IActorPart
     {
         if (known.Of<Burden>(Name) is not { } burden) yield break;
         foreach (var (id, n) in burden.Pack)
-            if (content.Goods.Find(id) is { } good) yield return new(good.Name, FormattableString.Invariant($"{n}"), good.Id);
+            if (content.Goods.Find(id) is { } good) yield return new(good.Called(n), FormattableString.Invariant($"{n}"), good.Id);
         if (burden.Pack.Keys.Count(id => !content.Goods.Has(id)) is > 0 and var gear) yield return new("Spare gear", FormattableString.Invariant($"{gear}"), "gear");
     }
 
