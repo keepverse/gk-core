@@ -1,6 +1,6 @@
 {
   "curves": { "level": [1, 0, 0], "double": [1, 1, 0] },
-  "base": { "taken": 1, "mains": 1, "pincer": 50, "control": 100 },
+  "base": { "taken": 1, "mains": 1, "pincer": 50, "control": 100, "crowd": 100, "sweep": 1 },
   "learn": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard",
     "skill.set", "skill.pin", "skill.off", "skill.cover", "skill.step", "skill.flood", "skill.throw", "skill.swap", "skill.name"],
   "start": { "armour": "item.rags", "stacks": ["foe.post"], "worth": 4 },
@@ -13,8 +13,8 @@
   "level": { "cap": 3, "xp": 100, "xpStep": 0, "points": 1, "nodes": 1 },
   "creation": { "points": 2, "max": 3 },
   "contract": {
-    "xp": 100, "xpPerLevel": 0, "xpPerTwist": 0, "lossShare": 50, "budget": 2, "budgetPerLevel": 0, "stackWorth": 5,
-    "actors": [{ "from": 1, "count": 1 }], "eliteFrom": 9, "eliteChance": 0, "championFrom": 9, "championChance": 0, "mirrorFrom": 9, "mirrorCost": 0, "drops": 3, "dropsHeroFell": 2, "fabledWin": 3
+    "xp": 100, "xpPerLevel": 0, "xpPerTwist": 0, "lossShare": 50, "budget": 2, "budgetPerLevel": 0, "stackWorth": 5, "dearestShare": 80,
+    "actors": [{ "from": 1, "count": 1 }], "eliteFrom": 9, "eliteChance": 0, "eliteEvery": 2, "championFrom": 9, "championChance": 0, "mirrorFrom": 9, "mirrorCost": 0, "drops": 3, "dropsHeroFell": 2, "fabledWin": 3
   },
   "offers": [{ "id": "only", "name": "Even", "wild": { "stacks": 2, "worth": 100 }, "share": 0, "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
   "drop": { "fabled": 0, "fabledPerLevel": 0, "wrought": 0, "wroughtPerLevel": 0, "sameWeapon": 50, "affixes": { "plain": 1, "wrought": 1, "fabled": 0 }, "tiers": 2, "levelsPerTier": 1 },

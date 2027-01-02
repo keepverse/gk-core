@@ -70,6 +70,13 @@ public sealed class Fighter
     public bool Alive => !Fell && !Left;
     public int MaxHp => Stats.BodyHp * StartBodies;
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;
+
+    /// <summary>Its bodies that can get at what stands of the other.</summary>
+    public int Reaching(Fighter other) => (int)Math.Min(Bodies, (long)other.Stats.Crowd * other.Bodies);
+
+    /// <summary>How many times one body's blow it lands on the other: by how many of its own reach it, and how many of the
+    /// other each of them strikes at once.</summary>
+    public decimal Blows(Fighter other) => Reaching(other) is var reach && Stats.Sweep > 1 ? Stats.Headcount(reach) * Math.Clamp((decimal)other.Bodies / reach, 1, Stats.Sweep) : Stats.Headcount(reach);
     /// <summary>What can be healed: whoever stands in front may be hurt, the others are whole or dead.</summary>
     public int Wound => Bodies * Stats.BodyHp - Hp;
     internal decimal LeastShare => _rules.Content.Tuning.LeastShare;

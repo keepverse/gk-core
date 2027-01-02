@@ -91,7 +91,8 @@ public sealed record RunState
     public Build BuildOf(RpgRules rules, Person p) => p.Build(rules.Content) with { Known = Known(rules, p.Id) };
 
     /// <summary>What the stacks that march are worth, in the prices of their species.</summary>
-    public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost);
+    public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost)
+        + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * c.Tuning.Curve(Tuning.LevelCurve, p.Level(c)) / c.Tuning.Curve(Tuning.LevelCurve, Hero.Level(c)));
 
     /// <summary>Those with a name who march, the hero first.</summary>
     public IReadOnlyList<Build> Leaders(RpgRules rules) => People.Where(p => p.Legion is null).Select(p => BuildOf(rules, p)).ToArray();

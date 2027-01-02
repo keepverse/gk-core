@@ -100,7 +100,7 @@ internal static class OfferMaker
     static Offer Place(RpgContent c, RunState run, Draft d, OpeningEntry opening, Item promised)
     {
         var (melee, ranged) = (new Queue<Hex>(opening.Melee), new Queue<Hex>(opening.Ranged));
-        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = f.Elite ? promised : null };
+        Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = ReferenceEquals(f, d.Foes.FirstOrDefault(x => x.Elite)) ? promised : null };
         var foes = d.Foes.Select(At).ToArray();
         var fight = new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), opening.Id);
         return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, promised, d.Xp);
@@ -137,32 +137,35 @@ internal static class OfferMaker
     static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, RandomStream draw)
     {
         var t = c.Tuning.Contract;
-        var open = Ranks(c, level);
         var last = run.Captains.Select(x => x.Species).ToHashSet();
         var budget = Budget(c, rule, level, run.Worth(c));
+        // Nobody brings a kind of which a single body would be nearly all they have.
+        var open = Ranks(c, level).Where(s => s.Cost <= budget * t.DearestShare / 100).ToArray();
         // A large enemy comes as many stacks, not as a few huge ones, as far as the field has places.
-        var count = Math.Min(MostStacks(c), Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)));
+        // The more commanders come, the more captains wait for them.
+        var elites = elite ? 1 + run.People.Count(p => p.Legion is null && p.Id != RunState.HeroId) / t.EliteEvery : 0;
+        var count = Math.Min(MostStacks(c), Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)) + Math.Max(0, elites - 1));
         IReadOnlyList<SpeciesEntry> kinds;
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
-        string? name = null;
+        IReadOnlyList<string> names = Array.Empty<string>();
         if (elite)
         {
-            kinds = kinds.OrderBy(u => captains.Contains(u.Id)).ThenBy(u => last.Contains(u.Id)).ToArray();
+            // Nobody who costs more than a whole stack is somebody's captain.
+            kinds = kinds.OrderBy(u => u.Cost > t.StackWorth).ThenBy(u => captains.Contains(u.Id)).ThenBy(u => last.Contains(u.Id)).ToArray();
             if (level >= t.ChampionFrom && draw.Chance(t.ChampionChance) && c.Species.All.Where(x => x.Foe is { Champion: true } f && f.From <= level && !captains.Contains(x.Id)).ToArray() is { Length: > 0 } champions)
                 kinds = kinds.Skip(1).Prepend(draw.Pick(champions)).ToArray();
-            name = draw.Pick(c.Tuning.EliteNames);
-            budget -= c.Tuning.EliteCost + kinds[0].Cost + (mirror ? t.MirrorCost : 0);
+            names = draw.Pick(c.Tuning.EliteNames, elites);
+            budget -= elites * (c.Tuning.EliteCost + (mirror ? t.MirrorCost : 0));
         }
 
         var bodies = kinds.Select(_ => 1).ToArray();
-        var first = elite ? 1 : 0;
-        budget -= kinds.Skip(first).Sum(u => u.Cost);
+        budget -= kinds.Sum(u => u.Cost);
         for (var added = true; added;)
         {
             added = false;
-            for (var i = first; i < kinds.Count; i++)
+            for (var i = elites; i < kinds.Count; i++)
                 if (kinds[i].Cost <= budget)
                 {
                     bodies[i]++;
@@ -171,7 +174,6 @@ internal static class OfferMaker
                 }
         }
 
-        var trait = elite ? draw.Pick(kinds[0].Traits) : null;
-        return kinds.Select((x, i) => elite && i == 0 ? new Foe(x.Id, 1, true, name, default, Trait: trait) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
+        return kinds.Select((x, i) => i < elites ? new Foe(x.Id, 1, true, names[i], default, Trait: draw.Pick(x.Traits)) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
     }
 }

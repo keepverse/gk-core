@@ -14,9 +14,11 @@ public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Sh
 public sealed record CountFrom(int From, int Count);
 
 /// <param name="StackWorth">Body points of one stack before another kind joins them.</param>
+/// <param name="DearestShare">Percent of a contract's body points one body may cost.</param>
+/// <param name="EliteEvery">One more elite for so many commanders who march.</param>
 /// <param name="MirrorCost">Body points an elite with the hero's own nodes is worth on top.</param>
-public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int LossShare, decimal Budget, decimal BudgetPerLevel, decimal StackWorth,
-    IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int ChampionFrom, int ChampionChance, int MirrorFrom, decimal MirrorCost, int Drops, int DropsHeroFell, int FabledWin);
+public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int LossShare, decimal Budget, decimal BudgetPerLevel, decimal StackWorth, int DearestShare,
+    IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int EliteEvery, int ChampionFrom, int ChampionChance, int MirrorFrom, decimal MirrorCost, int Drops, int DropsHeroFell, int FabledWin);
 
 public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
     IReadOnlyDictionary<Rarity, int> Affixes, int Tiers, int LevelsPerTier);
@@ -163,8 +165,8 @@ public sealed class Tuning
         (CreationPoints, CreationMax) = (creation.Int("points"), creation.Int("max"));
         creation.End();
         var c = n.Child("contract");
-        Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Number("stackWorth"),
-            c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"),
+        Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Number("stackWorth"), c.Int("dearestShare"),
+            c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"), c.Int("eliteEvery"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
         Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("share"), o.Int("levels"), o.Number("budget"), o.Number("budgetPerLevel", 0), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
             o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();

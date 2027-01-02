@@ -17,6 +17,8 @@
   "bodies": "bodies",
   "mains": "mains",
   "pincer": "pincer",
+  "crowd": "crowd",
+  "sweep": "sweep",
   "stacks": "stacks",
   "cost": "cost",
   "shelter": "shelter",
@@ -95,6 +97,10 @@
   ]
  },
  "rules": {
+  "crowd": {
+   "name": "crowd",
+   "text": "-"
+  },
   "pincer": {
    "name": "pincer",
    "text": "-"
