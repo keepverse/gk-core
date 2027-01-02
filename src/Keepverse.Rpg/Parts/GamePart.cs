@@ -56,6 +56,9 @@ public interface IGamePart
     /// <summary>Somebody with a name is about to march beside the hero. Why they will not, or null.</summary>
     string? Objects(RunState run, string who) => null;
 
+    /// <summary>Somebody with a name is about to be given away for good. Why they must stay, or null.</summary>
+    string? Keeps(RunState run, string who) => null;
+
     /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
     RunStep? Welcome(RunState run, string species, int bodies) => null;
 
@@ -83,8 +86,9 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 /// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
 /// <param name="Joined">Lets every part know of somebody with a name who is new among the player's people.</param>
 /// <param name="Objects">Why somebody with a name will not march, whoever knows of it; null when nobody does.</param>
+/// <param name="Keeps">Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome, Func<RunState, string, string?> Objects, Func<RunState, string, RunState> Joined)
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome, Func<RunState, string, string?> Objects, Func<RunState, string, RunState> Joined, Func<RunState, string, string?> Keeps)
 {
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;

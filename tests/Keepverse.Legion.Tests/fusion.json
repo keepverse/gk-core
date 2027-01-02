@@ -1,0 +1,85 @@
+{
+  "stars": {
+    "chaff": 2,
+    "sprout": 2,
+    "grafted": 2,
+    "cultivated": 2,
+    "fused": 2,
+    "chimeric": 2,
+    "heirloom": 2,
+    "firstseed": 2,
+    "sunwoven": 2,
+    "almanac": 2
+  },
+  "atFive": 15,
+  "starPrice": 50,
+  "rise": {
+    "chaff": 150,
+    "sprout": 185,
+    "grafted": 220,
+    "cultivated": 320,
+    "fused": 450,
+    "chimeric": 620,
+    "heirloom": 820,
+    "firstseed": 1000,
+    "sunwoven": 1000,
+    "almanac": 1000
+  },
+  "recipe": {
+    "chaff": 150,
+    "sprout": 150,
+    "grafted": 150,
+    "cultivated": 150,
+    "fused": 220,
+    "chimeric": 320,
+    "heirloom": 450,
+    "firstseed": 620,
+    "sunwoven": 820,
+    "almanac": 1000
+  },
+  "pick": {
+    "chaff": 150,
+    "sprout": 150,
+    "grafted": 150,
+    "cultivated": 150,
+    "fused": 220,
+    "chimeric": 320,
+    "heirloom": 450,
+    "firstseed": 620,
+    "sunwoven": 820,
+    "almanac": 1000
+  },
+  "traits": {
+    "chaff": 1,
+    "sprout": 1,
+    "grafted": 1,
+    "cultivated": 2,
+    "fused": 2,
+    "chimeric": 2,
+    "heirloom": 2,
+    "firstseed": 3,
+    "sunwoven": 3,
+    "almanac": 3
+  },
+  "rungs": {
+    "chaff": "chaff",
+    "sprout": "sprout",
+    "grafted": "grafted",
+    "cultivated": "cultivated",
+    "fused": "fused",
+    "chimeric": "chimeric",
+    "heirloom": "heirloom",
+    "firstseed": "firstseed",
+    "sunwoven": "sunwoven",
+    "almanac": "almanac"
+  },
+  "recipes": [
+    {
+      "makes": "foe.bird",
+      "of": [
+        "foe.boar",
+        "kin.plain"
+      ]
+    }
+  ]
+}

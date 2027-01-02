@@ -24,6 +24,7 @@
     <Content Include="..\Keepverse.Rpg.Tests\Saves\*.json" Link="Saves\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="legion.json" Link="Fixture\legion.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="altar.json" Link="Fixture\altar.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="fusion.json" Link="Fixture\fusion.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="patron.json" Link="Fixture\patron.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="pacts.json" Link="Fixture\pacts.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="wounds.json" Link="Fixture\wounds.json" CopyToOutputDirectory="PreserveNewest" />
