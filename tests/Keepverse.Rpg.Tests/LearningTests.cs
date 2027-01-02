@@ -81,4 +81,14 @@ public sealed class MightTests
         Assert.True(Whole(Band(5, 5, 10)) > Whole(Band(5, 5, 5)) && Whole(Band(5, 5, 5)) > Whole(Band(5, 5, 0)));
         Assert.True(Whole(Band(5, 8, 10)) > Whole(Band(5, 5, 10)) && Whole(Band(8, 5, 10)) > Whole(Band(5, 5, 10)));
     }
+
+    [Theory, InlineData(1), InlineData(2), InlineData(3), InlineData(4), InlineData(5), InlineData(6), InlineData(8)]
+    public async Task A_crowd_of_any_level_finds_a_board_it_can_read(int level)
+    {
+        // So many that the contracts want more kinds of enemies than this level has.
+        var crowd = Band(level, level, 300) with { Spoils = new Spoils(new[] { new Item("spare", C.Bases.All[0].Id, Rarity.Plain, 1, Array.Empty<string>()) }) };
+        var board = await Task.Run(() => new Run(Pack.Rules).TakeDrop(crowd, "spare").Run).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(3, board.Offers.Count);
+        Assert.All(board.Offers, o => Assert.True(o.Fight.Foes.Any(f => C.Species[f.Species].Melee) && o.Fight.Foes.Count(f => C.Species[f.Species].Foe!.Support) <= 1));
+    }
 }

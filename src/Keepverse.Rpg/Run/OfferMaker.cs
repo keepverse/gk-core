@@ -182,6 +182,8 @@ internal static class OfferMaker
         // The more commanders come, the more captains wait for them.
         var elites = elite ? 1 + run.People.Count(p => p.Legion is null && p.Id != RunState.HeroId) / t.EliteEvery : 0;
         var count = Math.Min(places, Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)) + Math.Max(0, elites - 1));
+        // No more kinds than may stand together: a strong band of a low level would otherwise ask for more than there are.
+        count = Math.Min(count, open.Length - Math.Max(0, open.Count(s => s.Foe!.Support) - 1));
         IReadOnlyList<SpeciesEntry> kinds;
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
