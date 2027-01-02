@@ -135,6 +135,7 @@ public sealed class Forge
             var zone = Enumerable.Range(0, zones.Length).Where(z => zones[z].Depth == 0 == (stand.Zone == 0))
                 .OrderBy(z => of.Count(p => part[p.At] == z)).ThenBy(z => Math.Abs(zones[z].Depth - stand.Zone)).ThenBy(z => links.Count(l => l.Item1 == z || l.Item2 == z)).ThenBy(z => z).First();
             var spots = Enumerable.Range(0, grid.Count).Where(h => part[h] == zone && walk[h] > 4 && _content[ground[h]].Cost is not null && ground[h] != water && pieces.All(p => grid.Distance(p.At, h) >= 3)).ToArray();
+            if (stand.Beside is { } beside && spots.Where(h => Around(grid, h).Any(x => _content[ground[x]].Id == beside)).ToArray() is { Length: > 0 } next) spots = next;
             if (spots.Length == 0) continue;
             // Creatures keep away from where one comes in; things are what a place is known for.
             var at = stand.Near ? draw.Pick(spots.OrderBy(far.CostOf).ThenBy(h => h).Take(8).ToArray()) : kind == Kinds.Thing ? draw.Pick(spots.OrderBy(h => grid.Distance(h, middles[zone])).ThenBy(h => h).Take(5).ToArray())

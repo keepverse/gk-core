@@ -124,6 +124,15 @@ public class LandTests
     }
 
     [Fact]
+    public void A_broken_dam_lets_the_water_around_it_run_off()
+    {
+        var w = Small.Draw("CD~~~");
+        var cut = Send(w, "use", with: "dam-1/cut");
+        Assert.Equal("...."+"~", string.Concat(Enumerable.Range(0, 5).Select(h => Land.GroundAt(Small.Content, cut.World, h).Sign)));
+        Assert.Equal((2, "gone", 4), (cut.Told.Count(t => t.What == "changed"), cut.World.Find("dam-1")!.State, Small.Us(cut.World)[Marching.Effort]));
+    }
+
+    [Fact]
     public void A_fight_costs_effort_and_who_is_beaten_falls_back()
     {
         var w = Small.Draw("C......", "..W....", ".......");

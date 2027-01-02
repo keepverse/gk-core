@@ -20,6 +20,10 @@ public sealed record DeedView(string Id, string Name, string Text, int Effort, b
 /// <param name="Threatened">Hexes that may burn tonight, then.</param>
 public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened);
 
+/// <summary>What using a thing would do.</summary>
+public sealed record UsePreview(int Effort, IReadOnlyList<Becomes> Changes, IReadOnlyList<Hex> Threatened);
+public sealed record Becomes(Hex At, string Ground);
+
 /// <param name="Seen">Somebody has been where the name is written; otherwise it is only told of.</param>
 public sealed record PlaceName(string Name, Hex At, bool Seen);
 
@@ -36,7 +40,8 @@ public sealed record MarchingStack(string Kind, string Name, int Bodies);
 /// <param name="State">How a thing is now.</param>
 public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? State, IReadOnlyList<UseView> Uses);
 /// <param name="Sees">How far one sees from it, or 0.</param>
-public sealed record UseView(string With, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
+/// <param name="Deed">The name of the deed it takes, when it takes one; its price is then the deed's.</param>
+public sealed record UseView(string With, string? Deed, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
 
 /// <summary>What happened after an order, in order. <paramref name="At"/> is where.</summary>
 public sealed record ToldView(string What, int Day, Hex At, string Who, string? Whom, IReadOnlyDictionary<string, int> Numbers);

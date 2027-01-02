@@ -61,7 +61,7 @@ public sealed class LandPart : IGamePart
         Ordered("land.go", (w, who, give) => new Order("", "go", who, At(w, give, "to"))) with { Foresees = ForeseeWay },
         Ordered("land.creep", (_, who, give) => new Order("", Given.As<On>(give).Creeps ? "creep" : "rise", who)),
         Ordered("land.halt", (_, who, _) => new Order("", "halt", who)),
-        Ordered("land.use", (_, who, give) => new Order("", "use", who, -1, $"{Given.Text(give, "thing")}/{Given.Text(give, "with")}")),
+        Ordered("land.use", (_, who, give) => new Order("", "use", who, -1, $"{Given.Text(give, "thing")}/{Given.Text(give, "with")}")) with { Foresees = ForeseeUse },
         Ordered("land.do", Deed) with { Foresees = ForeseeDeed },
         Ordered("land.end", (_, _, _) => new Order("", Land.EndOfDay)),
         new Command("land.meet", Meet) { Foresees = (run, give) => Of(run) is { } w && _land.Foresee(w, Meeting(w, give)).Refusal is { } why ? new(null, why) : new(new NowAt("battle")) },
@@ -154,6 +154,16 @@ public sealed class LandPart : IGamePart
         return seen.Refusal is { } why ? new(null, why) : new(new DeedPreview(seen.Told[0].Numbers["effort"], Land.GroundAt(_world, seen.World, at).Id, Threatened(seen.World)));
     }
 
+    /// <summary>What using a thing would cost and change, or why it cannot be.</summary>
+    GameAnswer? ForeseeUse(RunState run, JsonElement give)
+    {
+        if (run.Place != Name || Of(run) is not { } w) return new(null, "Nobody of yours is out there.");
+        var (us, before) = (Who(give), Ready(run, w));
+        var seen = _land.Foresee(before, new("foreseen", "use", us, -1, $"{Given.Text(give, "thing")}/{Given.Text(give, "with")}"));
+        return seen.Refusal is { } why ? new(null, why) : new(new UsePreview(before.Find(us)![Marching.Effort] - seen.World.Find(us)![Marching.Effort],
+            seen.Told.Where(t => t.What == "changed").Select(t => new Becomes(w.Page.Grid.Hexes[t.At], Land.GroundAt(_world, seen.World, t.At).Id)).ToArray(), Threatened(seen.World)));
+    }
+
     IReadOnlyList<Hex> Threatened(World.World w) => Deeds.Threatened(_world, _land.Believed(w)).Select(h => w.Page.Grid.Hexes[h]).ToArray();
 
     GameAnswer? ForeseeWay(RunState run, JsonElement give)
@@ -180,7 +190,7 @@ public sealed class LandPart : IGamePart
                     foreach (var (good, n) in h.Numbers)
                         run = Tell(run, step.World, Took, $"{h.Because}/{h.Whom}/{good}", h.At, new[] { h.Who, h.Whom! }, new() { ["count"] = n }, new() { ["good"] = good, ["thing"] = step.World.Find(h.Whom!)!.What }, h.Because);
                     break;
-                case "changed" when h.By == Hand.Player:
+                case "changed" when h.By == Hand.Player && h.Whom!.StartsWith("deed.", StringComparison.Ordinal):
                     run = Tell(run, step.World, Did, $"{h.Because}/{h.At}", h.At, new[] { h.Who }, new() { ["effort"] = h.Numbers["effort"] }, new() { ["deed"] = h.Whom!, ["ground"] = Land.GroundAt(_world, step.World, h.At).Id }, h.Because);
                     break;
                 case "sighted" when step.World.Memory.Pieces.FirstOrDefault(s => s.Piece.Id == h.Whom)?.Piece is { Kind: Kinds.Wild } wild:
@@ -263,7 +273,7 @@ public sealed class LandPart : IGamePart
             return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], null, Array.Empty<UseView>());
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
-        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, state.Name, state.Uses.Select(u => new UseView(u.With, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray());
+        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray());
     }
 }
 

@@ -85,10 +85,19 @@ public sealed class WorldContent
             if (g.After is { } after) _ = this[after.To];
             if (g.Spreads is { } s) foreach (var over in s.Over.Append(s.To)) _ = this[over];
         }
+        foreach (var use in Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses))
+        {
+            if (use.With.StartsWith("deed.", StringComparison.Ordinal)) _ = Deeds[use.With];
+            if (use.Lays is { } lays) foreach (var g in lays.Over.Append(lays.To)) _ = this[g];
+        }
         // Nobody is ever shut in: whoever has time gets through.
         if (!this[Tuning.Gate].Changes.Keys.Any(d => Deeds[d].From.Count == 0)) throw new ContentException("tuning.json, gate: there is nothing everybody can do about it");
         foreach (var l in Lands.All)
-            foreach (var s in l.Things) _ = Things[s.What];
+            foreach (var s in l.Things)
+            {
+                _ = Things[s.What];
+                if (s.Beside is { } ground) _ = this[ground];
+            }
     }
 
     public LandGround this[string ground] => _byId.TryGetValue(ground, out var g) ? g : throw new ContentException($"grounds.json: no ground '{ground}'");
@@ -126,13 +135,20 @@ public sealed class WorldContent
     {
         var s = new ThingState(n.Text("name"), n.Text("text"), n.Children("on").Select(u =>
         {
-            var use = new Use(u.Text("with"), u.Text("to"), u.Int("effort", 0), u.Map("gives", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), u.Int("sees", 0));
-            if (use.Gives.Count == 0 && use.Sees == 0 && use.To == name) throw u.Wrong("nothing comes of it");
+            var use = new Use(u.Text("with"), u.Text("to"), u.Int("effort", 0), u.Map("gives", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), u.Int("sees", 0), u.Has("lays") ? LaysOf(u.Child("lays")) : null);
+            if (use.Gives.Count == 0 && use.Sees == 0 && use.Lays is null && use.To == name) throw u.Wrong("nothing comes of it");
             u.End();
             return use;
         }).ToArray(), n.Has("after") ? After(n.Child("after")) : null);
         n.End();
         return s;
+    }
+
+    static Lays LaysOf(Node n)
+    {
+        var l = new Lays(n.Texts("over"), n.Text("to"), n.Int("within"));
+        n.End();
+        return l;
     }
 
     static Later After(Node n)
@@ -144,7 +160,7 @@ public sealed class WorldContent
 
     LandEntry Land(Node n)
     {
-        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near")); s.End(); return x; }).ToArray();
+        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near"), s.TextOrNull("beside")); s.End(); return x; }).ToArray();
         var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("gates"), n.Text("brush"), n.Text("water"), n.Text("stone"),
             Stands("wild"), Stands("things"), n.Texts("names"));
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");
