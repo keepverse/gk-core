@@ -6,5 +6,9 @@
   { "id": "good.pole", "only": "-", "name": "pole", "text": "-", "weight": 1, "perSlot": 1, "worth": 6, "tags": ["Long"] },
   { "id": "good.wine", "only": "-", "name": "wine", "text": "-", "weight": 4, "perSlot": 2, "worth": 9, "tags": ["Liquid"] },
   { "id": "good.bead", "only": "-", "name": "bead", "text": "-", "weight": 1, "perSlot": 4, "worth": 3, "tags": [] },
-  { "id": "good.charm", "only": "-", "name": "charm", "text": "-", "weight": 1, "perSlot": 1, "worth": 1, "tags": [] }
+  { "id": "good.charm", "only": "-", "name": "charm", "text": "-", "weight": 1, "perSlot": 1, "worth": 1, "tags": [] },
+  { "id": "good.bread", "only": "-", "name": "bread", "text": "-", "off": { "foe.boar": 2 }, "weight": 2, "perSlot": 2, "worth": 2, "tags": [], "feeds": 4 },
+  { "id": "good.fish", "only": "-", "name": "fish", "text": "-", "off": { "foe.boar": 1 }, "weight": 2, "perSlot": 2, "worth": 2, "tags": [], "feeds": 2, "keeps": 3 },
+  { "id": "good.drink", "only": "-", "name": "drink", "text": "-", "weight": 4, "perSlot": 2, "worth": 2, "tags": ["Liquid"], "waters": 2 },
+  { "id": "good.flask", "only": "-", "name": "flask", "text": "-", "holds": "good.drink", "weight": 1, "perSlot": 4, "worth": 2, "tags": [] }
 ]

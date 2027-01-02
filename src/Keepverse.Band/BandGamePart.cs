@@ -9,11 +9,13 @@ public sealed class BandGamePart : IGamePart
     readonly Burdens _burdens;
     readonly Peddlers _peddlers;
     readonly BandPages _pages;
+    readonly Nights _nights;
 
     public BandGamePart(BandPart part, GameTable table)
     {
         _burdens = new(part, table.Rules, _peddlers = new(part, table));
-        _pages = new(part, table, _burdens, _peddlers);
+        _nights = new(part, table, _burdens);
+        _pages = new(part, table, _burdens, _peddlers, _nights);
     }
 
     public string Id => BandPart.Name;
@@ -43,9 +45,10 @@ public sealed class BandGamePart : IGamePart
     {
         var (mine, theirs) = Given.As<Scale>(give) is var s ? (s.Give, s.Take) : default;
         Pack Counted(Dictionary<string, int>? all) => all?.Values.Any(n => n < 0) == true ? throw new JsonException("less than nothing was given") : Band.Packs.Of((all ?? new()).Select(x => (x.Key, x.Value)));
-        return new(Counted(mine?.Goods), mine?.Items ?? Array.Empty<string>(), theirs?.Items ?? Array.Empty<string>(), Counted(theirs?.Bodies));
+        return new(Counted(mine?.Goods), mine?.Items ?? Array.Empty<string>(), theirs?.Items ?? Array.Empty<string>(), Counted(theirs?.Bodies)) { Food = Counted(theirs?.Goods) };
     }
 
+    public RunState Night(RunState run, NightSpent night) => _nights.Night(run, night);
     public RunState Ended(RunState before, FightStory story, RunState after) => _burdens.Ended(before, story, after);
     public RunState Heard(RunState run, StackChange change) => _burdens.Heard(run, change);
     public RunState Opened(RunState run) => _burdens.Opened(run);

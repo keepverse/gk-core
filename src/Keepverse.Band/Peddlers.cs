@@ -7,7 +7,11 @@ namespace Keepverse.Band;
 /// <param name="Items">Spare gear given.</param>
 /// <param name="Buys">Gear taken from the cart.</param>
 /// <param name="Bodies">People taken along, by species.</param>
-public sealed record Deal(Pack Goods, IReadOnlyList<string> Items, IReadOnlyList<string> Buys, Pack Bodies);
+public sealed record Deal(Pack Goods, IReadOnlyList<string> Items, IReadOnlyList<string> Buys, Pack Bodies)
+{
+    /// <summary>Food taken from the cart, and what water comes in.</summary>
+    public Pack Food { get; init; } = Packs.Empty;
+}
 
 /// <summary>Who comes to barter, what they want, and what a thing is worth to them.</summary>
 internal sealed class Peddlers
@@ -38,7 +42,7 @@ internal sealed class Peddlers
     {
         var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"peddler/{number}"));
         var name = draw.Pick(T.Names.Where(n => n != before).ToArray());
-        var goods = draw.Pick(C.Goods.All, T.Kinds * 2).Select(g => g.Id).ToArray();
+        var goods = draw.Pick(C.Goods.All.Where(g => !g.Common).ToArray(), T.Kinds * 2).Select(g => g.Id).ToArray();
         return new(number, name, goods.Take(T.Kinds).ToArray(), goods.Skip(T.Kinds).ToArray(), draw.Between(T.Step), Packs.Empty);
     }
 
@@ -48,7 +52,9 @@ internal sealed class Peddlers
         var (draw, level, prizes, slots) = (RandomStream.Of(run.Seed, FormattableString.Invariant($"peddler/{p.Number}/cart")), run.Hero.Level(C), new DropMaker(_rules, run), Enum.GetValues<GearSlot>());
         var gear = Enumerable.Range(0, T.Gear).Select(n => prizes.Make(new[] { slots[n % slots.Length] }, level, prizes.Roll(level, draw) == Rarity.Plain ? Rarity.Plain : Rarity.Wrought, _ => FormattableString.Invariant($"p{p.Number}-{n + 1}"), draw)).ToArray();
         var people = draw.Pick(C.Species.All.Where(s => s.Foe is { Champion: false } f && f.From <= level && s.Tier < T.BelowTier).ToArray(), T.Peoples).Select(s => new Hire(s.Id, draw.Between(T.Bodies))).ToArray();
-        return p with { Gear = gear, People = people };
+        // For a band of their size. Whoever buys more than that wants to sell it.
+        var food = Packs.Of(T.Sells.Select(s => (s.Key, Nights.Units(_rules, run, C.Goods[s.Key].Feeds > 0 ? Nights.Food : Nights.Water, s.Key, draw.Between(s.Value)))));
+        return p with { Gear = gear, People = people, Food = food };
     }
 
     // ---- worth
@@ -62,6 +68,8 @@ internal sealed class Peddlers
     /// <summary>What they give for the next unit of a good when they have had so many.</summary>
     public Amount Next(Peddler p, string good, int had)
     {
+        // Nobody can pay with what everybody needs.
+        if (C.Goods[good].Common) return default;
         const int whole = 1000;
         long share = whole;
         for (var step = had / p.Step; step > 0 && share > T.Least * whole / 100; step--) share = Math.Max(T.Least * whole / 100, share * T.Tires / 100);
@@ -81,7 +89,8 @@ internal sealed class Peddlers
     public Amount Asks(string species) => WorthOf(_part.Tuning, C.Species[species]).Percent(T.Asks);
 
     public Amount Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value)) + d.Items.Sum(id => Worth(run.Bag.First(i => i.Id == id)));
-    public Amount Asks(Peddler p, Deal d) => d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => Asks(b.Key) * b.Value);
+    public Amount Asks(GoodEntry good) => Amount.Of(good.Worth).Percent(T.Asks);
+    public Amount Asks(Peddler p, Deal d) => d.Food.Sum(f => Asks(C.Goods[f.Key]) * f.Value) + d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => Asks(b.Key) * b.Value);
 
     /// <summary>Why they give as much as they do for so many of a good: of "craved", "enough" and "tiring".</summary>
     /// <param name="after">So many others of it that they take first.</param>
@@ -98,7 +107,7 @@ internal sealed class Peddlers
     public IReadOnlyList<Pack> Ways(RunState run, BandState state, Amount asks)
     {
         var p = state.Peddler!;
-        var goods = run.Goods.Select(g => (Id: g.Key, N: g.Value, All: Worth(p, g.Key, g.Value))).OrderByDescending(g => Want(p, g.Id)).ThenByDescending(g => g.All).ThenBy(g => g.Id, StringComparer.Ordinal).ToArray();
+        var goods = run.Goods.Where(g => !C.Goods[g.Key].Common).Select(g => (Id: g.Key, N: g.Value, All: Worth(p, g.Key, g.Value))).OrderByDescending(g => Want(p, g.Id)).ThenByDescending(g => g.All).ThenBy(g => g.Id, StringComparer.Ordinal).ToArray();
         var gear = run.Bag.DistinctBy(i => i.Id).OrderBy(i => state.Fresh?.Contains(i.Id) == true).ThenByDescending(Worth).Select(i => (i.Id, Worth: Worth(i))).ToArray();
         Pack? Way(int first)
         {
@@ -149,7 +158,7 @@ internal sealed class Peddlers
 
         var (added, tried) = (new List<Bit>(), new HashSet<string>(StringComparer.Ordinal));
         IReadOnlyList<Bit>? best = null;
-        while (run.Goods.Where(g => g.Value > on.GetValueOrDefault(g.Key)).Select(g => Unit(g.Key, on.GetValueOrDefault(g.Key))).Concat(run.Bag.Where(i => !items.Contains(i.Id)).Select(Piece)).Where(b => !tried.Contains(b.Id))
+        while (run.Goods.Where(g => !C.Goods[g.Key].Common && g.Value > on.GetValueOrDefault(g.Key)).Select(g => Unit(g.Key, on.GetValueOrDefault(g.Key))).Concat(run.Bag.Where(i => !items.Contains(i.Id)).Select(Piece)).Where(b => !tried.Contains(b.Id))
             .OrderBy(b => b.Waste).ThenBy(b => b.Loss).ThenBy(b => b.Gear).ThenByDescending(b => b.Gear ? 100 : Want(p, b.Id)).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault() is { } one && !(one.Waste && best is not null))
             if (one.Worth < missing)
             {
@@ -189,11 +198,14 @@ internal sealed class Peddlers
         if (run.Out is not null) return $"{p.Name} waits in the camp. Go back there first.";
         foreach (var (good, n) in d.Goods)
             if (run.Goods.GetValueOrDefault(good) is var have && n > have) return C.Goods.Find(good) is { } g ? FormattableString.Invariant($"You carry {have} {g.Name}, not {n}.") : "There is no such good.";
+        if (d.Goods.Keys.Any(g => C.Goods[g].Common)) return $"{p.Name} takes no food and no water. Everybody has to bring their own.";
         if (d.Items.Distinct().Count() < d.Items.Count || d.Items.Any(id => run.Bag.All(i => i.Id != id))) return "That is not among your spare gear.";
         if (d.Buys.Distinct().Count() < d.Buys.Count || d.Buys.Any(id => gear.All(i => i.Id != id))) return $"{p.Name} has no such thing.";
         foreach (var (species, n) in d.Bodies)
             if (people.Where(h => h.Species == species).Sum(h => h.Bodies) is var come && n > come) return come == 0 ? "Nobody of that kind is here." : FormattableString.Invariant($"Only {come} {C.Species[species].Name} would come.");
-        return d.Buys.Count + d.Bodies.Count == 0 ? "You take nothing for it." : Bartered(run, state, d).Refusal;
+        foreach (var (good, n) in d.Food)
+            if (p.Food?.GetValueOrDefault(good) is var have && n > (have ?? 0)) return have is null or 0 ? $"{p.Name} has no such thing." : FormattableString.Invariant($"{p.Name} has only {have} {C.Goods[good].Called(have.Value)}.");
+        return d.Buys.Count + d.Bodies.Count + d.Food.Count == 0 ? "You take nothing for it." : Bartered(run, state, d).Refusal;
     }
 
     public RunStep Barter(RunState run, Deal d)
@@ -209,9 +221,9 @@ internal sealed class Peddlers
     {
         var p = state.Peddler!;
         (run, _) = Burdens.Give(run, d.Goods.Plus(Packs.Of(d.Items.Select(id => (id, 1)))));
-        run = Burdens.Take(run, Packs.Empty, p.Gear!.Where(i => d.Buys.Contains(i.Id)));
+        run = Burdens.Take(run, d.Food, p.Gear!.Where(i => d.Buys.Contains(i.Id)));
         run = (state with { Fresh = d.Buys.Count > 0 ? (state.Fresh ?? Array.Empty<string>()).Concat(d.Buys).ToArray() : state.Fresh, Peddler = p with { Given = p.Given.Plus(d.Goods), Gear = p.Gear!.Where(i => !d.Buys.Contains(i.Id)).ToArray(),
-            People = p.People!.Select(h => h with { Bodies = h.Bodies - d.Bodies.GetValueOrDefault(h.Species) }).Where(h => h.Bodies > 0).ToArray() } }).In(run);
+            People = p.People!.Select(h => h with { Bodies = h.Bodies - d.Bodies.GetValueOrDefault(h.Species) }).Where(h => h.Bodies > 0).ToArray(), Food = p.Food?.Minus(d.Food) } }).In(run);
         return d.Bodies.Aggregate(Burdens.Done(run), (at, b) => at.Refusal is null ? _welcome(at.Run, b.Key, b.Value) : at);
     }
 }

@@ -55,7 +55,8 @@ internal static class Packing
     /// <param name="backs">In their order, which settles a tie.</param>
     /// <param name="byHand">What the player put on a back stays there, as far as it fits.</param>
     /// <param name="levels">Percent, from the lightest: everyone is filled up to one before anyone goes on to the next.</param>
-    public static Packed Of(IReadOnlyList<Back> backs, IReadOnlyDictionary<string, Ware> wares, Pack have, IReadOnlyDictionary<string, Pack> byHand, IReadOnlyList<int> levels)
+    /// <param name="first">So many of these are chosen before anything else when not everything fits.</param>
+    public static Packed Of(IReadOnlyList<Back> backs, IReadOnlyDictionary<string, Ware> wares, Pack have, IReadOnlyDictionary<string, Pack> byHand, IReadOnlyList<int> levels, Func<Pack>? first = null)
     {
         var ids = have.Where(x => x.Value > 0).Select(x => x.Key).OrderBy(id => id, StringComparer.Ordinal).ToArray();
         var free = ids.Select(id => have[id]).ToArray();
@@ -75,14 +76,18 @@ internal static class Packing
         {
             // Not everything fits. What is worth most for the room it takes is chosen first, each as far as all that is chosen still fits.
             var chosen = new int[ids.Length];
-            foreach (var w in Enumerable.Range(0, ids.Length).OrderByDescending(w => wares[ids[w]].Worth.PerMille(each[w].DefaultIfEmpty(0).Max())))
+            void Choose(int w, int upTo)
             {
                 bool Fit(int n) => Lay(chosen.Select((c, i) => i == w ? n : c).ToArray()).Left.All(x => x == 0);
-                var (most, never) = (0, free[w] + 1);
-                for (var n = free[w]; never - most > 1; n = (most + never) / 2)
+                var (most, never) = (chosen[w], upTo + 1);
+                for (var n = upTo; never - most > 1; n = (most + never) / 2)
                     if (Fit(n)) most = n; else never = n;
                 chosen[w] = most;
             }
+            var before = first?.Invoke();
+            for (var w = 0; w < ids.Length; w++)
+                if (before?.GetValueOrDefault(ids[w]) is > 0 and var wanted) Choose(w, Math.Min(wanted, free[w]));
+            foreach (var w in Enumerable.Range(0, ids.Length).OrderByDescending(w => wares[ids[w]].Worth.PerMille(each[w].DefaultIfEmpty(0).Max()))) Choose(w, free[w]);
             laid = Lay(chosen);
         }
         IReadOnlyDictionary<string, Pack> ByBack(int[,] on) => Enumerable.Range(0, backs.Count).ToDictionary(b => backs[b].Id, b => Packs.Of(ids.Select((id, w) => (id, on[b, w]))));
