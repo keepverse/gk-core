@@ -13,54 +13,76 @@ public sealed class ContentTests
     readonly ITestOutputHelper _out;
     public ContentTests(ITestOutputHelper output) => _out = output;
 
-    static Build Worked(int level) => level switch
-    {
-        1 => Hero(1, Pack.Scores(4, 1, 1, 3, 1), "", Pack.Item("base.hook-axe", 1), Pack.Item("base.coat", 1)),
-        5 => Hero(5, Pack.Scores(9, 1, 1, 5, 2), "", Pack.Item("base.hook-axe", 5, "affix.keen"), Pack.Item("base.coat", 5)),
-        _ => Hero(10, Pack.Scores(12, 1, 1, 6, 8), "", Pack.Item("base.hook-axe", 10, "affix.keen"), Pack.Item("base.coat", 10, "affix.stout")),
-    };
-
     static Build Hero(int level, IReadOnlyDictionary<string, int> scores, string nodes, params Item[] gear) => Build.Of(Pack.Content, "H", "species.ashling", level, scores,
         nodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => "node." + n).ToArray(), gear);
 
-    static BattleState Duel(Build hero, int level)
+    /// <summary>The law the whole of growth stands on: who has paid for nothing is as their kind is born, whatever their level says.</summary>
+    [Fact]
+    public void Nobody_grows_stronger_out_of_thin_air()
     {
-        return Battle.Start(Pack.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(0, 0)) }, new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.spearman", level, 1, Side.Enemy), new(1, 0)) },
-            new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
+        var c = Pack.Content;
+        foreach (var s in c.Species.All)
+        {
+            string Numbers(int level) => string.Join(" ", Pack.Rules.Stats(Build.Of(c, "A", s.Id, level, Pack.Scores(), Array.Empty<string>(), Array.Empty<Item>())).Actor.Applied.Select(g => $"{g.Source} {g.Gives}"));
+            Assert.Equal(Numbers(1), Numbers(50));
+        }
+        // And every way to get more has a price.
+        Assert.All(c.Nodes.All, n => Assert.NotEmpty(n.Asks));
+        Assert.All(c.Recipes.All, r => Assert.NotEmpty(r.Needs));
+        // The same for the first point and the last.
+        Assert.Equal(c.Tuning.PointsAt(c.Tuning.PointXp) - c.Tuning.PointsAt(0), c.Tuning.PointsAt(1001 * c.Tuning.PointXp) - c.Tuning.PointsAt(1000 * c.Tuning.PointXp));
+    }
+
+    /// <summary>Somebody with a name and a nameless body of their kind are the same at birth, and after having learned the same.</summary>
+    [Fact]
+    public void A_name_makes_nobody_stronger()
+    {
+        var c = Pack.Content;
+        foreach (var s in c.Species.All)
+            foreach (var xp in new[] { 0, 340, 9000 })
+            {
+                var (one, nameless) = (Build.Of(c, "A", s.Id, 1, Build.ScoresOf(c, s.Id, xp), Array.Empty<string>(), Array.Empty<Item>()), Build.Stack(c, s.Id, 1, 1, Side.Warband, xp: xp));
+                var (a, b) = (Pack.Rules.Stats(one), Pack.Rules.Stats(nameless));
+                Assert.Equal((a.MaxHp, a.Armour, a.Speed, a.Ability(a.Strike!).Damage), (b.MaxHp, b.Armour, b.Speed, b.Ability(b.Strike!).Damage));
+            }
+    }
+
+    [Fact]
+    public void Every_attribute_feeds_the_body_and_none_feeds_an_element()
+    {
+        Assert.Equal(12, Pack.Content.Attributes.All.Count);
+        Assert.All(Pack.Content.Attributes.All.GroupBy(a => a.Posture), g => Assert.Equal(4, g.Count()));
+        Assert.All(Pack.Content.Attributes.All, a =>
+        {
+            Assert.Contains(a.PerPoint, p => p.Channel == "hp" && p.Amount > 0);
+            Assert.True(a.PerPoint.Count > 1, a.Id);
+            Assert.DoesNotContain(a.PerPoint, p => p.For.Tags.Any(t => Words.Elements.Contains(t) || t == "Element"));
+        });
+        // Two to five for each kind, so that nobody is all strength or all weakness.
+        Assert.All(Pack.Content.Species.All, s => Assert.InRange(s.Share.Count, 2, 5));
+        // Among all kinds no attribute is rare and none is everywhere, and no more than a quarter of them leads with the same.
+        var kinds = Pack.Content.Species.All;
+        Assert.All(Pack.Content.Attributes.All, a =>
+        {
+            Assert.InRange(kinds.Sum(s => s.Share.GetValueOrDefault(a.Id)) * 100.0 / (kinds.Count * SpeciesEntry.WholeShare), 5, 20);
+            Assert.InRange(kinds.Count(s => s.Share.GetValueOrDefault(a.Id) == s.Share.Values.Max()), 0, kinds.Count / 4 + 1);
+        });
     }
 
     [Theory]
-    [InlineData(1, 29.8, 52, 2, 28, 2, 109, 10, 11, 22, 33)]
-    [InlineData(5, 69.8, 83, 3.2, 67, 2, 197, 16, 13, 39, 59)]
-    [InlineData(10, 126.1, 122, 4.7, 121, 2, 398, 24, 17, 80, 119)]
-    public void The_worked_numbers_hold(int level, double strike, int bodyHp, double armour, int total, int toKill, int heroHp, int bodyHit, int toDie, int ward, int thread)
+    [InlineData("kind")]
+    [InlineData("even")]
+    [InlineData("bastion")]
+    public void Every_point_can_be_spent_at_once(string way)
     {
-        var s = Duel(Worked(level), level);
-        // The Spearman is faster only at level 1, where Finesse 1 ties and the warband goes first.
-        var (hero, foe) = (s.Fighters[0], s.Fighters[1]);
-        Assert.Equal((decimal)strike, Math.Round(hero.Stats.Ability("skill.strike").Damage, 1));
-        Assert.Equal((bodyHp, (decimal)armour), (foe.Stats.BodyHp, Math.Round(foe.Stats.Armour, 1)));
-        Assert.Equal(heroHp, hero.MaxHp);
-        Assert.Equal((ward, thread), (Rounding.HalfUp(hero.MaxHp * 0.2m), Rounding.HalfUp(hero.MaxHp * 0.3m)));
-
-        var hit = Battle.Apply(s, BattleCommand.Use("skill.strike", new(1, 0))).Events.OfType<Hit>().First();
-        Assert.Equal(total, hit.Amount);
-        Assert.Equal(toKill, (bodyHp + total - 1) / total);
-        var struck = Battle.Apply(s, BattleCommand.End).Events.OfType<Hit>().First(h => h.Actor == "hero");
-        Assert.Equal(bodyHit, struck.Amount);
-        Assert.Equal(toDie, (heroHp + bodyHit - 1) / bodyHit);
-    }
-
-    [Theory]
-    [InlineData(1, 4, 10)]
-    [InlineData(5, 9, 27)]
-    [InlineData(10, 12, 52)]
-    public void The_worked_burns_hold(int level, int wits, int tick)
-    {
-        var affixes = level == 1 ? Array.Empty<string>() : new[] { "affix.smouldering" };
-        var hero = Hero(level, Pack.Scores(1, 1, wits, 1, 1), "", Pack.Item("base.ember-staff", level, affixes), Pack.Item("base.coat", level));
-        var s = Battle.Apply(Duel(hero, level), BattleCommand.Use("skill.strike", new(1, 0))).State;
-        Assert.Equal(tick, Battle.Apply(s, BattleCommand.End).Events.OfType<Tick>().First().Amount);
+        var (c, rules) = (Pack.Content, new Run(Pack.Rules));
+        var run = new RunState { People = new[] { new Person(RunState.HeroId, "H", "species.korrin") { Xp = 1234, Scores = Pack.Scores("focus 9") } } };
+        var left = run.Hero.PointsLeft(c);
+        var spent = rules.Spend(run, way).Run.Hero;
+        Assert.Equal((0, left), (spent.PointsLeft(c), spent.Scores.Sum(s => s.Value - run.Hero.Scores[s.Key])));
+        Assert.All(spent.Scores, s => Assert.True(s.Value >= run.Hero.Scores[s.Key]));
+        if (way == "bastion") Assert.All(c.Attributes.All.Where(a => a.Posture != way), a => Assert.Equal(run.Hero.Scores[a.Id], spent.Scores[a.Id]));
+        Assert.NotNull(rules.Spend(run, "nobody").Refusal);
     }
 
     [Fact]
@@ -74,7 +96,9 @@ public sealed class ContentTests
     public void Levels_take_the_experience_they_should()
     {
         int Level(int xp) => new RunState { People = new[] { new Person(RunState.HeroId, "H", "") { Xp = xp } } }.Hero.Level(Pack.Content);
-        Assert.Equal((1, 2, 2, 3, 9, 10, 10), (Level(99), Level(100), Level(274), Level(275), Level(3599), Level(3600), Level(99999)));
+        Assert.Equal((1, 2, 2, 3, 9, 10), (Level(99), Level(100), Level(274), Level(275), Level(3599), Level(3600)));
+        // There is no last one, and each asks for more than the one before.
+        Assert.True(Level(1_000_000) > 100 && Levels.ToNext(Pack.Content, 200) > Levels.ToNext(Pack.Content, 199));
     }
 
     [Fact]
@@ -173,35 +197,22 @@ public sealed class ContentTests
     });
 
     [Fact]
-    public void A_hero_who_only_learns_Wits_has_a_Quick_skill_by_level_two()
-    {
-        var (c, rules) = (Pack.Content, new Run(Pack.Rules));
-        // Creation allows 4 in one attribute, so two points go elsewhere; they open no Quick skill.
-        var hero = rules.Create(1, "W", "species.ashling", "base.ember-staff", "species.bowman", Pack.Scores(3, 1, 4, 1, 1)).Run;
-        Assert.DoesNotContain(Skills(hero), s => s.Slot == Slot.Quick);
-        hero = rules.Raise(rules.Raise(hero.With(RunState.HeroId, x => x with { Xp = 100 }), "wits").Run, "wits").Run;
-        Assert.Equal(6, hero.Hero.Scores["wits"]);
-        Assert.Contains(Skills(hero), s => s.Slot == Slot.Quick);
-
-        // What the species is born with does not count, nor what everybody can do.
-        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.HeroBuild(Pack.Rules)).Actor.Actions.Except(c.Species[run.Hero.Species].Skills).Select(id => c.Skills[id]).Where(s => s.Need != Need.None);
-    }
-
-    [Fact]
     public void A_node_keeps_something_for_a_master()
     {
-        Build Hero(int wits) => ContentTests.Hero(10, Pack.Scores(1, 1, wits, 1, 1), "flashpoint", Pack.Item("base.ember-staff", 1));
+        Build Hero(int ferocity) => ContentTests.Hero(10, Pack.Scores($"ferocity {ferocity}"), "flashpoint", Pack.Item("base.ember-staff", 1));
         int Wards(Build b) => Pack.Rules.Stats(b).Triggers(Moment.ActivationEnd).Count();
-        Assert.Equal((0, 1), (Wards(Hero(12)), Wards(Hero(13))));
+        Assert.Equal((0, 1), (Wards(Hero(39)), Wards(Hero(40))));
         Sheet Sheet(Build b) => new(Pack.Rules, b, Build.Stack(Pack.Content, "species.bowman", 10, 3, Side.Warband, b));
-        Assert.Contains(Sheet(Hero(12)).To(Sheet(Hero(13))), c => c.Name == "Flashpoint");
+        Assert.Contains(Sheet(Hero(39)).To(Sheet(Hero(40))), c => c.Name == "Flashpoint");
     }
 
     static RunState RandomHero(Random random, ulong seed)
     {
         var c = Pack.Content;
         var scores = c.Attributes.All.ToDictionary(a => a.Id, _ => 1);
-        for (var i = 0; i < 23; i++) scores[c.Attributes.All[random.Next(5)].Id]++;
+        // Nobody gets to the end of an arm who cares for everything alike.
+        var loves = c.Attributes.All.OrderBy(_ => random.Next()).Take(4).Select(a => a.Id).ToArray();
+        for (var i = 0; i < c.Tuning.PointsAt(3600); i++) scores[loves[random.Next(loves.Length)]]++;
         var gear = Enum.GetValues<GearSlot>().Select(slot =>
         {
             var fabled = c.Fabled.All.Where(f => c.Bases[f.Base].Slot == slot).OrderBy(_ => random.Next()).First();
@@ -212,8 +223,8 @@ public sealed class ContentTests
         var rules = new Run(Pack.Rules);
         var run = new RunState
         {
-            Seed = seed, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Best = random.Next(3, 11), Won = 5, People = new[] { new Person(RunState.HeroId, "R", c.Species.All[random.Next(c.Species.All.Count)].Id) { Scores = scores, Worn = gear, Xp = 3600 } }, };
-        for (var tries = 0; tries < 200 && run.Hero.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(c.Nodes.All.Count)].Id).Run;
+            Seed = seed, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Best = random.Next(3, 11), Won = 5, Goods = Pack.Plenty, People = new[] { new Person(RunState.HeroId, "R", c.Species.All[random.Next(c.Species.All.Count)].Id) { Scores = scores, Worn = gear, Xp = 3600 } }, };
+        for (var tries = 0; tries < 200 && run.Hero.Nodes.Count < 9 && run.Hero.NodesLeft(c, run) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(c.Nodes.All.Count)].Id).Run;
         return rules.TakeDrop(run with { Spoils = new Spoils(new[] { gear[0] with { Id = "spare" } }) }, "spare").Run;
     }
 }

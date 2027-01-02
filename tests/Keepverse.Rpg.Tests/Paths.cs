@@ -4,44 +4,40 @@ namespace Keepverse.Rpg.Tests;
 /// one attribute.</summary>
 sealed record GrownHero(string Name, string Species, IReadOnlyDictionary<string, int> Scores, IReadOnlyList<string> Nodes, Item[] Gear, int Level)
 {
-    /// <param name="Start">Scores at creation, in the order might, finesse, wits, vigour, command.</param>
-    /// <param name="Points">Where the two points of each level go, by first letter.</param>
+    /// <param name="Start">Scores at creation beside 1 in everything.</param>
+    /// <param name="Points">Where the points they buy go, over and over.</param>
     /// <param name="Nodes">One for each level, from the second.</param>
     /// <param name="Gear">A base and the affixes it gathers.</param>
-    sealed record Path(string Species, int[] Start, string Points, string Nodes, string Weapon, string Armour, string Charm);
-
-    const string Letters = "mfwvc";
+    sealed record Path(string Species, string Start, string Points, string Nodes, string Weapon, string Armour, string Charm);
 
     static readonly Dictionary<string, Path> Paths = new()
     {
-        ["Ram"] = new("korrin", new[] { 4, 1, 1, 3, 1 }, "mm mv mm vc wv mf mf mw cc", "heavy-hands follow-through thick-blood ram-the-wall breakwater answer-back drilled tempered kindling-mind",
+        ["Ram"] = new("korrin", "might 4, onslaught 4, bulwark 4, fortitude 4", "might vigor onslaught ferocity agility retribution", "heavy-hands follow-through thick-blood ram-the-wall breakwater answer-back drilled tempered kindling-mind",
             "hook-axe keen heavy-handed leeching", "plate stout plated captains", "drum stout keen brisk"),
-        ["Kiln"] = new("ashling", new[] { 3, 1, 4, 1, 1 }, "ww ff wv wv wv wv wv wv mc", "kindling-mind wide-weather flashpoint thick-blood far-weather answer-back tempered true-aim drilled",
+        ["Kiln"] = new("ashling", "ferocity 5, might 3, precision 4, vigor 4", "ferocity vigor precision agility might retribution", "kindling-mind wide-weather flashpoint thick-blood far-weather answer-back tempered true-aim drilled",
             "ember-staff smouldering keen forking", "coat stout leeching plated", "lens keen smouldering stout"),
-        ["Captain"] = new("fenner", new[] { 1, 3, 1, 1, 4 }, "cc cv cc fv fv fc fv cf cv", "drilled quick-march one-will true-aim crossed-lines soft-step thick-blood open-season answer-back",
+        ["Captain"] = new("fenner", "precision 4, agility 3, focus 3, composure 4, pierce 3", "retribution precision agility vigor pierce", "drilled quick-march one-will true-aim crossed-lines soft-step thick-blood open-season answer-back",
             "long-bow keen farcast leeching", "coat captains stout brisk", "drum stout captains keen"),
-        ["Might"] = Single("korrin", 'm', "heavy-hands follow-through thick-blood ram-the-wall drilled true-aim kindling-mind",
+        ["Might"] = Single("korrin", "might", "heavy-hands follow-through thick-blood ram-the-wall drilled true-aim kindling-mind",
             "hook-axe keen leeching heavy-handed", "plate stout plated leeching", "drum stout keen"),
-        ["Finesse"] = Single("fenner", 'f', "true-aim soft-step thick-blood open-season drilled heavy-hands kindling-mind",
+        ["Agility"] = Single("fenner", "agility", "true-aim soft-step thick-blood open-season drilled heavy-hands kindling-mind",
             "long-bow keen leeching farcast", "coat stout leeching brisk", "drum stout keen brisk"),
-        ["Wits"] = Single("ashling", 'w', "kindling-mind wide-weather flashpoint thick-blood true-aim drilled heavy-hands",
+        ["Ferocity"] = Single("ashling", "ferocity", "kindling-mind wide-weather flashpoint thick-blood true-aim drilled heavy-hands",
             "ember-staff smouldering leeching keen", "coat stout leeching", "lens stout keen smouldering"),
-        ["Vigour"] = Single("korrin", 'v', "thick-blood answer-back bone-to-blade heavy-hands drilled true-aim kindling-mind",
+        ["Vigor"] = Single("korrin", "vigor", "thick-blood answer-back bone-to-blade heavy-hands drilled true-aim kindling-mind",
             "hook-axe keen leeching", "plate stout leeching", "drum stout keen"),
-        ["Command"] = Single("fenner", 'c', "drilled quick-march one-will thick-blood true-aim heavy-hands kindling-mind",
+        ["Retribution"] = Single("fenner", "retribution", "drilled quick-march one-will thick-blood true-aim heavy-hands kindling-mind",
             "long-bow keen leeching", "coat captains stout leeching", "drum captains stout keen"),
     };
 
-    static Path Single(string species, char attribute, string nodes, string weapon, string armour, string charm) =>
-        new(species, Letters.Select(l => l == attribute ? 6 : 1).ToArray(), string.Join(' ', Enumerable.Repeat(new string(attribute, 2), 9)), nodes, weapon, armour, charm);
+    static Path Single(string species, string attribute, string nodes, string weapon, string armour, string charm) => new(species, $"{attribute} 13", attribute, nodes, weapon, armour, charm);
 
     public static GrownHero Of(string path, int level)
     {
-        var p = Paths[path];
-        var scores = (int[])p.Start.Clone();
-        foreach (var point in string.Concat(p.Points.Split(' ').Take(level - 1))) scores[Letters.IndexOf(point)]++;
-        return new(path, "species." + p.Species, Pack.Scores(scores[0], scores[1], scores[2], scores[3], scores[4]),
-            p.Nodes.Split(' ').Take(level - 1).Select(n => "node." + n).ToArray(), Worn(p, level), level);
+        var (p, c) = (Paths[path], Pack.Content);
+        var (scores, points) = (Pack.Scores(p.Start).ToDictionary(x => x.Key, x => x.Value), p.Points.Split(' '));
+        for (var i = 0; i < c.Tuning.PointsAt(Levels.At(c, level)) - c.Tuning.CreationPoints; i++) scores[points[i % points.Length]]++;
+        return new(path, "species." + p.Species, scores, p.Nodes.Split(' ').Take(level - 1).Select(n => "node." + n).ToArray(), Worn(p, level), level);
     }
 
     /// <summary>A plain start, a first affix from level 2, a charm from 4, and wrought pieces as they become common.</summary>
@@ -57,11 +53,10 @@ sealed record GrownHero(string Name, string Species, IReadOnlyDictionary<string,
     /// <summary>A run at this hero's level, with a board drawn from the seed.</summary>
     public RunState Run(ulong seed)
     {
-        var c = Pack.Content;
-        var xp = Enumerable.Range(1, Level - 1).Sum(n => c.Tuning.LevelXp + c.Tuning.LevelXpStep * (n - 1));
+        var xp = Levels.At(Pack.Content, Level);
         var run = new RunState
         {
-            Seed = seed, Stacks = Pack.StacksOf(Species).Select(s => s with { Xp = xp }).ToArray(), Won = 9, Best = Level, Spoils = new Spoils(new[] { Gear[0] with { Id = "spare" } }), People = new[] { new Person(RunState.HeroId, Name, Species) { Scores = Scores, Worn = Gear, Xp = xp, Nodes = Nodes } }, };
+            Seed = seed, Stacks = Pack.StacksOf(Species).Select(s => s with { Xp = xp }).ToArray(), Won = 9, Best = Level, Spoils = new Spoils(new[] { Gear[0] with { Id = "spare" } }), People = new[] { new Person(RunState.HeroId, Name, Species) { Scores = Scores, Worn = Gear, Xp = xp, Nodes = Nodes, Paid = Nodes } }, };
         return new Run(Pack.Rules).TakeDrop(run, "spare").Run;
     }
 }

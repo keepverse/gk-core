@@ -74,7 +74,7 @@ public sealed class CapturePart : IActorPart, IGamePart
                 who = FormattableString.Invariant($"person-{after.Named + 1}");
                 var someone = new Person(who, build.Name, build.Species)
                 {
-                    Xp = Levels.At(C, build.Level), Scores = build.Scores, Nodes = build.Nodes, Traits = build.Traits, Legion = Person.Resting,
+                    Xp = Levels.At(C, build.Level), Scores = build.Scores, Nodes = build.Nodes, Paid = build.Nodes, Traits = build.Traits, Legion = Person.Resting,
                     Origin = new(C.Species[build.Species].Rarity, false, story.Fight.Title),
                 };
                 after = _table!.Joined(after with { Named = after.Named + 1, People = after.People.Append(someone).ToArray() }, who);

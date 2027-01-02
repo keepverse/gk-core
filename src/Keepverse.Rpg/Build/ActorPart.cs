@@ -27,6 +27,9 @@ public interface IActorPart
     /// <param name="who"><see cref="RunState.HeroId"/> or the id of a stack.</param>
     object? Knows(RpgRules rules, RunState run, string who) => null;
 
+    /// <summary>Skills somebody has from this system.</summary>
+    IReadOnlyList<string> Teaches(Build b) => Array.Empty<string>();
+
     /// <summary>The name and text of something only this system has, where it names it as a source.</summary>
     Word? WordOf(string id) => null;
 

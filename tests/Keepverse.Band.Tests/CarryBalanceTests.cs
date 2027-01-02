@@ -25,7 +25,8 @@ public sealed class CarryBalanceTests
     {
         var c = Pack.Content;
         var camp = new Burdens(Pack.Band, Pack.Rules, null!);
-        var people = c.Species.All.Where(s => s.Wild is null).ToArray();
+        // Whoever always asks for a lord bears as much as a whole stack; the choice is among those anybody can lead.
+        var people = c.Species.All.Where(s => s.Wild is null && s.Tier < Pack.Band.Tuning.Peddler.BelowTier).ToArray();
         var best = c.Goods.All.ToDictionary(g => g.Id, g =>
         {
             var holds = people.Select(s => (s.Id, Each: camp.BackOf(s.Id, Build.Stack(c, s.Id, 5, 1, Side.Warband), new[] { Burdens.WareOf(g) }).Each(g.Id))).OrderByDescending(x => x.Each).ToArray();
@@ -274,7 +275,7 @@ public sealed class CarryBalanceTests
         {
             var scores = preset.Scores.OrderByDescending(s => s.Value).Take(2).Select(s => s.Key).ToArray();
             for (var i = 0; run.Hero.PointsLeft(c) > 0; i++) run = Send(run, "attribute.raise", new { attribute = scores[i % 2] });
-            while (run.Hero.NodesLeft(c) > 0 && ((TreeView)Read("tree")).Nodes.FirstOrDefault(n => n.State == "open") is { } node) run = Send(run, "tree.open", new { node = node.Id });
+            while (((TreeView)Read("tree")).Nodes.FirstOrDefault(n => n.State == "open" && n.Asks.All(a => a.Have >= a.Needs)) is { } node) run = Send(run, "tree.open", new { node = node.Id });
         }
 
         Day Market()

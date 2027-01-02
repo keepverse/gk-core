@@ -46,12 +46,15 @@ sealed record Draft(string Name, string Species, string Stack, int Level, IReadO
         var scores = c.Attributes.All.ToDictionary(a => a.Id, _ => 1);
         var hero = new Draft("somebody", species.Id, stack, level, scores, Array.Empty<string>(), Array.Empty<Item>()).AtCamp(c);
         while (hero.Hero.PointsLeft(c) > 0) hero = run.Raise(hero, Pick(loves)).Run;
-        for (var tried = c.Nodes.All.OrderBy(_ => dice.Next()).ToList(); hero.Hero.NodesLeft(c) > 0;)
+        // Nodes are paid in goods; somebody who has come so far has opened about as many as people of the world have.
+        hero = hero with { Goods = c.Goods.All.ToDictionary(g => g.Id, _ => 999) };
+        var most = c.Tuning.NodesPerLevel * (level - 1);
+        for (var tried = c.Nodes.All.OrderBy(_ => dice.Next()).ToList(); hero.Hero.Nodes.Count < most;)
         {
             // Links open more as more is open, so the same list is walked until nothing opens.
             var opened = false;
             foreach (var n in tried.ToArray())
-                if (hero.Hero.NodesLeft(c) > 0 && run.OpenNode(hero, n.Id) is { Refusal: null } step) { hero = step.Run; tried.Remove(n); opened = true; break; }
+                if (run.OpenNode(hero, n.Id) is { Refusal: null } step) { hero = step.Run; tried.Remove(n); opened = true; break; }
             if (!opened) break;
         }
         var draft = new Draft("somebody", species.Id, stack, level, hero.Hero.Scores, hero.Hero.Nodes, Array.Empty<Item>());

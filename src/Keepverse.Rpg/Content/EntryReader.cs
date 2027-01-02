@@ -11,7 +11,7 @@ internal sealed class EntryReader
 
     Vocabulary Known => _tuning.Vocabulary;
 
-    public static AttributeEntry Attribute(Node n, Vocabulary words) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Children("perPoint").Select(p =>
+    public static AttributeEntry Attribute(Node n, Vocabulary words) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("posture"), n.Children("perPoint").Select(p =>
     {
         var channel = p.Text("number");
         if (!words.HasChannel(channel)) throw p.Wrong($"unknown channel '{channel}'");
@@ -103,14 +103,17 @@ internal sealed class EntryReader
 
     static int AtLeastOne(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");
 
-    public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), n.Map("needs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("after"));
+    public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), Price(n, "needs"), n.TextOrNull("after"));
 
     public AffixEntry Affix(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Texts("slots").Select(s =>
         Enum.TryParse<GearSlot>(s, ignoreCase: true, out var slot) ? slot : throw n.Wrong($"unknown slot '{s}'")).ToArray(), Gifts(n));
 
     public FabledEntry Fabled(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("base"), Gifts(n));
 
-    public NodeEntry Node(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("arm"), n.Int("x"), n.Int("y"), n.Texts("links"), Need(n), Gifts(n));
+    public NodeEntry Node(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("arm"), n.Int("x"), n.Int("y"), n.Texts("links"), Need(n), Price(n, "asks"), Gifts(n));
+
+    /// <summary>A price in goods. Nothing that makes anybody stronger is free, so it cannot be empty.</summary>
+    static IReadOnlyDictionary<string, int> Price(Node n, string field) => n.Map(field, (c, k) => AtLeastOne(c, k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal) is { Count: > 0 } price ? price : throw n.Wrong($"field '{field}' must name a price");
 
     public TwistEntry Twist(Node n)
     {

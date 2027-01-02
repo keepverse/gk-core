@@ -11,8 +11,19 @@ static class Pack
     public static readonly RpgRules Rules = new(RpgContent.Load(Folder, Band));
     public static RpgContent Content => Rules.Content;
 
-    public static IReadOnlyDictionary<string, int> Scores(int might, int finesse, int wits, int vigour, int command) =>
-        new Dictionary<string, int> { ["might"] = might, ["finesse"] = finesse, ["wits"] = wits, ["vigour"] = vigour, ["command"] = command };
+    /// <summary>One point in everything but these, as "might 4, vigor 3".</summary>
+    public static IReadOnlyDictionary<string, int> Scores(string but = "")
+    {
+        var scores = Content.Attributes.All.ToDictionary(a => a.Id, _ => 1);
+        foreach (var x in but.Split(", ", StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(' '))) scores[x[0]] = scores.ContainsKey(x[0]) ? int.Parse(x[1]) : throw new ArgumentException(x[0]);
+        return scores;
+    }
+
+    /// <summary>The scores of a beginner who spent every point: those of a preset.</summary>
+    public static IReadOnlyDictionary<string, int> Ram => Content.Presets["preset.ram"].Scores;
+
+    /// <summary>Enough of everything to pay any price of the pack.</summary>
+    public static IReadOnlyDictionary<string, int> Plenty => Content.Goods.All.ToDictionary(g => g.Id, _ => 99);
 
     /// <summary>The stack a preset of this people brings.</summary>
     public static IReadOnlyList<Stack> StacksOf(string species)

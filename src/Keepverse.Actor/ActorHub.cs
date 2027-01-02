@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Keepverse.Actor;
 
 /// <summary>
@@ -11,6 +13,8 @@ public sealed class ActorHub<TSubject>
 {
     readonly ActorRules _rules;
     readonly IContributor<TSubject>[] _contributors;
+    /// <summary>What so many points of a score give, which is the same for everybody who has them.</summary>
+    readonly ConcurrentDictionary<(string Score, double Points), Contribution[]> _worth = new();
 
     public ActorHub(ActorRules rules, IEnumerable<IContributor<TSubject>> contributors)
     {
@@ -38,7 +42,8 @@ public sealed class ActorHub<TSubject>
         var all = answers.Values.SelectMany(a => a.Gifts).ToList();
 
         // Scores first: gates read them, so nothing gated may feed them.
-        var scores = _rules.Scores.ToDictionary(s => s, s => Fold(_rules.Channel(s), all.Where(c => IsScoreGift(c, s))), StringComparer.Ordinal);
+        var feeding = all.Where(IsScoreGift).ToLookup(c => ((Gift.Number)c.Gives).Channel, StringComparer.Ordinal);
+        var scores = _rules.Scores.ToDictionary(s => s, s => Fold(_rules.Channel(s), feeding[s]), StringComparer.Ordinal);
 
         var applied = new List<Contribution>();
         var locked = new List<Contribution>();
@@ -50,19 +55,20 @@ public sealed class ActorHub<TSubject>
                 : throw new ActorRuleException($"'{c.Source}' needs '{need.Key}', which is not a score"));
             (met ? applied : locked).Add(c);
         }
-        foreach (var p in _rules.PerPoint)
-            if (scores[p.Score] != 0)
-                applied.Add(new Contribution(p.Score, new Gift.Number(p.Channel, p.Op, p.Amount * scores[p.Score], p.For), Need.None));
+        foreach (var (score, points) in scores)
+            if (points != 0)
+                applied.AddRange(_worth.GetOrAdd((score, points), x => _rules.PerPoint.Where(p => p.Score == x.Score)
+                    .Select(p => new Contribution(p.Score, new Gift.Number(p.Channel, p.Op, p.Amount * x.Points, p.For), Need.None)).ToArray()));
 
         return new ResolvedActor(_rules, count, applied, locked,
             answers.Where(a => a.Value.NothingBecause is not null).ToDictionary(a => a.Key, a => a.Value.NothingBecause!, StringComparer.Ordinal));
     }
 
-    static bool IsScoreGift(Contribution c, string score)
+    bool IsScoreGift(Contribution c)
     {
-        if (c.Gives is not Gift.Number n || n.Channel != score) return false;
+        if (c.Gives is not Gift.Number n || !_rules.IsScore(n.Channel)) return false;
         if (c.Needs.Scores.Count > 0 || !n.For.Equals(TagSet.Any))
-            throw new ActorRuleException($"'{c.Source}' raises score '{score}', so it cannot have a need or a scope");
+            throw new ActorRuleException($"'{c.Source}' raises score '{n.Channel}', so it cannot have a need or a scope");
         return true;
     }
 

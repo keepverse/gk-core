@@ -10,15 +10,24 @@ public sealed record WildStrength(int Stacks, int Worth);
 /// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
 /// <param name="BudgetPerLevel">And as many for each level above the first.</param>
 /// <param name="EliteFrom">The level captains appear at: that of every contract, unless this strength waits longer.</param>
-public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors, int EliteFrom);
+public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Mirrors, int EliteFrom);
 
 public sealed record CountFrom(int From, int Count);
+
+/// <summary>What fights teach.</summary>
+/// <param name="First">Experience for each point of cost that falls, in a fight of the first level.</param>
+/// <param name="PerLevel">And so much more for each level above it.</param>
+/// <param name="PerTwist">Percent more for each twist.</param>
+/// <param name="There">Percent of it that goes to everybody who was there, by head; the rest goes by what they did.</param>
+/// <param name="Beneath">Percent less for each level somebody is above the fight.</param>
+/// <param name="Passed">Percent that arrives of what is handed on to somebody else.</param>
+public sealed record LearningTuning(int First, int PerLevel, int PerTwist, int There, int Beneath, int Passed);
 
 /// <param name="StackWorth">Body points of one stack before another kind joins them.</param>
 /// <param name="DearestShare">Percent of a contract's body points one body may cost that is dearer than a whole stack.</param>
 /// <param name="EliteEvery">One more elite for so many commanders who march.</param>
 /// <param name="MirrorCost">Body points an elite with the hero's own nodes is worth on top.</param>
-public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int LossShare, decimal Budget, decimal BudgetPerLevel, decimal StackWorth, int DearestShare,
+public sealed record ContractTuning(decimal Budget, decimal BudgetPerLevel, decimal StackWorth, int DearestShare,
     IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int EliteEvery, int ChampionFrom, int ChampionChance, int MirrorFrom, decimal MirrorCost, int Drops, int DropsHeroFell, int FabledWin);
 
 public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
@@ -62,6 +71,8 @@ public sealed class Tuning
     /// <summary>What anyone with a growth of their own can learn.</summary>
     public IReadOnlyList<string> Learn { get; private set; } = null!;
     /// <summary>Souls for taking points or nodes back, times how often it was done before.</summary>
+    /// <summary>Builds somebody can keep by name.</summary>
+    public int SavedBuilds { get; private set; }
     public int AgainPrice { get; private set; }
     /// <summary>How many learned skills one person takes into a fight.</summary>
     public int SkillPlaces { get; private set; }
@@ -103,18 +114,21 @@ public sealed class Tuning
     public decimal MindPrepared { get; private set; }
     /// <summary>What the other side could do next counts for this much of what is done now, when a Quick is weighed.</summary>
     public decimal MindOutlook { get; private set; }
-    public int LevelCap { get; private set; }
     public int LevelXp { get; private set; }
     public int LevelXpStep { get; private set; }
-    public int PointsPerLevel { get; private set; }
+    /// <summary>Experience one point of an attribute costs: the same for the first and for the thousandth.</summary>
+    public int PointXp { get; private set; }
+    /// <summary>Nodes that people of the world have had for each level above the first. The player's pay for theirs.</summary>
     public int NodesPerLevel { get; private set; }
-    /// <summary>Percent more experience for each level somebody is behind the hero.</summary>
-    public int Behind { get; private set; }
+    /// <summary>How much more one point makes somebody worth, in percent, when warbands are weighed against each other.</summary>
+    public int PointWorth { get; private set; }
+    /// <summary>Points everybody is born with, whoever they are.</summary>
     public int CreationPoints { get; private set; }
     public int CreationMax { get; private set; }
+    public LearningTuning Learning { get; private set; } = null!;
 
-    /// <summary>Points for attributes someone of this level has had to spend.</summary>
-    public int PointsAt(int level) => CreationPoints + PointsPerLevel * (level - 1);
+    /// <summary>Points for attributes somebody who has learned so much has had to spend.</summary>
+    public int PointsAt(int xp) => CreationPoints + xp / PointXp;
     public ContractTuning Contract { get; private set; } = null!;
     public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
     public DropTuning Drop { get; private set; } = null!;
@@ -149,7 +163,7 @@ public sealed class Tuning
     {
         if (!Curves.ContainsKey(LevelCurve)) throw n.Wrong($"curves: '{LevelCurve}' is missing");
         Base = n.Map("base", (c, k) => Vocabulary.HasChannel(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
-        (Learn, SkillPlaces, AgainPrice) = (n.Texts("learn"), n.Int("skillPlaces"), n.Int("againPrice"));
+        (Learn, SkillPlaces, AgainPrice, SavedBuilds) = (n.Texts("learn"), n.Int("skillPlaces"), n.Int("againPrice"), n.Int("savedBuilds"));
         var start = n.Child("start");
         (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();
@@ -187,17 +201,24 @@ public sealed class Tuning
     void ReadRun(Node n)
     {
         var level = n.Child("level");
-        (LevelCap, LevelXp, LevelXpStep, PointsPerLevel, NodesPerLevel, Behind) = (level.Int("cap"), level.Int("xp"), level.Int("xpStep"), level.Int("points"), level.Int("nodes"), level.Int("behind"));
+        (LevelXp, LevelXpStep) = (level.Int("xp"), level.Int("xpStep"));
         level.End();
+        var point = n.Child("point");
+        (PointXp, PointWorth) = (point.Int("xp"), point.Int("worth"));
+        point.End();
+        if (LevelXp < 1 || LevelXpStep < 0 || PointXp < 1) throw n.Wrong("levels and points cost experience");
+        NodesPerLevel = n.Int("nodesOfOthers");
+        var l = n.Child("learning");
+        Learning = End(l, new LearningTuning(l.Int("first"), l.Int("perLevel"), l.Int("perTwist"), l.Int("there"), l.Int("beneath"), l.Int("passed")));
         var creation = n.Child("creation");
         (CreationPoints, CreationMax) = (creation.Int("points"), creation.Int("max"));
         creation.End();
         var c = n.Child("contract");
-        Contract = End(c, new ContractTuning(c.Int("xp"), c.Int("xpPerLevel"), c.Int("xpPerTwist"), c.Int("lossShare"), c.Number("budget"), c.Number("budgetPerLevel"), c.Number("stackWorth"), c.Int("dearestShare"),
+        Contract = End(c, new ContractTuning(c.Number("budget"), c.Number("budgetPerLevel"), c.Number("stackWorth"), c.Int("dearestShare"),
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"), c.Int("eliteEvery"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
         Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("share"), o.Int("levels"), o.Number("budget"), o.Number("budgetPerLevel", 0), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
-            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors"), o.Has("eliteFrom") ? o.Int("eliteFrom") : Contract.EliteFrom))).ToArray();
+            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("mirrors"), o.Has("eliteFrom") ? o.Int("eliteFrom") : Contract.EliteFrom))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
             d.Map("affixes", (x, k) => x.Int(k)).ToDictionary(x => Enum.Parse<Rarity>(x.Key, ignoreCase: true), x => x.Value), d.Int("tiers"), d.Int("levelsPerTier")));

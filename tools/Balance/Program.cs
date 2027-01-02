@@ -34,6 +34,13 @@ switch (args.FirstOrDefault())
         foreach (var what in pay.SelectMany(p => p.Shown.Keys).Distinct().Order(StringComparer.Ordinal))
             Console.WriteLine($"  {what,-26}{string.Concat(pay.Select(p => p.Shown.GetValueOrDefault(what) is > 0 and var often ? $"{1 / often,9:0.#}" : $"{"never",9}"))}");
         return 0;
+    case "campaign":
+        var turns = new Campaign(arena).Play(int.Parse(Setting("games", "8")), int.Parse(Setting("fights", "50")), Setting("offer", "Even"), args.Contains("--auto"), cores);
+        Console.WriteLine($"{"fights",-8}{"won",5}{"level",7}{"bodies",8}{"people",8}{"stars",7}{"down",6}{"dead",6}{"by people",11}{"souls held",12}{"gained",8}  spent on");
+        foreach (var g in turns.GroupBy(t => (t.Fight - 1) / 5).OrderBy(g => g.Key))
+            Console.WriteLine($"{$"{g.Key * 5 + 1}-{g.Key * 5 + 5}",-8}{100.0 * g.Count(t => t.Won) / g.Count(),4:0}%{g.Average(t => t.Level),7:0.0}{g.Average(t => t.Bodies),8:0}{g.Average(t => t.People),8:0.0}{g.Average(t => t.Stars),7:0.0}{g.Average(t => t.Down),6:0.0}{g.Average(t => t.Dead),6:0.0}"
+                + $"{100.0 * g.Sum(t => t.ByPeople) / Math.Max(1, g.Sum(t => t.Felled)),10:0}%{g.Average(t => t.Souls),12:0}{g.Average(t => t.Gained),8:0}  {string.Join(", ", g.SelectMany(t => t.Spent).GroupBy(x => x.Key).OrderByDescending(x => x.Sum(y => y.Value)).Select(x => $"{x.Key} {x.Sum(y => y.Value) / g.Count()}"))}");
+        return 0;
     default:
         Console.WriteLine("""
             balance survey [--seconds 50] [--cores N] [--pack FOLDER]
@@ -44,6 +51,9 @@ switch (args.FirstOrDefault())
             balance income [--seconds 50]
               What a won contract pays at each level, and how many it takes to be offered each item: what things are worth, in fights.
               The player is a simple one: it sees the next step, not the plan behind a build.
+            balance campaign [--games 8] [--fights 50] [--offer Even] [--auto]
+              Whole games by a player who calls, musters, tends, fuses and fits out (--auto: and lets everybody fight by themselves): whether souls
+              pile up or run out over the fights, what they go to, and how much of the felling people with a name do.
             """);
         return 1;
 }

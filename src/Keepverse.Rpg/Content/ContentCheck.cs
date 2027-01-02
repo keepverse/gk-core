@@ -80,6 +80,8 @@ internal static class ContentCheck
                 if (++steps > c.Recipes.All.Count) throw new ContentException($"recipes.json, {r.Id}: it comes after itself");
         }
         Pools(c);
+        foreach (var n in c.Nodes.All)
+            foreach (var g in n.Asks.Keys) Need(c.Goods, g, $"tree.json, {n.Id}");
         foreach (var s in c.Tuning.Learn) Need(c.Skills, s, "tuning.json, learn");
         Need(c.Bases, c.Tuning.StartArmour, "tuning.json, start");
         foreach (var s in c.Tuning.StartStacks) Need(c.Species, s, "tuning.json, start");

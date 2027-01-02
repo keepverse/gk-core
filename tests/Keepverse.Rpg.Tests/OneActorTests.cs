@@ -17,7 +17,7 @@ public sealed class OneActorTests
     public void Any_species_leads_a_warband_from_creation_to_the_end_of_a_fight_with_what_it_was_born_with(string species)
     {
         var run = new Run(Pack.Rules);
-        var step = run.Create(5, "Wren", species, null, C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+        var step = run.Create(5, "Wren", species, null, C.Tuning.StartStacks[0], Pack.Ram);
         Assert.Null(step.Refusal);
         step = run.Take(step.Run, step.Run.Offers[0].Id);
         var (hero, blow) = (step.Run.Live!.Fighters[0], C.Species[species].Blow);
@@ -31,7 +31,7 @@ public sealed class OneActorTests
     [MemberData(nameof(Everyone))]
     public void Any_species_stands_in_a_stack_on_either_side(string species)
     {
-        var hero = Build.Of(C, "H", "species.korrin", 3, Pack.Scores(4, 1, 1, 3, 3), Array.Empty<string>(), new[] { Pack.Item("base.hook-axe", 3) });
+        var hero = Build.Of(C, "H", "species.korrin", 3, Pack.Ram, Array.Empty<string>(), new[] { Pack.Item("base.hook-axe", 3) });
         var (own, foe) = (Build.Stack(C, species, 3, 3, Side.Warband, hero), Build.Stack(C, species, 3, 3, Side.Enemy));
         var state = Battle.Start(Pack.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(-3, 2)), new("troops", own, new(-3, 1)) }, new Placed[] { new("foe-1", foe, new(2, -1)) },
             new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
@@ -47,7 +47,7 @@ public sealed class OneActorTests
         foreach (var species in C.Species.All)
         {
             var unarmed = Array.Empty<Item>();
-            var someone = Pack.Rules.Stats(Build.Of(C, "S", species.Id, 1, C.Attributes.All.ToDictionary(a => a.Id, _ => 0), Array.Empty<string>(), unarmed));
+            var someone = Pack.Rules.Stats(Build.Of(C, "S", species.Id, 1, Build.ScoresOf(C, species.Id, 0), Array.Empty<string>(), unarmed));
             var body = Pack.Rules.Stats(Build.Stack(C, species.Id, 1, 1, Side.Warband));
             Assert.Equal((body.MaxHp, body.Power, body.Armour, body.Move, body.Speed), (someone.MaxHp, someone.Power, someone.Armour, someone.Move, someone.Speed));
             Assert.Equal(body.Actor.Tags, someone.Actor.Tags);
@@ -64,8 +64,8 @@ public sealed class OneActorTests
             Stats Of(Side side) => Pack.Rules.Stats(Build.Stack(C, species, level, 3, side));
             var (own, foe) = (Of(Side.Warband), Of(Side.Enemy));
             Assert.Equal((own.MaxHp, own.Power, own.Armour), (foe.MaxHp, foe.Power, foe.Armour));
-            var scores = Build.ScoresOf(C, species, level);
-            Assert.Equal(C.Tuning.PointsAt(level), scores.Values.Sum(v => v - 1));
+            var scores = Build.ScoresOf(C, species, Levels.At(C, level));
+            Assert.Equal(C.Tuning.PointsAt(Levels.At(C, level)), scores.Values.Sum(v => v - 1));
             Assert.Equal(C.Attributes.All.Select(a => a.Id).Order(), scores.Keys.Order());
         }
     }
@@ -165,6 +165,6 @@ public sealed class OneActorTests
         Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
         var left = new Run(Pack.Rules).Leave(run).Run;
         Assert.Equal(("camp", null, 3), (left.Place, left.Taken, left.Offers.Count));
-        Assert.True(left.News!.Xp < taken.Xp);
+        Assert.True(left.News!.Xp < Learning.Of(Pack.Content, taken.Fight));
     }
 }

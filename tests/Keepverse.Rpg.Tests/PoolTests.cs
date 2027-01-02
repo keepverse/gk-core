@@ -38,8 +38,8 @@ public class PoolTests
         });
         var game = new Game(content, () => 1);
         var run = Start(game);
-        // Who has an attribute that feeds it can have more, and everybody comes full.
-        Assert.Equal(((50, 50), (20, 20)), (Left(run, "hero", "wonder"), Left(run, "stack-1", "wonder")));
+        // Who has an attribute that feeds it can have more, with a name or without, and everybody comes full.
+        Assert.Equal(((50, 50), (50, 50)), (Left(run, "hero", "wonder"), Left(run, "stack-1", "wonder")));
         var (stats, wonder) = (game.Rules.Stats(run.HeroBuild(game.Rules)), content.Pools["wonder"]);
         Assert.Equal((50, 7, 2), (stats.Most(wonder), stats.Back(wonder), stats.InFight(wonder)));
         Assert.Contains(Hero(game, run).Pools, p => p is { Id: "wonder", Left: 50, Most: 50, Status: null });
@@ -55,7 +55,7 @@ public class PoolTests
         Assert.Equal(1, game.Rules.Stats(run.HeroBuild(game.Rules)).Speed);
 
         // Into the fight they go as they are, and a save in the middle of it changes nothing.
-        run = Less(game.Send(run, "drop.take", JsonSerializer.SerializeToElement(new { item = "coin" })).Run!, "stack-1", "wonder", 15);
+        run = Less(game.Send(run, "drop.take", JsonSerializer.SerializeToElement(new { item = "coin" })).Run!, "stack-1", "wonder", 26);
         run = game.Send(run, "contract.take", JsonSerializer.SerializeToElement(new { contract = run.Offers[0].Id })).Run!;
         foreach (var at in new[] { run, game.Load(game.Save(run)) })
         {

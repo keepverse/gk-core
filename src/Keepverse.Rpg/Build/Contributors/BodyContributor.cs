@@ -3,7 +3,7 @@ using Keepverse.Actor;
 namespace Keepverse.Rpg;
 
 /// <summary>What the body itself brings, the same for anyone of its species on any side: health, speed, the blow it is
-/// born with and its gifts. It grows by level on the one curve there is, as gear does.</summary>
+/// born with and its gifts. It never grows: what makes somebody stronger is what they put into themselves.</summary>
 internal sealed class BodyContributor : IContributor<Subject>
 {
     readonly RpgContent _content;
@@ -14,17 +14,16 @@ internal sealed class BodyContributor : IContributor<Subject>
     {
         var (b, t) = (s.Build, _content.Tuning);
         var species = _content.Species[b.Species];
-        var grown = t.Curve(Tuning.LevelCurve, b.Level);
         var gifts = new List<Contribution>
         {
-            Flat("hp", species.Hp * grown), Flat("armour", species.Armour * grown),
+            Flat("hp", species.Hp), Flat("armour", species.Armour),
             Flat("move", species.Move), Flat("speed", species.Speed), Flat("bodies", b.Bodies),
         };
         // A weapon in hand takes the place of the blow it was born with.
         if (_content.WeaponOf(b.Gear) is null)
         {
             var blow = species.Blow;
-            gifts.Add(Flat("power", blow.Power * grown));
+            gifts.Add(Flat("power", blow.Power));
             gifts.Add(Flat("range", blow.Range, "Strike"));
             gifts.AddRange(blow.Tags.Prepend(blow.Range == 1 ? "Melee" : "Ranged").Select(tag => Flat(Words.GainsPrefix + tag, 1, "Strike")));
         }
