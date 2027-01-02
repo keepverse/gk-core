@@ -388,7 +388,7 @@ def page(p, name):
     elif name == "chronicle":
         called = lambda x: v["names"].get(x, x.split(".")[-1])
         for f in v["facts"]:
-            n = ", ".join(f"{k} {x}" for k, x in f["numbers"].items() if x); w = ", ".join(f"{k} {called(x)}" for k, x in f["words"].items() if x != f["kind"])
+            n = ", ".join(f"{k} {x}" for k, x in f["numbers"].items() if x); w = ", ".join(f"{k} {called(x)}" for k, x in f["words"].items() if x and x != f["kind"])
             print(f"  day {f['day']}, {f['place']}: {f['kind']} ({', '.join(called(x) for x in f['who'])}) {w}{'; ' + n if n else ''}{' [' + ', '.join(notable(m) for m in f['notable']) + ']' if f['notable'] else ''}")
     elif name == "drop":
         if v["cost"]: print(v["cost"])

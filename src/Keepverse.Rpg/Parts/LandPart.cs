@@ -12,8 +12,8 @@ public sealed class LandPart : IGamePart
     /// <summary>The one legion there is until the player can split it.</summary>
     const string Ours = "legion-1";
 
-    internal static readonly FactKind Saw = new("saw", new[] { "bodies" }, new[] { "what" });
-    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Joined = new("joined", new[] { "bodies" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
+    internal static readonly FactKind Saw = new("saw", new[] { "bodies" }, new[] { "what", "trait" });
+    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Met = new("met", new[] { "bodies" }, new[] { "what", "did" }), Joined = new("joined", new[] { "bodies" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
 
     /// <summary>What a save keeps of it.</summary>
     /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
@@ -220,8 +220,12 @@ public sealed class LandPart : IGamePart
                 case "found" when step.World.Find(h.Who) is { State: { } trait } finder:
                     run = Tell(run, step.World, Fortune, $"found/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new(), new() { ["what"] = finder.What, ["thing"] = step.World.Find(h.Whom!)!.What, ["trait"] = trait }, h.Because, _land.Believed(step.World).InSight(h.At));
                     break;
+                // Who only looked up is not worth a line.
+                case "fled" or "attacked" or "cornered" when step.World.Find(h.Who) is { } herd:
+                    run = Tell(run, step.World, Met, FormattableString.Invariant($"met/{h.Who}/{h.Day}"), h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = herd[Marching.Bodies] }, new() { ["what"] = herd.What, ["did"] = h.What }, h.Because);
+                    break;
                 case "sighted" when step.World.Memory.Pieces.FirstOrDefault(s => s.Piece.Id == h.Whom)?.Piece is { Kind: Kinds.Wild } wild:
-                    run = Tell(run, step.World, Saw, $"{h.Because}/{h.Day}/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = wild[Marching.Bodies] }, new() { ["what"] = wild.What }, h.Because);
+                    run = Tell(run, step.World, Saw, $"{h.Because}/{h.Day}/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = wild[Marching.Bodies] }, new() { ["what"] = wild.What, ["trait"] = wild.State ?? "" }, h.Because);
                     break;
             }
         return run;

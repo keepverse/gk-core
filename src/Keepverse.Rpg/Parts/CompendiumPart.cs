@@ -31,6 +31,8 @@ internal sealed class CompendiumPart : IGamePart
 {
     public const string Name = "compendium";
 
+    static readonly FactKind MadeKind = new("made", new[] { "level" }, new[] { "made" });
+
     readonly RpgRules _rules;
     readonly RpgContent _content;
     readonly CampPages _pages;
@@ -49,7 +51,7 @@ internal sealed class CompendiumPart : IGamePart
         return run;
     }
 
-    public string? Named(string id) => _content.Species.Find(id)?.Name ?? _content.Goods.Find(id)?.Name ?? _content.Traits.Find(id)?.Name ?? _content.Grounds.Find(id)?.Name;
+    public string? Named(string id) => _content.Species.Find(id)?.Name ?? _content.Goods.Find(id)?.Name ?? _content.Traits.Find(id)?.Name ?? _content.Grounds.Find(id)?.Name ?? _content.Bases.Find(id)?.Name ?? _content.Openings.Find(id)?.Name;
 
     /// <summary>Before there was a land, the book led to fights of its own. A save may still stand in one.</summary>
     public RunStep Settle(RunState run) => RunStep.To(WildMaker.Paid(_content, run, FightStory.Of(_rules, run)).Run) with { Goes = Name };
@@ -67,7 +69,10 @@ internal sealed class CompendiumPart : IGamePart
         // What it takes the place of was worn or in the bag, and there it is now.
         var (made, kept) = (Made(run, recipe), run with { Goods = new SortedDictionary<string, int>(goods, StringComparer.Ordinal) });
         IReadOnlyList<Item> Anew(IReadOnlyList<Item> items) => items.Select(i => i == old ? made : i).ToArray();
-        return RunStep.To(old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) });
+        var after = old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) };
+        var (w, told) = (run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World, ChroniclePart.Of(run));
+        return RunStep.To(after with { Kept = after.Kept.With(ChroniclePart.Name, told.Write(MadeKind, $"made/{made.Id}/{told.Facts.Count}", w?.Day ?? run.Contract, w?.Page.ZoneAt(w.Page.Camp).Name ?? "", new[] { RunState.HeroId },
+            new Dictionary<string, int> { ["level"] = made.Level }, new Dictionary<string, string> { ["made"] = made.Base }, new[] { Chronicle.Everyone })) });
     }
 
     /// <summary>It is made for the hands that make it, at their level.</summary>

@@ -18,13 +18,13 @@ public class QuestTests
     static RunState Start() => new() { Seed = 5, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 9, ["blue"] = 1 }, Worn = new[] { Small.Item("club") } } } };
 
     static Chronicle Told(RunState run) => run.Kept.Of<Chronicle>("chronicle") ?? new Chronicle();
-    static readonly FactKind Fight = new("fight", new[] { "rounds", "spared", "fell", "lost", "escaped", "dodged", "walled" }, new[] { "result", "from", "title", "foe" });
+    static readonly FactKind Fight = new("fight", new[] { "rounds", "spared", "fell", "lost", "escaped", "dodged", "walled" }, new[] { "result", "from", "title", "foe", "opening", "captain" });
 
     /// <summary>A fight on the land in which so many boars fell, as the chronicle has it.</summary>
     static RunState Felled(RunState run, int fell) => run with
     {
         Kept = run.Kept.With("chronicle", Told(run).Write(Fight, $"fight/{fell}", 2, "A", new[] { "hero", "foe.boar" },
-            Fight.Numbers.ToDictionary(n => n, n => n == "fell" ? fell : 0), new Dictionary<string, string> { ["result"] = "won", ["from"] = "map", ["title"] = "-", ["foe"] = "foe.boar" }, new[] { Chronicle.Everyone })),
+            Fight.Numbers.ToDictionary(n => n, n => n == "fell" ? fell : 0), new Dictionary<string, string> { ["result"] = "won", ["from"] = "map", ["title"] = "-", ["foe"] = "foe.boar", ["opening"] = "", ["captain"] = "" }, new[] { Chronicle.Everyone })),
     };
 
     [Fact]

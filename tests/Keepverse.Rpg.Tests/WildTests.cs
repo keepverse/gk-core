@@ -58,7 +58,7 @@ public class WildTests
         // Seen on two days, which is what it takes here.
         var saw = run.Kept.Of<Chronicle>("chronicle")!;
         foreach (var day in new[] { 7, 7, 8 })
-            saw = saw.Write(new FactKind("saw", new[] { "bodies" }, new[] { "what" }), $"test/{day}/{saw.Facts.Count}", day, "A", new[] { "legion-1", "wild-1" }, new Dictionary<string, int> { ["bodies"] = 3 }, new Dictionary<string, string> { ["what"] = "foe.boar" }, new[] { Chronicle.Everyone });
+            saw = saw.Write(new FactKind("saw", new[] { "bodies" }, new[] { "what", "trait" }), $"test/{day}/{saw.Facts.Count}", day, "A", new[] { "legion-1", "wild-1" }, new Dictionary<string, int> { ["bodies"] = 3 }, new Dictionary<string, string> { ["what"] = "foe.boar", ["trait"] = "" }, new[] { Chronicle.Everyone });
         Assert.Equal((C.Species["foe.boar"].Wild!.Habit, new Watched(2, 2)), (Book(run with { Kept = run.Kept.With("chronicle", saw) }).Creatures[0].Habit, Book(run with { Kept = run.Kept.With("chronicle", saw) }).Creatures[0].Watched));
     }
 

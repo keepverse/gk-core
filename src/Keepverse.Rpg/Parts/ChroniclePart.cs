@@ -9,7 +9,7 @@ public sealed record ChronicleView(IReadOnlyList<World.Fact> Facts, IReadOnlyDic
 /// <summary>Writes down every fight, whoever made it.</summary>
 internal sealed class ChroniclePart : IGamePart
 {
-    public static readonly FactKind FightKind = new("fight", new[] { "rounds", "spared", "fell", "lost", "escaped", "dodged", "walled" }, new[] { "result", "from", "title", "foe" })
+    public static readonly FactKind FightKind = new("fight", new[] { "rounds", "spared", "fell", "lost", "escaped", "dodged", "walled" }, new[] { "result", "from", "title", "foe", "opening", "captain" })
     {
         Streak = "result",
         Records = new FactKind.Record[] { new("longest", "rounds", true), new("narrowest", "spared", false, When: "won"), new("largest", "fell", true, When: "won") },
@@ -45,13 +45,13 @@ internal sealed class ChroniclePart : IGamePart
         var key = FormattableString.Invariant($"fight/{chronicle.Read(kinds: new[] { FightKind.Id }).Count() + 1}");
         return after with
         {
-            Kept = after.Kept.With(Name, chronicle.Write(FightKind, key, fight.Day ?? before.Contract, fight.Where ?? fight.Title, new[] { "hero", foe },
+            Kept = after.Kept.With(Name, chronicle.Write(FightKind, key, fight.Day ?? before.Kept.Of<LandPart.Kept>(LandPart.Name)?.World.Day ?? before.Contract, fight.Where ?? fight.Title, new[] { "hero", foe },
                 new Dictionary<string, int>
                 {
                     ["rounds"] = story.Rounds, ["spared"] = story.Spared, ["fell"] = Dead(Side.Enemy), ["lost"] = Dead(Side.Warband),
                     ["escaped"] = story.Remains.Where(r => r.Side == Side.Enemy).Sum(r => r.Bodies), ["dodged"] = story.Dodged, ["walled"] = story.Walled,
                 },
-                new Dictionary<string, string> { ["result"] = story.Won ? "won" : "lost", ["from"] = fight.From, ["title"] = fight.Title, ["foe"] = foe }, new[] { Chronicle.Everyone })),
+                new Dictionary<string, string> { ["result"] = story.Won ? "won" : "lost", ["from"] = fight.From, ["title"] = fight.Title, ["foe"] = foe, ["opening"] = fight.Opening ?? "", ["captain"] = fight.Captain?.Title ?? "" }, new[] { Chronicle.Everyone })),
         };
     }
 }
