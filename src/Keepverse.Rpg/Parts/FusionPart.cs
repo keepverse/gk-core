@@ -215,7 +215,7 @@ public sealed class FusionPart : IActorPart, IGamePart
         // They go by the name of the one who was given first, until the player finds them another.
         var someone = new Person(who, two[0].Name, makes.Id)
         {
-            Scores = Build.ScoresOf(C, makes.Id, 1), Legion = Person.Resting, Traits = keep.Concat(draw.Pick(others, Math.Min(others.Length, places - keep.Length))).ToArray(),
+            Scores = Build.ScoresOf(C, makes.Id, 0), Legion = Person.Resting, Traits = keep.Concat(draw.Pick(others, Math.Min(others.Length, places - keep.Length))).ToArray(),
             Origin = new(makes.Rarity, two.Any(p => p.Origin?.Shining == true), $"{two[0].Name} and {two[1].Name}"),
         };
         run = Gone(Stock.Pays(run, Price(keep)), two);

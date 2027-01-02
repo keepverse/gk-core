@@ -17,7 +17,10 @@ public sealed record ItemView(string Id, string Base, string Name, string Slot, 
     /// <summary>The name of whoever wore it and is dead.</summary>
     public string? Once { get; init; }
 }
-public sealed record AttributeView(string Id, string Name, int Score, string Gives);
+public sealed record AttributeView(string Id, string Name, int Score, string Gives)
+{
+    public string Posture { get; init; } = "";
+}
 public sealed record NamedKind(string Kind, string Name, string Text, IReadOnlyList<OwnSkill> Skills);
 /// <summary>A skill a species is born with, beside its Strike.</summary>
 public sealed record OwnSkill(string Id, string Name, string Slot, string Text);
@@ -78,7 +81,11 @@ public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attri
     public int AgainPrice { get; init; }
 }
 
-public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing);
+public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing)
+{
+    /// <summary>What it still costs, and how much of that there is.</summary>
+    public IReadOnlyList<RecipeNeed> Asks { get; init; } = Array.Empty<RecipeNeed>();
+}
 public sealed record TreeView(int Points, int Most, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);
 
 /// <summary>Where the player stands after a command.</summary>

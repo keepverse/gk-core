@@ -22,7 +22,7 @@ public class PeopleOfThePackTests
         Assert.Null(reply.Refusal);
         return G.Load(G.Save(reply.Run!));
     }
-    static int XpOf(int level) => Enumerable.Range(1, level - 1).Sum(n => C.Tuning.LevelXp + C.Tuning.LevelXpStep * (n - 1));
+    static int XpOf(int level) => Levels.At(C, level);
     static RunState Camp(RunState run) => Do(run with { Spoils = new Spoils(new[] { new Item("spare", C.Tuning.StartArmour, Rarity.Plain, 1, Array.Empty<string>()) }) }, "drop.take", new { item = "spare" });
 
     /// <summary>Hero, commander and stack are places. Bare and at level 1 the same body stands in all three.</summary>
@@ -30,15 +30,12 @@ public class PeopleOfThePackTests
     [MemberData(nameof(Species))]
     public void Any_kind_stands_in_any_place_as_the_same_body(string species)
     {
-        var ones = C.Attributes.All.ToDictionary(a => a.Id, _ => 1);
-        Person Bare(string id) => new(id, id, species) { Scores = ones };
+        Person Bare(string id) => new(id, id, species) { Scores = Build.ScoresOf(C, species, 0) };
         var run = Camp(new RunState { Seed = 3, People = new[] { Bare(RunState.HeroId), Bare("ada") } }.WithStack(species, 1));
         run = Do(run, "contract.take", new { contract = run.Offers[0].Id });
         var ours = run.Live!.Fighters.Where(f => f.Side == Side.Warband).ToArray();
         Assert.Equal(3, ours.Length);
-        // The first point of an attribute gives a person what the hero's first point of Command gives a stack, to the rounding.
-        Assert.InRange(ours.Max(f => f.MaxHp) - ours.Min(f => f.MaxHp), 0, 1 + ours[0].MaxHp / 50);
-        Assert.Single(ours.Select(f => (f.Stats.Power, f.Stats.Armour, f.Stats.Move, f.Stats.Crowd, f.Stats.Sweep, string.Join(",", f.Stats.Actor.Actions.Except(C.Tuning.Learn)))).Distinct());
+        Assert.Single(ours.Select(f => (f.MaxHp, f.Stats.Power, f.Stats.Armour, f.Stats.Move, f.Stats.Crowd, f.Stats.Sweep, string.Join(",", f.Stats.Actor.Actions.Except(C.Tuning.Learn)))).Distinct());
     }
 
     /// <summary>The same fights with the same commander, once bare and once as their level, points, nodes and gear make them.</summary>

@@ -38,6 +38,10 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
     /// <summary>Who of the beaten was only thought dead: they are not among the fallen.</summary>
     public IReadOnlyList<Alive> Alive { get; init; } = Array.Empty<Alive>();
 
+    /// <summary>What each of them did for their side, by the names they have on the field: harm done to enemies, harm held out, wounds
+    /// mended and Ward given, all in health.</summary>
+    public IReadOnlyDictionary<string, decimal> Deeds { get; init; } = new Dictionary<string, decimal>();
+
     /// <summary>The same story, when some of those who fell still breathe.</summary>
     internal FightStory Sparing(IReadOnlyList<Alive> alive)
     {
@@ -59,12 +63,26 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
         foreach (var c in log.Commands) events.AddRange((step = Battle.Apply(step.State, c)).Events);
         var (end, fallen, blow) = (step.State, new List<Fallen>(), new Dictionary<string, IReadOnlyList<string>>());
         var (dodged, walled, had) = (0, 0, new HashSet<(string Actor, string Status)>());
-        var (by, acting) = (new Dictionary<string, string?>(), (string?)null);
+        var (by, acting, deeds, wards) = (new Dictionary<string, string?>(), (string?)null, new Dictionary<string, decimal>(), new Dictionary<string, int>());
+        var sides = end.Fighters.ToDictionary(f => f.Name, f => f.Side);
+        void Did(string? who, decimal much) { if (who is not null) deeds[who] = deeds.GetValueOrDefault(who) + much; }
+        void Harmed(string whom, string? who, int much)
+        {
+            if (who is null || sides[who] == sides[whom]) return;
+            Did(who, much);
+            Did(whom, much);
+        }
         for (var i = 0; i < events.Count; i++)
             switch (events[i])
             {
-                case Hit h: (blow[h.Actor], by[h.Actor]) = (h.Tags, h.By); break;
-                case Impact m: (blow[m.Actor], by[m.Actor]) = (new[] { "Impact" }, acting); break;
+                case Turn t: acting = t.Actor; break;
+                case Healed m: Did(acting is { } mends && sides[mends] == sides[m.Actor] ? mends : m.Actor, m.Amount); break;
+                case WardChanged w:
+                    if (w.Ward > wards.GetValueOrDefault(w.Actor)) Did(acting is { } wards_ && sides[wards_] == sides[w.Actor] ? wards_ : w.Actor, w.Ward - wards.GetValueOrDefault(w.Actor));
+                    wards[w.Actor] = w.Ward;
+                    break;
+                case Hit h: Harmed(h.Actor, h.By, h.Amount); wards[h.Actor] = h.Ward; (blow[h.Actor], by[h.Actor]) = (h.Tags, h.By); break;
+                case Impact m: Harmed(m.Actor, acting, m.Amount); wards[m.Actor] = m.Ward; (blow[m.Actor], by[m.Actor]) = (new[] { "Impact" }, acting); break;
                 case Tick t: (blow[t.Actor], by[t.Actor]) = (content.Statuses[t.Status].Tag.Tags, null); break;
                 case StatusChanged s: if (s.Gone) had.Remove((s.Actor, s.Status.Id)); else had.Add((s.Actor, s.Status.Id)); break;
                 case BodyFell b:
@@ -84,6 +102,6 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
         var ours = end.Fighters.Where(f => f.Side == Side.Warband && f.StartBodies > 0).ToArray();
         return new(log.Fight, end.Outcome == Outcome.None ? Outcome.Lost : end.Outcome, end.Round, Rounding.HalfUp(100m * ours.Sum(f => f.Hp) / Math.Max(1, ours.Sum(f => f.MaxHp))), dodged, walled, fallen,
             end.Fighters.Where(f => f.StartBodies > 0).Select(f => new Remains(f.Name, f.Build.Name, f.Build.Species, f.Side, f.Build.Unique, f.StartBodies, f.Fell ? 0 : f.Bodies, f.Left)).ToArray())
-        { Piles = end.Piles.Select(p => end.Fighters[p.Owner] is var bore ? new Lain(bore.Build.Id, bore.Side, bore.Build.Known, p.By is not { } by ? Whereabouts.Lying : end.Fighters[by].Left ? Whereabouts.Gone : Whereabouts.Borne) : null!).ToArray() };
+        { Deeds = deeds, Piles = end.Piles.Select(p => end.Fighters[p.Owner] is var bore ? new Lain(bore.Build.Id, bore.Side, bore.Build.Known, p.By is not { } by ? Whereabouts.Lying : end.Fighters[by].Left ? Whereabouts.Gone : Whereabouts.Borne) : null!).ToArray() };
     }
 }

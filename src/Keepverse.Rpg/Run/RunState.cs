@@ -14,8 +14,16 @@ public sealed record Spoils(IReadOnlyList<Item> Items, int Forgone = 0)
     public IReadOnlyList<Item> Home { get; init; } = Array.Empty<Item>();
 }
 
-/// <summary>How the last contract ended.</summary>
-public sealed record News(bool Won, int Xp, bool Levelled);
+/// <summary>How the last fight ended.</summary>
+/// <param name="Xp">What the hero learned in it.</param>
+public sealed record News(bool Won, int Xp, bool Levelled)
+{
+    /// <summary>What everybody learned in it.</summary>
+    public IReadOnlyList<Lesson> Lessons { get; init; } = Array.Empty<Lesson>();
+
+    internal static News Of(RpgContent c, RunState before, RunState after, bool won, IReadOnlyList<Lesson> lessons) =>
+        new(won, after.Hero.Xp - before.Hero.Xp, after.Hero.Level(c) > before.Hero.Level(c)) { Lessons = lessons };
+}
 
 /// <summary>A captain the last board showed, and how it would have met the hero.</summary>
 public sealed record Captain(string Species, string Opening);
@@ -38,7 +46,7 @@ public sealed record Stack(string Id, string Species, int Bodies, string? Legion
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 6;
+    public const int CurrentVersion = 7;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -73,6 +81,8 @@ public sealed record RunState
         this with { Born = Born + 1, Stacks = Stacks.Append(new Stack(StackId(Born + 1), species, bodies, legion) { Xp = xp }).ToArray() };
     /// <summary>Parts of creatures and whatever else can be carried, by id.</summary>
     public IReadOnlyDictionary<string, int> Goods { get; init; } = new Dictionary<string, int>();
+    /// <summary>To whom everybody else hands on what they learn in a fight.</summary>
+    public string? Pupil { get; init; }
     public int Won { get; init; }
     /// <summary>The highest contract won.</summary>
     public int Best { get; init; }
@@ -119,9 +129,6 @@ public sealed record RunState
         Goods = new SortedDictionary<string, int>(Goods.Concat(goods).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Value)), StringComparer.Ordinal),
     };
 
-    /// <summary>Nodes a hero owns at the last level, and never more.</summary>
-    public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
-
     public Build HeroBuild(RpgRules rules) => BuildOf(rules, Hero);
 
     public Build BuildOf(RpgRules rules, Person p) => p.Build(rules.Content) with { Known = Known(rules, p.Id) };
@@ -130,9 +137,10 @@ public sealed record RunState
     /// for less.</summary>
     public decimal Worth(RpgContent c)
     {
-        decimal Grown(int level) => c.Tuning.Curve(Tuning.LevelCurve, level) / c.Tuning.Curve(Tuning.LevelCurve, Hero.Level(c));
-        return Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost * Grown(s.Level(c)))
-            + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * Grown(p.Level(c)));
+        decimal Weight(int xp) => 100 + c.Tuning.PointWorth * (c.Tuning.PointsAt(xp) - c.Tuning.CreationPoints);
+        decimal Grown(int xp) => Weight(xp) / Weight(Hero.Xp);
+        return Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost * Grown(s.Xp))
+            + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * Grown(p.Xp));
     }
 
     /// <summary>Who leads a stack now: whoever was named for it, as long as they march, and otherwise the hero.</summary>
@@ -143,7 +151,7 @@ public sealed record RunState
 
     /// <summary>The stacks that march, each under one of <paramref name="leaders"/>.</summary>
     public IReadOnlyList<Build> March(RpgRules rules, IReadOnlyList<Build> leaders) => Stacks.Where(s => s.Legion is null)
-        .Select(s => Build.Stack(rules.Content, s.Species, s.Level(rules.Content), s.Bodies, Side.Warband, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0]) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
+        .Select(s => Build.Stack(rules.Content, s.Species, s.Level(rules.Content), s.Bodies, Side.Warband, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0], s.Xp) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
 
     Kept Known(RpgRules rules, string who) => rules.Content.Parts.Aggregate(Kept.Nothing, (known, part) => part.Knows(rules, this, who) is { } what ? known.With(part.Id, what) : known);
 
@@ -156,25 +164,26 @@ public sealed record RunState
     }
 }
 
-/// <summary>Experience and levels: one ladder for everybody.</summary>
+/// <summary>Levels sum up how much somebody has learned, each asking for more than the last, and give nothing. One ladder for everybody,
+/// without an end.</summary>
 public static class Levels
 {
     /// <summary>The experience a level begins at.</summary>
-    public static int At(RpgContent c, int level) => Enumerable.Range(1, Math.Min(level, c.Tuning.LevelCap) - 1).Sum(n => ToNext(c, n));
+    public static int At(RpgContent c, int level) => Enumerable.Range(1, level - 1).Sum(n => ToNext(c, n));
 
-    public static int ToNext(RpgContent c, int level) => level >= c.Tuning.LevelCap ? 0 : c.Tuning.LevelXp + c.Tuning.LevelXpStep * (level - 1);
+    public static int ToNext(RpgContent c, int level) => c.Tuning.LevelXp + c.Tuning.LevelXpStep * (level - 1);
 
     public static int Of(RpgContent c, int xp)
     {
         var level = 1;
-        while (ToNext(c, level) is var next and > 0 && xp >= next) (xp, level) = (xp - next, level + 1);
+        while (ToNext(c, level) is var next && xp >= next) (xp, level) = (xp - next, level + 1);
         return level;
     }
 
     /// <summary>Experience gathered since the last level.</summary>
     public static int Within(RpgContent c, int xp)
     {
-        for (var level = 1; ToNext(c, level) is var next and > 0 && xp >= next; level++) xp -= next;
-        return ToNext(c, Of(c, xp)) == 0 ? 0 : xp;
+        for (var level = 1; ToNext(c, level) is var next && xp >= next; level++) xp -= next;
+        return xp;
     }
 }

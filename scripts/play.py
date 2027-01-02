@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Play Keepverse in text, on the saves the client uses. Start Keepverse.Server first.
 
-    scripts/play.py new Ada korrin hook-axe might=4 vigour=3 , board , take even , look
+    scripts/play.py new Ada korrin hook-axe might=5 vigor=5 bulwark=5 , board , take even , look
     scripts/play.py go 0,1 , use shoulder-charge A , end
 
 Commands are separated by a lone comma; the first refusal stops the line. Names may be cut short.
@@ -55,7 +55,10 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   carry SKILL SKILL...                                      the learned skills that come along into a fight
-  raise SCORE | reset | node NODE | forget                  points and nodes
+  raise SCORE [N] | reset | node NODE | forget              points, N at once, and nodes
+  spend kind|even|force|finesse|bastion                     every point that is left at once: as their kind does, or one way
+  builds | keep NAME | put NAME | drop NAME                 a whole way of being somebody, by name: points, nodes, skills, gear
+  school WHO | school none                                  everybody hands on to WHO what they learn; or each learns for themselves
 """
 import argparse, json, os, re, sys, tempfile, urllib.request
 
@@ -461,6 +464,10 @@ def page(p, name):
     if name == "camp":
         print(brief(v["hero"]) + "; " + (", ".join(f"{t['bodies']} {t['name']}" for t in v["troops"]) or "nobody marches with you") + ". " + " ".join(v["notes"]))
         backs(p.read("burden"))
+        if v["news"]: print("  learned: " + ", ".join(f"{x['who']} {x['xp']}{' each' if x['bodies'] > 1 else ''}" for x in v["news"]["lessons"]))
+    elif name == "builds":
+        for b in v: print(f"  {b['name']} ({b['who']}){' <- now' if b['worn'] else ''}: " + ", ".join(f"{k} {n}" for k, n in b["scores"].items() if n > 1) + "; " + ", ".join(x["name"] for x in b["nodes"] + b["skills"]) + (f"; {b['price']} souls" if b["price"] else "") + (f"; not now: {b['why']}" if b["why"] else ""))
+        if not v: print("  no build is kept")
     elif name == "legion": legion(v)
     elif name == "burden": burden(v)
     elif name == "market": market(v)
@@ -513,10 +520,10 @@ def page(p, name):
         for n, i in enumerate(v["bag"], 1): print(f"  bag {n}: {item(i)}")
     elif name == "tree":
         names = {n["id"]: n["name"] for n in v["nodes"]}
-        print(f"{v['points']} to open, {v['most']} at most")
+        print(f"{v['points']} of {v['most']} could be opened now")
         for n in v["nodes"]:
             near = [names[b if a == n["id"] else a] for a, b in v["links"] if n["id"] in (a, b)]
-            print(f"  {n['state']:6} {n['name']}{' (needs ' + n['needs'] + ')' if n['needs'] else ''}: {n['text']} ~ {', '.join(near)}")
+            print(f"  {n['state']:6} {n['name']}{' (needs ' + n['needs'] + ')' if n['needs'] else ''}{' costs ' + needs(n['asks']) if n['asks'] else ''}: {n['text']} ~ {', '.join(near)}")
     elif name == "compendium":
         for c in v["creatures"]:
             print(f"{c['name']}: {c['text']} {c['habit'] or 'How they live nobody can say yet: seen on %d days of the %d it takes.' % (c['watched']['days'], c['watched']['of'])} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
@@ -921,13 +928,20 @@ def act(p, words):
     elif do == "wear": p.send("gear.wear", item=p.read("hero")["bag"][int(rest[0]) - 1]["id"]); page(p, "hero")
     elif do == "remove": p.send("gear.remove", slot=rest[0].capitalize()); page(p, "hero")
     elif do == "raise":
-        a = find(p.read("hero")["attributes"], rest[0], "id")["id"]
-        print(changes(p.preview("attribute.raise", attribute=a))); p.send("attribute.raise", attribute=a)
+        a, by = find(p.read("hero")["attributes"], rest[0], "id")["id"], int(rest[1]) if rest[1:] else 1
+        print(changes(p.preview("attribute.raise", attribute=a, by=by))); p.send("attribute.raise", attribute=a, by=by)
+    elif do == "spend": print(changes(p.preview("attribute.spend", way=rest[0]))); p.send("attribute.spend", way=rest[0])
     elif do == "carry": p.send("skills.carry", skills=[find(p.read("hero")["skills"], w, "id", "name")["id"] for w in rest]); page(p, "hero")
     elif do == "reset": p.send("attribute.reset"); page(p, "hero")
     elif do == "node":
         n = find(p.read("tree")["nodes"], " ".join(rest), "id", "name")["id"]
         print(changes(p.preview("tree.open", node=n))); p.send("tree.open", node=n)
+    elif do == "builds": page(p, "builds")
+    elif do in ("keep", "put", "drop"): p.send({"keep": "build.keep", "put": "build.wear", "drop": "build.drop"}[do], name=" ".join(rest), who=p.who or "hero"); page(p, "builds")
+    elif do == "school":
+        if rest[0] == "none": p.send("school.end")
+        else: p.send("school.teach", who="hero" if rest[0] == "hero" else find(p.read("people"), " ".join(rest), "id", "name")["id"])
+        page(p, "camp")
     elif do == "forget": p.send("tree.reset"); page(p, "tree")
     else: raise Refused(f"no command '{do}'; see --help")
 

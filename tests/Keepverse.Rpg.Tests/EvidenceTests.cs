@@ -49,20 +49,23 @@ public sealed class EvidenceTests
     [Fact]
     public void One_item_and_one_node_change_the_sheet_and_the_hit_by_the_same_number()
     {
-        var plain = GrownHero.Of("Vigour", 5) with { Nodes = Array.Empty<string>(), Gear = new[] { Pack.Item("base.hook-axe", 5), Pack.Item("base.coat", 5) } };
+        var plain = GrownHero.Of("Vigor", 5) with { Nodes = Array.Empty<string>(), Gear = new[] { Pack.Item("base.hook-axe", 5), Pack.Item("base.coat", 5) } };
         var item = plain with { Gear = new[] { Pack.Item("base.hook-axe", 5, "affix.keen"), Pack.Item("base.coat", 5) } };
         var node = plain with { Nodes = new[] { "node.bone-to-blade" } };
-        _out.WriteLine("Strike of a level 5 hero of Vigour on one Bowman of contract 5, who has no armour.");
+        _out.WriteLine("Strike of a level 5 hero of Vigour on one Bowman of contract 5, less what its armour stops.");
         _out.WriteLine($"{"",-34}{"sheet before",13}{"sheet after",13}{"hit before",13}{"hit after",13}  match");
         foreach (var (name, after) in new[] { ("item: Keen on the Hook-axe", item), ("node: Bone to Blade", node) })
         {
             var (a, b, c, d) = (Sheet(plain), Sheet(after), Hit(plain), Hit(after));
-            _out.WriteLine(FormattableString.Invariant($"{name,-34}{a,13:0.00}{b,13:0.00}{c,13}{d,13}  {(Rounding.HalfUp(a) == c && Rounding.HalfUp(b) == d ? "yes" : "NO")}"));
-            Assert.Equal((Rounding.HalfUp(a), Rounding.HalfUp(b)), (c, d));
+            _out.WriteLine(FormattableString.Invariant($"{name,-34}{a,13:0.00}{b,13:0.00}{c,13}{d,13}  {(Through(a) == c && Through(b) == d ? "yes" : "NO")}"));
+            Assert.Equal((Through(a), Through(b)), (c, d));
             Assert.True(d > c);
         }
         _out.WriteLine("The hit is the sheet's number, rounded half up once.");
     }
+
+    static Build Bowman => Build.Stack(Pack.Content, "species.bowman", 5, 1, Side.Enemy);
+    static int Through(decimal harm) => Rounding.HalfUp(harm - Pack.Rules.Stats(Bowman).Armour);
 
     static Build Of(GrownHero h) => h.Run(1).HeroBuild(Pack.Rules);
 
@@ -74,7 +77,7 @@ public sealed class EvidenceTests
         // The Bowman is quicker, so he stands cornered: two stones, and the hero in the only way out.
         var stones = new Dictionary<Hex, string> { [new(4, -1)] = "ground.stone", [new(3, 1)] = "ground.stone" };
         var setup = new BattleSetup(4, new Placed[] { new("hero", hero, new(3, 0)) },
-            new Placed[] { new("foe-1", Build.Stack(Pack.Content, "species.bowman", 5, 1, Side.Enemy), new(4, 0)) }, stones, Array.Empty<string>(), Array.Empty<Arrival>());
+            new Placed[] { new("foe-1", Bowman, new(4, 0)) }, stones, Array.Empty<string>(), Array.Empty<Arrival>());
         return Battle.Apply(Battle.Start(Pack.Rules, setup).State, BattleCommand.Use("skill.strike", new(4, 0))).Events.OfType<Hit>().First().Amount;
     }
 

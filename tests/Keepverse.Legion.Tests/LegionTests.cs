@@ -164,8 +164,8 @@ public class LegionTests
         run = Fight(run);
         while (run.Live!.Outcome == Outcome.None) run = G.Send(run, "battle.act", Give(Greedy.Choose(run.Live))).Run!;
         run = Do(run, "battle.leave", new { });
-        // Two levels behind, at a quarter more for each.
-        Assert.Equal(run.News!.Xp * 3 / 2, run.Stacks[0].Xp);
+        Assert.Equal(run.News!.Lessons.Single(l => l.Who == "stack-1").Xp, run.Stacks[0].Xp);
+        Assert.True(run.Stacks[0].Xp > 0);
         var (bodies, xp) = (run.Stacks[0].Bodies, run.Stacks[0].Xp);
         // Those who split off know the same, and all of them together as well.
         run = Do(run, "legion.split", new { stack = "stack-1", bodies = 1 });
