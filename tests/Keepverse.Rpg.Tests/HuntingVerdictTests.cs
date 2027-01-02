@@ -56,7 +56,9 @@ public class HuntingVerdictTests
                         var (at, opening) = (Herds.Census(what, "bold", level, draw), Pack.Content.Openings.All[0]);
                         var stacks = Math.Min(at[Herds.Stacks], at[Marching.Bodies]);
                         var foes = draw.Pick(opening.Melee, stacks).Select((h, n) => new Foe(what, at[Marching.Bodies] / stacks + (n < at[Marching.Bodies] % stacks ? 1 : 0), false, null, h)).ToArray();
-                        var fight = new Fight("test", "", at[Herds.Level], Pack.Content.Tuning.Board.Radius, foes, null, Array.Empty<string>(), Array.Empty<GroundAt>(), opening.Id);
+                        // Where it lives there is stone about.
+                        var stones = draw.Pick(Grid.Hexagon(4).Hexes.Where(h => h.DistanceTo(default) < 4 && foes.All(f => f.At != h)).ToArray(), 7).Select(h => new GroundAt(h, "ground.stone")).ToArray();
+                        var fight = new Fight("test", "", at[Herds.Level], Pack.Content.Tuning.Board.Radius, foes, null, Array.Empty<string>(), stones, opening.Id);
                         var state = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, fight)).State;
                         while (state.Outcome == Outcome.None) state = Battle.Apply(state, Greedy.Choose(state)).State;
                         if (state.Outcome == Outcome.Won) Interlocked.Increment(ref won);

@@ -64,10 +64,13 @@ public sealed class WholeTests
                 foreach (var i in sure)
                 {
                     var own = s.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor).Skip(1).TakeWhile(e => e is not Turn).ToArray();
-                    Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How != "pushed" && m.Source != i.Quick?.Skill).SelectMany(m => m.Path));
+                    // Who prepares keeps the way it takes before that to itself, as it does at whom it will aim.
+                    var prepares = i.Target is null && i.Skill is { } ready && Small.Rules.Content.Skills[ready].Prepared;
+                    if (prepares) Assert.Equal((0, null), (i.Path.Count, i.Quick));
+                    else Assert.Equal(i.Path, own.OfType<Moved>().Where(m => m.Actor == i.Actor && m.How != "pushed" && m.Source != i.Quick?.Skill).SelectMany(m => m.Path));
                     bool IsQuick(string skill) => Small.Rules.Content.Skills[skill].Slot == Slot.Quick;
                     Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor && !IsQuick(a.Skill))?.Skill ?? own.OfType<Prepared>().LastOrDefault(p => p.Source != i.Quick?.Skill)?.Skill);
-                    Assert.Equal(i.Quick?.Skill, own.OfType<Acted>().FirstOrDefault(a => a.Actor == i.Actor && IsQuick(a.Skill))?.Skill);
+                    if (!prepares) Assert.Equal(i.Quick?.Skill, own.OfType<Acted>().FirstOrDefault(a => a.Actor == i.Actor && IsQuick(a.Skill))?.Skill);
                     Assert.Equal(i.Leaves, own.OfType<Left>().Any());
                     Assert.Equal(HarmTests.Done(own), i.Harms.OrderBy(h => h.Actor, StringComparer.Ordinal));
                     seen++;
