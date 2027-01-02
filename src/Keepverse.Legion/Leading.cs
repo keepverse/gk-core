@@ -23,6 +23,10 @@ public sealed record Share(int Bodies, int Covered, int Paid, decimal Unrest)
     public decimal Control => Led * (100 - Unrest) / 100;
 }
 
+/// <param name="Stacks">How each is led.</param>
+/// <param name="Left">What every leader has left, by attribute.</param>
+public sealed record Standing(IReadOnlyDictionary<string, Share> Stacks, IReadOnlyDictionary<string, IReadOnlyDictionary<string, decimal>> Left);
+
 /// <summary>Who of a legion obeys. A whole body is led or it is not; on one that stays unled nothing is spent.</summary>
 public static class Leading
 {
@@ -30,7 +34,7 @@ public static class Leading
     /// <param name="free">How many bodies of a legion ask nothing.</param>
     /// <param name="spreads">How much of what is missing everybody feels, in percent. It is weighed by what the unled ask: one
     /// dragon nobody can lead troubles a legion more than one spearman.</param>
-    public static IReadOnlyDictionary<string, Share> Of(IReadOnlyList<Led> stacks, IReadOnlyList<Leader> leaders, int free, int spreads = 0)
+    public static Standing Of(IReadOnlyList<Led> stacks, IReadOnlyList<Leader> leaders, int free, int spreads = 0)
     {
         var covered = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var s in stacks)
@@ -46,7 +50,8 @@ public static class Leading
             foreach (var s in stacks) Pay(s, left[l.Id]);
         var (all, missing) = (stacks.Sum(s => s.Bodies * s.Each.Values.Sum()), stacks.Sum(s => (s.Bodies - covered[s.Id] - paid[s.Id]) * s.Each.Values.Sum()));
         var unrest = all == 0 ? 0 : Math.Round(spreads * missing / all, 1);
-        return stacks.ToDictionary(s => s.Id, s => new Share(s.Bodies, covered[s.Id], paid[s.Id], unrest), StringComparer.Ordinal);
+        return new(stacks.ToDictionary(s => s.Id, s => new Share(s.Bodies, covered[s.Id], paid[s.Id], unrest), StringComparer.Ordinal),
+            left.ToDictionary(l => l.Key, l => (IReadOnlyDictionary<string, decimal>)l.Value, StringComparer.Ordinal));
 
         void Pay(Led s, Dictionary<string, decimal> has)
         {

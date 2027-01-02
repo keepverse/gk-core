@@ -10,7 +10,7 @@ public class LeadingTests
     static Led TwoSided(int bodies) => new("two", bodies, false, Of(("might", 200), ("focus", 200)));
     static Led Dragons(int bodies) => new("dragon", bodies, false, Of(("might", 1000)));
     static Leader Hero(decimal might, decimal focus = 100, params string[] own) => new("hero", Of(("might", might), ("focus", focus)), own, true);
-    static Share Only(Led stack, Leader leader, int free = 80) => Leading.Of(new[] { stack }, new[] { leader }, free)[stack.Id];
+    static Share Only(Led stack, Leader leader, int free = 80) => Leading.Of(new[] { stack }, new[] { leader }, free).Stacks[stack.Id];
 
     [Fact]
     public void Might_100_leads_ten_dragons_and_no_two_sided_body()
@@ -35,11 +35,11 @@ public class LeadingTests
     public void Nothing_is_spent_on_a_body_that_stays_unled_and_the_order_is_the_players()
     {
         var all = new[] { TwoSided(10), Spears(155) };
-        var shares = Leading.Of(all, new[] { Hero(3100, 100, "two", "spears") }, free: 0);
+        var shares = Leading.Of(all, new[] { Hero(3100, 100, "two", "spears") }, free: 0).Stacks;
         Assert.Equal((0, 155), (shares["two"].Paid, shares["spears"].Paid));
 
         var (first, second) = (Spears(60, "a"), Spears(60, "b"));
-        int Short(params Led[] order) => Leading.Of(order, Array.Empty<Leader>(), 80)["a"].Short;
+        int Short(params Led[] order) => Leading.Of(order, Array.Empty<Leader>(), 80).Stacks["a"].Short;
         Assert.Equal((0, 40), (Short(first, second), Short(second, first)));
     }
 
@@ -47,9 +47,9 @@ public class LeadingTests
     [Fact]
     public void One_dragon_nobody_leads_troubles_the_legion_more_than_one_spearman()
     {
-        decimal Spearmen(Led more) => Leading.Of(new[] { Spears(80), more }, new[] { Hero(0, 0) }, 80, spreads: 50)["spears"].Control;
+        decimal Spearmen(Led more) => Leading.Of(new[] { Spears(80), more }, new[] { Hero(0, 0) }, 80, spreads: 50).Stacks["spears"].Control;
         Assert.Equal((99.4m, 80.8m), (Spearmen(Spears(1, "one")), Spearmen(Dragons(1))));
-        Assert.Equal(100, Leading.Of(new[] { Spears(80), Dragons(1) }, new[] { Hero(1000) }, 80, spreads: 50)["spears"].Control);
+        Assert.Equal(100, Leading.Of(new[] { Spears(80), Dragons(1) }, new[] { Hero(1000) }, 80, spreads: 50).Stacks["spears"].Control);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public class LeadingTests
     {
         var all = new[] { Spears(100, "a"), Spears(100, "b") };
         var commander = new Leader("c", Of(("might", 3000)), new[] { "b" }, false);
-        var shares = Leading.Of(all, new[] { commander, Hero(1000) }, free: 0);
+        var shares = Leading.Of(all, new[] { commander, Hero(1000) }, free: 0).Stacks;
         // The commander has enough for 150 but leads its own 100; the hero's 1000 lead 50 of the others.
         Assert.Equal((50, 100), (shares["a"].Paid, shares["b"].Paid));
     }
@@ -70,11 +70,12 @@ public class LeadingTests
         {
             var stacks = Enumerable.Range(0, draw.Next(1, 9)).Select(n => new Led($"s{n}", draw.Next(1, 200), draw.Next(4) > 0, Of(("might", draw.Next(0, 300)), ("focus", draw.Next(0, 300))))).ToArray();
             var leaders = Enumerable.Range(0, draw.Next(0, 5)).Select(n => new Leader($"l{n}", Of(("might", draw.Next(0, 20000)), ("focus", draw.Next(0, 20000))), stacks.Where(_ => draw.Next(3) == 0).Select(s => s.Id).ToArray(), draw.Next(2) == 0)).ToArray();
-            var shares = Leading.Of(stacks, leaders, 80);
+            var (shares, left) = Leading.Of(stacks, leaders, 80);
             Assert.All(shares.Values, s => Assert.True(s.Short >= 0 && s.Covered >= 0 && s.Paid >= 0));
             Assert.True(shares.Values.Sum(s => s.Covered) <= 80);
             foreach (var attribute in new[] { "might", "focus" })
                 Assert.True(stacks.Sum(s => s.Each[attribute] * shares[s.Id].Paid) <= leaders.Sum(l => l.Has[attribute]));
+            Assert.All(left.Values.SelectMany(l => l.Values), x => Assert.True(x >= 0));
         }
     }
 }

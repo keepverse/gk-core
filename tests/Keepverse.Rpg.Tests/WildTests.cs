@@ -12,8 +12,7 @@ public class WildTests
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Start(int red = 1) => new()
     {
-        Seed = 5, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("stack-1", "foe.post", 3) },
-    };
+        Seed = 5, Stacks = new[] { new Stack("stack-1", "foe.post", 3) }, People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { Small.Item("club") } } }, };
     static CompendiumView Book(RunState run) => (CompendiumView)G.Read(run, "compendium").Value!;
     static HerdView Herd(RunState run) => Assert.Single(Assert.Single(Book(run).Creatures).Herds);
     static RunState Do(RunState run, string command, object give) { var r = G.Send(run, command, Give(give)); Assert.Null(r.Refusal); return r.Run!; }
@@ -77,8 +76,8 @@ public class WildTests
     public void A_legion_the_hero_has_outgrown_moves_on_and_another_takes_its_place()
     {
         var run = Do(Meet(Start()), "battle.leave", new { });
-        var (before, next) = (Herd(run), Herd(run with { Xp = 200 }));
-        Assert.Equal((1, before.Id), (before.Level, Herd(run with { Xp = 100 }).Id));
+        var (before, next) = (Herd(run), Herd(run.With(RunState.HeroId, p => p with { Xp = 200 })));
+        Assert.Equal((1, before.Id), (before.Level, Herd(run.With(RunState.HeroId, p => p with { Xp = 100 })).Id));
         Assert.NotEqual(before.Id, next.Id);
         Assert.Equal(3, next.Level);
     }
@@ -93,12 +92,12 @@ public class WildTests
         run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
         Assert.Equal(("recipe.gore", "ram"), (Shown(run), Book(run).Creatures[0].Recipes[0].From));
         run = Do(run, "good.make", new { recipe = "recipe.gore" });
-        Assert.Equal((0, 1, 8), (run.Bag.Count, run.Worn.Count(i => i.Base == "item.gore"), run.Goods["good.shard"]));
+        Assert.Equal((0, 1, 8), (run.Bag.Count, run.Hero.Worn.Count(i => i.Base == "item.gore"), run.Goods["good.shard"]));
         Assert.Equal(("recipe.gore", "You have one already, or something better made of it."), (Shown(run), G.Send(run, "good.make", Give(new { recipe = "recipe.ram" })).Refusal));
         // This one has a number that grows with the hands that make it.
         Assert.Equal("Yours is as good as you can make it.", G.Send(run, "good.make", Give(new { recipe = "recipe.gore" })).Refusal);
-        run = Do(run with { Xp = 100000 }, "good.make", new { recipe = "recipe.gore" });
-        Assert.Equal((run.Level(C), 7), (run.Worn.Single(i => i.Base == "item.gore").Level, run.Goods["good.shard"]));
+        run = Do(run.With(RunState.HeroId, x => x with { Xp = 100000 }), "good.make", new { recipe = "recipe.gore" });
+        Assert.Equal((run.Hero.Level(C), 7), (run.Hero.Worn.Single(i => i.Base == "item.gore").Level, run.Goods["good.shard"]));
     }
 
     [Theory]
@@ -131,8 +130,8 @@ public class WildTests
         run = Do(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 3 } }, "good.make", new { recipe = "recipe.ram" });
         Assert.Equal((1, "item.ram"), (run.Goods["good.tusk"], run.Bag.Single().Base));
         run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
-        Assert.Contains("skill.charge", C.SkillsOf(run.Hero(Small.Rules)));
-        Assert.Contains("skill.charge", Small.Rules.Stats(run.Hero(Small.Rules)).Actor.Actions);
+        Assert.Contains("skill.charge", C.SkillsOf(run.HeroBuild(Small.Rules)));
+        Assert.Contains("skill.charge", Small.Rules.Stats(run.HeroBuild(Small.Rules)).Actor.Actions);
         for (var seed = 1UL; seed < 200; seed++)
             Assert.All(new Run(Small.Rules).TakeDrop(Start() with { Seed = seed, Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run.Offers, o => Assert.NotEqual("item.ram", o.Promised.Base));
     }

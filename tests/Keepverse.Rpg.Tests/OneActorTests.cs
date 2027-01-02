@@ -71,10 +71,21 @@ public sealed class OneActorTests
     }
 
     /// <summary>An elite is as strong as its level, its points and its gear make anyone; nothing else is added.</summary>
+    /// <summary>However few are left, somebody has work for them.</summary>
+    [Fact]
+    public void A_hero_alone_still_finds_contracts()
+    {
+        foreach (var level in new[] { 1, 2, 4, 7, 10 })
+        {
+            var alone = GrownHero.Of("Ram", level).Run(3) with { Stacks = Array.Empty<Stack>(), Spoils = new Spoils(new[] { Pack.Item("base.coat", 1) }) };
+            Assert.Equal(C.Tuning.Offers.Count, new Run(Pack.Rules).TakeDrop(alone, alone.Spoils!.Items[0].Id).Run.Offers.Count);
+        }
+    }
+
     [Fact]
     public void An_elite_is_someone_the_player_could_be()
     {
-        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).Hero(Pack.Rules));
+        var (player, hero) = (GrownHero.Of("Ram", 10), GrownHero.Of("Ram", 10).Run(1).HeroBuild(Pack.Rules));
         foreach (var (offer, foe) in Enumerable.Range(1, 60).SelectMany(seed => player.Run((ulong)seed).Offers).Where(o => o.Fight.Captain is not null).Select(o => (o, o.Fight.Captain!)))
         {
             var elite = offer.Fight.Elite(C, foe, hero);
@@ -82,7 +93,7 @@ public sealed class OneActorTests
             Stats One(Build b) => Pack.Rules.Stats(b);
             Assert.Equal((One(twin).MaxHp, One(twin).Power, One(twin).Armour, One(twin).Speed), (One(elite).MaxHp, One(elite).Power, One(elite).Armour, One(elite).Speed));
             Assert.Contains(elite.Traits.Single(), C.Species[foe.Species].Traits);
-            var field = Battle.Start(Pack.Rules, offer.Fight.Setup(C, hero, Array.Empty<Build>())).State.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
+            var field = Battle.Start(Pack.Rules, offer.Fight.Setup(C, new[] { hero }, Array.Empty<Build>())).State.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
             Assert.All(field.Where(f => !f.Build.Unique), f => Assert.True(f.IsManagedBy(field.Single(x => x.Build.Unique))));
             // What it wears works for it, and no weapon would serve it much better.
             Assert.DoesNotContain(One(elite).Actor.Locked, g => g.Source == offer.Promised.Base || offer.Promised.Affixes.Contains(g.Source));
@@ -95,7 +106,7 @@ public sealed class OneActorTests
     public void A_save_from_before_species_were_one_kind_goes_on_in_the_middle_of_its_fight()
     {
         var run = Save.Read(Pack.Rules, File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v1-battle.json")));
-        Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Species, run.Stacks.Single().Species));
+        Assert.Equal((RunState.CurrentVersion, "species.korrin", "species.swordsman"), (run.Version, run.Hero.Species, run.Stacks.Single().Species));
         // The field has grown since, so its commands may not stand; everyone is on it, and the fight can be fought.
         Assert.All(run.Live!.Fighters, f => Assert.True(f.At >= 0));
         Assert.NotEmpty(Battle.Legal(run.Live));

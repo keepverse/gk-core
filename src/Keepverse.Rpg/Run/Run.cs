@@ -47,8 +47,15 @@ public sealed class Run
 
     internal RunState Draft(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores) => new RunState
     {
-        Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
-        Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
+        Seed = seed,
+        People = new[]
+        {
+            new Person(RunState.HeroId, name, species)
+            {
+                Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
+                Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
+            },
+        },
     }.WithStack(stack, _content.StartBodies(species, stack));
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
@@ -94,8 +101,8 @@ public sealed class Run
         var broken = foes.Sum(f => (decimal)(f.MaxHp - f.Hp)) / foes.Sum(f => (decimal)f.MaxHp);
         var xp = won ? contract.Xp : Rounding.HalfUp(contract.Xp * t.LossShare / 100m * broken);
         var fallen = foes.Where(f => f.Build.Unique && f.Fell).Select(f => f.Build.Name);
-        var after = run with { Battle = null, Live = null, Taken = null, Xp = run.Xp + xp, Fallen = run.Fallen.Union(fallen).ToArray() };
-        after = after with { News = new News(won, xp, after.Level(_content) > run.Level(_content)) };
+        var after = Earned(run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, xp);
+        after = after with { News = new News(won, xp, after.Hero.Level(_content) > run.Hero.Level(_content)) };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
         var prizes = new DropMaker(_rules, after);
         var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);
@@ -109,54 +116,58 @@ public sealed class Run
         return RunStep.To(Board(run with { Spoils = null, Bag = run.Bag.Append(taken).ToArray(), Contract = run.Contract + 1 }));
     }
 
-    public RunStep Wear(RunState run, string item)
+    /// <summary>Everyone who fought learns from it, and whoever is behind the hero learns faster.</summary>
+    internal static RunState Earned(RunState run, BattleState field, int xp)
     {
-        if (Busy(run) is { } why) return RunStep.No(run, why);
+        var (c, level) = (field.Content, run.Hero.Level(field.Content));
+        return field.Fighters.Select(f => f.Build.Id).OfType<string>().Aggregate(run, (now, who) => now.With(who, p => p with { Xp = p.Xp + xp * (100 + c.Tuning.Behind * Math.Max(0, level - p.Level(c))) / 100 }));
+    }
+
+    /// <param name="who">Whom it is for; the same for all that follow.</param>
+    public RunStep Wear(RunState run, string item, string who = RunState.HeroId) => For(run, who, p =>
+    {
         if (run.Bag.FirstOrDefault(i => i.Id == item) is not { } chosen) return RunStep.No(run, "That item is not in your bag.");
-        return RunStep.To(run with { Worn = WornWith(run, chosen), Bag = run.Bag.Where(i => i.Id != item).Concat(run.Worn.Where(i => SlotOf(i) == SlotOf(chosen))).ToArray() });
-    }
+        return RunStep.To(run.With(who, x => x with { Worn = p.WornWith(_content, chosen) }) with { Bag = run.Bag.Where(i => i.Id != item).Concat(p.Worn.Where(i => SlotOf(i) == SlotOf(chosen))).ToArray() });
+    });
 
-    public RunStep Remove(RunState run, GearSlot slot)
+    public RunStep Remove(RunState run, GearSlot slot, string who = RunState.HeroId) => For(run, who, p =>
     {
-        if (Busy(run) is { } why) return RunStep.No(run, why);
-        if (run.Worn.FirstOrDefault(i => SlotOf(i) == slot) is not { } worn) return RunStep.No(run, "Nothing is worn there.");
-        return RunStep.To(run with { Worn = run.Worn.Where(i => i != worn).ToArray(), Bag = run.Bag.Append(worn).ToArray() });
-    }
+        if (p.Worn.FirstOrDefault(i => SlotOf(i) == slot) is not { } worn) return RunStep.No(run, "Nothing is worn there.");
+        return RunStep.To(run.With(who, x => x with { Worn = p.Worn.Where(i => i != worn).ToArray() }) with { Bag = run.Bag.Append(worn).ToArray() });
+    });
 
-    public RunStep Raise(RunState run, string attribute)
+    public RunStep Raise(RunState run, string attribute, string who = RunState.HeroId) => For(run, who, p =>
     {
-        if (Busy(run) is { } why) return RunStep.No(run, why);
         if (!_content.Attributes.Has(attribute)) return RunStep.No(run, "There is no such attribute.");
-        if (run.PointsLeft(_content) <= 0) return RunStep.No(run, $"You have no point to spend. Each level gives {_content.Tuning.PointsPerLevel}.");
-        return RunStep.To(run with { Scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? 1 : 0)), StringComparer.Ordinal) });
-    }
+        if (p.PointsLeft(_content) <= 0) return RunStep.No(run, $"There is no point to spend. Each level gives {_content.Tuning.PointsPerLevel}.");
+        return RunStep.To(run.With(who, x => x with { Scores = new SortedDictionary<string, int>(p.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? 1 : 0)), StringComparer.Ordinal) }));
+    });
 
     /// <summary>Takes every attribute point back, those of creation too. What is worn stays on, its gifts waiting; a node
     /// whose need is no longer met closes, and so does one that hung on it.</summary>
-    public RunStep ResetAttributes(RunState run)
+    public RunStep ResetAttributes(RunState run, string who = RunState.HeroId) => For(run, who, p =>
     {
-        if (Busy(run) is { } why) return RunStep.No(run, why);
-        var scores = new SortedDictionary<string, int>(run.Scores.ToDictionary(s => s.Key, _ => 1), StringComparer.Ordinal);
-        return RunStep.To(run with { Scores = scores, Nodes = Tree.Standing(_content, run.Nodes, scores) });
-    }
+        var scores = new SortedDictionary<string, int>(p.Scores.ToDictionary(s => s.Key, _ => 1), StringComparer.Ordinal);
+        return RunStep.To(run.With(who, x => x with { Scores = scores, Nodes = Tree.Standing(_content, p.Nodes, scores) }));
+    });
 
-    public RunStep OpenNode(RunState run, string node)
+    public RunStep OpenNode(RunState run, string node, string who = RunState.HeroId) => For(run, who, p =>
     {
-        if (Busy(run) is { } why) return RunStep.No(run, why);
         if (_content.Nodes.Find(node) is not { } entry) return RunStep.No(run, "There is no such node.");
-        if (run.Nodes.Contains(node)) return RunStep.No(run, "That node is already open.");
-        if (!Tree.Linked(_content, run.Nodes, entry)) return RunStep.No(run, "Open a node next to it first.");
-        if (!Tree.Earned(run.Scores, entry)) return RunStep.No(run, $"Needs {NeedText.Of(_content, entry.Need)}.");
-        if (run.NodesLeft(_content) <= 0) return RunStep.No(run, "You have no node to open. Each level gives one.");
-        return RunStep.To(run with { Nodes = run.Nodes.Append(node).ToArray() });
-    }
+        if (p.Nodes.Contains(node)) return RunStep.No(run, "That node is already open.");
+        if (!Tree.Linked(_content, p.Nodes, entry)) return RunStep.No(run, "Open a node next to it first.");
+        if (!Tree.Earned(p.Scores, entry)) return RunStep.No(run, $"Needs {NeedText.Of(_content, entry.Need)}.");
+        if (p.NodesLeft(_content) <= 0) return RunStep.No(run, "There is no node to open. Each level gives one.");
+        return RunStep.To(run.With(who, x => x with { Nodes = p.Nodes.Append(node).ToArray() }));
+    });
 
-    public RunStep ResetNodes(RunState run) => Busy(run) is { } why ? RunStep.No(run, why) : RunStep.To(run with { Nodes = Array.Empty<string>() });
+    public RunStep ResetNodes(RunState run, string who = RunState.HeroId) => For(run, who, _ => RunStep.To(run.With(who, x => x with { Nodes = Array.Empty<string>() })));
+
+    static RunStep For(RunState run, string who, Func<Person, RunStep> what) =>
+        Busy(run) is { } why ? RunStep.No(run, why) : run.Find(who) is { } p ? what(p) : RunStep.No(run, "There is nobody of that name.");
 
     /// <summary>One line about where a run stands, for a list of saves.</summary>
     internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
-
-    internal IReadOnlyList<Item> WornWith(RunState run, Item item) => run.WornWith(_content, item);
 
     internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
 

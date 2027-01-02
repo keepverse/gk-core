@@ -75,6 +75,6 @@ public sealed class BoardTests
         while (now.Live!.Outcome == Outcome.None) now = Rules.Act(now, Greedy.Choose(now.Live)).Run;
         Assert.Equal(Outcome.Won, now.Live.Outcome);
         now = Rules.Leave(now).Run;
-        return Rules.TakeDrop(now, now.Spoils!.Items[0].Id).Run with { Stacks = run.Stacks, Bag = Array.Empty<Item>(), Xp = run.Xp };
+        return Rules.TakeDrop(now, now.Spoils!.Items[0].Id).Run with { Stacks = run.Stacks, Bag = Array.Empty<Item>(), People = run.People };
     }
 }

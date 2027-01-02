@@ -37,7 +37,8 @@ public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lo
 public sealed record Blow(decimal Power, int Range, IReadOnlyList<string> Tags);
 
 /// <summary>How a species is drawn as an enemy of a contract. One without this never is.</summary>
-public sealed record FoeRule(int From, bool Champion, bool Support);
+/// <param name="Chance">Percent of the contracts it may turn up in at all.</param>
+public sealed record FoeRule(int From, bool Champion, bool Support, int Chance);
 
 /// <summary>It lives on its own out there.</summary>
 /// <param name="Habit">What the compendium says of its days.</param>
@@ -51,10 +52,11 @@ public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Gro
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>
 /// <param name="Tier">How much of a threat one of them is, from 1, a nuisance, to 10, a calamity.</param>
+/// <param name="Rarity">How hard one of them is to call, and nothing about strength.</param>
 /// <param name="Share">How one of them spends its points: each attribute's part of <see cref="WholeShare"/>.</param>
 /// <param name="Skills">What it can do without learning.</param>
 /// <param name="Traits">Those one of them may have for itself.</param>
-public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow Blow, IReadOnlyDictionary<string, int> Share, decimal Cost, int Tier,
+public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow Blow, IReadOnlyDictionary<string, int> Share, decimal Cost, int Tier, Roster.Rung Rarity,
     FoeRule? Foe, WildRule? Wild, IReadOnlyList<string> Skills, IReadOnlyList<string> Traits, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
 {
     public const int WholeShare = 1000;

@@ -17,26 +17,32 @@ public sealed class LegionPart : IActorPart
     LegionTuning? _tuning;
     public LegionTuning Tuning => _tuning ?? throw new InvalidOperationException("legion.json was not read");
 
-    public void Read(string file, Node root, RpgContent content) => _tuning = LegionTuning.Read(root);
+    public void Read(string file, Node root, RpgContent content)
+    {
+        _tuning = LegionTuning.Read(root);
+        if (content.Tuning.Starts.Stacks.Count < Tuning.Stacks) throw root.Wrong($"{Tuning.Stacks} stacks can march, but tuning.json has places for {content.Tuning.Starts.Stacks.Count}");
+    }
 
     public IEnumerable<PerPoint> PerPoint(RpgContent content) => content.Attributes.All.Select(a => new PerPoint(a.Id, Leadership + a.Id, Op.Flat, Tuning.PerPoint, TagSet.Any));
 
-    public object? Knows(RpgRules rules, RunState run, string who) => who == RunState.HeroId ? null : Shares(rules, run, null).GetValueOrDefault(who);
+    public object? Knows(RpgRules rules, RunState run, string who) => run.Find(who) is not null ? null : Led(rules, run, null).Stacks.GetValueOrDefault(who);
 
-    /// <summary>How each stack of a legion is led.</summary>
+    /// <summary>How each stack of a legion is led, and what its leaders have left.</summary>
     /// <param name="legion">None for the one that marches with the hero.</param>
-    public IReadOnlyDictionary<string, Share> Shares(RpgRules rules, RunState run, string? legion)
+    public Standing Led(RpgRules rules, RunState run, string? legion)
     {
-        var stacks = run.Stacks.Where(s => s.Legion == legion).Select(s => Tuning.Led(rules.Content, s)).ToArray();
-        // Nobody but the hero leads yet; a legion that was split off has only its free bodies.
-        var leaders = legion is null ? new[] { new Leader(RunState.HeroId, LeadershipOf(rules, run), stacks.Select(s => s.Id).ToArray(), Helps: true) } : Array.Empty<Leader>();
-        return Leading.Of(stacks, leaders, Tuning.Free, Tuning.Unrest);
+        var stacks = run.Stacks.Where(s => s.Legion == legion).ToArray();
+        // The hero leads whoever nobody else does, and helps out the others; a legion that was split off has only its free bodies.
+        var leaders = legion is null ? run.People.Where(p => p.Legion is null)
+            .Select(p => new Leader(p.Id, LeadershipOf(rules, run, p), stacks.Where(s => (s.Leader ?? RunState.HeroId) == p.Id).Select(s => s.Id).ToArray(), Helps: p.Id == RunState.HeroId))
+            .OrderBy(l => l.Helps).ToArray() : Array.Empty<Leader>();
+        return Leading.Of(stacks.Select(s => Tuning.Led(rules.Content, s)).ToArray(), leaders, Tuning.Free, Tuning.Unrest);
     }
 
-    public IReadOnlyDictionary<string, decimal> LeadershipOf(RpgRules rules, RunState run)
+    public IReadOnlyDictionary<string, decimal> LeadershipOf(RpgRules rules, RunState run, Person p)
     {
-        var hero = rules.Stats(run.Hero(rules)).Actor;
-        return rules.Content.Attributes.All.ToDictionary(a => a.Id, a => (decimal)hero.Number(Leadership + a.Id), StringComparer.Ordinal);
+        var someone = rules.Stats(run.BuildOf(rules, p)).Actor;
+        return rules.Content.Attributes.All.ToDictionary(a => a.Id, a => (decimal)someone.Number(Leadership + a.Id), StringComparer.Ordinal);
     }
 
     public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Giver();

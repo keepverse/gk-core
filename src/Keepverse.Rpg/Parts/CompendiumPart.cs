@@ -94,14 +94,14 @@ internal sealed class CompendiumPart : IGamePart
         // What it takes the place of was worn or in the bag, and there it is now.
         var (made, kept) = (Made(run, recipe), run with { Goods = new SortedDictionary<string, int>(goods, StringComparer.Ordinal) });
         IReadOnlyList<Item> Anew(IReadOnlyList<Item> items) => items.Select(i => i == old ? made : i).ToArray();
-        return RunStep.To(old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept with { Worn = Anew(run.Worn), Bag = Anew(run.Bag) });
+        return RunStep.To(old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) });
     }
 
     /// <summary>It is made for the hands that make it, at their level.</summary>
-    Item Made(RunState run, RecipeEntry recipe) => new($"made-{recipe.Id}", recipe.Makes, Rarity.Wrought, run.Level(_content), Array.Empty<string>());
+    Item Made(RunState run, RecipeEntry recipe) => new($"made-{recipe.Id}", recipe.Makes, Rarity.Wrought, run.Hero.Level(_content), Array.Empty<string>());
 
     /// <summary>Whether hands that have grown would do better now. A thing that gives only a rule is never better than it is.</summary>
-    bool Betters(RunState run, RecipeEntry recipe, Item own) => own.Level < run.Level(_content) && !_pages.Item(own, run.Scores).Gifts.Select(g => g.Text).SequenceEqual(_pages.Item(Made(run, recipe), run.Scores).Gifts.Select(g => g.Text));
+    bool Betters(RunState run, RecipeEntry recipe, Item own) => own.Level < run.Hero.Level(_content) && !_pages.Item(own, run.Hero.Scores).Gifts.Select(g => g.Text).SequenceEqual(_pages.Item(Made(run, recipe), run.Hero.Scores).Gifts.Select(g => g.Text));
 
     /// <summary>Of a row of recipes that go on with each other, the one the player has come to.</summary>
     bool Next(RunState run, RecipeEntry r) => (r.After is null || Came(run, _content.Recipes[r.After])) && !(Came(run, r) && _content.Recipes.All.Any(n => n.After == r.Id));
@@ -109,7 +109,7 @@ internal sealed class CompendiumPart : IGamePart
 
     BaseEntry? Before(RecipeEntry r) => r.After is { } first ? _content.Bases[_content.Recipes[first].Makes] : null;
 
-    static Item? Owned(RunState run, RecipeEntry recipe) => run.Worn.Concat(run.Bag).FirstOrDefault(i => i.Base == recipe.Makes);
+    static Item? Owned(RunState run, RecipeEntry recipe) => run.Hero.Worn.Concat(run.Bag).FirstOrDefault(i => i.Base == recipe.Makes);
 
     CompendiumView View(RunState run)
     {
@@ -122,7 +122,7 @@ internal sealed class CompendiumPart : IGamePart
     CreatureView Creature(RunState run, Book book, SpeciesEntry s)
     {
         var c = _content;
-        var one = _rules.Stats(Build.Stack(c, s.Id, run.Level(c), 1, Side.Enemy));
+        var one = _rules.Stats(Build.Stack(c, s.Id, run.Hero.Level(c), 1, Side.Enemy));
         var parts = c.Goods.All.Where(g => g.From == s.Id).ToArray();
         return new(s.Id, s.Name, s.Text, s.Wild!.Habit,
             s.Skills.Select(id => c.Skills[id]).Select(k => new HeroSkill(k.Id, k.Name, k.Slot.ToString(), CampPages.SkillTags(one, k), k.Text, true, "", Array.Empty<NeedView>())).ToArray(),
@@ -143,6 +143,6 @@ internal sealed class CompendiumPart : IGamePart
         var item = Made(run, r);
         var needs = r.Needs.Select(n => new RecipeNeed(n.Key, _content.Goods[n.Key].Name, n.Value, run.Goods.GetValueOrDefault(n.Key))).ToArray();
         var own = Owned(run, r);
-        return new(r.Id, _pages.Item(item, run.Scores), needs, (own is null || Betters(run, r, own)) && needs.All(n => n.Have >= n.Needs), own?.Level, own is null ? Before(r)?.Name : null, _pages.Changes(run, run with { Worn = _run.WornWith(run, item) }));
+        return new(r.Id, _pages.Item(item, run.Hero.Scores), needs, (own is null || Betters(run, r, own)) && needs.All(n => n.Have >= n.Needs), own?.Level, own is null ? Before(r)?.Name : null, _pages.Changes(run, run.With(RunState.HeroId, p => p with { Worn = p.WornWith(_content, item) })));
     }
 }

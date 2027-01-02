@@ -61,8 +61,7 @@ sealed record GrownHero(string Name, string Species, IReadOnlyDictionary<string,
         var xp = Enumerable.Range(1, Level - 1).Sum(n => c.Tuning.LevelXp + c.Tuning.LevelXpStep * (n - 1));
         var run = new RunState
         {
-            Seed = seed, Name = Name, Species = Species, Stacks = Pack.StacksOf(Species), Scores = Scores, Worn = Gear, Xp = xp, Won = 9, Best = Level, Nodes = Nodes, Spoils = new Spoils(new[] { Gear[0] with { Id = "spare" } }),
-        };
+            Seed = seed, Stacks = Pack.StacksOf(Species), Won = 9, Best = Level, Spoils = new Spoils(new[] { Gear[0] with { Id = "spare" } }), People = new[] { new Person(RunState.HeroId, Name, Species) { Scores = Scores, Worn = Gear, Xp = xp, Nodes = Nodes } }, };
         return new Run(Pack.Rules).TakeDrop(run, "spare").Run;
     }
 }

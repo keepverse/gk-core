@@ -72,7 +72,7 @@ internal sealed partial class Resolver
                     if (Once())
                     {
                         if (status.Absorbs) GiveWard(f, status, Rounding.HalfUp(owner.MaxHp * ready.Amount / 100), owner.Id, ready.Source);
-                        else Gain(f, status, 1, StrengthOf(status, owner, owner.Stats.Strike is { } s ? owner.Stats.Ability(s).StatusFactor : 1), owner.Id, ready.Source);
+                        else Gain(f, status, 1, StrengthOf(status, owner, f, owner.Stats.Strike is { } s ? owner.Stats.Ability(s).StatusFactor : 1), owner.Id, ready.Source);
                     }
                 break;
             case Effect.CopyStatus:

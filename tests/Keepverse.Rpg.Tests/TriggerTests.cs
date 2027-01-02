@@ -17,6 +17,34 @@ public sealed class TriggerTests
     [Fact]
     public void Pushing_gives_ward() => Assert.Equal(10, Hero("bulwark").Foe("post", 1, 0).Use("shove", 1, 0).Hero.Ward);
 
+    /// <summary>Five bodies strike as three, but only two of them get at someone who stands in a narrow place; and who sweeps
+    /// strikes three of five at once, and never more than there are.</summary>
+    [Theory]
+    [InlineData("gated", 5, 70, 490)]
+    [InlineData("narrow", 5, 85, 490)]
+    [InlineData("sweep", 5, 70, 470)]
+    [InlineData("sweep", 2, 85, 180)]
+    public void Only_so_many_get_at_one_and_a_large_one_strikes_several(string node, int bodies, int hero, int foe)
+    {
+        var s = Hero(node).Foe("walker", 1, 0, bodies).Use("hit", 1, 0);
+        Assert.Equal(foe, s[1].Hp);
+        Assert.Equal(hero, s.End().Hero.Hp);
+    }
+
+    /// <summary>Whoever is thrown may die on the way, and whoever threw may have fallen: the wall is still there.</summary>
+    [Fact]
+    public void A_throw_lands_even_when_nobody_is_left_of_either()
+    {
+        var s = Hero("mains").Foe("post", 1, 0).Start();
+        for (var hits = 1; s[1].Alive; hits++)
+        {
+            s.Use("hit", 1, 0);
+            if (s[1].Alive && hits % 2 == 0) s.End();
+        }
+        Assert.Equal((0, 1, 1m), (s[1].Bodies, s.Hero.Reaching(s[1]), s.Hero.Blows(s[1])));
+        Assert.Equal(1m, s[1].Blows(s.Hero));
+    }
+
     [Fact]
     public void Nobody_answers_an_answer()
     {

@@ -90,7 +90,7 @@ public sealed class LoopTests
                 Assert.Equal(changes, p.Preview("gear.wear", new { item = id }).GetRawText());
                 p.Send("gear.wear", new { item = id });
             }
-            say?.Invoke($"{i + 1}: {board[i % 2].GetProperty("title").GetString()} C{board[i % 2].GetProperty("level")} {(won ? "won" : "lost")}, level {p.Run.Level(Pack.Content)}, {string.Join(" ", p.Run.Worn.Select(w => w.Fabled ?? w.Base))}, nodes {p.Run.Nodes.Count}");
+            say?.Invoke($"{i + 1}: {board[i % 2].GetProperty("title").GetString()} C{board[i % 2].GetProperty("level")} {(won ? "won" : "lost")}, level {p.Run.Hero.Level(Pack.Content)}, {string.Join(" ", p.Run.Hero.Worn.Select(w => w.Fabled ?? w.Base))}, nodes {p.Run.Hero.Nodes.Count}");
             if (reload) Reload(p);
         }
         return p;
@@ -142,7 +142,7 @@ public sealed class LoopTests
     {
         while (p.Read("camp").GetProperty("hero").GetProperty("points").GetInt32() > 0)
         {
-            var best = p.Run!.Scores.OrderByDescending(s => s.Value).ThenBy(s => s.Key, StringComparer.Ordinal).First().Key;
+            var best = p.Run!.Hero.Scores.OrderByDescending(s => s.Value).ThenBy(s => s.Key, StringComparer.Ordinal).First().Key;
             Assert.NotEqual(0, p.Preview("attribute.raise", new { attribute = best }).GetArrayLength());
             p.Send("attribute.raise", new { attribute = best });
         }
@@ -164,7 +164,7 @@ public sealed class LoopTests
     public void A_player_can_go_round_and_round(string preset)
     {
         var p = Play(10, preset, reload: false, _out.WriteLine);
-        Assert.True(p.Run!.Won >= 5 && p.Run.Level(Pack.Content) >= 5, $"won {p.Run.Won}, level {p.Run.Level(Pack.Content)}");
+        Assert.True(p.Run!.Won >= 5 && p.Run.Hero.Level(Pack.Content) >= 5, $"won {p.Run.Won}, level {p.Run.Hero.Level(Pack.Content)}");
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class LoopTests
         Assert.Equal(2, p.Run.Contract);
         var news = p.Read("camp").GetProperty("news");
         Assert.False(news.GetProperty("won").GetBoolean());
-        Assert.Equal(p.Run.Xp, news.GetProperty("xp").GetInt32());
+        Assert.Equal(p.Run.Hero.Xp, news.GetProperty("xp").GetInt32());
     }
 
     [Fact]
@@ -225,19 +225,19 @@ public sealed class LoopTests
         var p = new Player();
         p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
         // Level 4: six points and three nodes, one of them without a need.
-        p.Run = p.Run! with { Xp = 525, Worn = new[] { Pack.Item("base.hook-axe", 1, "affix.heavy-handed"), p.Run.Worn[1] } };
+        p.Run = p.Run!.With(RunState.HeroId, x => x with { Xp = 525, Worn = new[] { Pack.Item("base.hook-axe", 1, "affix.heavy-handed"), p.Run.Hero.Worn[1] } });
         foreach (var node in new[] { "node.heavy-hands", "node.follow-through", "node.thick-blood" }) p.Send("tree.open", new { node });
         Assert.Equal(JsonValueKind.Null, p.Preview("attribute.reset", null).ValueKind);
 
         var hero = p.Send("attribute.reset", null);
-        Assert.All(p.Run!.Scores.Values, v => Assert.Equal(1, v));
+        Assert.All(p.Run!.Hero.Scores.Values, v => Assert.Equal(1, v));
         Assert.Equal(5 + 6, hero.GetProperty("hero").GetProperty("points").GetInt32());
-        Assert.Equal(new[] { "node.heavy-hands", "node.thick-blood" }, p.Run.Nodes);
+        Assert.Equal(new[] { "node.heavy-hands", "node.thick-blood" }, p.Run.Hero.Nodes);
         Assert.Equal(1, hero.GetProperty("hero").GetProperty("nodes").GetInt32());
         Assert.Contains(hero.GetProperty("locked").EnumerateArray(), g => g.GetProperty("from").GetString() == "affix.heavy-handed");
 
         for (var i = 0; i < 11; i++) p.Send("attribute.raise", new { attribute = "wits" });
-        Assert.Equal(12, p.Run.Scores["wits"]);
+        Assert.Equal(12, p.Run.Hero.Scores["wits"]);
         Reload(p);
         p.Send("contract.take", new { contract = p.Run.Offers[0].Id });
         Assert.Contains("battle first", p.Refused("attribute.reset", null));
@@ -257,7 +257,7 @@ public sealed class LoopTests
             Assert.All(changes.EnumerateArray(), c => Assert.NotEqual(c.GetProperty("before").GetRawText(), c.GetProperty("after").GetRawText()));
         }
         Assert.NotEqual(0, p.Preview("tree.open", new { node = "node.wide-weather" }).GetArrayLength());
-        Assert.Empty(p.Run!.Nodes);
+        Assert.Empty(p.Run!.Hero.Nodes);
     }
 
     [Fact]
@@ -296,7 +296,7 @@ public sealed class LoopTests
                     Assert.True(!o.Fight.Twists.Any(t => c.Twists[t].Mirror) || o.Fight.Foes[0].Elite);
                     if (o.Kind == "Bold" && o.Fight.Level >= 10) Assert.Contains(o.Fight.Twists, t => c.Twists[t].Mirror);
                     if (o.Kind == "Bold") Assert.True(o.Promised.Rarity >= Rarity.Wrought && (o.Fight.Level < 3 || o.Fight.Foes[0].Elite));
-                    Assert.DoesNotContain(o.Fight.Ground, g => g.At == c.Tuning.Starts.Hero || c.Tuning.Starts.Stacks.Contains(g.At) || c.Openings[o.Fight.Opening].Cover != g.Ground && o.Fight.Foes.Any(f => f.At == g.At));
+                    Assert.DoesNotContain(o.Fight.Ground, g => c.Tuning.Starts.Leaders.Contains(g.At) || c.Tuning.Starts.Stacks.Contains(g.At) || c.Openings[o.Fight.Opening].Cover != g.Ground && o.Fight.Foes.Any(f => f.At == g.At));
                 }
             }
     }
@@ -316,7 +316,7 @@ public sealed class LoopTests
                     if (run.Offers.All(o => o.Fight.Level >= 3)) Assert.Equal(3, run.Offers.Select(o => o.Fight.Opening).Distinct().Count());
                     var captains = run.Offers.Where(o => o.Fight.Captain is not null).Select(o => o.Fight.Captain!.Species).ToArray();
                     Assert.Equal(captains.Length, captains.Distinct().Count());
-                    var next = rules.Leave(rules.Take(run, run.Offers[0].Id).Run).Run with { Xp = run.Xp };
+                    var next = rules.Leave(rules.Take(run, run.Offers[0].Id).Run).Run.With(RunState.HeroId, x => x with { Xp = run.Hero.Xp });
                     Assert.Empty(Meetings(run).Intersect(Meetings(next)));
                     run = next;
                 }

@@ -72,7 +72,7 @@ public sealed class ContentTests
     [Fact]
     public void Levels_take_the_experience_they_should()
     {
-        int Level(int xp) => new RunState { Xp = xp }.Level(Pack.Content);
+        int Level(int xp) => new RunState { People = new[] { new Person(RunState.HeroId, "H", "") { Xp = xp } } }.Hero.Level(Pack.Content);
         Assert.Equal((1, 2, 2, 3, 9, 10, 10), (Level(99), Level(100), Level(274), Level(275), Level(3599), Level(3600), Level(99999)));
     }
 
@@ -95,7 +95,7 @@ public sealed class ContentTests
             var run = RandomHero(random, (ulong)seed);
             var own = c.Species.All.SelectMany(s => s.Skills).Except(c.Tuning.Learn).ToHashSet();
             var offer = run.Offers[random.Next(3)];
-            var label = $"battle {seed}: {run.Species[8..]} against {offer.Kind} C{offer.Fight.Level}, {offer.Fight.Title}";
+            var label = $"battle {seed}: {run.Hero.Species[8..]} against {offer.Kind} C{offer.Fight.Level}, {offer.Fight.Title}";
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
             var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight));
@@ -170,12 +170,12 @@ public sealed class ContentTests
         // Creation allows 4 in one attribute, so two points go elsewhere; they open no Quick skill.
         var hero = rules.Create(1, "W", "species.ashling", "base.ember-staff", "species.bowman", Pack.Scores(3, 1, 4, 1, 1)).Run;
         Assert.DoesNotContain(Skills(hero), s => s.Slot == Slot.Quick);
-        hero = rules.Raise(rules.Raise(hero with { Xp = 100 }, "wits").Run, "wits").Run;
-        Assert.Equal(6, hero.Scores["wits"]);
+        hero = rules.Raise(rules.Raise(hero.With(RunState.HeroId, x => x with { Xp = 100 }), "wits").Run, "wits").Run;
+        Assert.Equal(6, hero.Hero.Scores["wits"]);
         Assert.Contains(Skills(hero), s => s.Slot == Slot.Quick);
 
         // What the species is born with does not count.
-        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.Hero(Pack.Rules)).Actor.Actions.Except(c.Species[run.Species].Skills).Select(id => c.Skills[id]);
+        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.HeroBuild(Pack.Rules)).Actor.Actions.Except(c.Species[run.Hero.Species].Skills).Select(id => c.Skills[id]);
     }
 
     [Fact]
@@ -203,9 +203,8 @@ public sealed class ContentTests
         var rules = new Run(Pack.Rules);
         var run = new RunState
         {
-            Seed = seed, Name = "R", Species = c.Species.All[random.Next(c.Species.All.Count)].Id, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Scores = scores, Worn = gear, Xp = 3600, Best = random.Next(3, 11), Won = 5,
-        };
-        for (var tries = 0; tries < 200 && run.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(20)].Id).Run;
+            Seed = seed, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Best = random.Next(3, 11), Won = 5, People = new[] { new Person(RunState.HeroId, "R", c.Species.All[random.Next(c.Species.All.Count)].Id) { Scores = scores, Worn = gear, Xp = 3600 } }, };
+        for (var tries = 0; tries < 200 && run.Hero.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(20)].Id).Run;
         return rules.TakeDrop(run with { Spoils = new Spoils(new[] { gear[0] with { Id = "spare" } }) }, "spare").Run;
     }
 }

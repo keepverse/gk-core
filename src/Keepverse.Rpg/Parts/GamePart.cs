@@ -4,7 +4,11 @@ namespace Keepverse.Rpg;
 
 /// <summary>Something a player can look at.</summary>
 /// <param name="Begins">It can be read before there is a hero.</param>
-public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begins = false);
+public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begins = false)
+{
+    /// <summary>The same page about someone or something else: it is asked for as "id/which".</summary>
+    public Func<RunState, string, GameAnswer>? Of { get; init; }
+}
 
 /// <summary>Something a player can do. It is a function from one run to the next, so that a preview is the real call on
 /// a run that is then thrown away.</summary>
@@ -19,7 +23,10 @@ public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do,
     public Func<RunState, JsonElement, GameAnswer?>? Foresees { get; init; }
 
     /// <summary>What the sender gets back: where the player is now, unless it says more.</summary>
-    public Func<RunStep, object?> Gives { get; init; } = step => new NowAt(step.Goes ?? step.Run.Place);
+    public Func<RunStep, object?> Gives { init => Returns = (step, _) => value(step); }
+
+    /// <summary>The same, when it depends on what was given.</summary>
+    public Func<RunStep, JsonElement, object?> Returns { get; init; } = (step, _) => new NowAt(step.Goes ?? step.Run.Place);
 }
 
 /// <summary>One system of the game. It registers what it adds; no list and no switch names it.</summary>
@@ -39,6 +46,9 @@ public interface IGamePart
     /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
+
+    /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
+    RunStep? Welcome(RunState run, string species, int bodies) => null;
 
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
@@ -61,8 +71,9 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
+/// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell)
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome)
 {
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;
