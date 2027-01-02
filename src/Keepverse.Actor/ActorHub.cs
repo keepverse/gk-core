@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Keepverse.Actor;
 
 /// <summary>
@@ -11,6 +13,8 @@ public sealed class ActorHub<TSubject>
 {
     readonly ActorRules _rules;
     readonly IContributor<TSubject>[] _contributors;
+    /// <summary>What so many points of a score give, which is the same for everybody who has them.</summary>
+    readonly ConcurrentDictionary<(string Score, double Points), Contribution[]> _worth = new();
 
     public ActorHub(ActorRules rules, IEnumerable<IContributor<TSubject>> contributors)
     {
@@ -51,9 +55,10 @@ public sealed class ActorHub<TSubject>
                 : throw new ActorRuleException($"'{c.Source}' needs '{need.Key}', which is not a score"));
             (met ? applied : locked).Add(c);
         }
-        foreach (var p in _rules.PerPoint)
-            if (scores[p.Score] != 0)
-                applied.Add(new Contribution(p.Score, new Gift.Number(p.Channel, p.Op, p.Amount * scores[p.Score], p.For), Need.None));
+        foreach (var (score, points) in scores)
+            if (points != 0)
+                applied.AddRange(_worth.GetOrAdd((score, points), x => _rules.PerPoint.Where(p => p.Score == x.Score)
+                    .Select(p => new Contribution(p.Score, new Gift.Number(p.Channel, p.Op, p.Amount * x.Points, p.For), Need.None)).ToArray()));
 
         return new ResolvedActor(_rules, count, applied, locked,
             answers.Where(a => a.Value.NothingBecause is not null).ToDictionary(a => a.Key, a => a.Value.NothingBecause!, StringComparer.Ordinal));

@@ -226,6 +226,7 @@ public sealed class LoopTests
         p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
         var price = Pack.Content.Tuning.PointXp;
         p.Run = p.Run!.With(RunState.HeroId, x => x with { Xp = 10 * price, Worn = new[] { Pack.Item("base.hook-axe", 1, "affix.heavy-handed"), p.Run.Hero.Worn[1] } }) with { Goods = Pack.Plenty };
+        p.Send("attribute.raise", new { attribute = "might", by = 2 });
         foreach (var node in new[] { "node.heavy-hands", "node.follow-through", "node.thick-blood" }) p.Send("tree.open", new { node });
         var left = p.Run.Goods;
         Assert.Equal(99 - 2 - 4, left["good.boar-tusk"]);

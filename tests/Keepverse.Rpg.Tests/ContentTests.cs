@@ -198,9 +198,9 @@ public sealed class ContentTests
     {
         Build Hero(int ferocity) => ContentTests.Hero(10, Pack.Scores($"ferocity {ferocity}"), "flashpoint", Pack.Item("base.ember-staff", 1));
         int Wards(Build b) => Pack.Rules.Stats(b).Triggers(Moment.ActivationEnd).Count();
-        Assert.Equal((0, 1), (Wards(Hero(12)), Wards(Hero(13))));
+        Assert.Equal((0, 1), (Wards(Hero(39)), Wards(Hero(40))));
         Sheet Sheet(Build b) => new(Pack.Rules, b, Build.Stack(Pack.Content, "species.bowman", 10, 3, Side.Warband, b));
-        Assert.Contains(Sheet(Hero(12)).To(Sheet(Hero(13))), c => c.Name == "Flashpoint");
+        Assert.Contains(Sheet(Hero(39)).To(Sheet(Hero(40))), c => c.Name == "Flashpoint");
     }
 
     static RunState RandomHero(Random random, ulong seed)

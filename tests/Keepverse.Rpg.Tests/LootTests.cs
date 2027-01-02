@@ -19,11 +19,12 @@ public sealed class LootTests
     /// so that the fight is short whatever the contract.</summary>
     static RunState Win(RunState run, Offer offer, bool heroFell)
     {
-        var foe = new Foe(Pack.Content.Tuning.StartStacks[0], heroFell ? 12 : 1, false, null, new(-4, 3));
+        var foe = new Foe("species.spearman", heroFell ? 12 : 1, false, null, new(-4, 3));
         var easy = offer with { Fight = offer.Fight with { Foes = new[] { foe }, Late = null, Twists = Array.Empty<string>(), Ground = Array.Empty<GroundAt>() } };
         var now = Rules.Take(run with { Offers = new[] { easy }, Stacks = new[] { new Stack("stack-1", foe.Species, 200) } }, offer.Id).Run;
         while (now.Live!.Outcome == Outcome.None)
             now = Rules.Act(now, heroFell && now.Live.Fighters[0].Alive ? BattleCommand.End : Greedy.Choose(now.Live)).Run;
+        Assert.True(now.Live.Outcome == Outcome.Won, $"round {now.Live.Round}: " + string.Join(" | ", now.Live.Fighters.Select(f => $"{f.Name} {f.Build.Species} {f.Hp}/{f.MaxHp} str {f.Stats.Ability(f.Stats.Strike!).Damage:0} arm {f.Stats.Armour:0.0} ctl {f.Stats.Control} {f.Hex} {string.Join(",", f.Statuses.Select(x => x.Id))}")));
         Assert.Equal((Outcome.Won, heroFell), (now.Live.Outcome, now.Live.Fighters[0].Fell));
         return Rules.Leave(now).Run with { Stacks = run.Stacks };
     }
