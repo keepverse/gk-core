@@ -97,8 +97,11 @@ public sealed class RpgContent
     /// <summary>How many of this stack march with a new hero of this species.</summary>
     public int StartBodies(string hero, string stack) => Math.Max(1, (int)((Tuning.StartWorth - Species[hero].Cost) / Species[stack].Cost));
 
-    /// <summary>What an actor may ever do: what it was born with, what it can learn, and what its gear teaches.</summary>
-    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).Union(b.Gear.SelectMany(i => Bases[i.Base].Gifts).Select(g => g.Teaches).OfType<string>(), StringComparer.Ordinal).Union(Parts.SelectMany(p => p.Teaches(b)), StringComparer.Ordinal).ToArray();
+    /// <summary>What an actor may ever do: what it was born with, what it can learn, what its gear teaches, and what everybody can.</summary>
+    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).Union(b.Gear.SelectMany(i => Bases[i.Base].Gifts).Select(g => g.Teaches).OfType<string>(), StringComparer.Ordinal).Union(Parts.SelectMany(p => p.Teaches(b)), StringComparer.Ordinal).Union(Everybody, StringComparer.Ordinal).ToArray();
+
+    /// <summary>The skills nobody has to be born with or learn.</summary>
+    public IEnumerable<string> Everybody => Skills.All.Where(s => s.Everybody).Select(s => s.Id);
 
     Entry? Find(string id) => new Entry?[]
     {
