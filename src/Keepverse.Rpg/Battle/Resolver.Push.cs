@@ -41,11 +41,11 @@ internal sealed partial class Resolver
     {
         var hex = S.Field.IndexOf(into);
         var other = hex < 0 ? null : S.At(hex);
-        var damage = a.ImpactStep * scale * Math.Min(left, T.ImpactSteps) * Stats.Headcount(by.Bodies);
+        var damage = a.ImpactStep * scale * Math.Min(left, T.ImpactSteps);
         Beat();
         foreach (var f in new[] { target, other })
             if (f is not null)
-                Harm(f, Math.Max(1, Rounding.HalfUp(damage * f.Stats.Taken(a.ImpactTags))), by, a.ImpactTags, source, then, (hp, ward, n) => new Impact(f.Name, f == target ? into : f.Hex, n, hp, ward));
+                Harm(f, Math.Max(1, Rounding.HalfUp(damage * by.Blows(f) * f.Stats.Taken(a.ImpactTags))), by, a.ImpactTags, source, then, (hp, ward, n) => new Impact(f.Name, f == target ? into : f.Hex, n, hp, ward));
         if (hex >= 0 && S.Grounds[hex].Breaks) SetGround(hex, C.PlainGround, source);
         Gain(target, C.Statuses[T.ImpactStatus], 1, 0, by.Id, source);
     }

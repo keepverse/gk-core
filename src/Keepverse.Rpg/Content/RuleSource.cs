@@ -5,6 +5,7 @@ internal static class RuleSource
 {
     public const string Pincer = "pincer";
     public const string Momentum = "momentum";
+    public const string Crowd = "crowd";
     public const string PartingBlow = "parting-blow";
     public const string Move = "move";
     public const string Turn = "turn";
@@ -18,5 +19,5 @@ internal static class RuleSource
     public const string Unled = "unled";
     public const string Unrest = "unrest";
 
-    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, PartingBlow, Move, Turn, Round, Rounds, Battle, Leaving, Thwarted, Astray, Leaderless, Unled, Unrest };
+    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, Crowd, PartingBlow, Move, Turn, Round, Rounds, Battle, Leaving, Thwarted, Astray, Leaderless, Unled, Unrest };
 }

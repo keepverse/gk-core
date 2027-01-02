@@ -98,12 +98,12 @@ public sealed class BalanceTests
             {
                 var run = GrownHero.Of(path, level).Run(977);
                 var herd = ((CompendiumView)game.Read(run, "compendium").Value!).Creatures[0].Herds.Single(h => h.Strength == strength);
-                var before = run.Xp;
+                var before = run.Hero.Xp;
                 run = game.Send(run, "wild.meet", JsonSerializer.SerializeToElement(new { herd = herd.Id })).Run!;
                 while (run.Live!.Outcome == Outcome.None) run = new Run(Pack.Rules).Act(run, Greedy.Choose(run.Live)).Run;
                 run = game.Send(run, "battle.leave", default).Run!;
                 var contract = Pack.Content.Tuning.Contract is var t ? t.Xp + t.XpPerLevel * level : 0;
-                Assert.InRange(run.Xp - before, 1, contract * 3);
+                Assert.InRange(run.Hero.Xp - before, 1, contract * 3);
             }
     }
 }

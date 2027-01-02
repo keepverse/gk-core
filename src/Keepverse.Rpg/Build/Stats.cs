@@ -37,6 +37,7 @@ public sealed class Stats
         Move = Whole("move");
         Speed = Whole("speed");
         Mains = Whole("mains");
+        (Crowd, Sweep) = (Whole("crowd"), Whole("sweep"));
         Strike = actor.Actions.FirstOrDefault(a => content.Skills[a].Tags.Contains("Strike"));
         Shelter = Exact("shelter");
         Shared = Exact("shared");
@@ -54,6 +55,13 @@ public sealed class Stats
     public IEnumerable<Ready> Triggers(Moment when) => _triggers[when];
     public int BodyHp { get; }
     public int StartBodies { get; }
+
+    /// <summary>How many bodies can get at each of its own. A host cannot all strike one man.</summary>
+    public int Crowd { get; }
+
+    /// <summary>How many bodies of a stack one of its own strikes at once: fire and tail do not ask for one man.</summary>
+    public int Sweep { get; }
+
     public int MaxHp => BodyHp * StartBodies;
     public decimal Power { get; }
     public decimal Armour { get; }

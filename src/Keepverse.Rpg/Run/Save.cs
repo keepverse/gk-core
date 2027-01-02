@@ -43,6 +43,7 @@ public static class Save
         if (Version() == 1) save = WithStacks(c, save);
         if (Version() == 2) WithFights(c, save);
         if (Version() == 3) WithIds(save);
+        if (Version() == 4) WithPeople(save);
         return save;
     }
 
@@ -92,16 +93,35 @@ public static class Save
         var stacks = save["stacks"]!.AsArray();
         for (var i = 0; i < stacks.Count; i++) stacks[i]!["id"] = RunState.StackId(i + 1);
         save["born"] = stacks.Count;
+        save["version"] = 4;
+    }
+
+    /// <summary>In version 4 only the hero had a name, and the save was the hero's.</summary>
+    static void WithPeople(JsonObject save)
+    {
+        var hero = new JsonObject { ["id"] = RunState.HeroId };
+        foreach (var name in new[] { "name", "species", "xp", "scores", "nodes", "worn" })
+        {
+            var value = save[name];
+            save.Remove(name);
+            if (value is not null) hero[name] = value;
+        }
+        save["people"] = new JsonArray(hero);
         save["version"] = RunState.CurrentVersion;
     }
 
     static void Check(RpgContent c, RunState run)
     {
-        _ = c.Species[run.Species];
+        if (run.People.Count == 0 || run.Hero.Id != RunState.HeroId) throw new ContentException("save: there is no hero in it");
+        foreach (var p in run.People)
+        {
+            _ = c.Species[p.Species];
+            foreach (var n in p.Nodes) _ = c.Nodes[n];
+            foreach (var s in p.Scores.Keys) _ = c.Attributes[s];
+            foreach (var t in p.Traits) _ = c.Traits[t];
+        }
         foreach (var s in run.Stacks) _ = c.Species[s.Species];
-        foreach (var n in run.Nodes) _ = c.Nodes[n];
         foreach (var f in run.Seen) _ = c.Fabled[f];
-        foreach (var s in run.Scores.Keys) _ = c.Attributes[s];
         var offers = run.Taken is null ? run.Offers : run.Offers.Append(run.Taken);
         var fights = offers.Select(o => o.Fight).Concat(run.Battle is { } log ? new[] { log.Fight } : Array.Empty<Fight>()).ToArray();
         foreach (var f in fights)
@@ -115,7 +135,7 @@ public static class Save
             foreach (var t in f.Twists) _ = c.Twists[t];
             foreach (var g in f.Ground) _ = c.Grounds[g.Ground];
         }
-        foreach (var i in run.Worn.Concat(run.Bag).Concat(offers.Select(o => o.Promised)).Concat(fights.SelectMany(f => f.All).Select(f => f.Wears).OfType<Item>()).Concat(run.Spoils?.Items ?? Array.Empty<Item>()))
+        foreach (var i in run.People.SelectMany(p => p.Worn).Concat(run.Bag).Concat(offers.Select(o => o.Promised)).Concat(fights.SelectMany(f => f.All).Select(f => f.Wears).OfType<Item>()).Concat(run.Spoils?.Items ?? Array.Empty<Item>()))
         {
             _ = c.Bases[i.Base];
             if (i.Fabled is { } f) _ = c.Fabled[f];

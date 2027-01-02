@@ -35,5 +35,7 @@
   {"id": "node.shore", "only": "-", "name": "shore", "text": "shore", "x": 0, "y": 0, "links": ["centre"], "gifts": [{"trigger": "ActivationEnd", "effect": "ApplyStatus", "what": "status.shell", "amount": 10, "at": "self", "if": {"ground": ["ground.lake"]}}]},
   {"id": "node.dawn", "only": "-", "name": "dawn", "text": "dawn", "x": 0, "y": 0, "links": ["centre"], "gifts": [{"trigger": "ActivationStart", "effect": "Heal", "amount": 10, "at": "self"}]},
   {"id": "node.gated", "only": "-", "name": "gated", "text": "gated", "x": 0, "y": 0, "links": ["centre"], "gifts": [{"number": "damage", "op": "more", "amount": 100, "for": ["Melee"], "need": {"red": 3}}]},
+  {"id": "node.narrow", "only": "-", "name": "narrow", "text": "narrow", "x": 0, "y": 0, "links": ["centre"], "gifts": [{"number": "crowd", "op": "flat", "amount": -98}]},
+  {"id": "node.sweep", "only": "-", "name": "sweep", "text": "sweep", "x": 0, "y": 0, "links": ["centre"], "gifts": [{"number": "sweep", "op": "flat", "amount": 2}]},
   {"id": "node.thorns", "only": "-", "name": "thorns", "text": "thorns", "x": 0, "y": 0, "links": ["centre"], "gifts": [{"trigger": "EnemyAdjacent", "effect": "ApplyStatus", "what": "status.bleed", "at": "other", "limit": "none"}]}
 ]

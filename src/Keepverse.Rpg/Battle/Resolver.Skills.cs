@@ -79,7 +79,7 @@ internal sealed partial class Resolver
         if (a.Skill.Status is { } id && C.Statuses[id] is var status)
         {
             if (status.Absorbs) GiveWard(target, status, Rounding.HalfUp(f.MaxHp * a.Skill.Ward * f.Stats.Heart / 100), f.Id, a.Id);
-            else Gain(target, status, 1, StrengthOf(status, f, a.StatusFactor), f.Id, a.Id);
+            else Gain(target, status, 1, StrengthOf(status, f, target, a.StatusFactor), f.Id, a.Id);
         }
         if (a.Skill.Makes is { } ground) SetGround(target.At, C.Grounds[ground], a.Id);
         if (a.Skill.Swaps) Swap(f, target, a.Id);

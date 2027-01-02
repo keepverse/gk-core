@@ -29,6 +29,6 @@ internal sealed class ContractPart : IGamePart
     GameAnswer Worn(RunState run, JsonElement give)
     {
         var id = Given.Text(give, "item");
-        return run.Spoils?.Items.FirstOrDefault(i => i.Id == id) is { } item ? new(_pages.Changes(run, run with { Worn = _run.WornWith(run, item) })) : new(null, "That item is not on offer.");
+        return run.Spoils?.Items.FirstOrDefault(i => i.Id == id) is { } item ? new(_pages.Changes(run, run.With(RunState.HeroId, p => p with { Worn = p.WornWith(_pages.Content, item) }))) : new(null, "That item is not on offer.");
     }
 }

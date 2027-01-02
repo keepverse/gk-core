@@ -80,11 +80,11 @@ public sealed class LandPart : IGamePart
     RunStep Enter(RunState run, JsonElement give)
     {
         if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
-        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Level(_content), _world.Tuning.Effort);
+        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Hero.Level(_content), _world.Tuning.Effort);
         var w = kept?.World ?? new World.Forge(_world, (what, strength, draw) => _herds.Census(what, strength, level, draw)).Make(_world.Lands.All[0].Id, run.Seed).World;
         // Home and out again on one day is still one day.
         var effort = kept?.Spent is { } spent && spent.Day == w.Day ? spent.Effort : day;
-        w = _land.Enter(w, new(Ours, Kinds.Legion, run.Species, 0, new Dictionary<string, int> { [Marching.Effort] = effort, [Marching.Day] = day, [Marching.Bodies] = Bodies(run), [Herds.Level] = level }), "enter");
+        w = _land.Enter(w, new(Ours, Kinds.Legion, run.Hero.Species, 0, new Dictionary<string, int> { [Marching.Effort] = effort, [Marching.Day] = day, [Marching.Bodies] = Bodies(run), [Herds.Level] = level }), "enter");
         return RunStep.To(Gone(With(run, w) with { Out = Name, News = null }, w, "out"));
     }
 
@@ -99,7 +99,7 @@ public sealed class LandPart : IGamePart
     RunState Gone(RunState run, World.World w, string way) => Tell(run, w, Went, FormattableString.Invariant($"went/{way}/{w.Day}/{ChroniclePart.Of(run).Facts.Count}"), w.Page.Camp, new[] { "hero" }, new(), new() { ["land"] = w.Page.Land, ["way"] = way }, way);
 
     static IEnumerable<Stack> With(RunState run) => run.Stacks.Where(s => s.Legion is null);
-    static int Bodies(RunState run) => 1 + With(run).Sum(s => s.Bodies);
+    static int Bodies(RunState run) => run.People.Count(p => p.Legion is null) + With(run).Sum(s => s.Bodies);
 
     // ---- orders
 
@@ -202,8 +202,8 @@ public sealed class LandPart : IGamePart
             hexes.Chunk(w.Page.Wide).Select(row => new string(row.Select(h => b.GroundAt(h)?.Sign ?? ' ').ToArray())).ToArray(),
             hexes.Select(h => b.InSight(h) ? 0 : b.SeenOn(h) == 0 ? -1 : Math.Max(1, w.Day - b.SeenOn(h))).ToArray(), Place(b.Camp),
             b.Names.Select(n => new PlaceName(n.Zone.Name, Place(n.Zone.Centre), n.Seen)).ToArray(),
-            b.Legions.Select(l => new LegionView(l.Id, run.Name, run.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp,
-                With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies)).ToArray())).ToArray(),
+            b.Legions.Select(l => new LegionView(l.Id, run.Hero.Name, run.Hero.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp,
+                run.People.Where(p => p.Legion is null && p.Id != RunState.HeroId).Select(p => new MarchingStack(p.Species, p.Name, 1)).Concat(With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies))).ToArray())).ToArray(),
             b.Pieces.Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
             new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost, ["crouch"] = _world.Tuning.Crouch },
             _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),
