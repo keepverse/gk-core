@@ -27,7 +27,7 @@ sealed class Survey
     {
         _arena = arena;
         var key = SHA256.HashData(Directory.GetFiles(pack, "*.json").Order(StringComparer.Ordinal).SelectMany(File.ReadAllBytes)
-            .Concat(typeof(RpgRules).Module.ModuleVersionId.ToByteArray()).Concat(typeof(Survey).Module.ModuleVersionId.ToByteArray()).ToArray());
+            .Concat(typeof(RpgRules).Module.ModuleVersionId.ToByteArray()).ToArray());
         _file = Path.Combine(Directory.CreateDirectory(store).FullName, $"survey-{Convert.ToHexString(key)[..12].ToLowerInvariant()}.jsonl");
         if (File.Exists(_file)) _rows.AddRange(File.ReadLines(_file).Select(l => JsonSerializer.Deserialize<Row>(l)!));
     }
@@ -90,6 +90,26 @@ sealed class Survey
                 return new Worth(id, kind.Key, seen[id], Share(value), Share(value - 1.96 * error), Share(value + 1.96 * error));
             });
         }).OrderBy(w => w.Kind, StringComparer.Ordinal).ThenByDescending(w => w.Value).ToArray();
+    }
+
+    /// <summary>How each way of spending points fares against the average of all: the attributes that got a third of them or
+    /// more, strongest first. It comes from the fights there are.</summary>
+    public IReadOnlyList<Worth> Meta()
+    {
+        string Way(Row r)
+        {
+            var spent = r.Parts.Where(p => IsScore(p.Key)).ToDictionary(p => p.Key, p => p.Value - 1);
+            return string.Join(" + ", spent.Where(x => x.Value * 3 >= spent.Values.Sum()).Select(x => x.Key).OrderBy(k => k, StringComparer.Ordinal)) is { Length: > 0 } way ? way : "a little of all";
+        }
+        var ways = _rows.Select(Way).ToArray();
+        var seen = ways.GroupBy(w => w).ToDictionary(g => g.Key, g => g.Count());
+        var fit = new Fit(_rows.Select((r, i) => ((IReadOnlyDictionary<string, double>)new Dictionary<string, double> { [ways[i]] = 1, [$"(level {r.Level})"] = 1, [Harder] = Math.Log(r.Strength) }, r.Margin)).ToArray());
+        double Share(double margin) => Math.Exp(margin / -fit[Harder]) - 1;
+        return seen.Where(x => x.Value >= 15).Select(way =>
+        {
+            var (value, error) = fit.Of(seen.Select(o => (o.Key, (o.Key == way.Key ? 1 : 0) - o.Value / (double)_rows.Count)).ToArray());
+            return new Worth(way.Key, "way", way.Value, Share(value), Share(value - 1.96 * error), Share(value + 1.96 * error));
+        }).OrderByDescending(w => w.Value).ToArray();
     }
 
     /// <summary>Percent of fights won by how strong the enemy was.</summary>

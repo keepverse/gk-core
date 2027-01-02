@@ -17,8 +17,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keepverse.Rpg\Keepverse.Rpg.csproj" />
     <Using Include="Keepverse.Kernel" />
-    <!-- The player that the balance tool plays with. -->
-    <Compile Include="..\..\tools\Balance\Greedy.cs" Link="Greedy.cs" />
+    <!-- The player and the arithmetic of the balance tool. -->
+    <Compile Include="..\..\tools\Balance\Greedy.cs;..\..\tools\Balance\Fit.cs" LinkBase="Balance" />
     <Using Include="Keepverse.Balance" />
   </ItemGroup>
 </Project>
