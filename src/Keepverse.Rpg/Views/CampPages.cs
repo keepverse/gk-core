@@ -84,7 +84,7 @@ internal sealed class CampPages
         var now = Sheet(run);
         return new((run.Spoils?.Items ?? Array.Empty<Item>()).Select(i => new DropItem(Item(i, run.Hero.Scores), Wearing(run, now, i))).ToArray(),
             run.News?.Xp ?? 0, run.News?.Levelled ?? false,
-            run.Spoils is { Forgone: > 0 } s ? _content.Words.Say("drop.fell", run.Hero.Name, s.Forgone, s.Items.Count + s.Forgone) : null);
+            run.Spoils is { Forgone: > 0 } s ? _content.Words.Say("drop.fell", run.Hero.Name, s.Forgone, s.Items.Count + s.Forgone) : null, (run.Spoils?.Home ?? Array.Empty<Item>()).Select(i => Item(i, run.Hero.Scores)).ToArray());
     }
 
     /// <summary>Anyone of the player's people. One page for all of them.</summary>

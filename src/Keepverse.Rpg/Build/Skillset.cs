@@ -1,12 +1,12 @@
 namespace Keepverse.Rpg;
 
-/// <summary>Who learns more skills than a fight has places for chooses in camp. What one is born with and what gear teaches takes no
-/// place.</summary>
+/// <summary>Who learns more skills than a fight has places for chooses in camp. What one is born with, what gear teaches and what
+/// everybody can do takes no place.</summary>
 public static class Skillset
 {
-    /// <summary>Everything these scores have earned, beyond what the species is born with.</summary>
+    /// <summary>Everything these scores have earned, beyond what the species is born with and what asks for none.</summary>
     public static IReadOnlyList<string> Earned(RpgContent c, string species, IReadOnlyDictionary<string, int> scores) =>
-        c.Tuning.Learn.Where(id => !c.Species[species].Skills.Contains(id) && c.Skills[id].Need.Scores.All(n => scores.GetValueOrDefault(n.Key) >= n.Value)).ToArray();
+        c.Tuning.Learn.Where(id => !c.Species[species].Skills.Contains(id) && c.Skills[id].Need.Scores.Count > 0 && c.Skills[id].Need.Scores.All(n => scores.GetValueOrDefault(n.Key) >= n.Value)).ToArray();
 
     /// <summary>What they learn from: everything but what they have learned and left at home. What is not earned yet stays in sight,
     /// and waits.</summary>

@@ -55,7 +55,8 @@ public sealed record ContractView(string Id, string Offer, int Level, string Tit
 
 public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
 /// <param name="Cost">What it cost that the hero fell, as a sentence; none when the hero stood.</param>
-public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled, string? Cost);
+/// <param name="Home">What one of the player's dead wore, won back in this fight: it is no choice, and in the bag already.</param>
+public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled, string? Cost, IReadOnlyList<ItemView> Home);
 
 public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing)
 {

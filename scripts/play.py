@@ -418,7 +418,7 @@ def last(p):
 
 
 def deeds(x):
-    return f"{x['name']}: {x['fights']} fights, {x['won']} won, {x['felled']} felled, fell {x['fell']} times. " + "; ".join({'captain': 'felled ' + (m['name'] or ''), 'greatest': 'felled a ' + (m['name'] or ''), 'last': 'stood last', 'fell': 'fell' + (' to ' + m['name'] if m['name'] else '')}[m['kind']] + ' at ' + m['where'] for m in x["memories"])
+    return f"{x['name']}: {x['fights']} fights, {x['won']} won, {x['felled']} felled, fell {x['fell']} times. " + "; ".join({'captain': 'felled ' + (m['name'] or ''), 'alive': 'brought down ' + (m['name'] or '') + ' alive', 'greatest': 'felled a ' + (m['name'] or ''), 'last': 'stood last', 'fell': 'fell' + (' to ' + m['name'] if m['name'] else '')}[m['kind']] + ' at ' + m['where'] for m in x["memories"])
 
 
 def mourn(p, w):
@@ -502,6 +502,7 @@ def page(p, name):
             print(f"  day {f['day']}, {f['place']}: {f['kind']} ({', '.join(called(x) for x in f['who'])}) {w}{'; ' + n if n else ''}{' [' + ', '.join(notable(m) for m in f['notable']) + ']' if f['notable'] else ''}")
     elif name == "drop":
         if v["cost"]: print(v["cost"])
+        for i in v["home"]: print(f"  came home: {item(i)}")
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
         b = p.read("burden")
         brought(b["last"]); backs(b)

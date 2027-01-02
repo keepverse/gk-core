@@ -57,28 +57,33 @@ public sealed class CapturePart : IActorPart, IGamePart
             ? new CaptiveView(f.Name, f.Build.Name, Chance(f.Build.Species, ails, run), ails.Contains(Seal)) : null!).ToArray(),
         Of(run).Last.Select(s => new SealedView(s.Name, s.Species, s.Chance, s.Who)).ToArray(), R.PerFailure * Of(run).Failures, R.PerStatus);
 
+    /// <summary>Whoever goes down under the seal lives, whether they will serve or get away.</summary>
+    public IReadOnlyList<Alive> Spares(RunState before, FightStory story) => !story.Won ? Array.Empty<Alive>() : story.Fallen
+        .Where(f => f.Side == Side.Enemy && f.Tags.Contains(Seal) && story.Remains.Any(r => r.Actor == f.Actor && r.Unique)).Select(f => new Alive(f.Species, 1) { Somebody = f }).ToArray();
+
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
         var (state, last) = (Of(after) with { Last = Array.Empty<Sealed>() }, new List<Sealed>());
-        if (story.Won)
-            foreach (var fallen in story.Fallen.Where(f => f.Side == Side.Enemy && f.Tags.Contains(Seal)))
+        foreach (var fallen in story.Alive.Select(a => a.Somebody).OfType<Fallen>())
+        {
+            var build = before.Live!.Fighters.First(f => f.Name == fallen.Actor).Build;
+            var chance = Chance(build.Species, fallen.Tags, after with { Kept = after.Kept.With(Name, state) });
+            string? who = null;
+            if (before.Draw("taken", fallen.Actor).Chance(chance))
             {
-                if (before.Live!.Fighters.First(f => f.Name == fallen.Actor).Build is not { Unique: true } build) continue;
-                var chance = Chance(build.Species, fallen.Tags, after with { Kept = after.Kept.With(Name, state) });
-                string? who = null;
-                if (before.Draw("taken", fallen.Actor).Chance(chance))
+                who = FormattableString.Invariant($"person-{after.Named + 1}");
+                var someone = new Person(who, build.Name, build.Species)
                 {
-                    who = FormattableString.Invariant($"person-{after.Named + 1}");
-                    var someone = new Person(who, build.Name, build.Species)
-                    {
-                        Xp = Levels.At(C, build.Level), Scores = build.Scores, Nodes = build.Nodes, Traits = build.Traits, Legion = Person.Resting,
-                        Origin = new(C.Species[build.Species].Rarity, false, story.Fight.Title),
-                    };
-                    after = _table!.Joined(after with { Named = after.Named + 1, People = after.People.Append(someone).ToArray() }, who);
-                }
-                state = state with { Failures = who is null ? state.Failures + 1 : 0 };
-                last.Add(new(build.Name, build.Species, chance, who));
+                    Xp = Levels.At(C, build.Level), Scores = build.Scores, Nodes = build.Nodes, Traits = build.Traits, Legion = Person.Resting,
+                    Origin = new(C.Species[build.Species].Rarity, false, story.Fight.Title),
+                };
+                after = _table!.Joined(after with { Named = after.Named + 1, People = after.People.Append(someone).ToArray() }, who);
             }
+            // Who got away may lead others another day.
+            if (who is null) after = after with { Fallen = after.Fallen.Where(n => n != build.Name).ToArray() };
+            state = state with { Failures = who is null ? state.Failures + 1 : 0 };
+            last.Add(new(build.Name, build.Species, chance, who));
+        }
         return after with { Kept = after.Kept.With(Name, state with { Last = last }) };
     }
 }

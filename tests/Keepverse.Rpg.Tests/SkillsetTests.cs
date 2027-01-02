@@ -19,20 +19,22 @@ public class SkillsetTests
     public void Five_learned_skills_come_along_and_what_one_is_born_with_takes_no_place()
     {
         var (run, born) = (Camp(8), C.Species["species.korrin"].Skills);
+        // What everybody can do takes no place either.
+        var free = born.Concat(C.Tuning.Learn.Where(id => C.Skills[id].Need == Need.None)).Distinct().ToArray();
         var earned = Skillset.Earned(C, "species.korrin", run.Hero.Scores);
         Assert.True(earned.Count > C.Tuning.SkillPlaces);
         // Whoever never chose takes what asked most.
-        Assert.Equal(born.Count + 5, Fights(run).Count);
+        Assert.Equal(free.Length + 5, Fights(run).Count);
         Assert.Contains("skill.slipstep", Fights(run));
 
         var chosen = earned.Take(2).ToArray();
         run = Rules.Carry(run, chosen).Run;
-        Assert.Equal(born.Concat(chosen).Order(), Fights(run).Order());
+        Assert.Equal(free.Concat(chosen).Order(), Fights(run).Order());
         Assert.Contains("places for 5", Rules.Carry(run, earned.Take(6).ToArray()).Refusal);
         Assert.Contains("was born with", Rules.Carry(run, born.Take(1).ToArray()).Refusal);
         Assert.Contains("has not learned", Rules.Carry(Camp(1), chosen).Refusal);
         // What a lost score no longer earns stays home, and comes back with it.
-        Assert.Equal(born.Order(), Fights(run.With(RunState.HeroId, p => p with { Scores = C.Attributes.All.ToDictionary(a => a.Id, _ => 1) })).Order());
+        Assert.Equal(free.Order(), Fights(run.With(RunState.HeroId, p => p with { Scores = C.Attributes.All.ToDictionary(a => a.Id, _ => 1) })).Order());
         var page = (HeroView)new Game(C, () => 1).Read(run, "hero").Value!;
         Assert.Equal((5, 2), (page.SkillPlaces, page.Skills.Count(s => s.Carried && s.Places)));
         Assert.All(page.Skills.Where(s => earned.Contains(s.Id)), s => Assert.True(s.Open));
