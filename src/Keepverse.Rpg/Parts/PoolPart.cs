@@ -30,19 +30,21 @@ public sealed class PoolPart : IActorPart, IGamePart
         readonly RpgContent _content;
         public Lacks(RpgContent content) => _content = content;
         public string Id => Name;
-        public Contributed From(Subject s) => Contributed.Of(Low(_content, s.Build.Known).SelectMany(x => x.Status.Gifts.Select(g => g.From(x.Status.Id, _content.Tuning))), "it has enough of everything");
+        public Contributed From(Subject s) => Contributed.Of(Low(_content, s.Left ?? s.Build.Known.Of<Fills>(Name)).SelectMany(x => x.Status.Gifts.Select(g => g.From(x.Status.Id, _content.Tuning))), "it has enough of everything");
     }
 
     /// <summary>The pools somebody has too little of, and what that makes of them.</summary>
-    static IEnumerable<(PoolEntry Pool, StatusEntry Status)> Low(RpgContent c, Kept known) => known.Of<Fills>(Name) is not { } fills ? Array.Empty<(PoolEntry, StatusEntry)>()
+    static IEnumerable<(PoolEntry Pool, StatusEntry Status)> Low(RpgContent c, Fills? fills) => fills is null ? Array.Empty<(PoolEntry, StatusEntry)>()
         : c.Pools.All.Where(p => fills.By.ContainsKey(p.Id)).Select(p => (p, Status: fills.By[p.Id] is var f && p.StatusAt(f.Left, f.Most) is { } id ? c.Statuses[id] : null)).Where(x => x.Status is not null).Select(x => (x.p, x.Status!));
 
     /// <summary>Everybody who looks at them sees it, on the field too.</summary>
-    public IEnumerable<Fact> Tells(RpgContent content, Kept known) => Low(content, known).Select(x => new Fact(x.Status.Name, x.Status.Text, x.Status.Id));
+    public IEnumerable<Fact> Tells(RpgContent content, Kept known) => Low(content, known.Of<Fills>(Name)).Select(x => new Fact(x.Status.Name, x.Status.Text, x.Status.Id));
 
     /// <summary>Those pools somebody can run low of, for a page.</summary>
-    public static IReadOnlyList<PoolView> View(RpgContent c, Kept known) => known.Of<Fills>(Name) is not { } fills ? Array.Empty<PoolView>()
-        : c.Pools.All.Where(p => p.Statuses.Any() && fills.By.ContainsKey(p.Id)).Select(p => (Pool: p, Fill: fills.By[p.Id], Status: Low(c, known).FirstOrDefault(x => x.Pool == p).Status))
+    public static IReadOnlyList<PoolView> View(RpgContent c, Kept known) => known.Of<Fills>(Name) is { } fills ? View(c, fills) : Array.Empty<PoolView>();
+
+    public static IReadOnlyList<PoolView> View(RpgContent c, Fills fills) => fills.By.Count == 0 ? Array.Empty<PoolView>()
+        : c.Pools.All.Where(p => p.Statuses.Any() && fills.By.ContainsKey(p.Id)).Select(p => (Pool: p, Fill: fills.By[p.Id], Status: Low(c, fills).FirstOrDefault(x => x.Pool == p).Status))
             .Select(x => new PoolView(x.Pool.Id, x.Pool.Name, x.Fill.Left, x.Fill.Most, x.Status is { } s ? new(s.Name, s.Text) : null, x.Status?.Gifts.Select(g => GiftText.Of(c, g.From(x.Status.Id, c.Tuning)).Text).ToArray() ?? Array.Empty<string>())).ToArray();
 
     // ----- what the run keeps
@@ -61,6 +63,10 @@ public sealed class PoolPart : IActorPart, IGamePart
             default: return run;
         }
     }
+
+    /// <summary>What somebody has left when the field is empty is what they go on with.</summary>
+    public RunState Ended(RunState before, FightStory story, RunState after) =>
+        story.Remains.Where(r => r.Side == Side.Warband && r.Id is not null && r.Has is not null && PoolState.Of(after).Who.ContainsKey(r.Id)).Aggregate(after, (run, r) => PoolState.Of(run).With(r.Id!, r.Has!).In(run));
 
     /// <summary>A night gives back what belongs to it, to everybody wherever they are. What somebody else answers for is theirs to give.</summary>
     public RunState Night(RunState run, NightSpent night)

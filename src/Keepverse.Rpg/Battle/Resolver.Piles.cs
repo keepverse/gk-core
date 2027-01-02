@@ -31,7 +31,7 @@ internal sealed partial class Resolver
     void Lay(Fighter f)
     {
         S.Piles = S.Piles.Append(new Pile(f.Id, f.At, Rounding.HalfUp(f.Stats.Share("pack")))).ToArray();
-        f.Unload();
+        f.Unload(S.Now);
     }
 
     /// <summary>Whoever wants a pack and ends its turn on it has it on its back from now on, and that burdens it.</summary>

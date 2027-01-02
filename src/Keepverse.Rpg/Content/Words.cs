@@ -25,6 +25,11 @@ public static class Words
             new("crowd", 1),  // how many bodies can get at each of its own
             new("sweep", 1),  // how many bodies of a stack one of its own strikes at once
             new("pack"),      // how full its back is, in percent: what it can put down in a fight
+            new("dodge", Listed: true), new("accuracy", Listed: true),            // not being where a blow lands, and landing it all the same
+            new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
+            new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
+            new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill
+            new("penetration", Listed: true),                       // makes armour thinner
             new("control"),   // % of the player's will it carries out: how hard it strikes, and how often it does as it likes
         },
         tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water" },
@@ -36,8 +41,10 @@ public static class Words
             "Evasive",   // provokes no parting blows
             "Reeling",   // cannot answer: no parting blow, brace or riposte
             "SelfOrder", // carries out its own orders
+            "Hidden",    // the other side does not know that it is there
             "Stilled",   // its cooldowns only move when a body falls
-        });
+        })
+    { Moments = Moment.Core, Effects = Effects.Core, Conditions = Conditions.Core, Steps = BlowSteps.Core };
 
     /// <summary>These elements also count as "Element".</summary>
     public static readonly IReadOnlyList<string> Elements = new[] { "Fire", "Frost", "Storm" };
@@ -49,11 +56,15 @@ public static class Words
     };
 }
 
-/// <summary>When a trigger can fire.</summary>
-public enum Moment { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd }
+/// <summary>When a trigger can answer, in the words of the game itself.</summary>
+public static class Moment
+{
+    public const string Hit = "Hit", HitTaken = "HitTaken", Impact = "Impact", Pushed = "Pushed", BodyFell = "BodyFell", EnemyAdjacent = "EnemyAdjacent", HexLeft = "HexLeft",
+        ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd", RoundEnd = "RoundEnd", Evaded = "Evaded", StruckHome = "StruckHome",
+        Begins = "Begins", Acts = "Acts", Touched = "Touched", GroundTurned = "GroundTurned", Found = "Found";
 
-/// <summary>What a trigger can do.</summary>
-public enum Effect { Strike, Heal, ApplyStatus, CopyStatus, SpendStatus, MakeGround, RegainMain, DelayedHit }
+    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd, RoundEnd, Evaded, StruckHome, Begins, Acts, Touched, GroundTurned, Found };
+}
 
 public enum Limit { Activation, Round, None }
 

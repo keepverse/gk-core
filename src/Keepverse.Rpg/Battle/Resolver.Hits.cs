@@ -10,7 +10,7 @@ internal sealed partial class Resolver
     void Blow(Fighter by, Ability a, IReadOnlyList<int> area, decimal scale, string source, bool noPush = false, bool friends = false)
     {
         var then = new List<Happened>();
-        var hit = new List<Fighter>();
+        var (hit, missed) = (new List<Fighter>(), new List<Fighter>());
         Beat();
         foreach (var hex in area)
         {
@@ -18,7 +18,7 @@ internal sealed partial class Resolver
             if (target is not null)
             {
                 hit.Add(target);
-                Land(by, a, target, scale, source, then);
+                if (!Land(by, a, target, scale, source, then)) missed.Add(target);
             }
             React(by, a, hex, target, scale, source, then);
         }
@@ -31,20 +31,33 @@ internal sealed partial class Resolver
             Beat();
             next = InPlaceOf(next);
             hit.Add(next);
-            Land(by, a, next, scale, source, then);
+            if (!Land(by, a, next, scale, source, then)) missed.Add(next);
             React(by, a, next.At, next, scale, source, then);
         }
         if (!noPush)
-            foreach (var target in hit.Where(t => t.Alive)) Push(by, a, target, scale, source, then);
+            foreach (var target in hit.Where(t => t.Alive && !missed.Contains(t))) Push(by, a, target, scale, source, then);
         foreach (var h in then) Fire(h);
     }
 
-    /// <summary>What one body's damage comes to from this stack, through that armour.</summary>
-    public static int Lands(Fighter by, Fighter target, decimal damage)
+    /// <summary>Sends harm through the steps of the pack.</summary>
+    /// <returns>What it comes to, before it is rounded.</returns>
+    Harming Through(Fighter? by, Fighter on, Ability? with, TagSet tags, Way comes, decimal amount, string source)
     {
-        var through = Math.Max(damage * by.LeastShare, damage - target.Stats.Armour);
-        return Math.Max(1, Rounding.HalfUp(through * by.Blows(target)));
+        var blow = new Harming(S, by, on, with, tags, comes, amount, _fate, status => Lose(on, status, source));
+        C.Blows.Take(blow);
+        return blow;
     }
+
+    /// <summary>What one would take of the other with this, wherever they stand.</summary>
+    public static int Weigh(BattleState s, Fighter by, Ability a, Fighter on)
+    {
+        var blow = new Harming(s, by, on, a, a.Tags, Way.Hit, a.Damage, new Guess());
+        s.Content.Blows.Take(blow);
+        return Whole(blow.Amount);
+    }
+
+    /// <summary>Whoever is struck feels it.</summary>
+    static int Whole(decimal amount) => Math.Max(1, Rounding.HalfUp(amount));
 
     /// <summary>Who takes a hit meant for this one: it, or whoever stands in for it.</summary>
     Fighter InPlaceOf(Fighter meant)
@@ -56,42 +69,20 @@ internal sealed partial class Resolver
 
     /// <summary>Damage and statuses of one hit.</summary>
     /// <param name="carried">It came through the ground, so it is nobody's hit: no Hit or HitTaken.</param>
-    void Land(Fighter by, Ability a, Fighter target, decimal scale, string source, List<Happened> then, bool carried = false)
+    /// <returns>False when it missed.</returns>
+    bool Land(Fighter by, Ability a, Fighter target, decimal scale, string source, List<Happened> then, bool carried = false)
     {
         var had = target.Statuses;
         var distance = by.Hex.DistanceTo(target.Hex);
-        var boosts = new List<string>();
-        var damage = a.Damage * scale * target.Stats.Taken(a.Tags);
-
-        if (by == S.Current && by.Stats.Share("momentum") is var momentum and > 0 && S.Travelled > 0)
+        var blow = Through(by, target, a, a.Tags, Way.Hit, a.Damage * scale, source);
+        foreach (var (who, moment) in blow.Answers) then.Add(new(moment, who, who == by ? target : by, a.Tags, who == by ? target.At : by.At, distance, 0, had));
+        if (blow.Missed)
         {
-            damage *= 1 + momentum / 100 * Math.Min(S.Travelled, T.MomentumHexes);
-            boosts.Add(RuleSource.Momentum);
+            Emit(source, new Hit(target.Name, by.Name, 0, target.Hp, target.Ward, a.Tags.Tags, blow.Why));
+            return false;
         }
-        if (a.Pincer > 0 && S.Living.Any(f => f.Side == by.Side && f.Id != by.Id && S.Adjacent(f, target) && !S.Adjacent(f, by)))
-        {
-            damage *= 1 + a.Pincer / 100;
-            boosts.Add(RuleSource.Pincer);
-        }
-        foreach (var s in had.Where(s => C.Statuses[s.Id] is { HitMore: > 0 } e && !s.Immune && !e.Tag.Covers(a.Tags)))
-        {
-            damage *= 1 + s.Amount / 100;
-            boosts.Add(s.Id);
-            Lose(target, s.Id, source);
-        }
-        var shelter = S.Beside(target).Where(f => f.Side == target.Side).Select(f => f.Stats.Shelter).DefaultIfEmpty(0).Max();
-        damage *= 1 - shelter / 100;
-        var ground = S.Grounds[target.At];
-        if (ground.Cover != 0 && a.Ranged && distance >= ground.CoverFrom)
-        {
-            damage *= 1 - ground.Cover / 100;
-            if (ground.Cover < 0) boosts.Add(ground.Id);
-        }
-
-        if (target.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) boosts.Add(reeling.Source);
-        if (by.Reaching(target) < by.Bodies) boosts.Add(RuleSource.Crowd);
-        var total = Lands(by, target, damage);
-        var dealt = Harm(target, total, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, boosts));
+        Feels(target, by);
+        var dealt = Harm(target, Whole(blow.Amount), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
 
         if (target.Alive)
         {
@@ -100,10 +91,14 @@ internal sealed partial class Resolver
                 if (e.Status is { } status && a.Tags.Has(e.Id))
                     Gain(target, C.Statuses[status], a.Skill.Stacks, StrengthOf(C.Statuses[status], by, target, a.StatusFactor), by.Id, source);
         }
-        if (carried) return;
+        if (carried) return true;
         then.Add(new(Moment.Hit, by, target, a.Tags, target.At, distance, dealt, had));
         then.Add(new(Moment.HitTaken, target, by, a.Tags, by.At, distance, dealt, by.Statuses));
+        return true;
     }
+
+    /// <summary>A blow or a body is about to meet it.</summary>
+    void Feels(Fighter f, Fighter by) => Fire(new(Moment.Touched, f, by, TagSet.Any, f.At, f.Hex.DistanceTo(by.Hex), 0, by.Statuses));
 
     /// <summary>Every loss of health goes through here: shared out, then Ward, then bodies.</summary>
     /// <returns>What it really took, Ward included.</returns>
@@ -126,14 +121,7 @@ internal sealed partial class Resolver
         {
             Emit(source, new BodyFell(target.Name, target.Bodies));
             for (var i = target.Bodies; i < bodies; i++) CoolStilled();
-            if (target.Fell)
-            {
-                Emit(source, new ActorFell(target.Name));
-                S.Marks = S.Marks.Where(m => m.Owner != target.Id).ToArray();
-                LeaveBehind(target);
-                LeaveLeaderless(target);
-                EndGiven(target);
-            }
+            if (target.Fell) Falls(target, source);
             if (by is not null && Hostile(by, target))
                 then.Add(new(Moment.BodyFell, by, target, tags, target.At, by.Hex.DistanceTo(target.Hex), lost, had));
         }
@@ -145,6 +133,16 @@ internal sealed partial class Resolver
                 Harm(f, each, by, tags, giver, then, (hp, w, n) => new Hit(f.Name, null, n, hp, w, Array.Empty<string>(), Array.Empty<string>()), sharing: false);
         }
         return lost + absorbed;
+    }
+
+    /// <summary>Nothing it did or held lasts longer than it does.</summary>
+    void Falls(Fighter f, string source)
+    {
+        Emit(source, new ActorFell(f.Name));
+        S.Marks = S.Marks.Where(m => m.Owner != f.Id).ToArray();
+        LeaveBehind(f);
+        LeaveLeaderless(f);
+        EndGiven(f);
     }
 
     /// <summary>It mends the wounded body of a stack and never raises the dead.</summary>

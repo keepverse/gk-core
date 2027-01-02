@@ -30,6 +30,7 @@ public sealed record Arrival(int Round, string Name, Build Build, Hex At);
 /// <summary>Everything a battle starts from. The same setup and commands always give the same battle.</summary>
 /// <param name="Radius">Of the hexagon it is fought on.</param>
 /// <param name="Opening">How the enemy meets the warband; without one it simply comes.</param>
+/// <param name="Seed">Where its chance comes from.</param>
 /// <param name="Down">Names of those who put their packs down before it starts.</param>
 public sealed record BattleSetup(int Radius, IReadOnlyList<Placed> Warband, IReadOnlyList<Placed> Enemies, IReadOnlyDictionary<Hex, string> Ground,
-    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals, string? Opening = null, IReadOnlyList<string>? Down = null);
+    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals, string? Opening = null, IReadOnlyList<string>? Down = null, ulong Seed = 0);

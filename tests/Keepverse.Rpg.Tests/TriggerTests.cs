@@ -11,7 +11,7 @@ public sealed class TriggerTests
     {
         // Hit 10, one step, two left: 10 each way, then a Strike at half with no armour to stop it.
         var s = Hero("ram push").Foe("tank", 1, 0).Ground("rock", (3, 0)).Use("shove", 1, 0);
-        Assert.Equal((new Hex(2, 0), 100 - 3 - 15 - 5), (s[1].Hex, s[1].Hp));
+        Assert.Equal((new Hex(2, 0), 100 - 6 - 15 - 5), (s[1].Hex, s[1].Hp));
     }
 
     [Fact]

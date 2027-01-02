@@ -15,10 +15,10 @@ public sealed class PushTests
     [Fact]
     public void An_impact_hurts_by_the_steps_left_ignores_armour_and_staggers_only_the_pushed_one()
     {
-        // Push 3, one free hex: two steps left, 0.5 x 10 x 2 = 10 to both, after a hit of 10 - 8 armour, at least a quarter.
+        // Push 3, one free hex: two steps left, 0.5 x 10 x 2 = 10 to both, after a hit of 10 of which armour of 8 leaves 6.
         var s = new Scene().Foe("tank", 1, 0).Foe("tank", 3, 0).Use("shove", 1, 0);
         Assert.Equal(new Hex(2, 0), s[1].Hex);
-        Assert.Equal(100 - 3 - 10, s[1].Hp);
+        Assert.Equal(100 - 6 - 10, s[1].Hp);
         Assert.Equal(100 - 10, s[2].Hp);
         Assert.Equal((1, 0), (s.Stacks(s[1], "stun"), s.Stacks(s[2], "stun")));
         Assert.Equal(0, s[1].Stats.Armour);

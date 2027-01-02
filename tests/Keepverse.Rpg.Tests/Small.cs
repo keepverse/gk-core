@@ -7,6 +7,18 @@ static class Small
     public static readonly string Folder = Path.Combine(AppContext.BaseDirectory, "Fixture");
     public static readonly RpgRules Rules = new(RpgContent.Load(Folder));
 
+    /// <summary>The tiny game with these words in place of those.</summary>
+    public static RpgRules With(IActorPart[] more, params (string File, string Old, string New)[] changes)
+    {
+        var files = RpgContent.Files.ToDictionary(f => f, f => File.ReadAllText(Path.Combine(Folder, f + ".json")));
+        foreach (var (file, old, now) in changes)
+        {
+            Xunit.Assert.Contains(old, files[file]);
+            files[file] = files[file].Replace(old, now);
+        }
+        return new(RpgContent.Parse(files, more));
+    }
+
     public static Build Hero(string nodes = "", string weapon = "club", int red = 1, string species = "kin.plain") =>
         Build.Of(Rules.Content, "Hero", species, 1, new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 },
             nodes.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(n => "node." + n).ToArray(), new[] { Item(weapon) });

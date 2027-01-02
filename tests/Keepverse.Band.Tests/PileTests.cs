@@ -27,11 +27,25 @@ public sealed class PileTests
     static Build Walker => Of("foe.walker", Side.Enemy);
     static string Holds(PileView p) => string.Join(",", p.Holds.Select(h => $"{h.Name} {h.Value}"));
 
+    /// <summary>The player passes until the first enemy has had a turn: one that is slower does not have one for each of theirs.</summary>
+    static BattleStep Pass(BattleState s)
+    {
+        var told = new List<BattleEvent>();
+        do
+        {
+            var step = Battle.Apply(s, BattleCommand.End);
+            told.AddRange(step.Events);
+            s = step.State;
+        }
+        while (s.Outcome == Outcome.None && !told.Any(e => e is Turn { Actor: "foe-1" }));
+        return new(s, told);
+    }
+
     [Fact]
     public void A_pack_put_down_takes_the_turn_and_weighs_no_more()
     {
         var s = Field(Of("kin.plain", Side.Warband, pack: ("good.lead", 2)), new(-4, 0), Of("foe.post", Side.Enemy), new(4, 0));
-        Assert.Equal((true, 2), (s.Current!.Carries, s.Current.Stats.Speed));
+        Assert.Equal((true, 8), (s.Current!.Carries, s.Current.Stats.Speed));
         s = Battle.Apply(s, BattleCommand.Move(new(-3, 0))).State;
         var step = Battle.Apply(s, BattleCommand.Down);
         Assert.Equal(new Hex(-3, 0), step.Events.OfType<PutDown>().Single().At);
@@ -57,12 +71,12 @@ public sealed class PileTests
         Assert.Equal(("foe-1", "hero"), step.Events.OfType<TakenUp>().Single() is var e ? (e.Actor, e.Owner) : default);
         var (pile, thief) = (See(step.State).Piles.Single(), step.State.Fighters[1]);
         Assert.Equal((new Hex(-1, 0), "foe-1", 2, "bead 5,lead 1"), (pile.At, pile.By, pile.Off, Holds(pile)));
-        Assert.Equal((3, -3, "status.sack"), (thief.Stats.Move, thief.Stats.Speed, See(step.State).Actors[1].Statuses.Single().Id));
+        Assert.Equal((3, 9, "status.sack"), (thief.Stats.Move, thief.Stats.Speed, See(step.State).Actors[1].Statuses.Single().Id));
         // Nobody in its way: it does what it said, turn by turn, and that ends the fight.
         for (var left = 2; left > 0; left--)
         {
             Assert.Equal((left, left == 1, 0), See(step.State).Intents.Single() is var i ? (i.Off, i.Leaves, i.Takes.Count) : default);
-            step = Battle.Apply(step.State, BattleCommand.End);
+            step = Pass(step.State);
         }
         Assert.Equal(("foe-1", "hero"), step.Events.OfType<CarriedOff>().Single() is var off ? (off.Actor, off.Owner) : default);
         Assert.Equal((Outcome.Won, 0), (step.State.Outcome, See(step.State).Piles.Count));
@@ -117,7 +131,7 @@ public sealed class PileTests
         for (var left = See(step.State).Piles.Single().Off!.Value; left > 0; left--)
         {
             Assert.Equal(left, See(step.State).Piles.Single().Off);
-            step = Battle.Apply(step.State, BattleCommand.End);
+            step = Pass(step.State);
         }
         Assert.Single(step.Events.OfType<CarriedOff>());
     }
@@ -129,11 +143,10 @@ public sealed class PileTests
         {
             var s = Field(Camp, Strong, new(-1, 0), new[] { (Walker, new Hex(4, 0)) }.Concat(another ? new[] { (Of("foe.post", Side.Enemy), new Hex(4, 0) + new Hex(0, -4)) } : Array.Empty<(Build, Hex)>()).ToArray(), "");
             s = Battle.Apply(s, BattleCommand.Down).State;
-            while (s.Round < Camp.Content.Tuning.Rounds) s = Battle.Apply(s, BattleCommand.End).State;
+            while (s.Round < Camp.Content.Tuning.Rounds - 1) s = Battle.Apply(s, BattleCommand.End).State;
             s = Battle.Apply(Battle.Apply(s, BattleCommand.Move(Battle.Moves(s).OrderByDescending(h => h.DistanceTo(s.Fighters[1].Hex)).First())).State, BattleCommand.End).State;
-            Assert.Equal(another ? Outcome.Lost : Outcome.None, s.Outcome);
             while (s.Outcome == Outcome.None) s = Battle.Apply(s, BattleCommand.End).State;
-            Assert.Equal(another ? Outcome.Lost : Outcome.Won, s.Outcome);
+            Assert.Equal((another ? Outcome.Lost : Outcome.Won, !another), (s.Outcome, s.Round > Camp.Content.Tuning.Rounds));
         }
     }
 

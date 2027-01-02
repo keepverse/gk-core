@@ -34,6 +34,9 @@ switch (args.FirstOrDefault())
         foreach (var what in pay.SelectMany(p => p.Shown.Keys).Distinct().Order(StringComparer.Ordinal))
             Console.WriteLine($"  {what,-26}{string.Concat(pay.Select(p => p.Shown.GetValueOrDefault(what) is > 0 and var often ? $"{1 / often,9:0.#}" : $"{"never",9}"))}");
         return 0;
+    case "fingerprint":
+        foreach (var line in Fingerprint.Of(arena.Rules(), int.Parse(Setting("fights", "150")), cores)) Console.WriteLine(line);
+        return 0;
     case "campaign":
         var turns = new Campaign(arena).Play(int.Parse(Setting("games", "8")), int.Parse(Setting("fights", "50")), Setting("offer", "Even"), args.Contains("--auto"), cores);
         Console.WriteLine($"{"fights",-8}{"won",5}{"took it",9}{"level",7}{"bodies",8}{"people",8}{"stars",7}{"down",6}{"dead",6}{"by people",11}{"souls held",12}{"gained",8}  spent on");
@@ -43,6 +46,9 @@ switch (args.FirstOrDefault())
         return 0;
     default:
         Console.WriteLine("""
+            balance fingerprint [--fights 150]
+              One line for each of so many fights with a hash of everything that happened in it. Before and after a change of the rules that
+              is meant to change nothing, the lines are the same.
             balance survey [--seconds 50] [--cores N] [--pack FOLDER]
               What every record of a pack is worth, in percent of enemy strength, against what would be chosen instead: +9% lets a
               hero beat enemies nine percent stronger. Then the same for each way of spending points. Fights are kept for the same

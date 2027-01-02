@@ -1,14 +1,18 @@
 namespace Keepverse.Rpg;
 
 /// <summary>The outcome of a command: the next state and everything that happened, or why it is refused.</summary>
-public sealed record BattleStep(BattleState State, IReadOnlyList<BattleEvent> Events, string? Refusal = null);
+public sealed record BattleStep(BattleState State, IReadOnlyList<BattleEvent> Events, string? Refusal = null)
+{
+    /// <summary>It was only thought of, and chance may have it otherwise.</summary>
+    public bool Open { get; init; }
+}
 
 /// <summary>The whole battle as functions on values. A preview is the same call; the caller keeps the old state.</summary>
 public static class Battle
 {
     public static BattleStep Start(RpgRules rules, BattleSetup setup)
     {
-        var s = new BattleState(rules, setup.Radius, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals };
+        var s = new BattleState(rules, setup.Radius, setup.Twists, setup.Opening is { } opening ? rules.Content.Openings[opening] : null) { Arrivals = setup.Arrivals, Seed = setup.Seed };
         s.Waiting = s.Opening?.Hold is not null;
         foreach (var (hex, id) in setup.Ground.OrderBy(g => g.Key.Q).ThenBy(g => g.Key.R))
         {
@@ -16,8 +20,12 @@ public static class Battle
             (s.Grounds[i], s.GroundLeft[i]) = (rules.Content.Grounds[id], rules.Content.Grounds[id].Lasts);
         }
         foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.Field, s.All.Count, p.Name, p.Build, s.Field.IndexOf(p.At), setup.Twists));
-        var r = new Resolver(s);
+        foreach (var f in s.All) f.Plan(rules.Content.Tuning.Clock.First, 0);
+        var r = new Resolver(s, real: true);
         foreach (var f in s.All.Where(f => setup.Down?.Contains(f.Name) == true && f.Carries)) r.PutDown(f);
+        // What is so from the outset is no news.
+        foreach (var f in s.All.Where(f => f.Alive).ToArray()) r.Begins(f);
+        r.Events.RemoveAll(e => e is not PutDown);
         r.StartRound();
         var from = s.Copy();
         r.Advance();
@@ -26,30 +34,36 @@ public static class Battle
     }
 
     /// <summary>Plays the command on a copy, then everyone who acts before the player's next choice.</summary>
-    public static BattleStep Apply(BattleState state, BattleCommand command)
+    public static BattleStep Apply(BattleState state, BattleCommand command) => Play(state, command, real: true);
+
+    /// <summary>The same as it would come on the whole, for whoever thinks about it: it never tells how a roll falls.</summary>
+    public static BattleStep Imagine(BattleState state, BattleCommand command) => Play(state, command, real: false);
+
+    static BattleStep Play(BattleState state, BattleCommand command, bool real)
     {
         if (Refuse(state, command) is { } why) return new BattleStep(state, Array.Empty<BattleEvent>(), why);
+        if (!real) state = state.SeenByActing();
         if (command.Do == "back") return Back(state);
-        var r = new Resolver(state.Copy());
+        var r = new Resolver(state.Copy(), real);
         var f = r.S.Current!;
         switch (command.Do)
         {
-            case "move": r.Move(f, Paths.Of(r.S, f).To(r.S.Field.IndexOf(command.To!.Value))); break;
+            case "move": r.Move(f, Paths.Of(r.S.SeenBy(f.Side), f).To(r.S.Field.IndexOf(command.To!.Value))); break;
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "leave": r.Leave(f); break;
-            case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "down": r.PutDown(f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
+            case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
+            case "down": r.PutDown(f); r.S.Spent = r.S.Content.Tuning.Clock.Main; r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
+            case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
+            case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
         }
         if (!r.Settled() && !f.Alive)
         {
             r.Finish(f);
             r.Advance();
         }
-        // There are no dice, so steps that nobody answered are only a thought.
+        // No roll was seen, so steps that nobody answered are only a thought.
         if (command.Do == "move" && r.Events.All(e => e is Moved m && m.Actor == f.Name)) r.S.Unmoved = state;
-        return new BattleStep(r.S, r.Events);
+        return new BattleStep(r.S, r.Events) { Open = r.Open };
     }
 
     static BattleStep Back(BattleState state)
@@ -62,11 +76,12 @@ public static class Battle
     /// <summary>Null when the command is legal now.</summary>
     public static string? Refuse(BattleState s, BattleCommand c)
     {
+        s = s.SeenByActing();
         if (s.Current is not { } f) return "The battle is over.";
         switch (c.Do)
         {
             case "end" or "auto": return null;
-            case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
+            case "hold": return CanHold(s) ? null : f.Held ? "It has already held this turn." : Untouched(s, f) ? "Nobody acts before it would again." : "It has already acted.";
             case "down": return CanPutDown(s) ? null : f.Carries ? "It takes the whole turn, and it has already acted." : f.Down ? "Its pack is down already." : "It bears nothing.";
             case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
             case "back": return CanTakeBack(s) ? null : s.Moved ? "Too late: something came of that move, or has been done since." : "It has not moved.";
@@ -83,7 +98,7 @@ public static class Battle
 
     /// <summary>Why the active fighter cannot use a skill at all now, or null.</summary>
     public static string? Blocked(BattleState s, Fighter f, string skill) =>
-        Unready(s, f, skill) ?? (Aim.Targets(s, f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
+        Unready(s, f, skill) ?? (Aim.Targets(s.SeenBy(f.Side), f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
 
     /// <summary>The same, whatever it might be aimed at.</summary>
     internal static string? Unready(BattleState s, Fighter f, string skill)
@@ -91,14 +106,19 @@ public static class Battle
         if (!f.Stats.Actor.Actions.Contains(skill))
             return "Needs " + NeedText.Of(s.Content, s.Content.Skills[skill].Need) + ".";
         var a = f.Stats.Ability(skill);
-        if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
+        if (s.CooldownOf(f, skill) is var left and > 0) return f.Cooldowns.First(c => c.Skill == skill).Falls > 0 ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready within a round." : $"Ready in {left} rounds.";
         if ((a.Slot == Slot.Main ? s.Mains : s.Quicks) <= 0) return $"No {a.Slot} action left.";
-        return a.Skill.Follows && !s.Followed ? "Only after a Main skill." : null;
+        if (a.Skill.Follows && !s.Followed) return "Only after a Main skill.";
+        foreach (var (pool, amount) in a.Costs.Where(c => c.Amount > 0))
+            if ((pool.Is is null ? f.Fills.By.GetValueOrDefault(pool.Id)?.Left ?? 0 : a.Skill.Deadly ? int.MaxValue : (f.Hp - 1) / Math.Max(1, f.Bodies)) is var has && has < amount)
+                return $"Needs {amount} {pool.Name}, and there is {has}.";
+        return null;
     }
 
     /// <summary>Every legal command, in a fixed order.</summary>
     public static IReadOnlyList<BattleCommand> Legal(BattleState s)
     {
+        s = s.SeenByActing();
         if (s.Current is not { } f) return Array.Empty<BattleCommand>();
         var all = new List<BattleCommand>();
         if (!s.Moved) all.AddRange(Moves(s).Select(BattleCommand.Move));
@@ -111,10 +131,10 @@ public static class Battle
         return all;
     }
 
-    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s, f).Reachable.Select(i => s.Field.Hexes[i]).ToArray();
+    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s.SeenBy(f.Side), f).Reachable.Select(i => s.Field.Hexes[i]).ToArray();
 
     public static IReadOnlyList<Hex> Targets(BattleState s, string skill) => s.Current is not { } f ? Array.Empty<Hex>()
-        : Aim.Targets(s, f, f.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
+        : Aim.Targets(s.SeenBy(f.Side), f, f.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
 
     /// <summary>The hexes a skill would cover, for the active fighter.</summary>
     public static IReadOnlyList<Hex> Area(BattleState s, string skill, Hex at) =>
@@ -124,7 +144,7 @@ public static class Battle
 
     public static bool CanTakeBack(BattleState s) => s.Unmoved is not null;
 
-    public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
+    public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Living.Any(o => o != f && s.When(o) <= s.Now + f.Takes(s.Content.Tuning.Clock.Hold));
 
     /// <summary>It may have walked first, but has done nothing else.</summary>
     public static bool CanPutDown(BattleState s) => s.Current is { Carries: true } f && Unspent(s, f);

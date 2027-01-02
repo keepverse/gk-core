@@ -172,7 +172,7 @@ def field(view):
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"] if not good(f)) + bears(a["facts"])
             print(f"{name[a['id']]} {a['name']}{' (captain)' if a['rank'] == 'elite' else ''} at {at(a['at'])}: {a['hp']['now']}/{a['hp']['max']}"
-                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}| {facts}")
+                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}{spent(a)}| {facts}")
     print("order: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "now" and t["state"] != "done")
           + " | next: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "next"))
     plans(view)
@@ -182,7 +182,15 @@ def field(view):
         print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}{'; or back' if choices['canTakeBack'] else ''}{'; or down, for the whole turn' if choices['canPutDown'] else ''}")
         for s in choices["skills"]:
             if s["open"]:
-                print(f"  {s['id'].split('.')[-1]} ({s['slot']}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
+                print(f"  {s['id'].split('.')[-1]} ({', '.join([s['slot']] + [price(c) for c in s['costs']])}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
+
+
+def spent(actor):
+    return "".join("%s %d/%d " % (p["name"], p["left"], p["most"]) for p in actor["pools"] if p["left"] < p["most"])
+
+
+def price(cost):
+    return ("gives back " if cost["amount"] < 0 else "") + "%d %s" % (abs(cost["amount"]), cost["name"])
 
 
 def piles(view):
@@ -245,13 +253,15 @@ def told(view, events):
     def who(id): return letter(id) if id else "nobody"
     for e in events:
         kind = e["type"]
-        if kind in ("RoundStart", "Turn"):
-            if line: print("  " + "; ".join(line))
-            line = [f"round {e['round']}" if kind == "RoundStart" else f"{who(e['actor'])}:"]
+        if kind in ("RoundStart", "RoundEnd", "Turn"):
+            if len(line) > 1 or line and not line[0].startswith("as round"): print("  " + "; ".join(line))
+            line = [f"round {e['round']}" if kind == "RoundStart" else f"as round {e['round']} ends:" if kind == "RoundEnd" else f"{who(e['actor'])}:"]
         elif kind == "Moved": line.append(f"{who(e['actor'])} {e['how']} to {at(e['path'][-1])}")
         elif kind == "Acted": line.append(word(view, e["skill"]) + (f" on {who(e['target'])}" if e.get("target") else ""))
         elif kind == "Prepared": line.append(f"{who(e['actor'])} prepares {word(view, e['skill'])} on {' '.join(at(h) for h in e['area'])}")
         elif kind == "Left": line.append(f"{who(e['actor'])} LEAVES with {e['bodies']} alive")
+        elif kind == "Hit" and not e["amount"]: line.append(f"{who(e['by'])} misses {who(e['actor'])} ({', '.join(word(view, b) for b in e['boosts'])})")
+        elif kind == "Pool": line.append(f"{who(e['actor'])} has {e['left']}/{e['most']} {e['pool']} left")
         elif kind == "Hit": line.append(f"{who(e['by'])} hits {who(e['actor'])} {e['amount']}{' as a parting blow' if e['source'] == 'parting-blow' else ''}{' (' + ', '.join(word(view, b) for b in e['boosts']) + ')' if e['boosts'] else ''}")
         elif kind == "Impact": line.append(f"impact {who(e['actor'])} {e['amount']}")
         elif kind == "Tick": line.append(f"{word(view, e['status'])} {who(e['actor'])} {e['amount']}")
@@ -277,7 +287,7 @@ def outcome(view, preview):
         part += f" to {at(o['to'])}" if o["to"] else ""
         part += f" {statuses(view, o['statuses'])}" if o["statuses"] else ""
         parts.append(part + (f" [{', '.join(o['notes'])}]" if o["notes"] else ""))
-    return "; ".join(parts) or "nothing"
+    return ("; ".join(parts) or "nothing") + ("" if preview["sure"] else " -- on the whole: some of it hangs on chance")
 
 
 def changes(list):
@@ -504,7 +514,7 @@ def page(p, name):
     elif name == "standard":
         say = lambda gifts: "; ".join(g["text"] for g in gifts) or "nothing yet"
         who = next((x["name"] for x in p.read("people") if x["id"] == v["bearer"]), None)
-        print("  the legion has no standard" if not v["name"] else f"  {v['name']}: " + (f"TAKEN by {v['taken']}; beat one of their captains and the cloth comes home" if v["taken"] else f"carried by {who}" + ("" if v["flies"] else ", who does not march, so it does not fly")))
+        print("  the legion has no standard" if not v["name"] else f"  {v['name']}: " + (f"TAKEN by {v['taken']}; beat one of their captains and the cloth comes home, or cut a new one" if v["taken"] else f"carried by {who}" + ("" if v["flies"] else ", who does not march, so it does not fly")))
         for x in v["patterns"]: print(f"  {x['name']}{' (cut like this)' if x['on'] else ', for ' + needs(x['needs'])}: {x['text']} ({say(x['gifts'])})")
         for x in v["ribbons"]: print(f"  {x['name']} {x['rank']}/{x['ranks']}: {x['text']} {x['done']}{' of %d' % x['for'] if x['for'] else ''} so far; gives {say(x['gifts'])}" + (f", next {say(x['next'])} for {needs(x['needs'])}{' (READY)' if x['ready'] else ''}" if x["for"] else ""))
     elif name == "captures":
@@ -850,13 +860,16 @@ def act(p, words):
         elif do == "strip": p.send("outfit.take", stack=s["stack"], place=what)
         else: p.send("company.name", stack=s["stack"], name=what); return page(p, "companies")
         outfit(p, [words_[1]])
+    elif do == "try" and rest and rest[0] == "star":
+        who = someone(p, rest[1]); seen = p.preview("fusion.star", who=who, given=[someone(p, w) for w in rest[2:]])
+        print("  " + next(f"{x['name']} would have {x['stars']} of {x['mostStars']} stars (+{x['strength']:g}%)" for x in seen["people"] if x["who"] == who) + "; gone for good: " + "; ".join(person(next(y for y in p.read("people") if y["id"] == someone(p, w))) for w in rest[2:]))
     elif do == "star": p.send("fusion.star", who=someone(p, rest[0]), given=[someone(p, w) for w in rest[1:]]); page(p, "fusion")
     elif do == "rise": p.send("fusion.rise", who=someone(p, rest[0])); page(p, "fusion")
     elif do == "fuse" or do == "try" and rest and rest[0] == "fuse":
         a, b, *keep = rest[1:] if do == "try" else rest
         give = {"first": someone(p, a), "second": someone(p, b)}; seen = p.preview("fusion.make", **give)
         give["keep"] = [find([x | x["word"] for x in seen["picks"]], k, "trait", "name")["trait"] for k in keep]; seen = p.preview("fusion.make", **give)
-        print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, {seen['traits']} traits{', for ' + needs(seen['needs']) if seen['needs'] else ''}. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({needs(x['needs'])})" for x in seen["picks"]))
+        print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, of level {seen['level']} (what the two had learned is gone), {seen['traits']} traits{', for ' + needs(seen['needs']) if seen['needs'] else ''}. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({needs(x['needs'])})" for x in seen["picks"]))
         if do == "fuse": p.send("fusion.make", **give); page(p, "people")
     elif do == "tend": p.send("wound.tend", who=someone(p, rest[0])); page(p, "wounds")
     elif do == "farewell": mourn(p, p.read("wounds")); p.send("wound.farewell")
@@ -876,7 +889,7 @@ def act(p, words):
         r = p.send("altar.call", rite=find(p.read("altar")["rites"], rest[0], "id", "name")["id"], count=int(rest[1]) if rest[1:] else 1)
         for x in r["came"]: print("  " + person(x))
         return {"came": [(x["kind"], x["rarity"]) for x in r["came"]], "souls": r["altar"]["souls"]}
-    elif do == "muster": command, give = arrange(p, words); altar(p.send(command, **give))
+    elif do == "muster": command, give = arrange(p, words); altar(p.send(command, **give)); outfit(p, [])
     elif do == "try" and rest and rest[0] == "muster": command, give = arrange(p, rest); altar(p.preview(command, **give))
     elif do == "promote": command, give = arrange(p, words); print("  " + person(p.send(command, **give)))
     elif do == "rename": p.send("person.name", who=someone(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")

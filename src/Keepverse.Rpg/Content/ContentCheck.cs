@@ -12,14 +12,14 @@ internal static class ContentCheck
             if (gift.Teaches is { } skill) Need(c.Skills, skill, where);
             if (gift.From(where, c.Tuning).Gives is Gift.Number n) Reaches(c, where, n.Channel, n.For);
             if (gift.Rule is not { } rule) continue;
-            switch (rule.Effect)
-            {
-                case Effect.ApplyStatus or Effect.CopyStatus or Effect.SpendStatus: Need(c.Statuses, rule.What!, where); break;
-                case Effect.MakeGround: Need(c.Grounds, rule.What!, where); break;
-                case Effect.DelayedHit: Need(c.Skills, rule.What!, where); break;
-            }
-            if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
-            foreach (var g in rule.Ground) Need(c.Grounds, g, where);
+            foreach (var (kind, id) in rule.Names)
+                switch (kind)
+                {
+                    case EffectKind.Status: Need(c.Statuses, id, where); break;
+                    case EffectKind.Ground: Need(c.Grounds, id, where); break;
+                    case EffectKind.Skill: Need(c.Skills, id, where); break;
+                    default: throw new ContentException($"{where}: nobody knows records of the kind '{kind}'");
+                }
         }
         foreach (var a in c.Attributes.All)
             foreach (var p in a.PerPoint) Reaches(c, $"attributes.json, {a.Id}", p.Channel, p.For);
@@ -102,10 +102,17 @@ internal static class ContentCheck
             throw new ContentException($"{where}: '{channel}' for {scope} reaches no pool");
     }
 
+    static void Costs(RpgContent c)
+    {
+        foreach (var s in c.Skills.All)
+            foreach (var pool in s.Costs.Keys) Need(c.Pools, pool, $"skills.json, {s.Id}");
+    }
+
     /// <summary>To have little of something may make weak, and never keep itself from ending, by whatever way round. It is asked last, for
     /// a system that gives a pool back says by what.</summary>
     public static void Pools(RpgContent c)
     {
+        Costs(c);
         foreach (var (part, pool) in c.Parts.SelectMany(p => p.Tends.Keys.Select(k => (p, k)))) Need(c.Pools, pool, part.Id);
         bool Decides(PoolEntry p, string channel, TagSet scope) => channel is PoolEntry.BackChannel or PoolEntry.InFightChannel ? scope.Covers(p.Tag) : c.Parts.Any(x => x.Tends.GetValueOrDefault(p.Id)?.Contains(channel) == true);
         var slows = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
@@ -116,7 +123,7 @@ internal static class ContentCheck
             {
                 var where = $"pools.json, {p.Id}";
                 Need(c.Statuses, id, where);
-                if (c.Statuses[id] is not { Turns: 0, Rounds: 0, StartTick: 0, HexTick: 0, HitMore: 0, FreezeAt: 0, Absorbs: false, UntilTurn: false, Redirects: false }) throw new ContentException($"{where}: '{id}' goes when there is enough again, so it has gifts and nothing else");
+                if (c.Statuses[id] is not { EndsAt.Count: 0, Rounds: 0, StartTick: 0, HexTick: 0, HitMore: 0, FreezeAt: 0, Absorbs: false, UntilTurn: false, Redirects: false }) throw new ContentException($"{where}: '{id}' goes when there is enough again, so it has gifts and nothing else");
                 foreach (var gift in c.Statuses[id].Gifts.Select(g => g.From(id, c.Tuning).Gives))
                 {
                     if (gift is not (Gift.Number or Gift.Tag)) throw new ContentException($"{where}: '{id}' gives numbers and tags only");

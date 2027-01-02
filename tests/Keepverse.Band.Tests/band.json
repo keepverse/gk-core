@@ -1,9 +1,9 @@
 {
   "levels": [
     { "id": "burden.light", "name": "Light", "text": "-", "only": "-", "upTo": 50 },
-    { "id": "burden.laden", "name": "Laden", "text": "-", "only": "-", "upTo": 80, "gifts": [{ "number": "speed", "op": "flat", "amount": -4 }] },
+    { "id": "burden.laden", "name": "Laden", "text": "-", "only": "-", "upTo": 80, "gifts": [{ "number": "speed", "op": "flat", "amount": -1 }] },
     { "id": "burden.heavy", "name": "Heavy", "text": "-", "only": "-", "upTo": 100,
-      "gifts": [{ "number": "speed", "op": "flat", "amount": -8 }, { "number": "damage", "op": "more", "amount": -20 }, { "number": "momentum", "op": "more", "amount": -100 }, { "tag": "Grounded" }] }
+      "gifts": [{ "number": "speed", "op": "flat", "amount": -2 }, { "number": "damage", "op": "more", "amount": -20 }, { "number": "momentum", "op": "more", "amount": -100 }, { "tag": "Grounded" }] }
   ],
   "spareGear": {
     "weapon": { "weight": 2, "perSlot": 1, "tags": ["Long"] }, "armour": { "weight": 5, "perSlot": 1, "tags": [] }, "charm": { "weight": 1, "perSlot": 2, "tags": [] },

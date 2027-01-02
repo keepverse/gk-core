@@ -59,11 +59,14 @@ public sealed class WholeTests
                 var sure = Forecast.Intents(s.State).Where(i => i.Sure).ToArray();
                 s.End();
                 // Everyone who acts before the next choice was announced, in order, and nobody else.
-                var turns = s.Events.OfType<Turn>().Select(t => t.Actor).Where(a => a.StartsWith("foe", StringComparison.Ordinal)).Distinct().ToArray();
-                if (!s.Events.OfType<Arrived>().Any() && s.State.Outcome == Outcome.None) Assert.Equal(sure.Select(i => i.Actor), turns);
+                var turns = s.Events.OfType<Turn>().Select(t => t.Actor).Where(a => a.StartsWith("foe", StringComparison.Ordinal)).ToArray();
+                if (!s.Events.OfType<Arrived>().Any() && s.State.Outcome == Outcome.None) Assert.Equal(sure.Select(i => i.Actor).Where(a => a.StartsWith("foe", StringComparison.Ordinal)), turns);
+                var had = new Dictionary<string, int>();
                 foreach (var i in sure)
                 {
-                    var own = s.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor).Skip(1).TakeWhile(e => e is not Turn).ToArray();
+                    // Who is quick has more than one before the player can answer.
+                    var nth = had[i.Actor] = had.GetValueOrDefault(i.Actor) + 1;
+                    var own = s.Events.SkipWhile(e => e is not Turn t || t.Actor != i.Actor || --nth > 0).Skip(1).TakeWhile(e => e is not (Turn or RoundEnd)).ToArray();
                     // Who prepares keeps the way it takes before that to itself, as it does at whom it will aim.
                     var prepares = i.Target is null && i.Skill is { } ready && Small.Rules.Content.Skills[ready].Prepared;
                     if (prepares) Assert.Equal((0, null), (i.Path.Count, i.Quick));

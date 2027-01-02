@@ -1,3 +1,5 @@
+using Keepverse.Actor;
+
 namespace Keepverse.Rpg;
 
 internal sealed partial class Resolver
@@ -8,7 +10,9 @@ internal sealed partial class Resolver
         // Making a ground again renews it, but never puts a limit on one that stays.
         if (same && S.GroundLeft[hex] == 0) return;
         (S.Grounds[hex], S.GroundLeft[hex]) = (ground, forGood ? 0 : ground.Lasts);
-        if (!same) Emit(source, new Ground(S.Field.Hexes[hex], ground.Id));
+        if (same) return;
+        Emit(source, new Ground(S.Field.Hexes[hex], ground.Id));
+        if (S.At(hex) is { } there) Fire(new(Moment.GroundTurned, there, null, TagSet.Any, hex, 0, 0, Array.Empty<Status>()));
     }
 
     /// <summary>What the elements of a hit do to the hex it lands on.</summary>

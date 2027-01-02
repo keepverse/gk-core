@@ -61,7 +61,7 @@ public class PoolTests
         run = game.Send(run, "contract.take", JsonSerializer.SerializeToElement(new { contract = run.Offers[0].Id })).Run!;
         foreach (var at in new[] { run, game.Load(game.Save(run)) })
         {
-            Assert.Equal((1, -2), (at.Live!.Fighters[0].Stats.Speed, at.Live.Fighters[1].Stats.Speed));
+            Assert.Equal((1, 7), (at.Live!.Fighters[0].Stats.Speed, at.Live.Fighters[1].Stats.Speed));
             Assert.Contains(((BattleView)game.Read(at, "battle").Value!).Actors[1].Facts, f => f is { Name: "Dull", Kind: "status.dull" });
         }
         Assert.Equal(game.Save(run), game.Save(game.Load(game.Save(run))));

@@ -94,7 +94,7 @@ public class PreparedTests
         Assert.Equal(At(-2, 0), Marked(s)[^1]);
         s.Move(0, 1).End();
         Assert.Equal(At(-1, 0), s[1].Hex);
-        Assert.Equal(1, s.Stacks(s[1], "stun"));
+        Assert.Contains(s.Events.OfType<StatusChanged>(), e => e.Actor == "foe-1" && e.Status.Id == "status.stun" && !e.Gone);
         Assert.True(s[1].Hp < 100);
         Assert.Equal("Bare", s.GroundAt(-2, 0));
     }
@@ -108,9 +108,9 @@ public class PreparedTests
         Assert.DoesNotContain(hook.Events.OfType<Moved>(), m => m.How == "charge");
         var frost = new Scene().At(0, 0).Foe("shaker", 3, 0).End();
         Assert.Equal(new[] { At(2, 0), At(1, 0), At(0, 0) }, Marked(frost));
-        frost.Use("frost", 3, 0).End();
-        Assert.Equal(100, frost.Hero.Hp);
-        Assert.Contains(frost.Events.OfType<Triggered>(), t => t.Name == "thwarted");
+        // It is lost the moment it freezes, and everybody sees it.
+        Assert.Contains(frost.Use("frost", 3, 0).Events.OfType<Triggered>(), t => t.Name == "thwarted");
+        Assert.Equal(100, frost.End().Hero.Hp);
     }
 
     [Fact]

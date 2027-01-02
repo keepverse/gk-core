@@ -72,6 +72,15 @@ public class OutfitTests
         run = Do(run, "legion.join", new { stack = other, into = "stack-1" });
         var rags = Of(run, "stack-1").Places.Single(p => p.Id == "coats").Offers.Single(o => o.Id == "outfit.rags");
         Assert.Equal((4, 6, false, 6), (rags.Bodies, rags.Of, rags.Works, Coats(run, "stack-1").InStore));
+        // Who joins a stack that has nothing there brings what they have, and who joins one of another path takes up theirs.
+        var bare = Do(Do(Do(Camp(6, xp: 200), "legion.split", new { stack = "stack-1", bodies = 2 }), "outfit.give", new { stack = "stack-1", id = "path.wall" }), "legion.join", new { stack = "stack-1", into = "stack-2" });
+        Assert.Equal((4, 6), Of(bare, "stack-2").Places.Single(p => p.Id == "path").Offers.Where(o => o.Id == "path.wall").Select(o => (o.Bodies, o.Of)).Single());
+        // Newcomers do not spoil what a stack has in common: they stand apart.
+        var raised = Do(Camp(4), "outfit.give", new { stack = "stack-1", id = "outfit.coats" });
+        var table = new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => new IGamePart[] { new OutfitPart(Parts.Outfits, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>())) });
+        Assert.Equal(new[] { 4, 2 }, Come(raised));
+        Assert.Equal(new[] { 6 }, Come(Camp(4)));
+        int[] Come(RunState r) => new LegionGamePart(Parts.Legion, table).Welcome(r, "foe.walker", 2)!.Run.Stacks.Select(s => s.Bodies).ToArray();
         // Whoever falls takes theirs along.
         Assert.Equal(new Fit("x", 3), new Fit("x", 5).Left(3));
         Assert.Equal((new Fit("x", 2), new Fit("x", 1)), new Fit("x", 3).Part(4, 6));
