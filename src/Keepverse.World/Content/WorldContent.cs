@@ -21,6 +21,14 @@ public sealed class WorldTuning
     public int FallBack { get; }
     /// <summary>Of a land never entered, so many parts are known by name.</summary>
     public int Landmarks { get; }
+    /// <summary>So many days a track can be read.</summary>
+    public int SignDays { get; }
+    /// <summary>So many days a contract keeps the band away.</summary>
+    public int Away { get; }
+    /// <summary>So many hexes closer an ambush begins.</summary>
+    public int Nearer { get; }
+    /// <summary>So many days at least lie between one harm and the next.</summary>
+    public int HarmGap { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
     public string Ridge { get; }
     public string Stream { get; }
@@ -33,7 +41,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks) = (n.Int("fallBack"), n.Int("landmarks"));
+        (FallBack, Landmarks, SignDays, HarmGap, Away, Nearer) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"), n.Int("nearer"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
@@ -49,12 +57,13 @@ public sealed class WorldTuning
 /// <summary>Everything the land is made of, read strictly from a folder.</summary>
 public sealed class WorldContent
 {
-    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "lands" };
+    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "rules", "lands" };
 
     public WorldTuning Tuning { get; }
     public IReadOnlyList<LandGround> Grounds { get; }
     public Book<DeedEntry> Deeds { get; }
     public Book<ThingEntry> Things { get; }
+    public Book<RuleEntry> Rules { get; }
     public Book<LandEntry> Lands { get; }
 
     readonly IReadOnlyDictionary<string, LandGround> _byId;
@@ -77,12 +86,13 @@ public sealed class WorldContent
         Grounds = Root("grounds").EnumerateArray().Select((e, i) => Ground(new Node(e, $"grounds.json, {i + 1}"))).ToArray();
         (_byId, _bySign) = (Grounds.ToDictionary(g => g.Id, StringComparer.Ordinal), Grounds.ToDictionary(g => g.Sign));
         Things = Book<ThingEntry>.Read("things.json", Root("things"), Thing, only: true);
+        Rules = Book<RuleEntry>.Read("rules.json", Root("rules"), Rule, only: true);
         Lands = Book<LandEntry>.Read("lands.json", Root("lands"), Land, only: true);
         foreach (var g in new[] { Tuning.Ridge, Tuning.Stream, Tuning.Thicket, Tuning.Gate }) _ = this[g];
         foreach (var g in Grounds)
         {
             foreach (var (deed, to) in g.Changes) (_, _) = (Deeds[deed], this[to]);
-            if (g.After is { } after) _ = this[after.To];
+            if (g.After is { } after) _ = this[after.To ?? throw new ContentException($"grounds.json, {g.Id}: there is always some ground")];
             if (g.Spreads is { } s) foreach (var over in s.Over.Append(s.To)) _ = this[over];
         }
         foreach (var use in Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses))
@@ -108,7 +118,7 @@ public sealed class WorldContent
 
     static LandGround Ground(Node n)
     {
-        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"),
+        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"), n.Flag("tracks"),
             n.Map("on", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.Has("after") ? After(n.Child("after")) : null, n.Has("spreads") ? Spreads(n.Child("spreads")) : null);
         n.End();
         return g;
@@ -116,7 +126,7 @@ public sealed class WorldContent
 
     static Spread Spreads(Node n)
     {
-        var s = new Spread(n.Texts("over"), n.Text("to"), n.Int("chance"));
+        var s = new Spread(n.Texts("over"), n.Text("to"), n.Int("chance"), n.Int("wet", n.Int("chance")));
         n.End();
         return s;
     }
@@ -125,7 +135,7 @@ public sealed class WorldContent
     {
         var states = n.Map("states", (all, name) => State(name, all.Child(name))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         var t = new ThingEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("start"), states);
-        foreach (var to in states.Values.SelectMany(s => s.Uses.Select(u => u.To).Concat(s.After is { } a ? new[] { a.To } : Array.Empty<string>())).Append(t.Start))
+        foreach (var to in states.Values.SelectMany(s => s.Uses.Select(u => u.To).Append(s.After?.To).Append(s.Finds?.To).OfType<string>()).Append(t.Start))
             if (!states.ContainsKey(to)) throw n.Wrong($"there is no state '{to}'");
         if (states.Values.All(s => s.Uses.Count == 0)) throw n.Wrong("nobody can do anything with it");
         return t;
@@ -139,9 +149,30 @@ public sealed class WorldContent
             if (use.Gives.Count == 0 && use.Sees == 0 && use.Lays is null && use.To == name) throw u.Wrong("nothing comes of it");
             u.End();
             return use;
-        }).ToArray(), n.Has("after") ? After(n.Child("after")) : null);
+        }).ToArray(), n.Has("after") ? After(n.Child("after")) : null, n.Has("finds") ? FindsOf(n.Child("finds")) : null);
         n.End();
         return s;
+    }
+
+    RuleEntry Rule(Node n)
+    {
+        var w = n.Child("when");
+        var (weather, days) = (w.Text("weather"), w.Int("days"));
+        w.End();
+        if (weather is not (Weather.Dry or Weather.Wet)) throw n.Wrong($"there is no '{weather}' weather");
+        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.Int("within", 0), n.TextOrNull("puts"), n.Flag("shows"));
+        if (r.Beside is { } beside) _ = this[beside];
+        if (r.Lays is { } lays) _ = this[lays];
+        if (r.Puts is { } puts) _ = Things[puts];
+        if (r.Lays is null == r.Puts is null) throw n.Wrong("it either lays a ground or puts a thing");
+        return r.Harms && r.Warns < 2 ? throw n.Wrong("harm is announced two days before, or more") : r;
+    }
+
+    static Finds FindsOf(Node n)
+    {
+        var f = new Finds(n.Texts("by"), n.Int("draws", 0), n.Int("within"), n.Int("chance"), n.Text("to"), n.Text("makes"), n.Map("leaves", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+        n.End();
+        return f;
     }
 
     static Lays LaysOf(Node n)
@@ -153,14 +184,14 @@ public sealed class WorldContent
 
     static Later After(Node n)
     {
-        var l = new Later(n.Int("days"), n.Text("to"));
+        var l = new Later(n.Int("days"), n.TextOrNull("to"));
         n.End();
         return l;
     }
 
     LandEntry Land(Node n)
     {
-        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near"), s.TextOrNull("beside")); s.End(); return x; }).ToArray();
+        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near"), s.TextOrNull("beside"), s.Flag("later")); s.End(); return x; }).ToArray();
         var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("gates"), n.Text("brush"), n.Text("water"), n.Text("stone"),
             Stands("wild"), Stands("things"), n.Texts("names"));
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");

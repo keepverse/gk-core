@@ -1,10 +1,14 @@
+using Keepverse.Band;
+
 namespace Keepverse.Rpg.Tests;
 
-/// <summary>The real content of the game, for checks of the content itself.</summary>
+/// <summary>The real content of the game, for checks of the content itself. It says what bodies carry, so it needs the part that
+/// knows what carrying is.</summary>
 static class Pack
 {
     public static readonly string Folder = Path.Combine(FusionRpg.TestSupport.KeepverseLayout.Find().Root, "gk-data", "packs", "fantasy", "data", "rpg");
-    public static readonly RpgRules Rules = new(RpgContent.Load(Folder));
+    public static readonly BandPart Band = new();
+    public static readonly RpgRules Rules = new(RpgContent.Load(Folder, Band));
     public static RpgContent Content => Rules.Content;
 
     public static IReadOnlyDictionary<string, int> Scores(int might, int finesse, int wits, int vigour, int command) =>

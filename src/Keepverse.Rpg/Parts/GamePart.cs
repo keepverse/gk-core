@@ -60,8 +60,15 @@ public interface IGamePart
     /// <summary>Somebody with a name is about to march beside the hero. Why they will not, or null.</summary>
     string? Objects(RunState run, string who) => null;
 
+    /// <summary>Puts right what this part answers for, whoever changed the run. It is asked after every command that was not refused,
+    /// in a preview too, and when a save is opened. Where nothing is wrong it gives back the very same run.</summary>
+    RunState Tidied(RunState run) => run;
+
     /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
     RunStep? Welcome(RunState run, string species, int bodies) => null;
+
+    /// <summary>What an id of this part's records is called, or null when it is none of them.</summary>
+    string? Named(string id) => null;
 
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
@@ -113,6 +120,12 @@ public sealed class GameTable
 
     /// <summary>Takes bodies in beside the hero, whoever sends them, or says why there is no room.</summary>
     public RunStep Welcome(RunState run, string species, int bodies) => _parts().Select(p => p.Welcome(run, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(run.WithStack(species, bodies));
+
+    /// <summary>An item as a page shows it to this hero.</summary>
+    public ItemView Look(RunState run, Item item) => Pages.Item(item, run.Hero.Scores);
+
+    /// <summary>What wearing it would change.</summary>
+    public IReadOnlyList<ChangeView> Wearing(RunState run, Item item) => Pages.Wearing(run, Pages.Sheet(run), item);
 }
 
 /// <summary>Reads what a command was given.</summary>

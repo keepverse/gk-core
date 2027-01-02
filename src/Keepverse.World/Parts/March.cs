@@ -80,21 +80,29 @@ internal sealed class March : IWorldPart
             var cost = Price(plain, who);
             if (who[Marching.Effort] < cost) return;
             door.Through(Hand.Player, because, new Change.Move(id, next), new Change.Count(id, Marching.Effort, who[Marching.Effort] - cost), new Change.Count(id, Marching.Rest, Math.Max(0, who[Marching.Rest] - plain)));
+            var fresh = door.See(Sight.Of(_content, door.World));
             door.Tell("moved", next, id, null, Hand.Player, because, ("effort", cost));
-            if (Look(door, id, because) is not { } seen || next == goal - 1) continue;
+            var seen = News(door, id, because, fresh);
+            // Somebody may have answered: who is held up goes no further today.
+            if (door.World.Find(id) is not { } now || now[Marching.Goal] == 0) return;
+            if (seen is null || next == goal - 1) continue;
             Stop();
             door.Tell("stopped", goal - 1, id, seen.Id, Hand.Player, because);
         }
     }
 
     /// <summary>What came in sight that is new.</summary>
-    Piece? Look(Door door, string id, string because)
+    Piece? Look(Door door, string id, string because) => News(door, id, because, door.See(Sight.Of(_content, door.World)));
+
+    static Piece? News(Door door, string id, string because, IReadOnlyList<Piece> fresh)
     {
-        var fresh = door.See(Sight.Of(_content, door.World));
-        foreach (var p in fresh) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
+        var news = fresh.Where(p => p.Kind is Kinds.Wild or Kinds.Thing).ToArray();
+        foreach (var p in news) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
         // Nobody where somebody was: worth a word, for it may be why one came.
         foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Player, because, ("bodies", s.Piece[Marching.Bodies]));
-        return fresh.FirstOrDefault();
+        // Tracks are worth a word, and no reason to stop: one may follow them or not.
+        if (news.Length == 0 && fresh.Where(p => p.Kind == Kinds.Sign).OrderByDescending(p => p.Since).FirstOrDefault() is { } track) door.Tell("tracks", track.At, id, track.Id, Hand.Player, because);
+        return news.FirstOrDefault();
     }
 
     int Price(int cost, Piece who) => cost * (who[Marching.Creeps] > 0 ? _content.Tuning.CreepCost : 1);

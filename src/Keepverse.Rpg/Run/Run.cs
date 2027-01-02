@@ -86,6 +86,19 @@ public sealed class Run
         return new RunStep(run with { Battle = new BattleLog(fight, Array.Empty<BattleCommand>()), Live = start.State }, start.Events);
     }
 
+    /// <summary>Before anything is ordered, as many as like may put their packs down. The fight begins anew with those on the ground.</summary>
+    /// <param name="who">All of them, by their names on the field.</param>
+    public RunStep Unload(RunState run, IReadOnlyList<string> who)
+    {
+        if (run.Battle is not { } log) return RunStep.No(run, "There is no battle.");
+        if (log.Commands.Count > 0) return RunStep.No(run, "The fight is on. From here it takes a turn to put a pack down.");
+        var loaded = Battle.Start(_rules, run.Meet(_rules, log.Fight)).State.Fighters.Where(f => f.Side == Side.Warband && f.Carries).Select(f => f.Name).ToArray();
+        if (who.Except(loaded).FirstOrDefault() is { } empty) return RunStep.No(run, $"'{empty}' bears nothing.");
+        var down = loaded.Where(who.Contains).ToArray();
+        var start = Battle.Start(_rules, run.Meet(_rules, log.Fight, down));
+        return new RunStep(run with { Battle = log with { Down = down.Length > 0 ? down : null }, Live = start.State }, start.Events);
+    }
+
     public RunStep Act(RunState run, BattleCommand command)
     {
         if (run.Battle is not { } log) return RunStep.No(run, "There is no battle.");

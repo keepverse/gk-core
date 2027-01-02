@@ -12,7 +12,7 @@ internal sealed class Paths
     public static Paths Of(BattleState s, Fighter f, int? steps = null)
     {
         var most = steps ?? f.Stats.Move;
-        var flies = f.Stats.Is("Flying");
+        var flies = f.Flies;
         var blocked = new bool[s.Field.Count];
         for (var i = 0; i < blocked.Length; i++) blocked[i] = s.Grounds[i].BlocksMove;
         // Its own hex too: staying is no move.

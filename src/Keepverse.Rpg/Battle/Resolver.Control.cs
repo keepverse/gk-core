@@ -24,10 +24,10 @@ internal sealed partial class Resolver
         Emit(RuleSource.Astray, new Triggered(f.Name, C.NameOf(RuleSource.Astray)));
         if (f.Stats.Strike is not { } id) return;
         var wild = f.Stats.Control < T.Control.Wild;
-        var steps = Paths.Steps(S, f.At, f.Stats.Is("Flying"));
+        var steps = Paths.Steps(S, f.At, f.Flies);
         if (S.Living.Where(o => o != f && (wild || Hostile(f, o)) && steps[o.At] >= 0).OrderBy(o => steps[o.At]).ThenBy(o => o.Id).FirstOrDefault() is not { } prey) return;
 
-        var (strike, paths, away) = (f.Stats.Ability(id), Paths.Of(S, f), Paths.Steps(S, prey.At, f.Stats.Is("Flying")));
+        var (strike, paths, away) = (f.Stats.Ability(id), Paths.Of(S, f), Paths.Steps(S, prey.At, f.Flies));
         int Short(int hex) => Aim.Reaches(S, hex, prey.At, strike) ? 0 : away[hex] < 0 ? int.MaxValue : away[hex];
         var spot = paths.Reachable.Prepend(f.At).OrderBy(Short).ThenBy(paths.CostOf).ThenBy(i => i).First();
         if (spot != f.At) Move(f, paths.To(spot));

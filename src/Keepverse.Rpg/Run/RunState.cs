@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace Keepverse.Rpg;
 
 /// <summary>A battle as a save keeps it: how it started, and what the player ordered.</summary>
-public sealed record BattleLog(Fight Fight, IReadOnlyList<BattleCommand> Commands);
+/// <param name="Down">Who put their pack down before it began, by the names they have on the field.</param>
+public sealed record BattleLog(Fight Fight, IReadOnlyList<BattleCommand> Commands, IReadOnlyList<string>? Down = null);
 
 /// <summary>Drops waiting for a choice.</summary>
 /// <param name="Forgone">Prizes that are not there because the hero fell.</param>
@@ -33,7 +34,7 @@ public sealed record Stack(string Id, string Species, int Bodies, string? Legion
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
 {
-    public const int CurrentVersion = 5;
+    public const int CurrentVersion = 6;
 
     public int Version { get; init; } = CurrentVersion;
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
@@ -106,7 +107,7 @@ public sealed record RunState
     public string? Out { get; init; }
 
     /// <summary>This run with more to carry.</summary>
-    internal RunState Carrying(IEnumerable<KeyValuePair<string, int>> goods) => this with
+    public RunState Carrying(IEnumerable<KeyValuePair<string, int>> goods) => this with
     {
         Goods = new SortedDictionary<string, int>(Goods.Concat(goods).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Value)), StringComparer.Ordinal),
     };
@@ -140,10 +141,11 @@ public sealed record RunState
     Kept Known(RpgRules rules, string who) => rules.Content.Parts.Aggregate(Kept.Nothing, (known, part) => part.Knows(rules, this, who) is { } what ? known.With(part.Id, what) : known);
 
     /// <summary>This warband in that fight.</summary>
-    public BattleSetup Meet(RpgRules rules, Fight fight)
+    /// <param name="down">Those who put their packs down first.</param>
+    public BattleSetup Meet(RpgRules rules, Fight fight, IReadOnlyList<string>? down = null)
     {
         var leaders = Leaders(rules);
-        return fight.Setup(rules.Content, leaders, March(rules, leaders));
+        return fight.Setup(rules.Content, leaders, March(rules, leaders)) with { Down = down };
     }
 }
 

@@ -1,85 +1,60 @@
 using System.Text.Json;
+using Keepverse.World;
 
 namespace Keepverse.Rpg;
 
-/// <summary>What the player knows of a wild creature, where its legions are, and what its parts make.</summary>
 /// <param name="Uses">The names of what it goes into, also of what nobody can make yet.</param>
+public sealed record GoodView(string Id, string Name, string Text, int Have, IReadOnlyList<string> Uses);
+
+/// <summary>Where a legion of them is, as far as anybody knows.</summary>
+/// <param name="Ago">Days since it was seen there.</param>
+/// <param name="Hearsay">Nobody has seen it; somebody told.</param>
+public sealed record WhereView(string Id, string Place, Hex At, int Bodies, int Level, int Ago, bool Hearsay);
+
 /// <param name="Owned">The level of the one the player has.</param>
 /// <param name="From">The name of the thing the player has that is used up in it.</param>
-public sealed record GoodView(string Id, string Name, string Text, int Have, IReadOnlyList<string> Uses);
-public sealed record HerdView(string Id, string Strength, int Level, int Bodies, int Met, int Full, IReadOnlyList<string> Grounds, OpeningView Opening, IReadOnlyDictionary<string, Word> Words);
 public sealed record RecipeView(string Id, ItemView Makes, IReadOnlyList<RecipeNeed> Needs, bool Ready, int? Owned, string? From, IReadOnlyList<ChangeView> Changes);
 public sealed record RecipeNeed(string Good, string Name, int Needs, int Have);
-public sealed record CreatureView(string Kind, string Name, string Text, string Habit, IReadOnlyList<HeroSkill> Skills, IReadOnlyList<Fact> Facts, IReadOnlyList<GoodView> Parts, IReadOnlyList<HerdView> Herds, IReadOnlyList<RecipeView> Recipes);
 
-/// <summary>The last fight with wild creatures, told from the chronicle.</summary>
-public sealed record TaleView(bool Won, int Fell, int Escaped, int Lost, int Dodged, int Walled, IReadOnlyList<string> Notable, IReadOnlyDictionary<string, int> Parts);
-public sealed record CompendiumView(HeroBrief Hero, IReadOnlyList<CreatureView> Creatures, TaleView? Last);
+/// <summary>What the player knows of a wild creature, where its legions are, and what its parts make.</summary>
+/// <param name="Habit">How they spend their days; null until they have been watched on enough of them.</param>
+/// <param name="Watched">On how many days somebody has seen them, and how many it takes.</param>
+public sealed record CreatureView(string Kind, string Name, string Text, string? Habit, Watched Watched, IReadOnlyList<HeroSkill> Skills, IReadOnlyList<Fact> Facts, IReadOnlyList<GoodView> Parts, IReadOnlyList<WhereView> Where, IReadOnlyList<RecipeView> Recipes);
+public sealed record Watched(int Days, int Of);
 
-/// <summary>The book of wild creatures: it tells of them, leads to them, and keeps what was won from them. W4 of the map plan
-/// puts the same legions on the land.</summary>
+/// <param name="Unknown">How many kinds there are that nobody has seen or heard of.</param>
+public sealed record CompendiumView(HeroBrief Hero, IReadOnlyList<CreatureView> Creatures, int Unknown);
+
+/// <summary>The book of wild creatures. It is written by going out: it holds who was seen or heard of, where they are now as far
+/// as anybody knows, how they live once they have been watched, and what their parts make.</summary>
 internal sealed class CompendiumPart : IGamePart
 {
     public const string Name = "compendium";
 
-    /// <param name="Parts">What the last fight gave.</param>
-    public sealed record Book(Wild Wild, IReadOnlyDictionary<string, int>? Parts);
+    static readonly FactKind MadeKind = new("made", new[] { "level" }, new[] { "made" });
 
     readonly RpgRules _rules;
     readonly RpgContent _content;
-    readonly Run _run;
     readonly CampPages _pages;
-    readonly Func<RunState, Fight, RunStep> _begin;
 
-    public CompendiumPart(RpgRules rules, Run run, CampPages pages) => (_rules, _content, _run, _pages, _begin) = (rules, rules.Content, run, pages, run.Begin);
+    public CompendiumPart(RpgRules rules, CampPages pages) => (_rules, _content, _pages) = (rules, rules.Content, pages);
 
     public string Id => Name;
 
-    /// <summary>Legions are drawn from the seed the first time anyone looks, so looking changes nothing that is not already so.</summary>
-    Book Of(RunState run)
-    {
-        var book = run.Kept.Of<Book>(Name) ?? new Book(Wild.Nobody, null);
-        return book with { Wild = WildMaker.Filled(_content, run, book.Wild) };
-    }
-
     public IEnumerable<Page> Pages => new Page[] { new(Name, run => new(View(run))) };
 
-    public IEnumerable<Command> Commands => new[]
-    {
-        new("wild.meet", Meet),
-        new Command("good.make", Make) { Gives = step => View(step.Run) },
-    };
+    public IEnumerable<Command> Commands => new[] { new Command("good.make", Make) { Gives = step => View(step.Run) } };
 
     public RunState Opened(RunState run)
     {
         foreach (var g in run.Goods.Keys) _ = _content.Goods[g];
-        if (run.Kept.Of<Book>(Name) is not { } book) return run;
-        foreach (var h in book.Wild.Herds) _ = _content.Species[h.Species].Wild ?? throw new ContentException($"save: {h.Species} is not wild any more");
-        return run with { Kept = run.Kept.With(Name, book) };
+        return run;
     }
 
-    RunStep Meet(RunState run, JsonElement give)
-    {
-        if (run.Place != "camp") return RunStep.No(run, run.Out is null ? "Finish what you are at first." : "You are out on the land already. Walk up to them there.");
-        var (id, book) = (Given.Text(give, "herd"), Of(run));
-        if (book.Wild.Herds.FirstOrDefault(h => h.Id == id) is not { } herd) return RunStep.No(run, "They are not there any more.");
-        return _begin(run with { Kept = run.Kept.With(Name, book with { Parts = null }), News = null }, WildMaker.Meet(_content, run, herd));
-    }
+    public string? Named(string id) => _content.Species.Find(id)?.Name ?? _content.Goods.Find(id)?.Name ?? _content.Traits.Find(id)?.Name ?? _content.Grounds.Find(id)?.Name ?? _content.Bases.Find(id)?.Name ?? _content.Openings.Find(id)?.Name;
 
-    /// <summary>The dead stay dead: what is left of them is there again, as many as it was. Parts come from the fallen only,
-    /// also of a fight that was lost.</summary>
-    public RunStep Settle(RunState run)
-    {
-        var (book, story) = (Of(run), FightStory.Of(_rules, run));
-        var herd = book.Wild.Herds.First(h => h.Id == story.Fight.About);
-        var left = story.Remains.Where(r => r.Side == Side.Enemy).Sum(r => r.Bodies);
-        var herds = book.Wild.Herds.Where(h => h != herd || left > 0).Select(h => h == herd ? h with { Bodies = left, Met = h.Met + 1 } : h).ToArray();
-        var (after, parts) = WildMaker.Paid(_content, run, story);
-        return RunStep.To(after with { Kept = after.Kept.With(Name, new Book(book.Wild with { Herds = herds }, parts)) }) with { Goes = Name };
-    }
-
-    public RunState Ended(RunState before, FightStory story, RunState after) => after.Kept.Of<Book>(Name) is { } book
-        ? after with { Kept = after.Kept.With(Name, book with { Wild = WildMaker.Bred(book.Wild, story.Fight.From == Name ? story.Fight.About : null) }) } : after;
+    /// <summary>Before there was a land, the book led to fights of its own. A save may still stand in one.</summary>
+    public RunStep Settle(RunState run) => RunStep.To(WildMaker.Paid(_content, run, FightStory.Of(_rules, run)).Run) with { Goes = Name };
 
     RunStep Make(RunState run, JsonElement give)
     {
@@ -94,7 +69,10 @@ internal sealed class CompendiumPart : IGamePart
         // What it takes the place of was worn or in the bag, and there it is now.
         var (made, kept) = (Made(run, recipe), run with { Goods = new SortedDictionary<string, int>(goods, StringComparer.Ordinal) });
         IReadOnlyList<Item> Anew(IReadOnlyList<Item> items) => items.Select(i => i == old ? made : i).ToArray();
-        return RunStep.To(old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) });
+        var after = old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) };
+        var (w, told) = (run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World, ChroniclePart.Of(run));
+        return RunStep.To(after with { Kept = after.Kept.With(ChroniclePart.Name, told.Write(MadeKind, $"made/{made.Id}/{told.Facts.Count}", w?.Day ?? run.Contract, w?.Page.ZoneAt(w.Page.Camp).Name ?? "", new[] { RunState.HeroId },
+            new Dictionary<string, int> { ["level"] = made.Level }, new Dictionary<string, string> { ["made"] = made.Base }, new[] { Chronicle.Everyone })) });
     }
 
     /// <summary>It is made for the hands that make it, at their level.</summary>
@@ -113,29 +91,24 @@ internal sealed class CompendiumPart : IGamePart
 
     CompendiumView View(RunState run)
     {
-        var (c, book) = (_content, Of(run));
-        var last = book.Parts is { } parts && ChroniclePart.Of(run).Read(kinds: new[] { ChroniclePart.FightKind.Id }).LastOrDefault(f => f.Words["from"] == Name) is { } f
-            ? new TaleView(f.Words["result"] == "won", f.Numbers["fell"], f.Numbers["escaped"], f.Numbers["lost"], f.Numbers["dodged"], f.Numbers["walled"], f.Notable, parts) : null;
-        return new(_pages.Brief(run), c.Species.All.Where(s => s.Wild is not null).Select(s => Creature(run, book, s)).ToArray(), last);
+        var w = run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World;
+        var all = _content.Species.All.Where(s => s.Wild is not null).ToArray();
+        // Whoever has a part of one knows that there is such a creature.
+        var known = all.Where(s => LandPart.Watched(run, s.Id) > 0 || w is not null && w.Memory.Pieces.Any(p => p.Piece.What == s.Id) || _content.Goods.All.Any(g => g.From == s.Id && run.Goods.ContainsKey(g.Id))).ToArray();
+        return new(_pages.Brief(run), known.Select(s => Creature(run, w, s, LandPart.Watched(run, s.Id))).ToArray(), all.Length - known.Length);
     }
 
-    CreatureView Creature(RunState run, Book book, SpeciesEntry s)
+    CreatureView Creature(RunState run, World.World? w, SpeciesEntry s, int days)
     {
         var c = _content;
         var one = _rules.Stats(Build.Stack(c, s.Id, run.Hero.Level(c), 1, Side.Enemy));
         var parts = c.Goods.All.Where(g => g.From == s.Id).ToArray();
-        return new(s.Id, s.Name, s.Text, s.Wild!.Habit,
+        return new(s.Id, s.Name, s.Text, days >= c.Tuning.Watch ? s.Wild!.Habit : null, new(Math.Min(days, c.Tuning.Watch), c.Tuning.Watch),
             s.Skills.Select(id => c.Skills[id]).Select(k => new HeroSkill(k.Id, k.Name, k.Slot.ToString(), CampPages.SkillTags(one, k), k.Text, true, "", Array.Empty<NeedView>())).ToArray(),
             BattlePages.Numbers(c, one, 1), parts.Select(g => new GoodView(g.Id, g.Name, g.Text, run.Goods.GetValueOrDefault(g.Id), c.Recipes.All.Where(r => r.Needs.ContainsKey(g.Id)).Select(r => c.Bases[r.Makes].Name).ToArray())).ToArray(),
-            book.Wild.Herds.Where(h => h.Species == s.Id).Select(h => Herd(run, h)).ToArray(),
+            w is null ? Array.Empty<WhereView>() : w.Memory.Pieces.Where(x => x.Piece.What == s.Id && x.Piece.Kind == Kinds.Wild)
+                .Select(x => new WhereView(x.Piece.Id, w.Page.ZoneAt(x.Piece.At).Name, w.Page.Grid.Hexes[x.Piece.At], x.Piece[Marching.Bodies], x.Piece[Herds.Level], w.Day - x.Day, x.Hearsay)).OrderBy(x => x.Ago).ToArray(),
             c.Recipes.All.Where(r => Next(run, r) && r.Needs.Keys.Any(n => parts.Any(g => g.Id == n))).Select(r => Recipe(run, r)).ToArray());
-    }
-
-    HerdView Herd(RunState run, Herd h)
-    {
-        var fight = WildMaker.Meet(_content, run, h);
-        var grounds = fight.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
-        return new(h.Id, _content.Tuning.Offers.First(o => o.Id == h.Strength).Name, h.Level, h.Bodies, h.Met, h.Full, grounds, CampPages.OpeningOf(_content.Openings[fight.Opening]), grounds.ToDictionary(g => g, g => _content.WordOf(g)!));
     }
 
     RecipeView Recipe(RunState run, RecipeEntry r)

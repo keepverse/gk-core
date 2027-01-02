@@ -29,6 +29,7 @@ public sealed class Sheet
         Troop = rules.Stats(_troop);
         var say = _content.Words;
         Actor(Hero, "hero", n => n);
+        Listed(Hero, "hero", n => n);
         Skills(Hero, "hero", n => n);
         Number("hero/mains", say.Say("number.mains"), Hero.Mains, 1, Hero, shown: Hero.Mains != 1, "mains");
         Number("hero/pincer", say.Say("number.pincer"), Pincer(Hero), 1, Hero, shown: false, "pincer");
@@ -36,6 +37,7 @@ public sealed class Sheet
         if (Troop.StartBodies > 0)
         {
             Actor(Troop, "troop", n => say.Say("number.troop", n));
+            Listed(Troop, "troop", n => say.Say("number.troop", n));
             Skills(Troop, "troop", n => say.Say("number.troop", n));
         }
         Rules(Hero);
@@ -91,12 +93,18 @@ public sealed class Sheet
         Number($"{who}/speed", name(say.Say("number.speed")), s.Speed, 1, s, true, "speed");
     }
 
+    /// <summary>The channels other systems bring and want listed.</summary>
+    void Listed(Stats s, string who, Func<string, string> name)
+    {
+        foreach (var c in _content.Vocabulary.Channels.Where(c => c.Listed && s.Actor.Number(c.Id) != 0))
+            if (_content.Words.Channel(c.Id) is var word) Number($"{who}/{c.Id}", name(char.ToUpperInvariant(word[0]) + word[1..]), (decimal)s.Actor.Number(c.Id), 1, s, true, c.Id);
+    }
+
     void Skills(Stats s, string who, Func<string, string> name)
     {
         var say = _content.Words;
         // A stack strikes as one: its number is the whole stack's, as in the fight.
-        var crowd = Stats.Headcount(s.StartBodies);
-        var together = s.StartBodies == 1 ? null : new GiftView(_troop.Species, _troop.Name, say.Say("number.headcount", s.StartBodies, Plain(crowd)), "more", Array.Empty<string>(), Array.Empty<NeedView>());
+        var together = s.StartBodies == 1 ? null : new GiftView(_troop.Species, _troop.Name, say.Say("number.headcount", s.StartBodies), "more", Array.Empty<string>(), Array.Empty<NeedView>());
         foreach (var id in s.Actor.Actions)
         {
             var a = s.Ability(id);
@@ -104,7 +112,7 @@ public sealed class Sheet
             {
                 if (amount != 0) _lines.Add(new($"{who}/{id}/{what}", name(say.Say("number." + what, a.Skill.Name)), Plain(amount), amount, moreIs, shown, Explain(s, a.Tags, channels), who == "troop" ? _troop.Species : id));
             }
-            if (a.Damage > 0) _lines.Add(new($"{who}/{id}/damage", name(say.Say("number.damage", a.Skill.Name)), Plain(a.Damage * crowd), a.Damage * crowd, 1, true,
+            if (a.Damage > 0) _lines.Add(new($"{who}/{id}/damage", name(say.Say("number.damage", a.Skill.Name)), Plain(a.Damage * s.StartBodies), a.Damage * s.StartBodies, 1, true,
                 Explain(s, a.Tags, new[] { "power", "damage", "brawn", "bodies" }.Take(together is null ? 3 : 4)), who == "troop" ? _troop.Species : id, together));
             Of("range", a.Range, 1, false, "range");
             Of("radius", a.Tags.Has("Area") ? a.Radius : 0, 1, false, "radius");
@@ -113,7 +121,7 @@ public sealed class Sheet
             Of("cooldown", a.Cooldown, -1, false, "cooldown");
             Of("ward", a.Skill.Ward * s.MaxHp * s.Heart / 100, 1, false, "hp");
             Of("heal", a.Skill.Heal * s.MaxHp * s.Heart / 100, 1, false, "hp");
-            if (a.Push > 0 && a.Pull == 0) Of("impact", a.ImpactStep * crowd, 1, false, "power", "damage");
+            if (a.Push > 0 && a.Pull == 0) Of("impact", a.ImpactStep * s.StartBodies, 1, false, "power", "damage");
             if (a.Skill.Status is { } own && !_content.Statuses[own].Absorbs || _content.Elements.All.Any(e => e.Status is not null && a.Tags.Has(e.Id)))
                 Of("status", a.StatusFactor * 100, 1, false, "status");
             if (a.Damage > 0) _lines.Add(new($"{who}/{id}/tags", name(say.Say("number.tags", a.Skill.Name)), string.Join(" ", a.Tags.Tags.Where(t => t is not ("Main" or "Quick" or "Strike"))), null, 0, false,
@@ -136,7 +144,9 @@ public sealed class Sheet
             var open = s.Actor.Actions.Contains(skill);
             _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
         }
-        foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" })
+        // Of a listed channel, what no number above can show.
+        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => (s.Actor.Number(c.Id) == 0 ? new[] { c.Id } : Array.Empty<string>()).Concat(Troop.Actor.Number(c.Id) == 0 ? new[] { Words.TroopPrefix + c.Id } : Array.Empty<string>()));
+        foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" }.Concat(listed))
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Species))
                 _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));
     }

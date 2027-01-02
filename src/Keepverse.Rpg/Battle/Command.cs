@@ -1,6 +1,6 @@
 namespace Keepverse.Rpg;
 
-/// <summary>What a player can tell the active actor: move, back, skill, hold, leave or end.</summary>
+/// <summary>What a player can tell the active actor: move, back, skill, hold, leave, down or end.</summary>
 public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = null, Hex? At = null)
 {
     public static BattleCommand Move(Hex to) => new("move", To: to);
@@ -12,6 +12,9 @@ public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = nu
 
     /// <summary>Over the rim, alive.</summary>
     public static readonly BattleCommand Leave = new("leave");
+
+    /// <summary>Puts down what it bears, for the rest of its turn.</summary>
+    public static readonly BattleCommand Down = new("down");
 }
 
 /// <summary>An actor standing somewhere when the battle starts.</summary>
@@ -24,5 +27,6 @@ public sealed record Arrival(int Round, string Name, Build Build, Hex At);
 /// <summary>Everything a battle starts from. The same setup and commands always give the same battle.</summary>
 /// <param name="Radius">Of the hexagon it is fought on.</param>
 /// <param name="Opening">How the enemy meets the warband; without one it simply comes.</param>
+/// <param name="Down">Names of those who put their packs down before it starts.</param>
 public sealed record BattleSetup(int Radius, IReadOnlyList<Placed> Warband, IReadOnlyList<Placed> Enemies, IReadOnlyDictionary<Hex, string> Ground,
-    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals, string? Opening = null);
+    IReadOnlyList<string> Twists, IReadOnlyList<Arrival> Arrivals, string? Opening = null, IReadOnlyList<string>? Down = null);

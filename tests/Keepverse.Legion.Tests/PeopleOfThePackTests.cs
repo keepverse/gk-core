@@ -11,7 +11,7 @@ namespace Keepverse.Legion.Tests;
 public class PeopleOfThePackTests
 {
     static readonly (LegionPart Legion, AltarPart Altar, WoundPart Wounds) Parts = (new(), new(), new());
-    static readonly Game G = new(RpgContent.Load(Pack.Folder, Parts.Legion, Parts.Altar, Parts.Wounds), () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new WoundPart(Parts.Wounds, t));
+    static readonly Game G = new(RpgContent.Load(Pack.Folder, Parts.Legion, Parts.Altar, Parts.Wounds, new Keepverse.Band.BandPart()), () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new WoundPart(Parts.Wounds, t));
     static RpgContent C => G.Rules.Content;
 
     public static TheoryData<string> Species => new(Pack.Content.Species.All.Select(s => s.Id).ToArray());
@@ -89,7 +89,7 @@ public class PeopleOfThePackTests
     public void A_sealed_captain_may_serve_as_often_as_it_was_told()
     {
         var loaded = new CapturePart();
-        var rules = new RpgRules(RpgContent.Load(Pack.Folder, loaded));
+        var rules = new RpgRules(RpgContent.Load(Pack.Folder, loaded, new Keepverse.Band.BandPart()));
         var part = new CapturePart(loaded, new GameTable(rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
         var hero = GrownHero.Of("Ram", 6);
         var run = Camp(new RunState { People = new[] { new Person(RunState.HeroId, "H", hero.Species) { Xp = XpOf(6), Scores = hero.Scores, Nodes = hero.Nodes, Worn = hero.Gear } } }.WithStack("species.spearman", 9));
