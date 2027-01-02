@@ -162,6 +162,7 @@ public class LegionTests
         var run = Start(("foe.post", 4)).With(RunState.HeroId, p => p with { Xp = 250 });
         Assert.Equal((1, 3), (View(run).Stacks[0].Level, run.Hero.Level(C)));
         run = Fight(run);
+        var level = run.Battle!.Fight.Level;
         while (run.Live!.Outcome == Outcome.None) run = G.Send(run, "battle.act", Give(Greedy.Choose(run.Live))).Run!;
         run = Do(run, "battle.leave", new { });
         Assert.Equal(run.News!.Lessons.Single(l => l.Who == "stack-1").Xp, run.Stacks[0].Xp);
@@ -175,7 +176,7 @@ public class LegionTests
         Assert.Equal(new Stack("s", "foe.post", 6) { Xp = xp * bodies / 6 }, new Stack("s", "foe.post", bodies) { Xp = xp }.Joined(6 - bodies, 0));
         // Beaten enemies come as they were.
         var offer = View(run).After!.Yielded!;
-        Assert.Equal(3, offer.Level);
+        Assert.Equal(level, offer.Level);
     }
 
     static RunState Fight(RunState run) => Do(Do(run with { Spoils = new Spoils(new[] { run.Hero.Worn[0] with { Id = "spare" } }) }, "drop.take", new { item = "spare" }) is var camp ? camp : run, "contract.take", new { contract = camp.Offers[0].Id });
