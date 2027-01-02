@@ -21,7 +21,7 @@ public sealed class LootTests
     {
         var foe = new Foe(Pack.Content.Tuning.StartStacks[0], heroFell ? 12 : 1, false, null, new(-4, 3));
         var easy = offer with { Fight = offer.Fight with { Foes = new[] { foe }, Late = null, Twists = Array.Empty<string>(), Ground = Array.Empty<GroundAt>() } };
-        var now = Rules.Take(run with { Offers = new[] { easy }, Stacks = new[] { new Stack(foe.Species, 200) } }, offer.Id).Run;
+        var now = Rules.Take(run with { Offers = new[] { easy }, Stacks = new[] { new Stack("stack-1", foe.Species, 200) } }, offer.Id).Run;
         while (now.Live!.Outcome == Outcome.None)
             now = Rules.Act(now, heroFell && now.Live.Fighters[0].Alive ? BattleCommand.End : Greedy.Choose(now.Live)).Run;
         Assert.Equal((Outcome.Won, heroFell), (now.Live.Outcome, now.Live.Fighters[0].Fell));

@@ -4,9 +4,16 @@ public sealed record Meter(int Now, int Max);
 /// <param name="Kind">What a fact is about, for a page that shows some apart: trait, scores, carries, skills or nodes.</param>
 public sealed record Fact(string Name, string Value, string? Kind = null);
 public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
-    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn);
+    IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn)
+{
+    /// <summary>Percent of the player's will it carries out; 100 when it obeys.</summary>
+    public decimal Control { get; init; } = 100;
+    /// <summary>How near the next turn of its own is, out of 100.</summary>
+    public decimal Tug { get; init; }
+}
 public sealed record TileView(Hex At, string Ground);
-public sealed record TurnView(string Actor, string Round, string State);
+/// <param name="Astray">It will do as it likes in that turn, if nothing changes.</param>
+public sealed record TurnView(string Actor, string Round, string State, bool Astray = false);
 public sealed record Harm(string Actor, int Amount);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure)
 {
@@ -82,7 +89,7 @@ public static class BattlePages
 
     static ActorOutcome? Compare(Fighter was, Fighter now, IReadOnlyList<BattleEvent> events, RpgContent c)
     {
-        var (before, after) = (Statuses(was), Statuses(now));
+        var (before, after) = (Statuses(c, was), Statuses(c, now));
         var notes = Notes(now, events, c);
         var moved = now.At != was.At;
         if (was.Hp == now.Hp && was.Ward == now.Ward && !moved && before.SequenceEqual(after) && notes.Count == 0) return null;
@@ -114,14 +121,15 @@ public static class BattlePages
     {
         // A page draws someone with a name unlike a crowd; no rule asks.
         var rank = !f.Build.Unique ? "troop" : f.Side == Side.Warband ? "hero" : "elite";
-        return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(f), Facts(s, f),
-            s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null);
+        return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s.Content, f), Facts(s, f),
+            s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null)
+        { Control = f.Stats.Control, Tug = f.Tug };
     }
 
-    static IReadOnlyList<StatusView> Statuses(Fighter f) => !f.Alive ? Array.Empty<StatusView>()
-        : f.Statuses.Where(s => s.Until == 0 && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
+    static IReadOnlyList<StatusView> Statuses(RpgContent c, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
+        : f.Statuses.Where(s => !c.Statuses[s.Id].Absorbs && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
 
-    internal static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
+    public static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
     {
         var say = c.Words;
         var facts = new List<Fact>
@@ -165,8 +173,8 @@ public static class BattlePages
     {
         if (ResultOf(s) is not null) return Array.Empty<TurnView>();
         return s.Order.Select((id, i) => (Fighter: s.Fighters[id], i)).Where(x => x.Fighter.Alive)
-            .Select(x => new TurnView(x.Fighter.Name, "now", x.i < s.Turn ? "done" : x.i == s.Turn && x.Fighter.Begun ? "active" : "waiting"))
-            .Concat(s.NextOrder().Select(id => new TurnView(s.Fighters[id].Name, "next", "waiting"))).ToArray();
+            .Select(x => new TurnView(x.Fighter.Name, "now", x.i < s.Turn ? "done" : x.i == s.Turn && x.Fighter.Begun ? "active" : "waiting", !x.Fighter.Begun && x.Fighter.Astray))
+            .Concat(s.NextOrder().Select(id => s.Fighters[id]).Select(f => new TurnView(f.Name, "next", "waiting", f.StrayAfter(f.Begun ? 0 : 1)))).ToArray();
     }
 
     static Choices? ChoicesOf(BattleState s)

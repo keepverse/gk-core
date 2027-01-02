@@ -33,7 +33,7 @@ public sealed class Game
         Rules = new RpgRules(content);
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
-        var table = new GameTable(Rules, run.Begin) { Pages = _pages };
+        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change))) { Pages = _pages };
         _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);

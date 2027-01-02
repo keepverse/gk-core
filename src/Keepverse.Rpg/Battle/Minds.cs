@@ -235,6 +235,8 @@ internal static class Minds
             }
             else if (now.Hp > was.Hp) score += mind.Heal * 100 * (now.Hp - was.Hp) / was.MaxHp;
             else if (i == id) score -= t.MindOwnLoss * percent;
+            // A friend hurt is as bad as an enemy hurt is good.
+            else score -= mind.Damage * percent + mind.Kill * (was.Bodies - now.Bodies);
         }
         if (!me.Alive) return score;
         score -= t.MindOwnLoss * InTheWay(after, me);

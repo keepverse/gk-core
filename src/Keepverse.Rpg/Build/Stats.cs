@@ -40,6 +40,7 @@ public sealed class Stats
         Strike = actor.Actions.FirstOrDefault(a => content.Skills[a].Tags.Contains("Strike"));
         Shelter = Exact("shelter");
         Shared = Exact("shared");
+        Control = Math.Clamp(Exact("control"), content.Tuning.Control.Least, Whole100);
         _triggers = actor.Applied.Where(c => c.Gives is Gift.Trigger)
             .Select(c => (Gift: (Gift.Trigger)c.Gives, c.Source))
             .Select(c => new Ready(content.Rules[c.Gift.Argument], (decimal)c.Gift.Amount, c.Gift.For, c.Source))
@@ -65,6 +66,17 @@ public sealed class Stats
     public decimal Shelter { get; }
     public decimal Shared { get; }
 
+    const int Whole100 = 100;
+
+    /// <summary>How much of the player's will it carries out, in percent.</summary>
+    public decimal Control { get; }
+
+    /// <summary>What is left of whatever it does: a stack that is not led strikes, burns and heals by half its heart.</summary>
+    public decimal Heart => Control / Whole100;
+
+    /// <summary>How much of a turn of its own each turn brings nearer.</summary>
+    public decimal Slack => Whole100 - Control;
+
     /// <summary>How many times one body's blow a stack lands.</summary>
     public static decimal Headcount(int bodies) => (bodies + 1) / 2m;
 
@@ -79,15 +91,16 @@ public sealed class Stats
         var t = _content.Tuning;
         var least = s.Slot == Slot.Main ? t.MainCooldown : t.QuickCooldown;
         return _abilities[id] = new Ability(s, tags, Whole("range", tags, s.Range), Whole("radius", tags, s.Radius), Whole("push", tags, s.Push), s.Pull, Whole("chains", tags, s.Chains),
-            Math.Max(least, Whole("cooldown", tags, s.Cooldown)), s.Coef == 0 ? 0 : Exact("damage", tags, Power * s.Coef + MaxHp * Exact("brawn", tags) / 100),
-            Exact("damage", impact, Power * t.ImpactCoef), impact, Exact("status", tags, 1),
+            Math.Max(least, Whole("cooldown", tags, s.Cooldown)), s.Coef == 0 ? 0 : Heart * Exact("damage", tags, Power * s.Coef + MaxHp * Exact("brawn", tags) / 100),
+            Heart * Exact("damage", impact, Power * t.ImpactCoef), impact, Heart * Exact("status", tags, 1),
             tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0);
     }
 
     /// <summary>What a hit or tick with these tags is multiplied by when it lands here.</summary>
     public decimal Taken(TagSet tags)
     {
-        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags);
+        // Whoever is not led does not hold the line either: the others take what was meant for them.
+        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags) / Heart;
         return v;
     }
 

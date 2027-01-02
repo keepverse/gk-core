@@ -36,13 +36,33 @@ public interface IGamePart
     /// <param name="before">The run as it stood on the field.</param>
     RunState Ended(RunState before, FightStory story, RunState after) => after;
 
+    /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
+    /// it along here.</summary>
+    RunState Heard(RunState run, StackChange change) => run;
+
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
 }
 
+/// <summary>Something happened to a stack of the player. The run is already changed.</summary>
+/// <param name="Stack">Whose it was; for <see cref="Came"/>, where they are now.</param>
+/// <param name="To">The stack they are in now: the new one of a split, or the one they joined.</param>
+/// <param name="Bodies">How many it was about.</param>
+/// <param name="Of">Out of how many that were in <paramref name="Stack"/>.</param>
+public sealed record StackChange(string Kind, string Stack, string? To, int Bodies, int Of)
+{
+    public const string Split = "split";
+    public const string Joined = "joined";
+    public const string Fell = "fell";
+    /// <summary>Gone from the player for good, and alive.</summary>
+    public const string Left = "left";
+    public const string Came = "came";
+}
+
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin)
+/// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell)
 {
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;

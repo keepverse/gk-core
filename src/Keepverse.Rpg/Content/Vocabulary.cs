@@ -15,15 +15,17 @@ public sealed class Vocabulary
 
     /// <param name="tags">What skills and grounds are made of, and what a gift can be limited to.</param>
     /// <param name="actorTags">What an actor can be.</param>
-    public Vocabulary(IReadOnlyList<ChannelWord> channels, IReadOnlyList<string>? tags = null, IReadOnlyList<string>? actorTags = null)
+    /// <param name="perScore">Channels every attribute of the pack has one of: the id is what comes before the attribute's.</param>
+    public Vocabulary(IReadOnlyList<ChannelWord> channels, IReadOnlyList<string>? tags = null, IReadOnlyList<string>? actorTags = null, IReadOnlyList<ChannelWord>? perScore = null)
     {
-        (Channels, Tags, ActorTags) = (channels, tags ?? Array.Empty<string>(), actorTags ?? Array.Empty<string>());
+        (Channels, Tags, ActorTags, PerScore) = (channels, tags ?? Array.Empty<string>(), actorTags ?? Array.Empty<string>(), perScore ?? Array.Empty<ChannelWord>());
         _channels = All.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
     }
 
     public IReadOnlyList<ChannelWord> Channels { get; }
     public IReadOnlyList<string> Tags { get; }
     public IReadOnlyList<string> ActorTags { get; }
+    public IReadOnlyList<ChannelWord> PerScore { get; }
 
     /// <summary>Its channels, the same for the troops of whoever carries the gift, and one for every tag a gift can add.</summary>
     public IEnumerable<ChannelWord> All => Channels
@@ -31,6 +33,10 @@ public sealed class Vocabulary
         .Concat(Tags.Select(t => new ChannelWord(Words.GainsPrefix + t)));
 
     public bool HasChannel(string id) => _channels.Contains(id);
+
+    /// <summary>The same with a channel for each of these attributes wherever one was asked for.</summary>
+    internal Vocabulary With(IReadOnlyList<AttributeEntry> attributes) => PerScore.Count == 0 ? this
+        : new(Channels.Concat(PerScore.SelectMany(p => attributes.Select(a => p with { Id = p.Id + a.Id, Name = $"{a.Name} {p.Name}" }))).ToArray(), Tags, ActorTags);
 
     /// <summary>One vocabulary of several. A word has one owner.</summary>
     internal static Vocabulary Join(IEnumerable<IActorPart> parts)
@@ -43,9 +49,9 @@ public sealed class Vocabulary
         var all = parts.ToArray();
         foreach (var p in all)
         {
-            foreach (var c in p.Words.Channels) Own(p, "channel", c.Id);
+            foreach (var c in p.Words.Channels.Concat(p.Words.PerScore)) Own(p, "channel", c.Id);
             foreach (var t in p.Words.Tags.Concat(p.Words.ActorTags)) Own(p, "tag", t);
         }
-        return new(all.SelectMany(p => p.Words.Channels).ToArray(), all.SelectMany(p => p.Words.Tags).ToArray(), all.SelectMany(p => p.Words.ActorTags).ToArray());
+        return new(all.SelectMany(p => p.Words.Channels).ToArray(), all.SelectMany(p => p.Words.Tags).ToArray(), all.SelectMany(p => p.Words.ActorTags).ToArray(), all.SelectMany(p => p.Words.PerScore).ToArray());
     }
 }

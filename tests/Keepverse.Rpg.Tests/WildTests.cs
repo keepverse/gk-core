@@ -12,7 +12,7 @@ public class WildTests
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Start(int red = 1) => new()
     {
-        Seed = 5, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("foe.post", 3) },
+        Seed = 5, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = red, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("stack-1", "foe.post", 3) },
     };
     static CompendiumView Book(RunState run) => (CompendiumView)G.Read(run, "compendium").Value!;
     static HerdView Herd(RunState run) => Assert.Single(Assert.Single(Book(run).Creatures).Herds);
@@ -131,8 +131,8 @@ public class WildTests
         run = Do(run with { Goods = new Dictionary<string, int> { ["good.tusk"] = 3 } }, "good.make", new { recipe = "recipe.ram" });
         Assert.Equal((1, "item.ram"), (run.Goods["good.tusk"], run.Bag.Single().Base));
         run = Do(run, "gear.wear", new { item = run.Bag[0].Id });
-        Assert.Contains("skill.charge", C.SkillsOf(run.Hero(C)));
-        Assert.Contains("skill.charge", Small.Rules.Stats(run.Hero(C)).Actor.Actions);
+        Assert.Contains("skill.charge", C.SkillsOf(run.Hero(Small.Rules)));
+        Assert.Contains("skill.charge", Small.Rules.Stats(run.Hero(Small.Rules)).Actor.Actions);
         for (var seed = 1UL; seed < 200; seed++)
             Assert.All(new Run(Small.Rules).TakeDrop(Start() with { Seed = seed, Spoils = new Spoils(new[] { Small.Item("club") }) }, "club").Run.Offers, o => Assert.NotEqual("item.ram", o.Promised.Base));
     }

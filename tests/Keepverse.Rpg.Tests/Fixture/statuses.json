@@ -5,6 +5,7 @@
   { "id": "status.spark", "only": "-", "name": "Spark", "text": "-", "tag": "Storm", "bad": true, "turns": 2, "max": 1, "stacking": "stronger", "hitMore": 50, "hitMoreMax": 100 },
   { "id": "status.stun", "only": "-", "name": "Stun", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "stronger", "gifts": [{ "number": "armour", "op": "more", "amount": -100 }, { "tag": "Reeling" }] },
   { "id": "status.shell", "only": "-", "name": "Shell", "text": "-", "bad": false, "rounds": 1, "max": 1, "stacking": "stronger", "absorbs": true },
+  { "id": "status.lost", "only": "-", "name": "Lost", "text": "-", "bad": true, "rounds": 99, "max": 1, "stacking": "stronger", "gifts": [{ "number": "control", "op": "more", "amount": -25 }] },
   {"id": "status.set", "only": "-", "name": "Set", "text": "-", "bad": false, "max": 1, "stacking": "stronger", "untilTurn": true, "gifts": [{"trigger": "EnemyAdjacent", "effect": "Strike", "amount": 50, "at": "other"}]},
   {"id": "status.pin", "only": "-", "name": "Pin", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "stronger", "gifts": [{"number": "move", "op": "flat", "amount": -2}]},
   {"id": "status.cover", "only": "-", "name": "Cover", "text": "-", "bad": false, "max": 1, "stacking": "stronger", "untilTurn": true, "redirects": true}

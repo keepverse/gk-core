@@ -19,7 +19,7 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
     public static FightStory Of(RpgRules rules, RunState run)
     {
         var (log, content) = (run.Battle!, rules.Content);
-        var step = Battle.Start(rules, run.Meet(content, log.Fight));
+        var step = Battle.Start(rules, run.Meet(rules, log.Fight));
         var events = step.Events.ToList();
         foreach (var c in log.Commands) events.AddRange((step = Battle.Apply(step.State, c)).Events);
         var (end, fallen, blow) = (step.State, new List<Fallen>(), new Dictionary<string, IReadOnlyList<string>>());

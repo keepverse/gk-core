@@ -26,7 +26,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, StartBodies, Statuses, Cooldowns, Begun, Held) = (f.At, f.Hp, f.Left, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held);
+        (At, Hp, Left, StartBodies, Statuses, Cooldowns, Begun, Held, Tug) = (f.At, f.Hp, f.Left, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Tug);
     }
 
     internal Fighter Copy() => new(this);
@@ -52,6 +52,14 @@ public sealed class Fighter
     /// <summary>Its activation this round has started; holding must not start it twice.</summary>
     internal bool Begun { get; set; }
     public bool Held { get; internal set; }
+
+    /// <summary>Each turn adds what its control lacks; when it reaches a full turn, that turn is its own. No dice, so the
+    /// player sees it coming.</summary>
+    public decimal Tug { get; internal set; }
+    /// <summary>It will do as it likes in its next turn.</summary>
+    public bool Astray => StrayAfter(0);
+    /// <summary>The same, so many turns later, if nothing changes.</summary>
+    public bool StrayAfter(int turns) => Stats.Slack is var slack and > 0 && (Tug + slack * turns) % 100 + slack >= 100;
 
     public Hex Hex => _field.Hexes[At];
     /// <summary>Dead to the last body.</summary>

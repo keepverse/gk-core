@@ -33,7 +33,7 @@ public class LandPartTests
     static MapView Map(RunState run) => (MapView)G.Read(run, "map").Value!;
     static RunState Start(ulong seed = 5) => new()
     {
-        Seed = seed, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 9, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("foe.post", 3) },
+        Seed = seed, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 9, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("troops", "foe.post", 3) },
     };
 
     /// <summary>Walks by what the page says until the legion stands beside one of these, as a player does.</summary>

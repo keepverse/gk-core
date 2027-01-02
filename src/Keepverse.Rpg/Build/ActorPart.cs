@@ -11,10 +11,21 @@ public interface IActorPart
 
     Vocabulary Words => Vocabulary.None;
 
+    /// <summary>Files of the pack that are its own, without ".json".</summary>
+    IReadOnlyList<string> Files => Array.Empty<string>();
+
+    /// <summary>One of them, once everything else is read.</summary>
+    void Read(string file, Node root, RpgContent content) { }
+
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
     IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => null;
+
+    /// <summary>What this system knows of one of the player's people. It is asked once when they set out or are looked at, and its
+    /// contributor reads the answer from <see cref="Build.Known"/>, so a fight goes on with what was true at its start.</summary>
+    /// <param name="who"><see cref="RunState.HeroId"/> or the id of a stack.</param>
+    object? Knows(RpgRules rules, RunState run, string who) => null;
 }
 
 /// <summary>The parts every game has.</summary>

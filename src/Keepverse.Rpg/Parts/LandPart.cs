@@ -98,7 +98,8 @@ public sealed class LandPart : IGamePart
 
     RunState Gone(RunState run, World.World w, string way) => Tell(run, w, Went, FormattableString.Invariant($"went/{way}/{w.Day}/{ChroniclePart.Of(run).Facts.Count}"), w.Page.Camp, new[] { "hero" }, new(), new() { ["land"] = w.Page.Land, ["way"] = way }, way);
 
-    int Bodies(RunState run) => 1 + run.Stacks.Sum(s => s.Bodies);
+    static IEnumerable<Stack> With(RunState run) => run.Stacks.Where(s => s.Legion is null);
+    static int Bodies(RunState run) => 1 + With(run).Sum(s => s.Bodies);
 
     // ---- orders
 
@@ -183,8 +184,7 @@ public sealed class LandPart : IGamePart
         var (w, story) = (Of(run)!, FightStory.Of(_rules, run));
         int Left(Side side) => story.Remains.Where(r => r.Side == side).Sum(r => r.Bodies);
         var (after, parts) = WildMaker.Paid(_content, run, story);
-        // Losses of the player last once a legion can lose somebody for good; until then the warband is whole again.
-        w = _land.Fought(w, FormattableString.Invariant($"fight/{w.Day}/{story.Fight.About}"), Ours, story.Fight.About!, Bodies(after), Left(Side.Enemy), story.Won);
+        w = _land.Fought(w, FormattableString.Invariant($"fight/{w.Day}/{story.Fight.About}"), Ours, story.Fight.About!, Left(Side.Warband), Left(Side.Enemy), story.Won);
         return RunStep.To(With(after, w, null, parts)) with { Goes = Name };
     }
 
@@ -203,7 +203,7 @@ public sealed class LandPart : IGamePart
             hexes.Select(h => b.InSight(h) ? 0 : b.SeenOn(h) == 0 ? -1 : Math.Max(1, w.Day - b.SeenOn(h))).ToArray(), Place(b.Camp),
             b.Names.Select(n => new PlaceName(n.Zone.Name, Place(n.Zone.Centre), n.Seen)).ToArray(),
             b.Legions.Select(l => new LegionView(l.Id, run.Name, run.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp,
-                run.Stacks.Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies)).ToArray())).ToArray(),
+                With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies)).ToArray())).ToArray(),
             b.Pieces.Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
             new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost },
             _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),

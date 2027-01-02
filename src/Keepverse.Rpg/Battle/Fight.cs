@@ -36,8 +36,8 @@ public sealed record Fight(string From, string Title, int Level, int Radius, IRe
         var starts = content.Tuning.Starts;
         if (stacks.Count > starts.Stacks.Count) throw new ContentException($"{stacks.Count} stacks march, but tuning.json has places for {starts.Stacks.Count}");
         // One rule for both sides: whoever leads manages the others.
-        var leader = Captain is { } captain ? Elite(content, captain, hero) : null;
-        Build Of(Foe f) => ReferenceEquals(f, Captain) ? leader! : f.Elite ? Elite(content, f, hero) : Build.Stack(content, f.Species, Level, f.Bodies, Side.Enemy, leader);
+        var leader = Captain is { } captain ? Elite(content, captain, hero) with { Known = captain.Kept ?? Kept.Nothing } : null;
+        Build Of(Foe f) => ReferenceEquals(f, Captain) ? leader! : (f.Elite ? Elite(content, f, hero) : Build.Stack(content, f.Species, Level, f.Bodies, Side.Enemy, leader)) with { Known = f.Kept ?? Kept.Nothing };
         static string Name(string first, int n) => n == 0 ? first : FormattableString.Invariant($"{first}-{n + 1}");
         static string FoeName(int n) => FormattableString.Invariant($"foe-{n + 1}");
         // A fight drawn on a smaller field, before someone stood further out, still has room for everyone.

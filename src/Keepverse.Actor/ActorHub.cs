@@ -26,11 +26,14 @@ public sealed class ActorHub<TSubject>
 
     public ActorRules Rules => _rules;
 
-    public ResolvedActor Resolve(TSubject subject, long count = 1)
+    /// <param name="without">Contributors to leave out, for one who must know what an actor is before it adds its own.</param>
+    public ResolvedActor Resolve(TSubject subject, long count = 1, IReadOnlyCollection<string>? without = null)
     {
         if (count < 1) throw new ActorRuleException($"an actor needs a count of at least 1, not {count}");
 
-        var answers = _contributors.ToDictionary(c => c.Id,
+        if (without?.Except(_contributors.Select(c => c.Id)).FirstOrDefault() is { } stranger) throw new ActorRuleException($"'{stranger}' is no contributor, so it cannot be left out");
+
+        var answers = _contributors.Where(c => without?.Contains(c.Id) != true).ToDictionary(c => c.Id,
             c => c.From(subject) ?? throw new ActorRuleException($"contributor '{c.Id}' gave no answer"), StringComparer.Ordinal);
         var all = answers.Values.SelectMany(a => a.Gifts).ToList();
 
