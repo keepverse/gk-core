@@ -155,6 +155,8 @@ def statuses(view, list):
 def field(view):
     name, tile = tags(view), {(t["at"]["q"], t["at"]["r"]): t["ground"].split(".")[-1] for t in view["tiles"]}
     here = {(a["at"]["q"], a["at"]["r"]): name[a["id"]] for a in view["actors"] if a["hp"]["now"] > 0}
+    # What is spent in a fight is told of everybody; the rest only once some of it is gone.
+    asked = {c["pool"] for s in (view["choices"] or {}).get("skills", []) for c in s["costs"]}
     marked = {(h["q"], h["r"]) for m in view["marks"] for h in m["hexes"]}
     packs = {(x["at"]["q"], x["at"]["r"]) for x in view["piles"]}
     size = view["radius"]
@@ -172,7 +174,7 @@ def field(view):
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"] if not good(f)) + bears(a["facts"])
             print(f"{name[a['id']]} {a['name']}{' (captain)' if a['rank'] == 'elite' else ''} at {at(a['at'])}: {a['hp']['now']}/{a['hp']['max']}"
-                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}{spent(a)}| {facts}")
+                  f"{' +%d ward' % a['ward'] if a['ward'] else ''}, {a['bodies']['now']} bodies {statuses(view, a['statuses'])}{spent(a, asked)}| {facts}")
     print("order: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "now" and t["state"] != "done")
           + " | next: " + " ".join(name[t["actor"]] for t in view["order"] if t["round"] == "next"))
     plans(view)
@@ -185,8 +187,8 @@ def field(view):
                 print(f"  {s['id'].split('.')[-1]} ({', '.join([s['slot']] + [price(c) for c in s['costs']])}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
 
 
-def spent(actor):
-    return "".join("%s %d/%d " % (p["name"], p["left"], p["most"]) for p in actor["pools"] if p["left"] < p["most"])
+def spent(actor, asked):
+    return "".join("%s %d/%d " % (p["name"], p["left"], p["most"]) for p in actor["pools"] if p["left"] < p["most"] or p["id"] in asked)
 
 
 def price(cost):
@@ -195,7 +197,7 @@ def price(cost):
 
 def piles(view):
     for x in view["piles"]:
-        where = f"% at {at(x['at'])}: the pack of {letter(x['owner'])}" if not x["by"] else f"% {letter(x['by'])} at {at(x['at'])} has the pack of {letter(x['owner'])} on its back, {over(x['off'])}"
+        where = f"% at {at(x['at'])}: the pack of {letter(x['owner'])}" if not x["by"] else f"% {letter(x['by'])} at {at(x['at'])} has the pack of {letter(x['owner'])} on its back, {'and fights on with it' if x['stays'] else over(x['off'])}"
         print(where + ": " + (", ".join(f"{f['value']} {f['name']}" for f in x["holds"]) or "nothing of use"))
 
 
@@ -219,7 +221,8 @@ def plans(view):
 
 def plan(view, i):
     name = tags(view)
-    does = (f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"]
+    does = (word(view, i["skill"]) if i["skill"] and i["target"] == i["actor"] and not i["amount"]
+            else f"{word(view, i['skill'])} {name.get(i['target'], '?')} for {i['amount']}" if i["skill"] and i["target"]
             else f"prepare {word(view, i['skill'])} at someone" if i["skill"] and not i["path"] else "LEAVE over the rim" if i["leaves"] else "wait" if not i["path"] else walks(view, i))
     q = i["quick"]
     also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
@@ -228,7 +231,7 @@ def plan(view, i):
     told = [(i["target"], i["amount"])] if i["skill"] else []
     hurt = ", ".join(f"{letter(h['actor'])} {h['amount']}{' FALLS' if h['falls'] else ''}" for h in i["harms"] if h["falls"] or (h["actor"], h["amount"]) not in told)
     owners = [letter(x["owner"]) for x in i["takes"]] or [letter(x["owner"]) for x in view["piles"] if x["by"] == i["actor"]]
-    gone = f"gone with it {'this turn' if i['off'] == 1 else 'in %d turns, this one counted' % i['off']}" if i["off"] else "no way out"
+    gone = f"gone with it {'this turn' if i['off'] == 1 else 'in %d turns, this one counted' % i['off']}" if i["off"] else "and fights on with it" if i["stays"] else "no way out"
     packs = f"; {'TAKES' if i['takes'] else 'makes for the rim with'} the pack of {', '.join(owners)}, {gone}" if owners else ""
     return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{packs}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
 
@@ -286,6 +289,7 @@ def outcome(view, preview):
         part += " FALLS" if o["falls"] else ""
         part += f" to {at(o['to'])}" if o["to"] else ""
         part += f" {statuses(view, o['statuses'])}" if o["statuses"] else ""
+        part += "".join(f", {q['name']} {q['left']['before']}->{q['left']['after']} of {q['most']}{' ' + q['status']['name'].upper() if q['status'] else ''}" for q in o["pools"])
         parts.append(part + (f" [{', '.join(o['notes'])}]" if o["notes"] else ""))
     return ("; ".join(parts) or "nothing") + ("" if preview["sure"] else " -- on the whole: some of it hangs on chance")
 
