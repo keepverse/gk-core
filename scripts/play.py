@@ -447,14 +447,14 @@ def act(p, words):
         p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)
         page(p, "camp")
     elif do in ("camp", "hero", "tree", "legion", "altar", "people", "wounds", "pacts", "renown", "captures"): page(p, do)
-    elif do == "tend": p.send("wound.tend", who=whom(p, rest[0])); page(p, "wounds")
+    elif do == "tend": p.send("wound.tend", who=someone(p, rest[0])); page(p, "wounds")
     elif do == "stay":
         for _ in range(int(rest[0]) if rest else 1): p.send("camp.rest")
         page(p, "wounds")
-    elif do in ("bind", "release", "honour"): p.send({"bind": "pact.bind", "release": "pact.release", "honour": "pact.ritual"}[do], who=whom(p, rest[0])); page(p, "pacts")
+    elif do in ("bind", "release", "honour"): p.send({"bind": "pact.bind", "release": "pact.release", "honour": "pact.ritual"}[do], who=someone(p, rest[0])); page(p, "pacts")
     elif do == "room": p.send("pact.place"); page(p, "pacts")
     elif do == "patron":
-        if rest: p.send("patron.name", who=whom(p, rest[0]))
+        if rest: p.send("patron.name", who=someone(p, rest[0]))
         v = p.read("patron"); print(f"  patron: {v['who'] or 'nobody'}; naming one costs {v['price']} souls. " + "; ".join(f"{l['name']} lends {l['power']:g}% {l['element']['name']}, {l['guard']:g}% guard" for l in v["lends"]))
     elif do == "of":
         p.who = someone(p, rest[0])
