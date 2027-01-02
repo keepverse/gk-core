@@ -7,7 +7,7 @@ namespace Keepverse.Rpg.Tests;
 public class SetTests
 {
     static readonly SetPart Part = new();
-    static readonly RpgContent C = RpgContent.Load(Pack.Folder, Part);
+    static readonly RpgContent C = RpgContent.Load(Pack.Folder, new Keepverse.Band.BandPart(), Part);
     static readonly Game G = new(C, () => 1, table => new SetPart(Part, table));
     static Item Made(string id) => new(id, $"base.{id}", Rarity.Wrought, 1, Array.Empty<string>());
     static RunState Start(params string[] worn) => new()
