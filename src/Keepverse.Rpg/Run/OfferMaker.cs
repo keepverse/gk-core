@@ -18,23 +18,23 @@ internal static class OfferMaker
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
     }
 
-    /// <summary>The same contract, led by somebody else if its captain has fallen already or leads another one of this board, as
-    /// long as there are other names.</summary>
+    /// <summary>The captains of a contract with their names. A name is somebody: of one kind, with one trait and one love all tale
+    /// long. Nobody who has fallen comes back, and nobody leads two contracts of a board, as long as there are others.</summary>
     static Draft Named(RpgContent c, RunState run, IReadOnlyList<Draft> board, Draft draft)
     {
-        var here = board.SelectMany(d => d.Foes).Select(f => f.Title).ToHashSet();
-        var names = c.Tuning.EliteNames.Where(n => !here.Contains(n)).ToArray();
-        if (names.Except(run.Fallen).ToArray() is { Length: > 0 } alive) names = alive;
+        var (taken, all) = (board.SelectMany(d => d.Foes).Select(f => f.Title).OfType<string>().ToHashSet(), c.Species.All.Where(s => s.Foe is not null).ToArray());
         var draw = run.Draw("name", draft.Rule.Id);
-        var free = names.Except(draft.Foes.Select(f => f.Title).OfType<string>()).ToList();
-        string Another()
+        string KindOf(string name) => RandomStream.Of(run.Seed, "who/" + name).Pick(all).Id;
+        Foe Somebody(Foe f)
         {
-            if (free.Count == 0) return draw.Pick(names);
-            var name = draw.Pick(free);
-            free.Remove(name);
-            return name;
+            var free = c.Tuning.EliteNames.Where(n => !taken.Contains(n) && !run.Fallen.Contains(n)).ToArray();
+            var fit = free.Where(n => KindOf(n) == f.Species).ToArray();
+            var name = draw.Pick(fit.Length > 0 ? fit : free.Length > 0 ? free : c.Tuning.EliteNames);
+            taken.Add(name);
+            var own = RandomStream.Of(run.Seed, $"who/{name}/{f.Species}");
+            return f with { Title = name, Trait = own.Pick(c.Species[f.Species].Traits), Leans = own.Pick(c.Attributes.All).Id };
         }
-        return draft with { Foes = draft.Foes.Select(f => f.Title is null || names.Length == 0 || names.Contains(f.Title) ? f : f with { Title = Another() }).ToArray() };
+        return draft with { Foes = draft.Foes.Select(f => f.Elite ? Somebody(f) : f).ToArray() };
     }
 
     /// <param name="captains">Species that already lead a contract of this board.</param>
@@ -43,7 +43,8 @@ internal static class OfferMaker
         var c = rules.Content;
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
         var draw = run.Draw("contract", rule.Id);
-        var elite = level >= t.EliteFrom && (rule.EliteSure || draw.Chance(t.EliteChance));
+        // Whoever marches with less than a beginner has lost enough: only a contract that is known for it has a captain then.
+        var elite = level >= t.EliteFrom && (rule.EliteSure || run.Worth(c) >= c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         var foes = Roster(c, run, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, draw);
         LateFoe? late = null;
@@ -177,14 +178,12 @@ internal static class OfferMaker
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
 
-        IReadOnlyList<string> names = Array.Empty<string>();
         if (elite)
         {
             // Nobody who costs more than a whole stack is somebody's captain.
             kinds = kinds.OrderBy(u => u.Cost > t.StackWorth).ThenBy(u => captains.Contains(u.Id)).ThenBy(u => last.Contains(u.Id)).ToArray();
             if (level >= t.ChampionFrom && draw.Chance(t.ChampionChance) && c.Species.All.Where(x => x.Foe is { Champion: true } f && f.From <= level && !captains.Contains(x.Id)).ToArray() is { Length: > 0 } champions)
                 kinds = kinds.Skip(1).Prepend(draw.Pick(champions)).ToArray();
-            names = draw.Pick(c.Tuning.EliteNames, elites);
             budget -= elites * (c.Tuning.EliteCost + (mirror ? t.MirrorCost : 0));
         }
 
@@ -202,6 +201,6 @@ internal static class OfferMaker
                 }
         }
 
-        return kinds.Select((x, i) => i < elites ? new Foe(x.Id, 1, true, names[i], default, Trait: draw.Pick(x.Traits), Leans: draw.Pick(c.Attributes.All).Id) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
+        return kinds.Select((x, i) => i < elites ? new Foe(x.Id, 1, true, null, default) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
     }
 }
