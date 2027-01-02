@@ -51,7 +51,20 @@ public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, 
 /// <param name="UntilTurn">Or: it lasts until whoever gave it acts again.</param>
 /// <param name="Redirects">Hits on the bearer land on whoever gave it, while they stand side by side.</param>
 public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, decimal Rounds, int Max, Stacking Stacking,
-    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, IReadOnlyList<string> EndsAt, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, IReadOnlyList<string> EndsAt, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text)
+{
+    /// <summary>It is held until its bearer lets go, and meanwhile they do nothing else.</summary>
+    public StanceRule? Stance { get; init; }
+}
+
+/// <summary>What holding on costs, and what letting go is worth.</summary>
+/// <param name="Pool">What pays for it. When there is none left it breaks.</param>
+/// <param name="Stops">Percent of a blow it stops.</param>
+/// <param name="Against">A number of the striker that wears it: at <paramref name="Half"/> it stops half as much.</param>
+/// <param name="Drain">What stopping as much as the whole health of its bearer would take of the pool. Small blows take little, so many of them do not break it sooner than one.</param>
+/// <param name="EachRound">What the time of a round takes, or two who wait for each other would wait for ever.</param>
+/// <param name="Riposte">Percent harder the blow on letting go is for each point that was spent, and never more than <paramref name="Most"/>.</param>
+public sealed record StanceRule(string Pool, decimal Stops, string? Against, decimal Half, int Drain, int EachRound, decimal Riposte, decimal Most);
 
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
     string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);

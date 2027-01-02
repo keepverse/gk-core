@@ -106,6 +106,7 @@ internal static class ContentCheck
     {
         foreach (var s in c.Skills.All)
             foreach (var pool in s.Costs.Keys) Need(c.Pools, pool, $"skills.json, {s.Id}");
+        foreach (var s in c.Statuses.All.Where(s => s.Stance is not null)) Need(c.Pools, s.Stance!.Pool, $"statuses.json, {s.Id}");
     }
 
     /// <summary>To have little of something may make weak, and never keep itself from ending, by whatever way round. It is asked last, for

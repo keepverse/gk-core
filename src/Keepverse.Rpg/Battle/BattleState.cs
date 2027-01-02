@@ -108,6 +108,9 @@ public sealed class BattleState
         return null;
     }
 
+    /// <summary>What somebody holds, if they hold anything.</summary>
+    public Status? StanceOf(Fighter f) => f.Statuses.FirstOrDefault(s => Content.Statuses[s.Id].Stance is not null);
+
     public bool Sees(Side side, Fighter f) => f.Side == side || !f.Hidden;
 
     /// <summary>The fight as one side knows it: whoever hides from it is not in it. Everything that side is told or thinks of starts from

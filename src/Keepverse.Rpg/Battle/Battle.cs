@@ -51,6 +51,7 @@ public static class Battle
             case "move": r.Move(f, Paths.Of(r.S.SeenBy(f.Side), f).To(r.S.Field.IndexOf(command.To!.Value))); break;
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "leave": r.Leave(f); break;
+            case "release": r.Release(f, command.At is { } there ? r.S.Field.IndexOf(there) : null); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
             case "down": r.PutDown(f); r.S.Spent = r.S.Content.Tuning.Clock.Main; r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
             case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
@@ -81,6 +82,8 @@ public static class Battle
         switch (c.Do)
         {
             case "end" or "auto": return null;
+            case "release": return s.StanceOf(f) is null ? "It holds nothing." : c.At is null || Ripostes(s).Contains(c.At.Value) ? null : "Its blow does not reach there.";
+            case "move" or "skill" or "leave" or "down" when s.StanceOf(f) is { } held: return $"It holds {s.Content.NameOf(held.Id)}. Let go first.";
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this turn." : Untouched(s, f) ? "Nobody acts before it would again." : "It has already acted.";
             case "down": return CanPutDown(s) ? null : f.Carries ? "It takes the whole turn, and it has already acted." : f.Down ? "Its pack is down already." : "It bears nothing.";
             case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
@@ -124,6 +127,7 @@ public static class Battle
         if (!s.Moved) all.AddRange(Moves(s).Select(BattleCommand.Move));
         foreach (var id in f.Stats.Actor.Actions.Where(id => Blocked(s, f, id) is null))
             all.AddRange(Targets(s, id).Select(at => BattleCommand.Use(id, at)));
+        if (s.StanceOf(f) is not null) all.AddRange(Ripostes(s).Select(h => (Hex?)h).Prepend(null).Select(BattleCommand.Release));
         if (CanTakeBack(s)) all.Add(BattleCommand.Back);
         if (CanHold(s)) all.Add(BattleCommand.Hold);
         if (CanPutDown(s)) all.Add(BattleCommand.Down);
@@ -140,14 +144,18 @@ public static class Battle
     public static IReadOnlyList<Hex> Area(BattleState s, string skill, Hex at) =>
         Aim.Area(s, s.Current!.At, s.Field.IndexOf(at), s.Current.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
 
-    public static bool CanLeave(BattleState s) => s.Current is { } f && Resolver.WayOut(s, f, Paths.Of(s, f)) is not null;
+    /// <summary>Where the blow may go with which whoever acts lets go of a stance.</summary>
+    public static IReadOnlyList<Hex> Ripostes(BattleState s) => s.Current is { } f && s.StanceOf(f) is not null && f.Stats.Strike is { } id
+        ? s.SeenBy(f.Side).Living.Where(o => o.Side != f.Side && Aim.Reaches(s, f.At, o.At, f.Stats.Ability(id))).Select(o => o.Hex).ToArray() : Array.Empty<Hex>();
+
+    public static bool CanLeave(BattleState s) => s.Current is { } held && s.StanceOf(held) is null && s.Current is { } f && Resolver.WayOut(s, f, Paths.Of(s, f)) is not null;
 
     public static bool CanTakeBack(BattleState s) => s.Unmoved is not null;
 
     public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Living.Any(o => o != f && s.When(o) <= s.Now + f.Takes(s.Content.Tuning.Clock.Hold));
 
     /// <summary>It may have walked first, but has done nothing else.</summary>
-    public static bool CanPutDown(BattleState s) => s.Current is { Carries: true } f && Unspent(s, f);
+    public static bool CanPutDown(BattleState s) => s.Current is { Carries: true } f && s.StanceOf(f) is null && Unspent(s, f);
 
     static bool Untouched(BattleState s, Fighter f) => !s.Moved && Unspent(s, f);
     static bool Unspent(BattleState s, Fighter f) => s.Mains == f.Stats.Mains && s.Quicks == 1;

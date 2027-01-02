@@ -57,7 +57,14 @@ public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyL
 }
 /// <param name="Amount">Less than nothing is what it gives back.</param>
 public sealed record CostView(string Pool, string Name, int Amount);
-public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack, bool CanPutDown);
+public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack, bool CanPutDown)
+{
+    /// <summary>The stance it holds: until it lets go it can do nothing else.</summary>
+    public StanceView? Holds { get; init; }
+}
+/// <param name="Harder">Percent harder the blow on letting go is by now.</param>
+/// <param name="Targets">Where that blow may go.</param>
+public sealed record StanceView(string Id, string Name, int Harder, IReadOnlyList<Hex> Targets);
 /// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
 /// <param name="Harms">What it would do as everybody stands now, also to its owner.</param>
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From, IReadOnlyList<Harm> Harms);
@@ -242,7 +249,10 @@ public static class BattlePages
     static Choices? ChoicesOf(BattleState s)
     {
         if (s.Current is not { Begun: true } f) return null;
-        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s), Battle.CanTakeBack(s), Battle.CanPutDown(s));
+        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s), Battle.CanTakeBack(s), Battle.CanPutDown(s))
+        {
+            Holds = s.StanceOf(f) is { } held && s.Content.Statuses[held.Id] is { Stance: { } rule } e ? new StanceView(e.Id, e.Name, Rounding.HalfUp(Math.Min(rule.Most, rule.Riposte * held.Amount)), Battle.Ripostes(s)) : null,
+        };
     }
 
     static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)

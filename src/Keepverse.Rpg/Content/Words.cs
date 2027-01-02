@@ -63,9 +63,9 @@ public static class Moment
 {
     public const string Hit = "Hit", HitTaken = "HitTaken", Impact = "Impact", Pushed = "Pushed", BodyFell = "BodyFell", EnemyAdjacent = "EnemyAdjacent", HexLeft = "HexLeft",
         ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd", RoundEnd = "RoundEnd", Evaded = "Evaded", StruckHome = "StruckHome",
-        Begins = "Begins", Acts = "Acts", Touched = "Touched", GroundTurned = "GroundTurned", Found = "Found";
+        Begins = "Begins", Acts = "Acts", Touched = "Touched", GroundTurned = "GroundTurned", Broken = "Broken", Found = "Found";
 
-    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd, RoundEnd, Evaded, StruckHome, Begins, Acts, Touched, GroundTurned, Found };
+    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd, RoundEnd, Evaded, StruckHome, Begins, Acts, Touched, Broken, GroundTurned, Found };
 }
 
 public enum Limit { Activation, Round, None }

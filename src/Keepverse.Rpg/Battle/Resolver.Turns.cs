@@ -56,7 +56,7 @@ internal sealed partial class Resolver
             Fire(new(Moment.ActivationEnd, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
             Beat();
             if (f.Alive) TakeUp(f);
-            f.Plan(Math.Max(T.Clock.Least, (S.Moved ? T.Clock.Move : 0) + S.Spent), Thaws(f) ?? S.Now - S.Lag(f));
+            f.Plan(Math.Max(T.Clock.Least, (S.Moved && S.StanceOf(f) is null ? T.Clock.Move : 0) + S.Spent), Thaws(f) ?? S.Now - S.Lag(f));
         }
         (f.Begun, f.Held, f.Acted) = (false, false, true);
         S.Done.Add(f.Id);
@@ -87,6 +87,8 @@ internal sealed partial class Resolver
         (S.Moved, S.Mains, S.Quicks, S.Travelled, S.Followed, S.Spent, _fresh) = (false, f.Stats.Mains, 1, 0, false, 0, !f.Begun);
         Beat();
         Emit(RuleSource.Turn, new Turn(f.Name));
+        // Whoever holds on does nothing else.
+        if (S.StanceOf(f) is not null) (S.Moved, S.Mains, S.Quicks) = (true, 0, 0);
         if (f.Begun) return;
         f.Begun = true;
         EndGiven(f);

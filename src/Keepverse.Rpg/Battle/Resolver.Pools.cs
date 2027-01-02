@@ -32,7 +32,10 @@ internal sealed partial class Resolver
     /// <summary>The time of a round gives it back, and not its turns: speed may buy more of those.</summary>
     void Breathe(Fighter f)
     {
-        foreach (var pool in C.Pools.All.Where(p => p.Is is null))
+        // Nobody catches their breath behind a raised guard.
+        var held = S.StanceOf(f);
+        if (held is not null) Wear(f, held, Math.Min(f.Fills.By[C.Statuses[held.Id].Stance!.Pool].Left, C.Statuses[held.Id].Stance!.EachRound));
+        foreach (var pool in C.Pools.All.Where(p => p.Is is null && p.Id != (held is null ? null : C.Statuses[held.Id].Stance!.Pool)))
             if (f.Stats.InFight(pool) is not 0 and var back) Change(f, pool, back, RuleSource.Round);
     }
 }

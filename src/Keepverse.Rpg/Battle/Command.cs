@@ -1,6 +1,6 @@
 namespace Keepverse.Rpg;
 
-/// <summary>What a player can tell the active actor: move, back, skill, hold, leave, down or end, or to decide for itself.</summary>
+/// <summary>What a player can tell the active actor: move, back, skill, hold, release, leave, down or end, or to decide for itself.</summary>
 public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = null, Hex? At = null)
 {
     public static BattleCommand Move(Hex to) => new("move", To: to);
@@ -9,6 +9,8 @@ public sealed record BattleCommand(string Do, Hex? To = null, string? Skill = nu
     public static readonly BattleCommand Back = new("back");
     public static readonly BattleCommand Hold = new("hold");
     public static readonly BattleCommand End = new("end");
+    /// <summary>Lets go of a stance, with a blow when there is somebody to give it to.</summary>
+    public static BattleCommand Release(Hex? at) => new("release", At: at);
 
     /// <summary>The rest of this turn as it thinks best.</summary>
     public static readonly BattleCommand Auto = new("auto");
