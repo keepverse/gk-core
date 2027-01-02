@@ -73,7 +73,19 @@ public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag
 public sealed record StanceRule(string Pool, decimal Stops, string? Against, decimal Half, int Drain, int EachRound, decimal Riposte, decimal Most);
 
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
-    string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);
+    string? Conducts, decimal ConductShare) : Entry(Id, Name, Text)
+{
+    /// <summary>It is no element at all, but what is said of a blow without one.</summary>
+    public bool Plain { get; init; }
+    /// <summary>The roots it is mixed of, by weight. A root has none.</summary>
+    public IReadOnlyDictionary<string, decimal> Parts { get; init; } = new Dictionary<string, decimal>();
+    /// <summary>Roots it is strong against. They are weak against it.</summary>
+    public IReadOnlyList<string> Strong { get; init; } = Array.Empty<string>();
+}
+
+/// <param name="Root">None for plain steel.</param>
+/// <param name="Weight">Of the whole blow, in parts of 1.</param>
+public sealed record BlowPart(TagSet Tags, string? Root, decimal Weight);
 
 /// <param name="Cover">Percent less from ranged hits that come from <paramref name="CoverFrom"/> hexes away or further; below nothing, more.</param>
 public sealed record GroundEntry(string Id, string Name, string Text, bool Plain, bool BlocksMove, bool BlocksSight, bool Breaks, decimal Cover, int CoverFrom,
@@ -125,6 +137,9 @@ public sealed record SpeciesEntry(string Id, string Name, string One, string Tex
     FoeRule? Foe, WildRule? Wild, IReadOnlyList<string> Skills, IReadOnlyList<string> Traits, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
 {
     public const int WholeShare = 1000;
+
+    /// <summary>What its body is made of: nothing in particular, or one element, or two.</summary>
+    public IReadOnlyList<string> Elements { get; init; } = Array.Empty<string>();
 
     public bool Melee => Blow.Range == 1;
 

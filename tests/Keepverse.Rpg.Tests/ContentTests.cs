@@ -56,7 +56,7 @@ public sealed class ContentTests
         {
             Assert.Contains(a.PerPoint, p => p.Channel == "hp" && p.Amount > 0);
             Assert.True(a.PerPoint.Count > 1, a.Id);
-            Assert.DoesNotContain(a.PerPoint, p => p.For.Tags.Any(t => Words.Elements.Contains(t) || t == "Element"));
+            Assert.DoesNotContain(a.PerPoint, p => p.For.Tags.Any(t => Pack.Content.IsElement(t) || t == "Element"));
         });
         // Two to five for each kind, so that nobody is all strength or all weakness.
         Assert.All(Pack.Content.Species.All, s => Assert.InRange(s.Share.Count, 2, 5));

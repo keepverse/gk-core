@@ -30,6 +30,14 @@ public sealed class Harming
     public IReadOnlyList<string> Why => _why;
     public void Because(string id) => _why.Add(id);
 
+    /// <summary>A number that hangs on what the blow is made of: that of each part, by its weight.</summary>
+    public decimal Over(Func<BlowPart, decimal> of)
+    {
+        decimal all = 0;
+        foreach (var p in Field.Content.PartsOf(Tags)) all += p.Weight * of(p);
+        return all;
+    }
+
     /// <summary>Nothing of it lands.</summary>
     public bool Missed { get; set; }
     /// <summary>Percent of the health it takes that its striker suffers in turn.</summary>
@@ -144,6 +152,8 @@ internal static class BlowSteps
         ["armour"] = (n, id) => new Armour(id, n.Number("hardness"), n.TextOrNull("against"), n.Number("half", 1)),
         ["chance"] = (n, id) => new Happens(id, n.Word<Whose>("whose"), n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.Word<Deciding>("decided"),
             n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment"), n.TextOrNull("outcome"), n.Number("least", 0), n.TextOrNull("unless")),
+        ["resist"] = (n, _) => new Resists(n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half")),
+        ["matchup"] = (n, id) => new Matchup(id, n.Flag("weak"), n.Number("by")),
         ["reflect"] = (n, id) => new Reflects(id, n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.TextOrNull("unless")),
         ["bodies"] = (_, id) => new Bodies(id),
     };
@@ -153,7 +163,36 @@ internal static class BlowSteps
     sealed record Scale(string Channel) : IBlowStep
     {
         public bool Anywhere => true;
-        public void Take(Harming b) => b.Amount *= b.On.Stats.Share(Channel, b.Tags) / b.On.Stats.Heart;
+        public void Take(Harming b) => b.Amount *= b.Over(p => b.On.Stats.Share(Channel, p.Tags)) / b.On.Stats.Heart;
+    }
+
+    /// <summary>The struck one suffers less of what it has resistance for. It comes near to the most and never reaches it: nobody is immune by numbers.</summary>
+    sealed record Resists(string Number, string? Against, decimal Most, decimal Half) : IBlowStep
+    {
+        public bool Anywhere => true;
+        public void Take(Harming b) => b.Amount *= b.Over(p =>
+        {
+            var over = b.On.Stats.Share(Number, p.Tags) - (Against is { } against && b.By is { } by ? by.Stats.Share(against, p.Tags) : 0);
+            return over > 0 ? 1 - Most / 100 * over / (over + Half) : 1;
+        });
+    }
+
+    /// <summary>What a blow is made of against what the struck body is made of, root by root.</summary>
+    /// <param name="Weak">It asks where the blow is at a loss, and otherwise where it has the better of them.</param>
+    sealed record Matchup(string Id, bool Weak, decimal By) : IBlowStep
+    {
+        public bool Anywhere => true;
+        public void Take(Harming b)
+        {
+            var c = b.Field.Content;
+            var body = c.Species[b.On.Build.Species].Elements;
+            if (body.Count == 0) return;
+            bool Beats(string one, string other) => c.Elements[one].Strong.Contains(other);
+            var factor = b.Over(p => p.Root is not { } root ? 1 : body.Aggregate(1m, (all, e) => all * (1 + (Weak ? -By : By) / 100 * c.RootsOf(e).Where(r => Weak ? Beats(r.Root, root) : Beats(root, r.Root)).Sum(r => r.Part))));
+            if (factor == 1) return;
+            b.Amount *= factor;
+            b.Because(Id);
+        }
     }
 
     /// <summary>Every hex travelled before it, up to so many.</summary>

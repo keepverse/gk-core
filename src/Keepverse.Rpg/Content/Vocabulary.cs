@@ -45,6 +45,9 @@ public sealed class Vocabulary
 
     public bool HasChannel(string id) => _channels.Contains(id);
 
+    /// <summary>The same with a tag for each element of the pack.</summary>
+    internal Vocabulary With(IReadOnlyList<ElementEntry> elements) => new(Channels, Tags.Union(elements.Select(e => e.Id)).ToArray(), ActorTags, PerScore) { Moments = Moments, Effects = Effects, Conditions = Conditions, Steps = Steps };
+
     /// <summary>The same with the tags of these pools.</summary>
     internal Vocabulary With(IReadOnlyList<PoolEntry> pools)
     {

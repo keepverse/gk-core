@@ -32,13 +32,14 @@ public static class Words
             new("shield", Listed: true),              // % more of whatever Ward it is given
             new("toughness", Listed: true), new("sunder", Listed: true), // wearing a Ward down slower, and faster
             new("taunt", Listed: true),               // % more that hurting it is worth to whoever chooses for themselves
+            new("resistance", Listed: true), new("breach", Listed: true), // suffering less of an element, and getting through that; scoped by it
             new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
             new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
             new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill
             new("penetration", Listed: true),                       // makes armour thinner
             new("control"),   // % of the player's will it carries out: how hard it strikes, and how often it does as it likes
         },
-        tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water", "Precise" },
+        tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water", "Precise" },
         actorTags: new[]
         {
             "Flying", "Rooted",
@@ -52,8 +53,8 @@ public static class Words
         })
     { Moments = Moment.Core, Effects = Effects.Core, Conditions = Conditions.Core, Steps = BlowSteps.Core };
 
-    /// <summary>These elements also count as "Element".</summary>
-    public static readonly IReadOnlyList<string> Elements = new[] { "Fire", "Frost", "Storm" };
+    /// <summary>A blow with any element counts as this too. Which elements there are only the pack says.</summary>
+    public const string Element = "Element";
 
     public static readonly IReadOnlyList<string> Places = new[]
     {

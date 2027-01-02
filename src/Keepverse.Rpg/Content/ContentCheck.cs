@@ -33,11 +33,14 @@ internal static class ContentCheck
         {
             foreach (var s in x.Skills) Need(c.Skills, s, $"species.json, {x.Id}");
             foreach (var t in x.Traits) Need(c.Traits, t, $"species.json, {x.Id}");
+            if (x.Elements.Count > 2 || x.Elements.Distinct().Count() < x.Elements.Count || !x.Elements.All(c.IsElement)) throw new ContentException($"species.json, {x.Id}: a body is made of two different elements at most");
         }
         foreach (var e in c.Elements.All)
         {
             var where = $"elements.json, {e.Id}";
-            if (!c.Vocabulary.Tags.Contains(e.Id)) throw new ContentException($"{where}: the id is not a tag");
+            foreach (var root in e.Parts.Keys.Concat(e.Strong)) if (!c.IsElement(root) || c.Elements[root].Parts.Count > 0) throw new ContentException($"{where}: '{root}' is not a root");
+            if (e.Parts.Values.Any(p => p <= 0)) throw new ContentException($"{where}: a part is more than nothing");
+            if (e.Parts.Count > 0 && e.Strong.Count > 0) throw new ContentException($"{where}: what a mixed element is strong against comes from its roots");
             Maybe(c.Statuses, e.Status, where);
             Maybe(c.Grounds, e.Conducts, where);
             foreach (var (from, to) in e.Changes) { Need(c.Grounds, from, where); Need(c.Grounds, to, where); }

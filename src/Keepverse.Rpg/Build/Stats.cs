@@ -136,7 +136,7 @@ public sealed class Stats
         {
             var wider = TagSet.From(tags.Tags
                 .Concat(_content.Vocabulary.Tags.Where(t => !tags.Has(t) && Actor.Number(Words.GainsPrefix + t, tags) > 0))
-                .Concat(tags.Tags.Any(Words.Elements.Contains) ? new[] { "Element" } : Array.Empty<string>()));
+                .Concat(tags.Tags.Any(_content.IsElement) ? new[] { Words.Element } : Array.Empty<string>()));
             if (wider.Equals(tags)) return tags;
             tags = wider;
         }

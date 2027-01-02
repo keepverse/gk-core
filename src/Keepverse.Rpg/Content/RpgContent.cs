@@ -53,6 +53,8 @@ public sealed class RpgContent
         _files = files;
         Parts = ActorParts.Core.Concat(more).ToArray();
         Vocabulary = Vocabulary.Join(Parts);
+        Elements = Read("elements", EntryReader.Element);
+        Vocabulary = Vocabulary.With(Elements.All);
         Pools = Read("pools", n => EntryReader.Pool(n, Vocabulary), only: true);
         Vocabulary = Vocabulary.With(Pools.All);
         Attributes = Read("attributes", n => EntryReader.Attribute(n, Vocabulary));
@@ -63,7 +65,6 @@ public sealed class RpgContent
         Traits = Read("traits", read.Trait, only: true);
         Skills = Read("skills", read.Skill, only: true);
         Statuses = Read("statuses", read.Status, only: true);
-        Elements = Read("elements", EntryReader.Element);
         Grounds = Read("grounds", read.Ground, only: true);
         Bases = Read("bases", read.Base, only: true);
         Affixes = Read("affixes", read.Affix, only: true);
@@ -83,6 +84,24 @@ public sealed class RpgContent
             foreach (var file in part.Files) part.Read(file, new Node(Root(file), $"{file}.json"), this);
         ContentCheck.Pools(this);
     }
+
+    /// <summary>It is an element and not plain steel.</summary>
+    public bool IsElement(string tag) => Elements.Find(tag) is { Plain: false };
+
+    readonly System.Collections.Concurrent.ConcurrentDictionary<TagSet, IReadOnlyList<BlowPart>> _blowParts = new();
+
+    /// <summary>What a blow is made of: one part for each element in it, and a mixed one in the roots it is mixed of. Each part carries its root
+    /// and the name of its element, and none of the others, so it is met by what stands against either.</summary>
+    public IReadOnlyList<BlowPart> PartsOf(TagSet tags) => _blowParts.GetOrAdd(tags, t =>
+    {
+        var mine = t.Tags.Where(IsElement).ToArray();
+        if (mine.Length == 0) return new[] { new BlowPart(t, null, 1) };
+        var rest = t.Tags.Except(mine).ToArray();
+        return mine.SelectMany(e => RootsOf(e).Select(r => new BlowPart(TagSet.From(rest.Append(e).Append(r.Root).Distinct()), r.Root, r.Part / mine.Length))).ToArray();
+    });
+
+    /// <summary>The roots of an element, in parts of 1. A root is its own.</summary>
+    public IReadOnlyList<(string Root, decimal Part)> RootsOf(string element) => Elements[element] is { Parts.Count: > 0 } e ? e.Parts.Select(p => (p.Key, p.Value / e.Parts.Values.Sum())).ToArray() : new[] { (element, 1m) };
 
     /// <summary>The name a player sees for any source of a gift or event.</summary>
     public string NameOf(string id) => WordOf(id)?.Name ?? id;

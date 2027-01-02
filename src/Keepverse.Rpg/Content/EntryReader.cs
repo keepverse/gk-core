@@ -70,7 +70,10 @@ internal sealed class EntryReader
     }
 
     public static ElementEntry Element(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("status"),
-        n.Map("changes", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("conducts"), n.Number("conductShare", 0));
+        n.Map("changes", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("conducts"), n.Number("conductShare", 0))
+    {
+        Plain = n.Flag("plain"), Parts = n.Map("parts", (c, k) => c.Number(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), Strong = n.Has("strong") ? n.Texts("strong") : Array.Empty<string>(),
+    };
 
     public GroundEntry Ground(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Flag("plain"), n.Flag("blocksMove"), n.Flag("blocksSight"), n.Flag("breaks"),
         n.Number("cover", 0), n.Int("coverFrom", 0), OneTag(n), n.Int("cost", 1), n.Int("slides", 0), n.TextOrNull("grants"), n.Number("grantShare", 0),
@@ -102,7 +105,7 @@ internal sealed class EntryReader
             w.End();
         }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
-            n.Number("cost"), n.Int("tier") is var tier and >= 1 and <= 10 ? tier : throw n.Wrong("field 'tier' must be from 1 to 10"), n.Word<Roster.Rung>("rarity"), foe, wild, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind);
+            n.Number("cost"), n.Int("tier") is var tier and >= 1 and <= 10 ? tier : throw n.Wrong("field 'tier' must be from 1 to 10"), n.Word<Roster.Rung>("rarity"), foe, wild, n.Texts("skills"), n.Texts("traits"), Gifts(n), mind) { Elements = n.Has("elements") ? n.Texts("elements") : Array.Empty<string>() };
     }
 
     public TraitEntry Trait(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), Gifts(n));

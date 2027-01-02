@@ -121,12 +121,12 @@ public sealed class AltarPart : IActorPart, IGamePart
     int Souls(SpeciesEntry s) => (int)Math.Ceiling(s.Cost * T.SoulsPerCost);
 
     /// <summary>What a kind is made of, as far as the altar asks: the element of the blow it is born with.</summary>
-    static string? ElementOf(SpeciesEntry s) => s.Blow.Tags.FirstOrDefault(Words.Elements.Contains);
+    string? ElementOf(SpeciesEntry s) => s.Blow.Tags.FirstOrDefault(C.IsElement);
 
     /// <summary>The leaning rite turns with the contracts, so a player can wait for it and no clock is asked.</summary>
     string? ElementOf(RunState run)
     {
-        var all = Words.Elements.Where(e => C.Species.All.Any(s => ElementOf(s) == e)).ToArray();
+        var all = C.Elements.All.Where(e => !e.Plain).Select(e => e.Id).Where(e => C.Species.All.Any(s => ElementOf(s) == e)).ToArray();
         return all.Length == 0 ? null : all[(run.Contract - 1) / T.Turns % all.Length];
     }
 
