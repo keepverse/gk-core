@@ -17,6 +17,20 @@ public sealed class TriggerTests
     [Fact]
     public void Pushing_gives_ward() => Assert.Equal(10, Hero("bulwark").Foe("post", 1, 0).Use("shove", 1, 0).Hero.Ward);
 
+    /// <summary>Five bodies strike as three, but only two of them get at someone who stands in a narrow place; and who sweeps
+    /// strikes three of five at once, and never more than there are.</summary>
+    [Theory]
+    [InlineData("gated", 5, 70, 490)]
+    [InlineData("narrow", 5, 85, 490)]
+    [InlineData("sweep", 5, 70, 470)]
+    [InlineData("sweep", 2, 85, 180)]
+    public void Only_so_many_get_at_one_and_a_large_one_strikes_several(string node, int bodies, int hero, int foe)
+    {
+        var s = Hero(node).Foe("walker", 1, 0, bodies).Use("hit", 1, 0);
+        Assert.Equal(foe, s[1].Hp);
+        Assert.Equal(hero, s.End().Hero.Hp);
+    }
+
     [Fact]
     public void Nobody_answers_an_answer()
     {
