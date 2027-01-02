@@ -45,9 +45,10 @@ public class WoundTests
         var run = Start(new Wound(2, 0), null);
         Assert.Equal((70, 100), (G.Rules.Stats(run.HeroBuild(G.Rules)).MaxHp, G.Rules.Stats(run.BuildOf(G.Rules, run.People[1])).MaxHp));
         Assert.Equal((RunState.HeroId, 2, 9, false, 100), View(run).Hurt.Select(w => (w.Who, w.Tier, w.Until, w.Deadly, w.Price)).Single());
-        // Two rests of three nights make it a light one, a third heals it; the board is another one each time.
+        // Two rests of three nights make it a light one, a third heals it. Meanwhile others take the best of the board, and always leave one.
         var rested = Do(Do(run, "camp.rest", new { }), "camp.rest", new { });
-        Assert.Equal((1, 3, run.Contract + 2), (View(rested).Hurt.Single().Tier, View(rested).Hurt.Single().Until, rested.Contract));
+        Assert.Equal((1, 3, run.Contract), (View(rested).Hurt.Single().Tier, View(rested).Hurt.Single().Until, rested.Contract));
+        Assert.Equal(run.Offers.Take(Math.Max(1, run.Offers.Count - 2)).Select(o => o.Id), rested.Offers.Select(o => o.Id));
         Assert.Empty(View(Do(rested, "camp.rest", new { })).Hurt);
         // Or at once, for a price.
         var tended = Do(run, "wound.tend", new { who = RunState.HeroId });
@@ -83,14 +84,15 @@ public class WoundTests
         run = Nights(1);
         Assert.Equal((RunState.HeroId, 3), View(run).Hurt.Select(w => (w.Who, w.Tier)).Single());
         run = Nights(10);
-        Assert.Equal(("hero is dead. This tale is over.", ""), (run.Over, View(run).Graves.Single().Where));
+        Assert.Equal(("hero, who you were, is dead. The tale waits here.", ""), (run.Over, View(run).Graves.Single().Where));
     }
 
     [Fact]
-    public void The_tale_ends_with_the_hero_and_can_still_be_read()
+    public void The_tale_stops_when_the_player_dies_and_can_still_be_read()
     {
         var run = LostFight(Start(new Wound(3, 0), null));
-        Assert.Equal("hero is dead. This tale is over.", G.Send(run, "camp.rest", Give(new { })).Refusal);
+        Assert.Equal("hero, who you were, is dead. The tale waits here.", G.Send(run, "camp.rest", Give(new { })).Refusal);
+        Assert.Null(G.Send(run, "save.open", Give(new { })).Refusal);
         Assert.Equal("hero", Assert.Single(View(run).Graves).Name);
         Assert.NotNull(G.Read(run, "legion").Value);
     }

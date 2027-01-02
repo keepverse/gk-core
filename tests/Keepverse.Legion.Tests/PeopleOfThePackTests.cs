@@ -38,7 +38,7 @@ public class PeopleOfThePackTests
         Assert.Equal(3, ours.Length);
         // The first point of an attribute gives a person what the hero's first point of Command gives a stack, to the rounding.
         Assert.InRange(ours.Max(f => f.MaxHp) - ours.Min(f => f.MaxHp), 0, 1 + ours[0].MaxHp / 50);
-        Assert.Single(ours.Select(f => (f.Stats.Power, f.Stats.Armour, f.Stats.Move, f.Stats.Crowd, f.Stats.Sweep, string.Join(",", f.Stats.Actor.Actions))).Distinct());
+        Assert.Single(ours.Select(f => (f.Stats.Power, f.Stats.Armour, f.Stats.Move, f.Stats.Crowd, f.Stats.Sweep, string.Join(",", f.Stats.Actor.Actions.Except(C.Tuning.Learn)))).Distinct());
     }
 
     /// <summary>The same fights with the same commander, once bare and once as their level, points, nodes and gear make them.</summary>

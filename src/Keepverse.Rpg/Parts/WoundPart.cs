@@ -13,7 +13,7 @@ public sealed record Grave(string Id, int Contract, string Where, string? By);
 public sealed record Graves(IReadOnlyList<Grave> All, IReadOnlyList<string> New);
 
 /// <summary>Something a dead one wore, and where it is now.</summary>
-/// <param name="Where"><see cref="Home"/>, <see cref="Field"/> or <see cref="Captain"/>.</param>
+/// <param name="Where"><see cref="Home"/>, <see cref="Field"/>, <see cref="Captain"/> or <see cref="Gone"/>.</param>
 /// <param name="By">Who wears it now: one of yours, or the captain.</param>
 /// <param name="Offer">The contract that captain waits in.</param>
 public sealed record LeftView(ItemView Item, string Where, string? By, string? Offer)
@@ -21,17 +21,22 @@ public sealed record LeftView(ItemView Item, string Where, string? By, string? O
     public const string Home = "home";
     public const string Field = "field";
     public const string Captain = "captain";
+    /// <summary>Given away since, or left behind.</summary>
+    public const string Gone = "gone";
 }
 
 /// <param name="Until">Nights in camp until they are well.</param>
 /// <param name="Left">Nights on the march until it is a step worse.</param>
 /// <param name="Deadly">One more fall kills them.</param>
 /// <param name="Price">Souls for one step better at once.</param>
-public sealed record WoundView(string Who, string Name, int Tier, int Tiers, Word Word, int Health, int Until, int Left, bool Deadly, int Price);
-/// <param name="Falls">What a fall does to someone who is well, and to each who is hurt: the name of the step, or none for death.</param>
+/// <param name="Falls">What one more fall makes of it; none when they die of it.</param>
+public sealed record WoundView(string Who, string Name, int Tier, int Tiers, Word Word, int Health, int Until, int Left, bool Deadly, int Price, string? Falls);
 public sealed record GraveView(string Id, string Kind, string Name, int Level, int Contract, string Where, string? By, IReadOnlyList<Word> Traits, IReadOnlyList<LeftView> Left, OutfitView? Worn);
 /// <param name="New">Ids of the dead nobody has bidden farewell yet.</param>
-public sealed record WoundsView(IReadOnlyList<WoundView> Hurt, IReadOnlyList<GraveView> Graves, IReadOnlyList<string> New, string? Over);
+/// <param name="Falls">What a fall leaves on somebody who is well.</param>
+/// <param name="Below">Whoever ends a fight with less than so many percent of their health is hurt too, without a fall.</param>
+/// <param name="Low">And this is what that leaves on somebody who is well.</param>
+public sealed record WoundsView(IReadOnlyList<WoundView> Hurt, IReadOnlyList<GraveView> Graves, IReadOnlyList<string> New, string? Over, string Falls, int Below, string Low);
 
 /// <summary>Wounds of everyone with a name, the hero too: what a fight leaves of them, what a rest heals, and the graves of
 /// those it was too much for. The dead stay dead.</summary>
@@ -78,6 +83,12 @@ public sealed class WoundPart : IActorPart, IGamePart
             : Contributed.Nothing("nobody is hurt");
     }
 
+    /// <summary>Everybody who looks at them sees it, on the field too.</summary>
+    public IEnumerable<Fact> Tells(RpgContent content, Kept known)
+    {
+        if (known.Of<Wound>(Name) is { } wound && R.Tiers[wound.Tier - 1] is var tier) yield return new(tier.Name, Healing.Deadly(R, wound) ? "one more fall kills" : tier.Text, Name);
+    }
+
     // ----- what the player sees and does
 
     static Graves GravesOf(RunState run) => run.Kept.Of<Graves>(Name) ?? new(Array.Empty<Grave>(), Array.Empty<string>());
@@ -85,22 +96,25 @@ public sealed class WoundPart : IActorPart, IGamePart
     LeftView Left(RunState run, Item i)
     {
         var item = _table!.Pages.Item(i, null);
-        if (run.People.FirstOrDefault(p => p.Id != "" && p.Worn.Any(w => w.Id == i.Id) && run.Dead.All(d => d.Id != p.Id)) is { } wearer) return new(item, LeftView.Home, wearer.Name, null);
+        // The player lies where they fell, with all they wore.
+        if (run.People.FirstOrDefault(p => p.Worn.Any(w => w.Id == i.Id)) is { } wearer) return run.Dead.Any(d => d.Id == wearer.Id) ? new(item, LeftView.Field, null, null) : new(item, LeftView.Home, wearer.Name, null);
         if (run.Offers.FirstOrDefault(o => o.Promised.Id == i.Id) is { } offer) return new(item, LeftView.Captain, offer.Fight.Captain?.Title, offer.Id);
-        return new(item, run.Lost.Any(l => l.Id == i.Id) ? LeftView.Field : LeftView.Home, null, null);
+        return new(item, run.Lost.Any(l => l.Id == i.Id) ? LeftView.Field : run.Bag.Any(b => b.Id == i.Id) ? LeftView.Home : LeftView.Gone, null, null);
     }
     int Price(Wound w) => _loaded!._tend * w.Tier;
 
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
 
     WoundsView View(RunState run) => new(
-        run.People.Select(p => (p, Wound: p.Kept.Of<Wound>(Name))).Where(x => x.Wound is not null).Select(x =>
+        run.People.Where(p => run.Dead.All(d => d.Id != p.Id)).Select(p => (p, Wound: p.Kept.Of<Wound>(Name))).Where(x => x.Wound is not null).Select(x =>
         {
             var (w, tier) = (x.Wound!, R.Tiers[x.Wound!.Tier - 1]);
-            return new WoundView(x.p.Id, x.p.Name, w.Tier, R.Tiers.Count, new(tier.Name, tier.Text), tier.Health, Healing.Until(R, w), Healing.Left(R, w), Healing.Deadly(R, w), Price(w));
+            return new WoundView(x.p.Id, x.p.Name, w.Tier, R.Tiers.Count, new(tier.Name, tier.Text), tier.Health, Healing.Until(R, w), Healing.Left(R, w), Healing.Deadly(R, w), Price(w), After(w, Through.Fell));
         }).ToArray(),
         GravesOf(run).All.Select(g => run.Dead.First(d => d.Id == g.Id) is var p ? new GraveView(g.Id, p.Species, p.Name, p.Level(C), g.Contract, g.Where, g.By, p.Traits.Select(t => C.WordOf(t)).OfType<Word>().ToArray(),
-            p.Worn.Select(i => Left(run, i)).ToArray(), p.Worn.Count > 0 ? CampPages.Outfit(C, p.Worn) : null) : null!).ToArray(), GravesOf(run).New, run.Over);
+            p.Worn.Select(i => Left(run, i)).ToArray(), p.Worn.Count > 0 ? CampPages.Outfit(C, p.Worn) : null) : null!).ToArray(), GravesOf(run).New, run.Over, After(null, Through.Fell)!, R.Below, After(null, Through.Hurt)!);
+
+    string? After(Wound? was, Through how) => Healing.After(R, was, how).Now is { } w ? R.Tiers[w.Tier - 1].Name : null;
 
     public IEnumerable<Command> Commands => new[]
     {
@@ -153,8 +167,8 @@ public sealed class WoundPart : IActorPart, IGamePart
     {
         var graves = GravesOf(run);
         run = run with { Kept = run.Kept.With(Name, new Graves(graves.All.Append(new(p.Id, contract, where, by)).ToArray(), graves.New.Append(p.Id).ToArray())), Dead = run.Dead.Append(p).ToArray() };
-        // The story engine will judge what a dead hero means; until it does, the tale ends here.
-        if (p.Id == RunState.HeroId) return run with { Over = $"{p.Name} is dead. This tale is over." };
+        // Whether the player is born anew, rescued or gone for good is for the story engine to judge. Until it does, everything waits.
+        if (p.Id == run.Player) return run with { Over = $"{p.Name}, who you were, is dead. The tale waits here." };
         // What they wore is carried home after a win. Otherwise it lies on a field that others hold.
         run = run with { People = run.People.Where(x => x.Id != p.Id).ToArray(), Stacks = run.Stacks.Select(s => s.Leader == p.Id ? s with { Leader = null } : s).ToArray() };
         var left = p.Worn.Select(i => i with { Once = p.Name }).ToArray();

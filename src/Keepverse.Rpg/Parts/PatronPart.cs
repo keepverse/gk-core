@@ -15,7 +15,8 @@ public sealed record Blessing(string Tag, decimal Power, decimal Guard);
 /// <param name="Price">Souls for naming somebody now.</param>
 /// <param name="Lends">What each of those who rest would lend.</param>
 public sealed record PatronView(string? Who, int Price, IReadOnlyList<LendView> Lends);
-public sealed record LendView(string Who, string Name, Word Element, decimal Power, decimal Guard);
+/// <param name="Tag">The element as its id.</param>
+public sealed record LendView(string Who, string Name, string Tag, Word Element, decimal Power, decimal Guard);
 
 /// <summary>Somebody who stays in camp and stands behind the hero from there. It is what those can do who are too wounded to march,
 /// or too dear to lose.</summary>
@@ -72,11 +73,13 @@ public sealed class PatronPart : IActorPart, IGamePart
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
 
     PatronView View(RunState run) => new(Of(run).Who, Price(Of(run)), run.People.Where(p => p.Legion is not null && p.Id != RunState.HeroId).Select(p =>
-        _loaded!.Lent(_table!.Rules.Content, p) is var b ? new LendView(p.Id, p.Name, _table.Rules.Content.WordOf(b.Tag) ?? new(b.Tag, ""), b.Power, b.Guard) : null!).ToArray());
+        _loaded!.Lent(_table!.Rules.Content, p) is var b ? new LendView(p.Id, p.Name, b.Tag, _table.Rules.Content.WordOf(b.Tag) ?? new(b.Tag, ""), b.Power, b.Guard) : null!).ToArray());
 
     public IEnumerable<Command> Commands => new[]
     {
         new Command("patron.name", (run, give) => Names(run, Given.Text(give, "who"))) { Gives = step => View(step.Run), Shows = (_, step, _) => View(step.Run) },
+        new Command("patron.free", (run, _) => run.Battle is not null ? RunStep.No(run, "Finish the battle first.") : Of(run) is { Who: not null } state ? RunStep.To(run with { Kept = run.Kept.With(Name, state with { Who = null }) }) : RunStep.No(run, "Nobody stands behind you."))
+        { Gives = step => View(step.Run), Shows = (_, step, _) => View(step.Run) },
     };
 
     RunStep Names(RunState run, string who)
@@ -91,5 +94,5 @@ public sealed class PatronPart : IActorPart, IGamePart
     }
 
     /// <summary>A patron is asked to march like anyone else, and says no as long as they are one.</summary>
-    public string? Objects(RunState run, string who) => Of(run).Who == who ? $"{run.Find(who)!.Name} stands behind you, and stays in camp. Name another patron first." : null;
+    public string? Objects(RunState run, string who) => Of(run).Who == who ? $"{run.Find(who)!.Name} stands behind you, and stays in camp for as long as they do." : null;
 }

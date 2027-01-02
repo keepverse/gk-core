@@ -176,8 +176,8 @@ public sealed class ContentTests
         Assert.Equal(6, hero.Hero.Scores["wits"]);
         Assert.Contains(Skills(hero), s => s.Slot == Slot.Quick);
 
-        // What the species is born with does not count.
-        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.HeroBuild(Pack.Rules)).Actor.Actions.Except(c.Species[run.Hero.Species].Skills).Select(id => c.Skills[id]);
+        // What the species is born with does not count, nor what everybody can do.
+        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.HeroBuild(Pack.Rules)).Actor.Actions.Except(c.Species[run.Hero.Species].Skills).Select(id => c.Skills[id]).Where(s => s.Need != Need.None);
     }
 
     [Fact]

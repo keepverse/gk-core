@@ -20,7 +20,7 @@ public class PactsTests
     public void Loyalty_moves_by_what_was_done_and_by_temper()
     {
         Assert.Equal(new[] { 315, 318, 290 }, new[] { Pacts.Fought(R, new(300, true), T(), true), Pacts.Fought(R, new(300, true), T(gain: 120), true), Pacts.Fought(R, new(300, true), T(gain: 120), false) }.Select(p => p.Loyalty));
-        Assert.Equal(1000, Pacts.Honoured(R, new(950, true), T()).Loyalty);
+        Assert.Equal((R.Begins, 950), (Pacts.Honoured(R, new(R.Begins - 10, true), T()).Loyalty, Pacts.Honoured(R, new(950, true), T()).Loyalty));
         // Hunger takes what was earned and no more; only defeat makes anyone refuse.
         Assert.Equal(new[] { 275, 200, 150 }, new[] { 300, 210, 150 }.Select(l => Pacts.Starved(R, new(l, true), T()).Loyalty));
         Assert.Equal(new[] { 300, 600, 900 }, Enumerable.Range(0, 3).Select(n => Pacts.PriceOfPlace(R, n)));

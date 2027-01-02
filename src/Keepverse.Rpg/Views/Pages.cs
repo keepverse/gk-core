@@ -22,7 +22,8 @@ public sealed record NamedKind(string Kind, string Name, string Text, IReadOnlyL
 /// <summary>A skill a species is born with, beside its Strike.</summary>
 public sealed record OwnSkill(string Id, string Name, string Slot, string Text);
 
-public sealed record SaveView(string Id, HeroBrief Hero, string Note);
+/// <param name="Over">Why nothing can happen in it any more; null while it goes on.</param>
+public sealed record SaveView(string Id, HeroBrief Hero, string Note, string? Over);
 /// <param name="Lost">Saves that are there but cannot be read any more.</param>
 public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, int Lost);
 

@@ -15,6 +15,9 @@ public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begin
 /// <param name="Begins">It can be given before there is a hero.</param>
 public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do, bool Begins = false)
 {
+    /// <summary>It changes nothing, and can be given also when the tale has stopped.</summary>
+    public bool Ever { get; init; }
+
     /// <summary>What a preview tells: the run before, the step, and what was given. Without it a preview only says whether the
     /// command is refused.</summary>
     public Func<RunState, RunStep, JsonElement, object?>? Shows { get; init; }

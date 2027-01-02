@@ -12,7 +12,9 @@ public sealed record Sealed(string Name, string Species, int Chance, string? Who
 public sealed record CaptiveView(string Actor, string Name, int Chance, bool Bound);
 public sealed record SealedView(string Name, string Kind, int Chance, string? Who);
 /// <param name="Here">Everyone in this fight who could be taken, with the chance as things stand.</param>
-public sealed record CapturesView(IReadOnlyList<CaptiveView> Here, IReadOnlyList<SealedView> Last);
+/// <param name="PerStatus">Percent more for everything else that ails them: they burn, bleed, are frozen.</param>
+/// <param name="Likelier">Percent more, for those who got away since the last was taken; it is in every chance already.</param>
+public sealed record CapturesView(IReadOnlyList<CaptiveView> Here, IReadOnlyList<SealedView> Last, int Likelier, int PerStatus);
 
 /// <summary>Enemies with a name can be taken alive: whoever falls under the seal may serve the one who beat them. They come as they
 /// were, with their name, their level and what they had learned.</summary>
@@ -53,7 +55,7 @@ public sealed class CapturePart : IActorPart, IGamePart
     CapturesView View(RunState run) => new(
         run.Live is not { } live ? Array.Empty<CaptiveView>() : live.Living.Where(f => f.Side == Side.Enemy && f.Build.Unique).Select(f => f.Statuses.Where(s => !s.Immune).Select(s => s.Id).Distinct().ToArray() is var ails
             ? new CaptiveView(f.Name, f.Build.Name, Chance(f.Build.Species, ails, run), ails.Contains(Seal)) : null!).ToArray(),
-        Of(run).Last.Select(s => new SealedView(s.Name, s.Species, s.Chance, s.Who)).ToArray());
+        Of(run).Last.Select(s => new SealedView(s.Name, s.Species, s.Chance, s.Who)).ToArray(), R.PerFailure * Of(run).Failures, R.PerStatus);
 
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
