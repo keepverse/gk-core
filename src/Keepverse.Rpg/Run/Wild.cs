@@ -28,12 +28,23 @@ internal static class WildMaker
         {
             var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"wild/{++drawn}"));
             var species = draw.Pick(c.Species.All.Where(s => s.Wild is not null).ToArray());
-            var level = Math.Max(1, run.Hero.Level(c) + rule.Levels);
-            var bodies = Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost));
+            var (level, bodies) = Census(c, species, rule, run.Hero.Level(c), draw);
             herds.Add(new($"herd-{drawn}", species.Id, rule.Id, level, bodies, 0, bodies));
         }
         return new(c.Tuning.Offers.Select(o => herds.First(h => h.Strength == o.Id)).ToArray(), drawn);
     }
+
+    /// <summary>How many of a species there are where it is that strong, and of what level, for a hero of this one. Who comes
+    /// with that hero is not asked.</summary>
+    public static (int Level, int Bodies) Census(RpgContent c, SpeciesEntry species, OfferRule rule, int hero, RandomStream draw)
+    {
+        var level = Math.Max(1, hero + rule.Levels);
+        return (level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)));
+    }
+
+    /// <summary>What an ordinary wild legion of this level is worth. All of it pays what a contract does, and a part of it a part:
+    /// few pay little, whatever their strength is called.</summary>
+    public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? OfferMaker.Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
 
     /// <summary>Time has passed elsewhere, as much as one fight takes: those who lost some have young.</summary>
     public static Wild Bred(Wild wild, string? except) => wild with { Herds = wild.Herds.Select(h => h.Id == except || h.Bodies >= h.Full ? h : h with { Bodies = Math.Min(h.Full, h.Bodies + Math.Max(1, h.Full / 5)) }).ToArray() };
@@ -44,15 +55,30 @@ internal static class WildMaker
         var (species, rule) = (c.Species[herd.Species], c.Tuning.Offers.First(o => o.Id == herd.Strength));
         var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"meet/{herd.Id}/{herd.Met}"));
         var opening = draw.Pick(c.Openings.All.Where(o => o.From <= herd.Level).ToArray());
-        var places = opening.StartsOf(species);
-        // One count becomes several stacks: the weaker of the two comes from fewer sides.
-        var stacks = Math.Min(Math.Min(rule.Wild.Stacks, herd.Bodies), places.Count);
+        return Make(c, draw, herd, rule.Wild.Stacks, opening, foes => BoardMaker.Draw(c, draw, foes, opening, species.Wild!.Grounds)) with
+        { From = CompendiumPart.Name, Title = FormattableString.Invariant($"{species.Name} {draw.Pick(c.Words.TitleSecond)}") };
+    }
+
+    /// <summary>A fight with a wild legion on some ground. One count becomes several stacks: the weaker of the two comes from fewer sides.</summary>
+    public static Fight Make(RpgContent c, RandomStream draw, Herd herd, int most, OpeningEntry opening, Func<IReadOnlyList<Foe>, IReadOnlyList<GroundAt>> ground)
+    {
+        var places = opening.StartsOf(c.Species[herd.Species]);
+        var stacks = Math.Min(Math.Min(most, herd.Bodies), places.Count);
         var starts = draw.Pick(places, stacks);
-        var foes = Enumerable.Range(0, stacks).Select(i => new Foe(species.Id, herd.Bodies / stacks + (i < herd.Bodies % stacks ? 1 : 0), false, null, starts[i])).ToArray();
-        var board = BoardMaker.Draw(c, draw, foes, opening, species.Wild!.Grounds);
+        var foes = Enumerable.Range(0, stacks).Select(i => new Foe(herd.Species, herd.Bodies / stacks + (i < herd.Bodies % stacks ? 1 : 0), false, null, starts[i])).ToArray();
+        var board = ground(foes);
         Scatter(c, draw, foes, board);
-        var title = FormattableString.Invariant($"{species.Name} {draw.Pick(c.Words.TitleSecond)}");
-        return new(CompendiumPart.Name, title, herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);
+        return new("", "", herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);
+    }
+
+    /// <summary>What a fight with wild creatures brings the run: parts, and experience by the worth of those who fell.</summary>
+    public static (RunState Run, IReadOnlyDictionary<string, int> Parts) Paid(RpgContent c, RunState run, FightStory story)
+    {
+        var (parts, t, level) = (PartsOf(c, story.Fallen), c.Tuning.Contract, story.Fight.Level);
+        var worth = story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) / Plain(c, level);
+        var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * level) * worth);
+        var after = Rpg.Run.Earned(run.Carrying(parts), run.Live!, xp) with { Battle = null, Live = null };
+        return (after with { News = new News(story.Won, xp, after.Hero.Level(c) > run.Hero.Level(c)) }, parts);
     }
 
     /// <summary>Creatures keep no ranks: each stands on its place or one step from it, never nearer to the player than that.</summary>

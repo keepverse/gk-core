@@ -6,6 +6,9 @@ public sealed record RunStep(RunState Run, IReadOnlyList<BattleEvent> Events, st
     /// <summary>A page the player should look at next, when it is not simply where the run is.</summary>
     public string? Goes { get; init; }
 
+    /// <summary>What happened that is not of a battle, for the part that did it to pass on.</summary>
+    public IReadOnlyList<object> Told { get; init; } = Array.Empty<object>();
+
     internal static RunStep To(RunState run) => new(run, Array.Empty<BattleEvent>());
     internal static RunStep No(RunState? run, string why) => new(run ?? new RunState(), Array.Empty<BattleEvent>(), why);
 }
@@ -66,7 +69,8 @@ public sealed class Run
 
     public RunStep Take(RunState run, string offer)
     {
-        if (NotAtCamp(run) is { } why) return RunStep.No(run, why);
+        if (Busy(run) is { } why) return RunStep.No(run, why);
+        if (run.Out is not null) return RunStep.No(run, "The board hangs in the camp. Go back there first.");
         if (run.Offers.FirstOrDefault(o => o.Id == offer) is not { } chosen) return RunStep.No(run, "That contract is not on the board.");
         return Begin(run with { Taken = chosen, Offers = Array.Empty<Offer>(), News = null }, chosen.Fight);
     }
@@ -160,14 +164,14 @@ public sealed class Run
     public RunStep ResetNodes(RunState run, string who = RunState.HeroId) => For(run, who, _ => RunStep.To(run.With(who, x => x with { Nodes = Array.Empty<string>() })));
 
     static RunStep For(RunState run, string who, Func<Person, RunStep> what) =>
-        NotAtCamp(run) is { } why ? RunStep.No(run, why) : run.Find(who) is { } p ? what(p) : RunStep.No(run, "There is nobody of that name.");
+        Busy(run) is { } why ? RunStep.No(run, why) : run.Find(who) is { } p ? what(p) : RunStep.No(run, "There is nobody of that name.");
 
     /// <summary>One line about where a run stands, for a list of saves.</summary>
     internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
 
     internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
 
-    static string? NotAtCamp(RunState run) => run.Place switch
+    static string? Busy(RunState run) => run.Place switch
     {
         "battle" => "Finish the battle first.",
         "drop" => "Choose your reward first.",

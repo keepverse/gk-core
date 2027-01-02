@@ -83,7 +83,16 @@ public sealed record RunState
     [JsonIgnore]
     public string? Save { get; init; }
 
-    public string Place => Battle is not null ? "battle" : Spoils is not null ? "drop" : "camp";
+    public string Place => Battle is not null ? "battle" : Spoils is not null ? "drop" : Out ?? "camp";
+
+    /// <summary>Where the player is when not at camp: the page of the part that led them out.</summary>
+    public string? Out { get; init; }
+
+    /// <summary>This run with more to carry.</summary>
+    internal RunState Carrying(IEnumerable<KeyValuePair<string, int>> goods) => this with
+    {
+        Goods = new SortedDictionary<string, int>(Goods.Concat(goods).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Value)), StringComparer.Ordinal),
+    };
 
     /// <summary>Nodes a hero owns at the last level, and never more.</summary>
     public static int MostNodes(RpgContent c) => c.Tuning.NodesPerLevel * (c.Tuning.LevelCap - 1);
