@@ -70,6 +70,19 @@ public class QuestTests
     }
 
     [Fact]
+    public void A_lapsed_promise_still_tells_what_one_has()
+    {
+        var run = Do(Do(Start(), "land.enter"), "land.leave");
+        var bring = Quests(run).Quests.Single(q => q.Asks == "bring");
+        run = Do(run, "quest.take", new { quest = bring.Id });
+        var of = Small.Rules.Content.Goods.All.Single(g => g.Name == bring.Of).Id;
+        var late = Quests(Later(run with { Goods = new Dictionary<string, int> { [of] = 1 } }, 6)).Quests.Single(q => q.Id == bring.Id);
+        Assert.Equal(("over", 1), (late.State, late.Have));
+        // Crossing it off takes nothing of it.
+        Assert.Equal(1, Do(Later(run with { Goods = new Dictionary<string, int> { [of] = 1 } }, 6), "quest.close", new { quest = bring.Id }).Goods[of]);
+    }
+
+    [Fact]
     public void Who_sets_out_is_told_how_long_it_takes_and_which_word_would_break()
     {
         var run = Do(Do(Start(), "land.enter"), "land.leave");
