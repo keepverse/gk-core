@@ -289,7 +289,7 @@ public sealed class BurdenTests
     public void A_won_fight_brings_what_the_enemy_carried_and_the_dead_leave_their_packs_to_the_living()
     {
         // Who has one point of health falls to the first blow.
-        var camp = new Camp((file, json) => { if (file == "species") Camp.Of(json, "foe.hare")["hp"] = 1; });
+        var camp = new Camp((file, json) => { if (file == "species") (Camp.Of(json, "foe.hare")["hp"], Camp.Of(json, "foe.hare")["speed"]) = (1, 10); });
         for (var seed = 1UL; ; seed++)
         {
             Assert.True(seed < 40, "no fight was won in which the weak ones fell");
@@ -311,7 +311,7 @@ public sealed class BurdenTests
     [Fact]
     public void In_a_lost_fight_the_fallen_lose_their_packs_and_nobody_else_does()
     {
-        var camp = new Camp((file, json) => { if (file == "species") Camp.Of(json, "foe.hare")["hp"] = 1; });
+        var camp = new Camp((file, json) => { if (file == "species") (Camp.Of(json, "foe.hare")["hp"], Camp.Of(json, "foe.hare")["speed"]) = (1, 10); });
         for (var seed = 1UL; ; seed++)
         {
             Assert.True(seed < 40, "nobody fell");
