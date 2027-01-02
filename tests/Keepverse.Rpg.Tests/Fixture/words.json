@@ -156,6 +156,6 @@
    "unrest": {
     "name": "unrest",
     "text": "-"
-   }, "wounded": { "name": "Wounded", "text": "A wound takes some of their health until it has healed." }
+   }, "wounded": { "name": "Wounded", "text": "A wound takes some of their health until it has healed." }, "pact": { "name": "The pact", "text": "What they give to somebody they trust." }
  }
 }

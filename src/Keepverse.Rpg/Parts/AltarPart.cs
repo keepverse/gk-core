@@ -170,7 +170,7 @@ public sealed class AltarPart : IActorPart, IGamePart
             Scores = Build.ScoresOf(C, s.Id, 1), Legion = Rpg.Person.Resting, Traits = draw.Pick(s.Traits, Math.Min(s.Traits.Count, T.Traits.GetValueOrDefault(rung, 1))),
             Kept = Kept.Nothing.With(Name, new Origin(rung, draw.Below(T.Shining) == 0, from)),
         };
-        return run with { Named = run.Named + 1, People = run.People.Append(someone).ToArray() };
+        return _table!.Joined(run with { Named = run.Named + 1, People = run.People.Append(someone).ToArray() }, someone.Id);
     }
 
     RunStep Bodies(RunState run, string species, int bodies)
