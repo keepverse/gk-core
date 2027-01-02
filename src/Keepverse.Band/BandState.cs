@@ -20,7 +20,7 @@ public sealed record Heap(string Id, int N, string? From = null, Item? Item = nu
 /// <summary>What the last fight brought, and what it cost.</summary>
 /// <param name="Taken">From the backs of the beaten.</param>
 /// <param name="Parts">From their bodies.</param>
-/// <param name="Lost">On the field: spoiled, or left there.</param>
+/// <param name="Lost">Carried off by an enemy; after a defeat, all that came off a back.</param>
 /// <param name="Gone">With those who left.</param>
 public sealed record Brought(bool Won, Pack Taken, Pack Parts, IReadOnlyList<Heap> Lost, IReadOnlyList<Heap> Gone)
 {

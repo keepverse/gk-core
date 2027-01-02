@@ -33,16 +33,15 @@ public sealed class BandPart : IActorPart
     {
         if (known.Of<Burden>(Name) is not { } burden) yield break;
         if (Tuning.Levels[burden.Level] is { Gifts.Count: > 0 } level) yield return new(level.Name, level.Text, level.Id);
-        foreach (var fact in Lies(content, known, 0)) yield return fact;
+        foreach (var fact in Lies(content, known)) yield return fact;
     }
 
-    public IEnumerable<Fact> Lies(RpgContent content, Kept known, int times)
+    public IEnumerable<Fact> Lies(RpgContent content, Kept known)
     {
         if (known.Of<Burden>(Name) is not { } burden) yield break;
-        var left = Burdens.Unspoiled(content, burden.Pack, times);
-        foreach (var (id, n) in left)
+        foreach (var (id, n) in burden.Pack)
             if (content.Goods.Find(id) is { } good) yield return new(good.Name, FormattableString.Invariant($"{n}"), good.Id);
-        if (left.Keys.Count(id => !content.Goods.Has(id)) is > 0 and var gear) yield return new("Spare gear", FormattableString.Invariant($"{gear}"), "gear");
+        if (burden.Pack.Keys.Count(id => !content.Goods.Has(id)) is > 0 and var gear) yield return new("Spare gear", FormattableString.Invariant($"{gear}"), "gear");
     }
 
     public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Giver(this);

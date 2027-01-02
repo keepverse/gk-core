@@ -34,7 +34,8 @@ public static class Forecast
             var from = r.Events.Count;
             var played = false;
             r.Advance(_ => played || !(played = true));
-            intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure));
+            // Once it has one, it is counted from there how long it still takes.
+            intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure) with { Off = !r.S.BorneBy(next).Any() ? null : next.Left ? 1 : 1 + Resolver.TurnsToLeave(r.S, next) });
         }
         return intents;
     }
@@ -81,6 +82,6 @@ public static class Forecast
         var with = quick is null ? null : new QuickIntent(quick.Skill, quick.Target, Steps(m => m.Source == quick.Skill) is { Count: > 0 } steps ? steps : quick.Area, act is null || Array.IndexOf(turn, quick) < Array.IndexOf(turn, act));
         // At whom it will lower its head is its own thought until it does. Whoever looks along the lines can guess.
         if (ready is not null && target is null) return new(f.Name, Array.Empty<Hex>(), null, ready.Skill, 0, sure) { Harms = harms };
-        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? Harms(main).First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms, Spoils = turn.OfType<Spoiled>().Where(s => s.Actor == f.Name).Select(s => new SpoilView(s.Owner, s.At, s.Left)).ToArray() };
+        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? Harms(main).First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms, Takes = turn.OfType<TakenUp>().Where(t => t.Actor == f.Name).Select(t => new TakeView(t.Owner, t.At)).ToArray() };
     }
 }

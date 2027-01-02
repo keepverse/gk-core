@@ -200,19 +200,16 @@ internal sealed class Burdens
 
     // ---- a fight is over
 
-    /// <summary>What is left of a pack when somebody has been at it: a part of every good, and all of the gear.</summary>
-    public static Pack Unspoiled(RpgContent c, Pack pack, int times) => times == 0 ? pack : Packs.Of(pack.Select(x => (x.Key, c.Goods.Has(x.Key) ? c.Tuning.Piles.Left(x.Value, times) : x.Value)));
-
-    /// <summary>Whoever won takes what lies on the field, of both sides, as far as it was not spoiled. Whoever lost leaves all of it
-    /// there. What is on a living back goes home with it. It does not matter who else has heard of the fight already: whoever has
-    /// left since has taken along their pack, and it is not among the backs any more.
+    /// <summary>Whoever won takes what lies on the field, of both sides; what an enemy carried off is lost. Whoever lost leaves all of
+    /// it there. What is on its owner's back goes home with it. It does not matter who else has heard of the fight already: whoever
+    /// has left since has taken along their pack, and it is not among the backs any more.
     /// A field where nobody fell was no fight: running away does not bring the peddler nearer.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
         var state = BandState.Of(after) ?? BandState.New;
         var last = state.Last ?? Brought.Nothing;
         var parts = after.Goods.Plus(Packs.Of(last.Gone.Where(h => h.Item is null).Select(h => (h.Id, h.N)))).Minus(before.Goods);
-        Pack Left(Lain p) => story.Won && p.Known.Of<Burden>(BandPart.Name) is { } burden ? Unspoiled(C, burden.Pack, p.Times) : Packs.Empty;
+        Pack Left(Lain p) => story.Won && p.Is == Whereabouts.Lying && p.Known.Of<Burden>(BandPart.Name) is { } burden ? burden.Pack : Packs.Empty;
         var (backs, missing) = (new Dictionary<string, Burden>(state.Backs, StringComparer.Ordinal), Packs.Empty);
         foreach (var p in story.Piles)
             if (p.Who is { } who && backs.TryGetValue(who, out var burden))

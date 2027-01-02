@@ -38,7 +38,7 @@ internal sealed partial class Resolver
             Beat();
             AgeStatuses(f);
             f.Cooldowns = f.Cooldowns.Select(c => c.Fresh ? c with { Fresh = false } : f.Stats.Is("Stilled") ? c : c with { Left = c.Left - 1 }).Where(c => c.Left > 0).ToArray();
-            if (f.Alive) Spoil(f);
+            if (f.Alive) TakeUp(f);
         }
         S.Turn++;
     }
@@ -111,8 +111,9 @@ internal sealed partial class Resolver
     {
         EndRoundGround();
         EndRoundStatuses();
-        if (S.Round >= T.Rounds) S.Outcome = Outcome.Lost;
-        else return;
+        // Who has only thieves left to see off is not beaten: that ends when they are gone.
+        if (S.Round < T.Rounds || S.Living.All(f => f.Side == Side.Warband || S.BorneBy(f).Any())) return;
+        S.Outcome = Outcome.Lost;
         Emit(RuleSource.Rounds, new Ended("lost"));
     }
 
