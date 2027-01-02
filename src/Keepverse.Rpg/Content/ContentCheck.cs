@@ -79,6 +79,7 @@ internal static class ContentCheck
         foreach (var s in c.Tuning.StartStacks) Need(c.Species, s, "tuning.json, start");
         Need(c.Statuses, c.Tuning.ImpactStatus, "tuning.json, push");
         Need(c.Statuses, c.Tuning.Control.Leaderless, "tuning.json, control");
+        Need(c.Statuses, c.Tuning.Piles.Status, "tuning.json, piles");
         Need(c.Grounds, c.Tuning.Board.Stone, "tuning.json, board");
         foreach (var g in c.Tuning.Board.Grounds) Need(c.Grounds, g, "tuning.json, board");
     }

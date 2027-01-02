@@ -74,10 +74,7 @@ internal sealed partial class Resolver
         var way = WayOut(S, f, paths);
         if (way is null)
         {
-            if (S.Moved) return;
-            int ToRim(int hex) => S.Radius - S.Field.Hexes[hex].DistanceTo(default);
-            var nearest = paths.Reachable.Prepend(f.At).OrderBy(ToRim).ThenBy(paths.CostOf).ThenBy(i => i).First();
-            if (nearest != f.At) Move(f, paths.To(nearest));
+            if (!S.Moved && NearestToRim(S, f, paths) is var nearest && nearest != f.At) Move(f, paths.To(nearest));
             return;
         }
         if (way != f.At) Move(f, paths.To(way.Value));
@@ -87,7 +84,30 @@ internal sealed partial class Resolver
         EndGiven(f);
         S.Marks = S.Marks.Where(m => m.Owner != f.Id).ToArray();
         Beat();
+        foreach (var p in S.BorneBy(f)) Emit(RuleSource.Packs, new CarriedOff(f.Name, S.All[p.Owner].Name));
         Emit(RuleSource.Leaving, new Left(f.Name, f.Bodies));
+    }
+
+    /// <summary>Where the shortest way out begins: of all it can reach now, the hex with the least way left.</summary>
+    static int NearestToRim(BattleState s, Fighter f, Paths paths)
+    {
+        var left = Paths.ToRim(s, f);
+        return paths.Reachable.Prepend(f.At).OrderBy(left).ThenBy(paths.CostOf).ThenBy(i => i).First();
+    }
+
+    /// <summary>In which of its turns from here it is over the rim, if nobody gets in its way or stops it; null when it gets nowhere.</summary>
+    public static int? TurnsToLeave(BattleState state, Fighter who)
+    {
+        var s = state.Copy();
+        var f = s.All[who.Id];
+        s.Moved = false;
+        for (var turn = 1; ; turn++)
+        {
+            var paths = Paths.Of(s, f);
+            if (WayOut(s, f, paths) is not null) return turn;
+            if (NearestToRim(s, f, paths) is var next && next == f.At) return null;
+            f.At = next;
+        }
     }
 
     /// <summary>The hex of the rim it can go over this turn, itself included, or null.</summary>
