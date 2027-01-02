@@ -76,6 +76,14 @@ public class LandPartTests
     }
 
     [Fact]
+    public void A_save_whose_land_cannot_be_read_is_a_broken_save_and_no_crash()
+    {
+        var save = G.Save(Do(Start(), "land.enter"));
+        Assert.Equal(1, Map(G.Load(save)).Day);
+        Assert.StartsWith("save: what 'map' keeps cannot be read", Assert.Throws<ContentException>(() => G.Load(save.Replace("\"pieces\":[", "\"pieces\":[7,"))).Message);
+    }
+
+    [Fact]
     public void A_thing_gathered_is_in_the_bags_once_and_in_the_chronicle()
     {
         var (run, heap) = Find(Do(Start(), "land.enter"), "thing");

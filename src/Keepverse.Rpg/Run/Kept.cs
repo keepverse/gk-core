@@ -18,10 +18,17 @@ public sealed class Kept
     public T? Of<T>(string part) where T : class => _by.GetValueOrDefault(part) switch
     {
         null => null,
-        JsonElement text => text.Deserialize<T>(Save.Options) ?? throw new ContentException($"save: what '{part}' keeps is empty"),
+        JsonElement text => Read<T>(part, text),
         T known => known,
         var other => throw new InvalidOperationException($"'{part}' keeps a {other.GetType().Name}, not a {typeof(T).Name}"),
     };
+
+    /// <summary>What a part cannot read any more is a broken save like any other, and no reason for anything else to stop.</summary>
+    static T Read<T>(string part, JsonElement text) where T : class
+    {
+        try { return text.Deserialize<T>(Save.Options) ?? throw new ContentException($"save: what '{part}' keeps is empty"); }
+        catch (JsonException e) { throw new ContentException($"save: what '{part}' keeps cannot be read: {e.Message}"); }
+    }
 
     public Kept With(string part, object what) => new(new Dictionary<string, object>(_by, StringComparer.Ordinal) { [part] = what });
 
