@@ -25,7 +25,8 @@ public sealed class CarryBalanceTests
     {
         var c = Pack.Content;
         var camp = new Burdens(Pack.Band, Pack.Rules, null!);
-        var people = c.Species.All.Where(s => s.Wild is null).ToArray();
+        // Whoever always asks for a lord bears as much as a whole stack; the choice is among those anybody can lead.
+        var people = c.Species.All.Where(s => s.Wild is null && s.Tier < Pack.Band.Tuning.Peddler.BelowTier).ToArray();
         var best = c.Goods.All.ToDictionary(g => g.Id, g =>
         {
             var holds = people.Select(s => (s.Id, Each: camp.BackOf(s.Id, Build.Stack(c, s.Id, 5, 1, Side.Warband), new[] { Burdens.WareOf(g) }).Each(g.Id))).OrderByDescending(x => x.Each).ToArray();
