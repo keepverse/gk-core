@@ -245,6 +245,30 @@ public sealed class MarketTests
         Assert.Equal(("lead", 1, "yours"), two.Scale.Ground.Single() is var g ? (g.Name, g.N, g.From) : default);
     }
 
+    /// <summary>Of the fixture's recipes the second goes on with the first, so its piece holds both steps.</summary>
+    [Fact]
+    public void A_made_piece_is_worth_what_went_into_it_and_selling_it_never_beats_its_parts()
+    {
+        var peddlers = new Peddlers(Camp.Part, Camp.Table);
+        var recipes = Camp.Content.Recipes.All;
+        Assert.NotEmpty(recipes);
+        foreach (var recipe in recipes)
+            for (var seed = 1; seed <= 1000; seed++)
+            {
+                var p = peddlers.Tidied(new RunState { Seed = (ulong)seed }, BandState.New).Peddler!;
+                var piece = new Item("made", recipe.Makes, Rarity.Wrought, 1 + seed % 20, Array.Empty<string>());
+                var parts = peddlers.Parts(piece)!;
+                // So many of its parts lie on the scale already.
+                var beside = Packs.Of(parts.Select(g => (g.Key, seed % 30)));
+                var run = new RunState { Bag = new[] { piece } };
+                Amount Gives(IReadOnlyDictionary<string, int> goods, params string[] items) => peddlers.Gives(run, p, new(goods, items, Array.Empty<string>(), Packs.Empty));
+                Assert.True(Gives(beside, piece.Id) <= Gives(beside.Plus(parts)), $"{recipe.Id}, seed {seed}");
+                Assert.True(Gives(Packs.Empty, piece.Id) > default(Amount));
+                // Worth to keep is at least what was asked, however low its level.
+                Assert.True(peddlers.WorthOf(piece) >= parts.Sum(g => Amount.Of(Camp.Content.Goods[g.Key].Worth) * g.Value));
+            }
+    }
+
     sealed class Waiting : IGamePart
     {
         public string Id => "waiting";

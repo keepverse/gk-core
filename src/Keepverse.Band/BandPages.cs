@@ -222,10 +222,10 @@ internal sealed class BandPages
         var (run, state) = Of(given);
         var (p, promised) = (state.Peddler!, _peddlers.Promised(run));
         // Against the best thing that is carried, a good or a piece of gear, everything else has its place.
-        var best = run.Goods.Keys.Select(g => _peddlers.Next(p, g, Given(g))).Concat(run.Bag.Select(_peddlers.Worth)).DefaultIfEmpty().Max();
+        var best = run.Goods.Keys.Select(g => _peddlers.Next(p, g, Given(g))).Concat(run.Bag.Select(i => _peddlers.Worth(p, i))).DefaultIfEmpty().Max();
         return new(Peddler(state), After(run, state), _peddlers.Here(state), (p.Gear ?? Array.Empty<Item>()).Select(i => new ForSaleView(_table.Look(run, i), Ways(_peddlers.Asks(i)), _table.Wearing(run, i))).ToArray(),
             (p.People ?? Array.Empty<Hire>()).Select(h => (h.Bodies, Kind: C.Species[h.Species])).Select(h => new PeopleView(h.Kind.Id, h.Bodies == 1 ? h.Kind.One : h.Kind.Name, h.Kind.Text, h.Bodies, Ways(_peddlers.Asks(h.Kind.Id)))).ToArray(),
-            run.Goods.Select(g => Yours(g.Key, g.Value)).ToArray(), run.Bag.Select(i => new SpareView(_table.Look(run, i), _peddlers.Worth(i).Share(best))).ToArray());
+            run.Goods.Select(g => Yours(g.Key, g.Value)).ToArray(), run.Bag.Select(i => new SpareView(_table.Look(run, i), _peddlers.Worth(p, i).Share(best))).ToArray());
 
         int Given(string good) => p.Given.GetValueOrDefault(good);
         YoursView Yours(string good, int have) => new(good, C.Goods[good].Called(have), have, _peddlers.Why(p, good, 1), _peddlers.Next(p, good, Given(good)).Share(best), Given(good), p.Step - Given(good) % p.Step, Promise(promised, good, have));

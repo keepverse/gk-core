@@ -33,5 +33,8 @@ internal readonly record struct Amount : IComparable<Amount>
 
 internal static class Amounts
 {
+    public static Amount Min(Amount a, Amount b) => a < b ? a : b;
+    public static Amount Max(Amount a, Amount b) => a > b ? a : b;
+
     public static Amount Sum<T>(this IEnumerable<T> all, Func<T, Amount> of) => all.Aggregate(default(Amount), (sum, x) => sum + of(x));
 }
