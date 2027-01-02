@@ -31,6 +31,20 @@ public sealed class TriggerTests
         Assert.Equal(hero, s.End().Hero.Hp);
     }
 
+    /// <summary>Whoever is thrown may die on the way, and whoever threw may have fallen: the wall is still there.</summary>
+    [Fact]
+    public void A_throw_lands_even_when_nobody_is_left_of_either()
+    {
+        var s = Hero("mains").Foe("post", 1, 0).Start();
+        for (var hits = 1; s[1].Alive; hits++)
+        {
+            s.Use("hit", 1, 0);
+            if (s[1].Alive && hits % 2 == 0) s.End();
+        }
+        Assert.Equal((0, 1, 1m), (s[1].Bodies, s.Hero.Reaching(s[1]), s.Hero.Blows(s[1])));
+        Assert.Equal(1m, s[1].Blows(s.Hero));
+    }
+
     [Fact]
     public void Nobody_answers_an_answer()
     {

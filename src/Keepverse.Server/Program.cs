@@ -3,6 +3,7 @@ using System.Text.Json;
 using Keepverse.Legion;
 using Keepverse.Rpg;
 using Keepverse.Server;
+using Keepverse.World;
 using Microsoft.Extensions.FileProviders;
 
 // KEEPVERSE_SAVES  where saves live (default: saves/ beside the program)
@@ -16,7 +17,8 @@ builder.WebHost.UseUrls(Setting("KEEPVERSE_URL", "http://127.0.0.1:5090"));
 var app = builder.Build();
 
 var (legion, altar, wounds, pacts, patron) = (new LegionPart(), new AltarPart(), new WoundPart(), new PactPart(), new PatronPart());
-var game = new Game(RpgContent.Load(Beside("content"), legion, altar, wounds, pacts, patron), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table), table => new AltarPart(altar, table), table => new DeedsPart(table), table => new WoundPart(wounds, table), table => new PactPart(pacts, table), table => new PatronPart(patron, table));
+var game = new Game(RpgContent.Load(Beside("content"), legion, altar, wounds, pacts, patron), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table), table => new AltarPart(altar, table), table => new DeedsPart(table), table => new WoundPart(wounds, table), table => new PactPart(pacts, table), table => new PatronPart(patron, table),
+    LandPart.With(WorldContent.Load(Beside(Path.Combine("content", "world")))));
 var saves = new SaveFolder(Setting("KEEPVERSE_SAVES", Beside("saves")));
 var turn = new object(); // one player, one machine: commands are taken one at a time
 // The run being played, kept so that a long battle is not replayed for every glance at it.

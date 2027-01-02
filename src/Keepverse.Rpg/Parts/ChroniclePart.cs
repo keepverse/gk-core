@@ -27,7 +27,7 @@ internal sealed class ChroniclePart : IGamePart
         var key = FormattableString.Invariant($"fight/{chronicle.Read(kinds: new[] { FightKind.Id }).Count() + 1}");
         return after with
         {
-            Kept = after.Kept.With(Name, chronicle.Write(FightKind, key, before.Contract, fight.Title, new[] { "hero", foe },
+            Kept = after.Kept.With(Name, chronicle.Write(FightKind, key, fight.Day ?? before.Contract, fight.Where ?? fight.Title, new[] { "hero", foe },
                 new Dictionary<string, int>
                 {
                     ["rounds"] = story.Rounds, ["spared"] = story.Spared, ["fell"] = Dead(Side.Enemy), ["lost"] = Dead(Side.Warband),

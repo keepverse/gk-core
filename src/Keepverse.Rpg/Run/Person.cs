@@ -1,4 +1,12 @@
+using Keepverse.Roster;
+
 namespace Keepverse.Rpg;
+
+/// <summary>How somebody came to the player. Nobody appears without it, but for the hero.</summary>
+/// <param name="Rarity">How hard they were to call.</param>
+/// <param name="From">Where they came from.</param>
+/// <param name="Locked">The player holds them fast: nothing that takes people takes them.</param>
+public sealed record Origin(Rung Rarity, bool Shining, string From, bool Locked = false);
 
 /// <summary>Someone of the player's people who has a name: the hero, or anyone else who grows, wears and learns. There is one
 /// kind of person; where they stand is the legion's business.</summary>
@@ -14,6 +22,9 @@ public sealed record Person(string Id, string Name, string Species)
     /// <summary>Where they are: none with the hero, or <see cref="Resting"/>.</summary>
     public string? Legion { get; init; }
     public const string Resting = "camp";
+
+    /// <summary>None for the hero.</summary>
+    public Origin? Origin { get; init; }
 
     /// <summary>What parts of the game keep about them, each under its own id.</summary>
     public Kept Kept { get; init; } = Kept.Nothing;

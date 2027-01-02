@@ -56,7 +56,7 @@ internal sealed class EntryReader
         if (n.Has("wild"))
         {
             var w = n.Child("wild");
-            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"));
+            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Int("drinksEvery"), w.Int("range"), w.Int("roams"));
             w.End();
         }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,

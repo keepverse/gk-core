@@ -16,11 +16,6 @@ public sealed record Rite(string Id, string Name, string Text, int One, int Ten,
 public sealed record AltarTuning(CallingRates Rates, IReadOnlyList<Rite> Rites, int SoulsPerCost, int BodyPrice, int PromotePrice, int Turns, int Shining, IReadOnlyDictionary<Rung, int> Traits,
     IReadOnlyList<string> Names, IReadOnlyList<string> Bynames);
 
-/// <summary>What is known of someone who was called or made: kept about the person, not in their numbers.</summary>
-/// <param name="From">Where they came from; nobody appears without it.</param>
-/// <param name="Locked">The player holds them fast: nothing that takes people takes them.</param>
-public sealed record Origin(Rung Rarity, bool Shining, string From, bool Locked = false);
-
 /// <param name="Called">How many calls there ever were; each has its own dice.</param>
 /// <param name="Known">Kinds whose souls were taken: their bodies can be called.</param>
 /// <param name="Last">Whose souls the last fight gave.</param>
@@ -106,7 +101,7 @@ public sealed class AltarPart : IActorPart, IGamePart
 
     PersonView Person(RunState run, Person p)
     {
-        var origin = p.Kept.Of<Origin>(Name);
+        var origin = p.Origin;
         return new(p.Id, p.Species, p.Name, p.Level(C), p.Legion is null, origin?.Rarity.ToString(), origin?.Shining == true, origin?.Locked == true, origin?.From, p.Traits.Select(t => C.WordOf(t)!).ToArray(), p.PointsLeft(C), p.NodesLeft(C));
     }
 
@@ -168,7 +163,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         var someone = new Person(FormattableString.Invariant($"person-{run.Named + 1}"), name, s.Id)
         {
             Scores = Build.ScoresOf(C, s.Id, 1), Legion = Rpg.Person.Resting, Traits = draw.Pick(s.Traits, Math.Min(s.Traits.Count, T.Traits.GetValueOrDefault(rung, 1))),
-            Kept = Kept.Nothing.With(Name, new Origin(rung, draw.Below(T.Shining) == 0, from)),
+            Origin = new(rung, draw.Below(T.Shining) == 0, from),
         };
         return _table!.Joined(run with { Named = run.Named + 1, People = run.People.Append(someone).ToArray() }, someone.Id);
     }
@@ -205,8 +200,8 @@ public sealed class AltarPart : IActorPart, IGamePart
         return Done(run.With(who, p => p with { Name = name.Trim() }));
     }
 
-    RunStep Lock(RunState run, string who) => run.Find(who)?.Kept.Of<Origin>(Name) is not { } origin ? No(run, "There is nobody of that name who could be held.")
-        : Done(run.With(who, p => p with { Kept = p.Kept.With(Name, origin with { Locked = !origin.Locked }) }));
+    RunStep Lock(RunState run, string who) => run.Find(who)?.Origin is not { } origin ? No(run, "There is nobody of that name who could be held.")
+        : Done(run.With(who, p => p with { Origin = origin with { Locked = !origin.Locked } }));
 
     /// <summary>Every enemy who fell leaves a soul, in a lost fight too.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)

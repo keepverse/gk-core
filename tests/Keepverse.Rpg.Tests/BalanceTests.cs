@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Collections.Concurrent;
 using System.Globalization;
 using Xunit;
@@ -87,4 +88,22 @@ public sealed class BalanceTests
     }
 
     static bool Foe(string actor) => actor.StartsWith("foe", StringComparison.Ordinal);
+
+    [Fact]
+    public void A_fight_with_wild_creatures_pays_about_what_a_contract_pays_and_never_takes()
+    {
+        var game = new Game(Pack.Content, () => 1);
+        foreach (var (path, level) in new[] { ("Kiln", 1), ("Captain", 3), ("Ram", 6), ("Kiln", 9) })
+            foreach (var strength in Pack.Content.Tuning.Offers.Select(o => o.Name))
+            {
+                var run = GrownHero.Of(path, level).Run(977);
+                var herd = ((CompendiumView)game.Read(run, "compendium").Value!).Creatures[0].Herds.Single(h => h.Strength == strength);
+                var before = run.Hero.Xp;
+                run = game.Send(run, "wild.meet", JsonSerializer.SerializeToElement(new { herd = herd.Id })).Run!;
+                while (run.Live!.Outcome == Outcome.None) run = new Run(Pack.Rules).Act(run, Greedy.Choose(run.Live)).Run;
+                run = game.Send(run, "battle.leave", default).Run!;
+                var contract = Pack.Content.Tuning.Contract is var t ? t.Xp + t.XpPerLevel * level : 0;
+                Assert.InRange(run.Hero.Xp - before, 1, contract * 3);
+            }
+    }
 }

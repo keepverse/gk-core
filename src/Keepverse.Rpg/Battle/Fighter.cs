@@ -71,8 +71,9 @@ public sealed class Fighter
     public int MaxHp => Stats.BodyHp * StartBodies;
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;
 
-    /// <summary>Its bodies that can get at what stands of the other.</summary>
-    public int Reaching(Fighter other) => (int)Math.Min(Bodies, (long)other.Stats.Crowd * other.Bodies);
+    /// <summary>Its bodies that can get at what stands of the other. A throw still lands when whoever threw has fallen since, so it
+    /// is never none.</summary>
+    public int Reaching(Fighter other) => (int)Math.Max(1, Math.Min(Bodies, (long)other.Stats.Crowd * other.Bodies));
 
     /// <summary>How many times one body's blow it lands on the other: by how many of its own reach it, and how many of the
     /// other each of them strikes at once.</summary>

@@ -1,0 +1,137 @@
+using System.Text.Json;
+
+namespace Keepverse.World;
+
+/// <summary>The numbers of the land.</summary>
+public sealed class WorldTuning
+{
+    /// <summary>What a legion can do in one day.</summary>
+    public int Effort { get; }
+    /// <summary>A fight costs this much of it.</summary>
+    public int Fight { get; }
+    public int Sight { get; }
+    public int CreepSight { get; }
+    /// <summary>Creeping costs so many times the effort.</summary>
+    public int CreepCost { get; }
+    /// <summary>Getting down costs so much, and getting up nothing.</summary>
+    public int Crouch { get; }
+    /// <summary>A way that turns out so much dearer than it looked is not simply walked.</summary>
+    public int Detour { get; }
+    /// <summary>A beaten legion falls back so many steps.</summary>
+    public int FallBack { get; }
+    /// <summary>Of a land never entered, so many parts are known by name.</summary>
+    public int Landmarks { get; }
+    /// <summary>The grounds a land is forged of beside the plain one.</summary>
+    public string Ridge { get; }
+    public string Stream { get; }
+    public string Thicket { get; }
+    readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> _words;
+
+    internal WorldTuning(Node n)
+    {
+        (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
+        (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
+        (FallBack, Landmarks) = (n.Int("fallBack"), n.Int("landmarks"));
+        (Ridge, Stream, Thicket) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"));
+        _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        n.End();
+
+        static Dictionary<string, int> Read(Node of) => of.All((c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+    }
+
+    /// <summary>What a word of a land's record stands for: "much" brush.</summary>
+    public int Means(string kind, string word) => _words.TryGetValue(kind, out var of) && of.TryGetValue(word, out var n) ? n
+        : throw new ContentException($"tuning.json: '{word}' says nothing about {kind}");
+}
+
+/// <summary>Everything the land is made of, read strictly from a folder.</summary>
+public sealed class WorldContent
+{
+    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "grounds", "things", "lands" };
+
+    public WorldTuning Tuning { get; }
+    public IReadOnlyList<LandGround> Grounds { get; }
+    public Book<ThingEntry> Things { get; }
+    public Book<LandEntry> Lands { get; }
+
+    readonly IReadOnlyDictionary<string, LandGround> _byId;
+    readonly IReadOnlyDictionary<char, LandGround> _bySign;
+
+    public static WorldContent Load(string folder) => Parse(Files.ToDictionary(f => f,
+        f => Path.Combine(folder, f + ".json") is var path && File.Exists(path) ? File.ReadAllText(path) : throw new ContentException($"{path}: the file is missing")));
+
+    public static WorldContent Parse(IReadOnlyDictionary<string, string> files) => new(files);
+
+    WorldContent(IReadOnlyDictionary<string, string> files)
+    {
+        JsonElement Root(string file)
+        {
+            try { return JsonDocument.Parse(files[file]).RootElement; }
+            catch (JsonException e) { throw new ContentException($"{file}.json: {e.Message}"); }
+        }
+        Tuning = new(new Node(Root("tuning"), "tuning.json"));
+        Grounds = Root("grounds").EnumerateArray().Select((e, i) => Ground(new Node(e, $"grounds.json, {i + 1}"))).ToArray();
+        (_byId, _bySign) = (Grounds.ToDictionary(g => g.Id, StringComparer.Ordinal), Grounds.ToDictionary(g => g.Sign));
+        Things = Book<ThingEntry>.Read("things.json", Root("things"), Thing, only: true);
+        Lands = Book<LandEntry>.Read("lands.json", Root("lands"), Land, only: true);
+        foreach (var g in new[] { Tuning.Ridge, Tuning.Stream, Tuning.Thicket }) _ = this[g];
+        foreach (var l in Lands.All)
+            foreach (var s in l.Things) _ = Things[s.What];
+    }
+
+    public LandGround this[string ground] => _byId.TryGetValue(ground, out var g) ? g : throw new ContentException($"grounds.json: no ground '{ground}'");
+    public LandGround this[char sign] => _bySign.TryGetValue(sign, out var g) ? g : throw new ContentException($"grounds.json: no ground is written '{sign}'");
+
+    /// <summary>What is under everything, and what nobody has seen is taken for.</summary>
+    public LandGround Plain => Grounds[0];
+
+    static LandGround Ground(Node n)
+    {
+        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"));
+        n.End();
+        return g;
+    }
+
+    static ThingEntry Thing(Node n)
+    {
+        var states = n.Map("states", (all, name) => State(name, all.Child(name))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        var t = new ThingEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("start"), states);
+        foreach (var to in states.Values.SelectMany(s => s.Uses.Select(u => u.To).Concat(s.After is { } a ? new[] { a.To } : Array.Empty<string>())).Append(t.Start))
+            if (!states.ContainsKey(to)) throw n.Wrong($"there is no state '{to}'");
+        if (states.Values.All(s => s.Uses.Count == 0)) throw n.Wrong("nobody can do anything with it");
+        return t;
+    }
+
+    static ThingState State(string name, Node n)
+    {
+        var s = new ThingState(n.Text("name"), n.Text("text"), n.Children("on").Select(u =>
+        {
+            var use = new Use(u.Text("with"), u.Text("to"), u.Int("effort", 0), u.Map("gives", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), u.Int("sees", 0));
+            if (use.Gives.Count == 0 && use.Sees == 0 && use.To == name) throw u.Wrong("nothing comes of it");
+            u.End();
+            return use;
+        }).ToArray(), n.Has("after") ? After(n.Child("after")) : null);
+        n.End();
+        return s;
+    }
+
+    static Later After(Node n)
+    {
+        var l = new Later(n.Int("days"), n.Text("to"));
+        n.End();
+        return l;
+    }
+
+    LandEntry Land(Node n)
+    {
+        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near")); s.End(); return x; }).ToArray();
+        var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("brush"), n.Text("water"), n.Text("stone"),
+            Stands("wild"), Stands("things"), n.Texts("names"));
+        if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");
+        if (l.Names.Count < l.Zones.Count) throw n.Wrong("there are fewer names than parts");
+        foreach (var (kind, word) in new[] { ("spare", l.Spare), ("ridges", l.Ridges), ("brush", l.Brush), ("water", l.Water), ("stone", l.Stone) }) _ = Tuning.Means(kind, word);
+        foreach (var s in l.Wild.Concat(l.Things))
+            if (s.Zone < 0 || s.Zone >= l.Zones.Count) throw n.Wrong($"there is no part {s.Zone}");
+        return l;
+    }
+}
