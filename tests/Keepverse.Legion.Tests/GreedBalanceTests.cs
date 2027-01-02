@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using Keepverse.Band;
 using Keepverse.Rpg;
 using Keepverse.Rpg.Tests;
 using Xunit;
@@ -17,7 +18,7 @@ public sealed class GreedBalanceTests
 
     static readonly string[] Kinds = { "species.spearman", "species.bowman", "species.swordsman" };
     static readonly LegionPart Part = new();
-    static readonly RpgRules Rules = new(RpgContent.Load(Pack.Folder, Part));
+    static readonly RpgRules Rules = new(RpgContent.Load(Pack.Folder, Part, new BandPart()));
 
     static RunState With(GrownHero hero, ulong seed, int each) => Kinds.Aggregate(hero.Run(seed) with { Stacks = Array.Empty<Stack>() }, (run, kind) => run.WithStack(kind, each, xp: run.Hero.Xp));
 

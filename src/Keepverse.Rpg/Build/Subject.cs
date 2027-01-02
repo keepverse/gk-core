@@ -12,5 +12,8 @@ public sealed record Status(string Id, int Stacks, decimal Amount, int Turns, in
 /// <summary>What the contributors read: a build, and what a battle does to it right now.</summary>
 public sealed record Subject(Build Build, IReadOnlyList<Status> Statuses, IReadOnlyList<string> Twists)
 {
+    /// <summary>What it bore lies on the ground.</summary>
+    public bool Down { get; init; }
+
     public static Subject AtCamp(Build build) => new(build, Array.Empty<Status>(), Array.Empty<string>());
 }
