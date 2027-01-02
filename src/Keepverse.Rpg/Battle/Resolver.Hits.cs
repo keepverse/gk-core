@@ -81,6 +81,7 @@ internal sealed partial class Resolver
             Emit(source, new Hit(target.Name, by.Name, 0, target.Hp, target.Ward, a.Tags.Tags, blow.Why));
             return false;
         }
+        Feels(target, by);
         var dealt = Harm(target, Whole(blow.Amount), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
 
         if (target.Alive)
@@ -95,6 +96,9 @@ internal sealed partial class Resolver
         then.Add(new(Moment.HitTaken, target, by, a.Tags, by.At, distance, dealt, by.Statuses));
         return true;
     }
+
+    /// <summary>A blow or a body is about to meet it.</summary>
+    void Feels(Fighter f, Fighter by) => Fire(new(Moment.Touched, f, by, TagSet.Any, f.At, f.Hex.DistanceTo(by.Hex), 0, by.Statuses));
 
     /// <summary>Every loss of health goes through here: shared out, then Ward, then bodies.</summary>
     /// <returns>What it really took, Ward included.</returns>

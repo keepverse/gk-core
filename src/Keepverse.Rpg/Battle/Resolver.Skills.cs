@@ -12,6 +12,9 @@ internal sealed partial class Resolver
                 // So many turns of somebody of middling speed go by without it.
                 .Append(f.Stats.Is("Stilled") ? new Cooldown(a.Id, 0, a.Cooldown) : new Cooldown(a.Id, S.Now + a.Cooldown * T.Clock.Round + T.Clock.Round / 2, 0)).ToArray();
 
+        ShowItself(f);
+        // It was aimed by what its side knows.
+        var known = S.SeenBy(f.Side);
         var area = Aim.Area(S, f.At, at, a);
         var target = S.At(at);
         Beat();
@@ -25,11 +28,11 @@ internal sealed partial class Resolver
         switch (a.Skill.Shape)
         {
             case Shape.Dash:
-                foreach (var hex in Aim.DashPath(S, f, a, at)!)
+                foreach (var hex in Aim.DashPath(known, f, a, at)!)
                 {
                     if (!f.Alive) return;
                     Beat();
-                    Enter(f, hex, "dash", a.Id, null);
+                    if (!Enter(f, hex, "dash", a.Id, null)) return;
                     S.Travelled++;
                 }
                 if (f.Alive) Blow(f, a, area, 1, a.Id);
@@ -39,7 +42,7 @@ internal sealed partial class Resolver
                 Enter(f, at, "leap", a.Id, null);
                 break;
             case Shape.Walk:
-                Walk(f, Paths.Of(S, f, a.Range).To(at), a.Id);
+                Walk(f, Paths.Of(known, f, a.Range).To(at), a.Id);
                 break;
             case Shape.Ground:
                 Beat();
@@ -57,14 +60,14 @@ internal sealed partial class Resolver
                 foreach (var follower in Aim.Followers(S, f).ToArray())
                 {
                     // An answer to the one before may have felled the next.
-                    if (!follower.Alive || !target!.Alive || Aim.Answer(S, f, follower, target) is not { } way) continue;
+                    if (!follower.Alive || !target!.Alive || Aim.Answer(known, f, follower, target) is not { } way) continue;
                     foreach (var hex in way)
                     {
                         if (!follower.Alive) break;
                         Beat();
-                        Enter(follower, hex, "walk", a.Id, null);
+                        if (!Enter(follower, hex, "walk", a.Id, null)) break;
                     }
-                    if (follower.Alive && target.Alive) FreeStrike(follower, target, a.Skill.Order, a.Id, noPush: false);
+                    if (follower.Alive && target.Alive && (way.Count == 0 || follower.At == way[^1])) FreeStrike(follower, target, a.Skill.Order, a.Id, noPush: false);
                 }
                 break;
             default:

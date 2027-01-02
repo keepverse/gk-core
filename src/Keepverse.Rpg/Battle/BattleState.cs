@@ -108,6 +108,23 @@ public sealed class BattleState
         return null;
     }
 
+    public bool Sees(Side side, Fighter f) => f.Side == side || !f.Hidden;
+
+    /// <summary>The fight as one side knows it: whoever hides from it is not in it. Everything that side is told or thinks of starts from
+    /// here, so nothing can give away who is hidden.</summary>
+    public BattleState SeenBy(Side side)
+    {
+        if (!All.Any(f => f.Alive && !Sees(side, f))) return this;
+        var c = Copy();
+        (c.Before, c.Unmoved) = (Before, Unmoved);
+        foreach (var f in c.All.Where(f => f.Alive && !Sees(side, f)).ToArray()) f.Veiled = true;
+        c.Marks = c.Marks.Where(m => !c.All[m.Owner].Veiled).ToArray();
+        return c;
+    }
+
+    /// <summary>The same, as whoever acts now knows it.</summary>
+    internal BattleState SeenByActing() => Current is { } f ? SeenBy(f.Side) : this;
+
     public bool Adjacent(Fighter a, Fighter b) => a.Hex.DistanceTo(b.Hex) == 1;
 
     public IEnumerable<Fighter> Beside(Fighter f) => Living.Where(o => o.Id != f.Id && Adjacent(o, f));

@@ -40,6 +40,7 @@ public static class Words
             "Evasive",   // provokes no parting blows
             "Reeling",   // cannot answer: no parting blow, brace or riposte
             "SelfOrder", // carries out its own orders
+            "Hidden",    // the other side does not know that it is there
             "Stilled",   // its cooldowns only move when a body falls
         })
     { Moments = Moment.Core, Effects = Effects.Core, Conditions = Conditions.Core, Steps = BlowSteps.Core };
@@ -58,9 +59,10 @@ public static class Words
 public static class Moment
 {
     public const string Hit = "Hit", HitTaken = "HitTaken", Impact = "Impact", Pushed = "Pushed", BodyFell = "BodyFell", EnemyAdjacent = "EnemyAdjacent", HexLeft = "HexLeft",
-        ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd", RoundEnd = "RoundEnd", Evaded = "Evaded", StruckHome = "StruckHome";
+        ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd", RoundEnd = "RoundEnd", Evaded = "Evaded", StruckHome = "StruckHome",
+        Begins = "Begins", Acts = "Acts", Touched = "Touched", GroundTurned = "GroundTurned", Found = "Found";
 
-    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd, RoundEnd, Evaded, StruckHome };
+    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd, RoundEnd, Evaded, StruckHome, Begins, Acts, Touched, GroundTurned, Found };
 }
 
 public enum Limit { Activation, Round, None }

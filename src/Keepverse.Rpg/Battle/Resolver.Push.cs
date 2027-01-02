@@ -45,7 +45,10 @@ internal sealed partial class Resolver
         Beat();
         foreach (var f in new[] { target, other })
             if (f is not null)
+            {
+                Feels(f, by);
                 Harm(f, Whole(Through(by, f, a, a.ImpactTags, Way.Impact, damage, source).Amount), by, a.ImpactTags, source, then, (hp, ward, n) => new Impact(f.Name, f == target ? into : f.Hex, n, hp, ward));
+            }
         if (hex >= 0 && S.Grounds[hex].Breaks) SetGround(hex, C.PlainGround, source);
         Gain(target, C.Statuses[T.ImpactStatus], 1, 0, by.Id, source);
     }

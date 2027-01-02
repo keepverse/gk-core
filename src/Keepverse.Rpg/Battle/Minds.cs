@@ -6,13 +6,15 @@ internal static class Minds
 {
     readonly record struct Option(decimal Score, int Action, int Target, int Hex, string? Skill, int At);
 
-    public static void Act(Resolver real, Fighter f)
+    public static void Act(Resolver real, Fighter who)
     {
-        var s = real.S;
-        real.Rouse(f);
+        real.Rouse(who);
+        // It thinks with what its side knows, and may run into somebody it does not know of.
+        var s = real.S.SeenBy(who.Side);
+        var f = s.All[who.Id];
         if (Runs(s, f) || s.BorneBy(f).Any())
         {
-            real.Leave(f);
+            real.Leave(who);
             return;
         }
         var alone = Alone(s, f);
@@ -22,7 +24,8 @@ internal static class Minds
         var plan = new List<Step>();
         if (best.Hex != f.At) plan.Add(new(null, best.Hex));
         if (best.Skill is { } skill) plan.Add(new(skill, best.At));
-        foreach (var step in WithQuick(s, f, plan, alone)) Take(real, f, step);
+        foreach (var step in WithQuick(s, f, plan, alone))
+            if (s == real.S || Can(real.S.SeenBy(who.Side), who, step)) Take(real, who, step);
     }
 
     static Option Best(IEnumerable<Option> options) => options.OrderByDescending(o => o.Score).ThenBy(o => o.Action).ThenBy(o => o.Target).ThenBy(o => o.Hex).First();

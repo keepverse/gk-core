@@ -56,7 +56,6 @@ internal sealed partial class Resolver
             Fire(new(Moment.ActivationEnd, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
             Beat();
             if (f.Alive) TakeUp(f);
-            foreach (var s in f.Statuses.Where(s => C.Statuses[s.Id].OneTurn).ToArray()) Lose(f, s.Id, s.Id);
             f.Plan(Math.Max(T.Clock.Least, (S.Moved ? T.Clock.Move : 0) + S.Spent), Thaws(f) ?? S.Now - S.Lag(f));
         }
         (f.Begun, f.Held, f.Acted) = (false, false, true);
@@ -108,6 +107,9 @@ internal sealed partial class Resolver
         S.Arrivals = S.Arrivals.Where(a => a.Round > S.Round).ToArray();
     }
 
+    /// <summary>Somebody is on the field now.</summary>
+    public void Begins(Fighter f) => Fire(new(Moment.Begins, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
+
     void Arrive(Arrival a)
     {
         var at = Enumerable.Range(0, S.Field.Count).Where(i => S.At(i) is null && !S.Grounds[i].BlocksMove)
@@ -115,6 +117,7 @@ internal sealed partial class Resolver
         var f = new Fighter(S.Rules, S.Field, S.All.Count, a.Name, a.Build, at, S.Twists);
         f.Plan(T.Clock.First, S.Now);
         S.All.Add(f);
+        Begins(f);
         Beat();
         Emit(S.Twists.First(id => C.Twists[id].Late is not null), new Arrived(f.Name, f.Hex));
     }
@@ -134,7 +137,7 @@ internal sealed partial class Resolver
         if (Winner() != Outcome.None) return;
         EndRoundGround();
         // Who has only thieves left to see off is not beaten: that ends when they are gone.
-        if (S.Round < T.Rounds || S.Living.All(f => f.Side == Side.Warband || S.BorneBy(f).Any())) return;
+        if (S.Round < T.Rounds || S.All.Where(f => f.Stands).All(f => f.Side == Side.Warband || S.BorneBy(f).Any())) return;
         S.Outcome = Outcome.Lost;
         Emit(RuleSource.Rounds, new Ended("lost"));
     }
@@ -145,7 +148,7 @@ internal sealed partial class Resolver
             f.Cooldowns = f.Cooldowns.Select(c => c with { Falls = Math.Max(0, c.Falls - 1) }).ToArray();
     }
 
-    Outcome Winner() => !S.Living.Any(f => f.Side == Side.Enemy) ? Outcome.Won : !S.Living.Any(f => f.Side == Side.Warband) ? Outcome.Lost : Outcome.None;
+    Outcome Winner() => !S.All.Any(f => f.Stands && f.Side == Side.Enemy) ? Outcome.Won : !S.All.Any(f => f.Stands && f.Side == Side.Warband) ? Outcome.Lost : Outcome.None;
 
     /// <summary>True once the battle is over. Both sides falling together is a win.</summary>
     public bool Settled()

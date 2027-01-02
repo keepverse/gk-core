@@ -80,12 +80,17 @@ public sealed record BattleReport(IReadOnlyList<BattleEvent> Events, BattleView 
 /// <summary>A battle as screens see it.</summary>
 public static class BattlePages
 {
-    public static BattleView View(BattleState s, Fight fight, Offer? contract = null) => new(fight.Title, s.Round, s.Content.Tuning.Rounds, s.Radius, Tiles(s, _ => true),
-        s.Fighters.Where(f => f.StartBodies > 0 && !f.Left).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
+    public static BattleView View(BattleState s, Fight fight, Offer? contract = null) => Seen(s.SeenBy(Side.Warband), fight, contract);
+
+    /// <summary>What of it the player knows.</summary>
+    public static IReadOnlyList<BattleEvent> Known(IReadOnlyList<BattleEvent> events) => events.Any(e => e.Unknown == Side.Warband) ? events.Where(e => e.Unknown != Side.Warband).ToArray() : events;
+
+    static BattleView Seen(BattleState s, Fight fight, Offer? contract) => new(fight.Title, s.Round, s.Content.Tuning.Rounds, s.Radius, Tiles(s, _ => true),
+        s.Fighters.Where(f => f.StartBodies > 0 && !f.Left && !f.Veiled).Select(f => Actor(s, f)).ToArray(), Order(s), Forecast.Intents(s), ChoicesOf(s), ResultOf(s),
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
         s.Marks.Where(m => !Aim.Lost(s, m)).Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, Aim.Covered(s, m).Select(i => s.Field.Hexes[i]).ToArray(), s.Content.Skills[m.Skill].Shape == Shape.Charge ? s.Field.Hexes[m.From] : null, Forecast.Harms(s, m))).ToArray(),
         WordsOf(s), contract is null ? null : new ContractBrief(fight.Level, contract.Kind),
-        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null) { Piles = Piles(s) };
+        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), Known(b.Events)) : null) { Piles = Piles(s) };
 
     static IReadOnlyList<PileView> Piles(BattleState s) => s.Piles.Select(p => (Pile: p, Of: s.Fighters[p.Owner], By: p.By is { } by ? s.Fighters[by] : null)).Where(x => x.By?.Left != true)
         .Select(x => new PileView(x.By?.Hex ?? s.Field.Hexes[x.Pile.At], x.Of.Name, x.Of.Side == Side.Warband ? "warband" : "enemy", s.Content.Parts.SelectMany(p => p.Lies(s.Content, x.Of.Build.Known)).ToArray(),
@@ -97,7 +102,7 @@ public static class BattlePages
     {
         var c = s.Content;
         var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(c.Blows.Named).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
-        foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
+        foreach (var b in s.Fighters.Where(f => !f.Veiled).Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
             ids = ids.Append(b.Species).Concat(b.Traits).Concat(c.SkillsOf(b)).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
                 .Concat(c.Species[b.Species].Gifts.Where(g => g.Rule is { Effect.Id: Effects.DelayedHit }).Select(g => g.Rule!.What!));
         return ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToDictionary(id => id, id => c.WordOf(id)!);
@@ -106,7 +111,8 @@ public static class BattlePages
     /// <summary>What a command leads to: the rules run on a copy, then both boards are compared.</summary>
     public static BattlePreview Preview(BattleState before, BattleStep step, BattleCommand command)
     {
-        var after = step.State;
+        before = before.SeenBy(Side.Warband);
+        var after = step.State.SeenBy(Side.Warband);
         var acting = before.Current!.Name;
         var path = command.Do is "move" or "back" ? step.Events.OfType<Moved>().Where(m => m.Actor == acting).SelectMany(m => m.Path).ToArray() : Array.Empty<Hex>();
         var area = step.Events.OfType<Acted>().FirstOrDefault(a => a.Actor == acting && command.Do == "skill")?.Area ?? Array.Empty<Hex>();
@@ -114,7 +120,7 @@ public static class BattlePages
         var (shown, events) = (after, step.Events);
         if (command.Skill is { } used && before.Content.Skills[used].Prepared && after.Current == after.Fighters[before.Current!.Id]) (shown, events) = Forecast.Landed(after, before.Current.Id);
         var warded = command.Skill is { } guard && before.Content.Skills[guard].Ward > 0 ? before.At(before.Field.IndexOf(command.At!.Value)) : null;
-        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before, shown, before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
+        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0 && !f.Veiled).Select(f => Compare(before, shown, before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
             .Select(o => shown == after ? o! : o! with { Notes = o!.Notes.Prepend(before.Content.Words.Say("note.later")).ToArray() }).ToArray();
         return new(path, area, outcomes, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
             step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray()) { Piles = Piles(after), Sure = !step.Open };

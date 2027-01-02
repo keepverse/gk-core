@@ -28,7 +28,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f.Veiled);
     }
 
     internal Fighter Copy() => new(this);
@@ -117,8 +117,14 @@ public sealed class Fighter
     }
     /// <summary>It goes over everything. What holds it to the ground is stronger than its wings.</summary>
     public bool Flies => Stats.Is("Flying") && !Stats.Is("Grounded");
+    /// <summary>The other side does not know that it is there.</summary>
+    public bool Hidden => Stats.Is("Hidden");
+    /// <summary>In what one side sees of a fight: it is out of this picture.</summary>
+    internal bool Veiled { get; set; }
+    /// <summary>It is there, seen or not: a fight is not over while it is.</summary>
+    internal bool Stands => !Fell && !Left;
     /// <summary>It stands on the field.</summary>
-    public bool Alive => !Fell && !Left;
+    public bool Alive => Stands && !Veiled;
     public int MaxHp => Stats.BodyHp * StartBodies;
     public int Bodies => (Hp + Stats.BodyHp - 1) / Stats.BodyHp;
 

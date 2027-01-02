@@ -10,6 +10,7 @@ public static class Forecast
     {
         static bool Unasked(Fighter f) => f.Side == Side.Enemy || f.Astray;
         if (state.Current is null) return Array.Empty<IntentView>();
+        state = state.SeenBy(Side.Warband);
         var r = new Resolver(state.Copy());
         var waiting = r.S.Living.Where(f => Unasked(f) && !f.Begun || f.Side == Side.Enemy).Select(f => f.Id).ToHashSet();
         var intents = new List<IntentView>();

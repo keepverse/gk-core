@@ -23,6 +23,9 @@ public static class Battle
         foreach (var f in s.All) f.Plan(rules.Content.Tuning.Clock.First, 0);
         var r = new Resolver(s, real: true);
         foreach (var f in s.All.Where(f => setup.Down?.Contains(f.Name) == true && f.Carries)) r.PutDown(f);
+        // What is so from the outset is no news.
+        foreach (var f in s.All.Where(f => f.Alive).ToArray()) r.Begins(f);
+        r.Events.RemoveAll(e => e is not PutDown);
         r.StartRound();
         var from = s.Copy();
         r.Advance();
@@ -39,12 +42,13 @@ public static class Battle
     static BattleStep Play(BattleState state, BattleCommand command, bool real)
     {
         if (Refuse(state, command) is { } why) return new BattleStep(state, Array.Empty<BattleEvent>(), why);
+        if (!real) state = state.SeenByActing();
         if (command.Do == "back") return Back(state);
         var r = new Resolver(state.Copy(), real);
         var f = r.S.Current!;
         switch (command.Do)
         {
-            case "move": r.Move(f, Paths.Of(r.S, f).To(r.S.Field.IndexOf(command.To!.Value))); break;
+            case "move": r.Move(f, Paths.Of(r.S.SeenBy(f.Side), f).To(r.S.Field.IndexOf(command.To!.Value))); break;
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "leave": r.Leave(f); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events) { Open = r.Open };
@@ -72,6 +76,7 @@ public static class Battle
     /// <summary>Null when the command is legal now.</summary>
     public static string? Refuse(BattleState s, BattleCommand c)
     {
+        s = s.SeenByActing();
         if (s.Current is not { } f) return "The battle is over.";
         switch (c.Do)
         {
@@ -93,7 +98,7 @@ public static class Battle
 
     /// <summary>Why the active fighter cannot use a skill at all now, or null.</summary>
     public static string? Blocked(BattleState s, Fighter f, string skill) =>
-        Unready(s, f, skill) ?? (Aim.Targets(s, f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
+        Unready(s, f, skill) ?? (Aim.Targets(s.SeenBy(f.Side), f, f.Stats.Ability(skill)).Any() ? null : "No target in reach.");
 
     /// <summary>The same, whatever it might be aimed at.</summary>
     internal static string? Unready(BattleState s, Fighter f, string skill)
@@ -109,6 +114,7 @@ public static class Battle
     /// <summary>Every legal command, in a fixed order.</summary>
     public static IReadOnlyList<BattleCommand> Legal(BattleState s)
     {
+        s = s.SeenByActing();
         if (s.Current is not { } f) return Array.Empty<BattleCommand>();
         var all = new List<BattleCommand>();
         if (!s.Moved) all.AddRange(Moves(s).Select(BattleCommand.Move));
@@ -121,10 +127,10 @@ public static class Battle
         return all;
     }
 
-    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s, f).Reachable.Select(i => s.Field.Hexes[i]).ToArray();
+    public static IReadOnlyList<Hex> Moves(BattleState s) => s.Moved || s.Current is not { } f ? Array.Empty<Hex>() : Paths.Of(s.SeenBy(f.Side), f).Reachable.Select(i => s.Field.Hexes[i]).ToArray();
 
     public static IReadOnlyList<Hex> Targets(BattleState s, string skill) => s.Current is not { } f ? Array.Empty<Hex>()
-        : Aim.Targets(s, f, f.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
+        : Aim.Targets(s.SeenBy(f.Side), f, f.Stats.Ability(skill)).Select(i => s.Field.Hexes[i]).ToArray();
 
     /// <summary>The hexes a skill would cover, for the active fighter.</summary>
     public static IReadOnlyList<Hex> Area(BattleState s, string skill, Hex at) =>

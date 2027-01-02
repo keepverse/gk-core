@@ -20,11 +20,11 @@ public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, 
     string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need, bool Blind = false, int Time = 0) : Entry(Id, Name, Text);
 
 /// <param name="Rounds">How long it lasts, from the moment it is given; a counted status loses one stack each time.</param>
-/// <param name="OneTurn">Or: it is for one turn of the bearer, and gone when that is over.</param>
+/// <param name="EndsAt">Or: moments of the bearer that end it. What is for one turn ends when that is over; who hides is seen when it acts.</param>
 /// <param name="UntilTurn">Or: it lasts until whoever gave it acts again.</param>
 /// <param name="Redirects">Hits on the bearer land on whoever gave it, while they stand side by side.</param>
 public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, decimal Rounds, int Max, Stacking Stacking,
-    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, bool OneTurn, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, IReadOnlyList<string> EndsAt, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
     string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);

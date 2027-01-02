@@ -135,6 +135,7 @@ internal static class Conditions
         ["distance"] = q => { var least = q.Number; return (_, _, h) => h.Distance >= least; },
         ["without"] = q => { var tags = GiftSpec.Tags(q.From, q.Key, q.Words); return (_, _, h) => !tags.Any(h.Tags.Has); },
         ["ground"] = q => { var any = q.ManyNames(EffectKind.Ground); return (s, r, h) => r.PlaceOf(h) is >= 0 and var at && any.Contains(s.GroundAt(at).Id); },
+        ["foesBeside"] = q => { var least = q.Number; return (s, _, h) => s.Beside(h.Owner).Count(o => o.Side != h.Owner.Side) >= least; },
         ["ownBelow"] = q => { var share = q.Number; return (_, _, h) => Left(h.Owner) < share; },
         ["ownAbove"] = q => { var share = q.Number; return (_, _, h) => Left(h.Owner) > share; },
         ["otherBelow"] = q => { var share = q.Number; return (_, _, h) => h.Other is { } o && Left(o) < share; },

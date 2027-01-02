@@ -22,10 +22,13 @@ internal sealed partial class Resolver
 
     void Beat() => _beat++;
 
-    void Emit(string source, BattleEvent e)
+    /// <param name="hid">Whether the one it is about hid before it, where it changes just that.</param>
+    void Emit(string source, BattleEvent e, bool? hid = null)
     {
+        if (e is IOfActor { Actor: var who } && S.All.FirstOrDefault(f => f.Name == who) is { } about && (hid ?? about.Hidden))
+            e = e with { Unknown = about.Side == Side.Enemy ? Side.Warband : Side.Enemy };
         // One walk is one event until something interrupts it.
-        if (e is Moved m && Events.Count > 0 && Events[^1] is Moved last && last.Actor == m.Actor && last.How == m.How && last.Source == source)
+        if (e is Moved m && Events.Count > 0 && Events[^1] is Moved last && last.Actor == m.Actor && last.How == m.How && last.Source == source && last.Unknown == m.Unknown)
             Events[^1] = last with { Path = last.Path.Concat(m.Path).ToArray() };
         else
             Events.Add(e with { Beat = _beat, Source = source });

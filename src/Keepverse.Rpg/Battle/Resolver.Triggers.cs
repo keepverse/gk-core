@@ -12,7 +12,12 @@ internal sealed partial class Resolver
 
     void Fire(Happened h)
     {
-        if (!h.Owner.Alive || _deep >= T.ChainDepth) return;
+        if (_deep < T.ChainDepth) Answer(h);
+        foreach (var s in h.Owner.Statuses.Where(s => !s.Immune && C.Statuses[s.Id].EndsAt.Contains(h.When)).ToArray()) Lose(h.Owner, s.Id, s.Id);
+    }
+
+    void Answer(Happened h)
+    {
         foreach (var ready in h.Owner.Stats.Triggers(h.When))
             if (h.Owner.Alive && ready.For.Covers(h.Tags) && ready.Rule.Met(S, ready.Rule, h) && !(_answering && h.When == Moment.HitTaken && ready.Rule.Effect.Id == Effects.Strike))
             {
@@ -29,7 +34,7 @@ internal sealed partial class Resolver
             case "self": return new[] { h.Owner };
             case "other": return h.Other is { Alive: true } o ? new[] { o } : Array.Empty<Fighter>();
             case "aroundOther": return h.Other is null ? Array.Empty<Fighter>() : S.Living.Where(f => Hostile(h.Owner, f) && f != h.Other && S.Adjacent(f, h.Other)).ToArray();
-            case "lone": return S.Living.Where(f => Hostile(h.Owner, f)).OrderByDescending(f => f.Lone).ThenBy(f => f.Hex.DistanceTo(h.Owner.Hex)).ThenBy(f => f.Id).Take(1).ToArray();
+            case "lone": return S.Living.Where(f => Hostile(h.Owner, f) && S.Sees(h.Owner.Side, f)).OrderByDescending(f => f.Lone).ThenBy(f => f.Hex.DistanceTo(h.Owner.Hex)).ThenBy(f => f.Id).Take(1).ToArray();
             default: return Array.Empty<Fighter>();
         }
     }
@@ -91,8 +96,14 @@ internal sealed partial class Resolver
     bool CanStrike(Fighter by, Fighter target, bool anyRange, bool answers) => by.Alive && target.Alive && by.Stats.Strike is { } id
         && !(answers && by.Stats.Is("Reeling")) && (anyRange || Aim.Reaches(S, by.At, target.At, by.Stats.Ability(id)));
 
-    void FreeStrike(Fighter by, Fighter target, decimal percent, string source, bool noPush) =>
+    void FreeStrike(Fighter by, Fighter target, decimal percent, string source, bool noPush)
+    {
+        ShowItself(by);
         Blow(by, by.Stats.Ability(by.Stats.Strike!), new[] { target.At }, percent / 100, source, noPush);
+    }
+
+    /// <summary>Whoever does something is about to be seen doing it.</summary>
+    void ShowItself(Fighter f) => Fire(new(Moment.Acts, f, null, TagSet.Any, f.At, 0, 0, Array.Empty<Status>()));
 
     void Burst(Fighter f, string status, decimal percentBeside, Fighter owner, string source)
     {

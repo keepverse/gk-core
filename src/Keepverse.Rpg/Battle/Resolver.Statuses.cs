@@ -14,7 +14,7 @@ internal sealed partial class Resolver
     {
         // Who is held fast already is not held any longer by more of it.
         if (!f.Alive || f.Statuses.Any(s => s.Id == e.Id && (s.Immune || e.FreezeAt > 0 && s.Stacks >= e.FreezeAt))) return;
-        var most = f.Stats.MostStacks(e);
+        var (most, hid) = (f.Stats.MostStacks(e), f.Hidden);
         var gained = new Status(e.Id, 1, amount, e.Rounds > 0 ? S.Now + Lasts(e) : 0, by);
         var all = f.Statuses.ToList();
         var mine = all.Where(s => s.Id == e.Id).ToArray();
@@ -41,7 +41,7 @@ internal sealed partial class Resolver
                 break;
         }
         f.SetStatuses(all, S.Now);
-        Tell(f, e, source);
+        Tell(f, e, source, hid);
         if (Thaws(f) is { } until) Freeze(f, until);
     }
 
@@ -75,8 +75,8 @@ internal sealed partial class Resolver
         f.SetStatuses(left, S.Now);
     }
 
-    void Tell(Fighter f, StatusEntry e, string source) =>
-        Emit(source, e.Absorbs ? new WardChanged(f.Name, f.Ward) : new StatusChanged(f.Name, View(S, f.Statuses, e.Id), false));
+    void Tell(Fighter f, StatusEntry e, string source, bool hid) =>
+        Emit(source, e.Absorbs ? new WardChanged(f.Name, f.Ward) : new StatusChanged(f.Name, View(S, f.Statuses, e.Id), false), hid);
 
     /// <summary>One status as a screen shows it: separate burns are one icon with a count.</summary>
     internal static StatusView View(BattleState s, IReadOnlyList<Status> all, string id)

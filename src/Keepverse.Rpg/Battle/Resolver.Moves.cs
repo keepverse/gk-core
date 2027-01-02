@@ -19,7 +19,7 @@ internal sealed partial class Resolver
             if (!f.Stats.Is("Evasive")) PartingBlows(f, S.Field.Hexes[path[i]]);
             if (!f.Alive) return;
             Beat();
-            Enter(f, path[i], flies ? "fly" : "walk", source, null, lands: !flies || i == path.Count - 1);
+            if (!Enter(f, path[i], flies ? "fly" : "walk", source, null, lands: !flies || i == path.Count - 1)) break;
             S.Travelled++;
         }
         foreach (var o in S.Living.Where(o => Hostile(o, f)).ToArray())
@@ -40,8 +40,14 @@ internal sealed partial class Resolver
 
     /// <summary>One hex further, by any means: what it leaves behind, what it costs a bleeder, where it lands.</summary>
     /// <param name="then">Where a push keeps the moments of a fall; a walk answers them at once.</param>
-    void Enter(Fighter f, int hex, string how, string source, List<Happened>? then, bool lands = true)
+    /// <returns>False when somebody was in the way whom its side did not know of: it goes no further, and now they do.</returns>
+    bool Enter(Fighter f, int hex, string how, string source, List<Happened>? then, bool lands = true)
     {
+        if (how != "swap" && (lands || !f.Flies) && S.At(hex) is { } hidden && hidden != f && !S.Sees(f.Side, hidden))
+        {
+            Fire(new(Moment.Found, hidden, f, TagSet.Any, hex, 1, 0, f.Statuses));
+            return false;
+        }
         var left = f.At;
         f.At = hex;
         Emit(source, new Moved(f.Name, new[] { S.Field.Hexes[hex] }, how));
@@ -56,6 +62,7 @@ internal sealed partial class Resolver
         }
         if (then is null)
             foreach (var h in mine) Fire(h);
+        return true;
     }
 
     /// <summary>Two change places, on whatever ground. Nobody gets a parting blow.</summary>
