@@ -56,6 +56,8 @@ public class PoolTests
 
         // Into the fight they go as they are, and a save in the middle of it changes nothing.
         run = Less(game.Send(run, "drop.take", JsonSerializer.SerializeToElement(new { item = "coin" })).Run!, "stack-1", "wonder", 26);
+        // A night gives back seven, and a rest in camp is three of them.
+        Assert.Equal(21, Left(game.Send(run, "camp.rest", JsonSerializer.SerializeToElement(new { })).Run!, "hero", "wonder").Left);
         run = game.Send(run, "contract.take", JsonSerializer.SerializeToElement(new { contract = run.Offers[0].Id })).Run!;
         foreach (var at in new[] { run, game.Load(game.Save(run)) })
         {
