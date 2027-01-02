@@ -7,7 +7,7 @@ public sealed record WoundTier(string Id, string Name, string Text, int Health, 
 
 /// <param name="Tiers">From the lightest to the last one; past the last is death.</param>
 /// <param name="Below">Whoever ends a fight with less than so many percent of health is one step worse.</param>
-/// <param name="Fell">Whoever falls is so many steps worse.</param>
+/// <param name="Fell">Whoever falls is so many steps worse, but only who is at the last step already dies of it.</param>
 /// <param name="Worsens">Whoever marches on with a wound is one step worse after so many fights.</param>
 public sealed record WoundRules(IReadOnlyList<WoundTier> Tiers, int Below, int Fell, int Worsens);
 
@@ -33,7 +33,7 @@ public static class Healing
         switch (how)
         {
             case Through.Fell:
-                return Worse(rules.Fell);
+                return was?.Tier == last ? (null, true) : (new(Math.Min(last, (was?.Tier ?? 0) + rules.Fell), 0) { Marching = true }, false);
             case Through.Hurt when was?.Tier != last:
                 // Whoever is still on their feet does not die of this fight.
                 return (new(Math.Min(last, (was?.Tier ?? 0) + 1), 0) { Marching = true }, false);
@@ -42,12 +42,10 @@ public static class Healing
                 return rested < rules.Tiers[was.Tier - 1].Rests ? (was with { Since = rested, Marching = false }, false) : (was.Tier == 1 ? null : new(was.Tier - 1, 0), false);
             case Through.Whole or Through.Hurt when was is not null:
                 var marched = was.Marching ? was.Since + 1 : 1;
-                return marched < rules.Worsens ? (was with { Since = marched, Marching = true }, false) : Worse(1);
+                return marched < rules.Worsens ? (was with { Since = marched, Marching = true }, false) : was.Tier == last ? (null, true) : (new(was.Tier + 1, 0) { Marching = true }, false);
             default:
                 return (null, false);
         }
-
-        (Wound?, bool) Worse(int steps) => (was?.Tier ?? 0) + steps is var tier && tier > last ? (null, true) : (new(tier, 0) { Marching = true }, false);
     }
 
     /// <summary>One step better at once, as a ritual does.</summary>
@@ -60,5 +58,5 @@ public static class Healing
     public static int Left(WoundRules rules, Wound was) => rules.Worsens - (was.Marching ? was.Since : 0);
 
     /// <summary>Whether one more fall is the last.</summary>
-    public static bool Deadly(WoundRules rules, Wound? was) => (was?.Tier ?? 0) + rules.Fell > rules.Tiers.Count;
+    public static bool Deadly(WoundRules rules, Wound? was) => was?.Tier == rules.Tiers.Count;
 }

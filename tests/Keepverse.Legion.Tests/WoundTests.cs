@@ -37,7 +37,7 @@ public class WoundTests
     {
         var run = Start(new Wound(2, 0), null);
         Assert.Equal((70, 100), (G.Rules.Stats(run.HeroBuild(G.Rules)).MaxHp, G.Rules.Stats(run.BuildOf(G.Rules, run.People[1])).MaxHp));
-        Assert.Equal((RunState.HeroId, 2, 3, true, 100), View(run).Hurt.Select(w => (w.Who, w.Tier, w.Until, w.Deadly, w.Price)).Single());
+        Assert.Equal((RunState.HeroId, 2, 3, false, 100), View(run).Hurt.Select(w => (w.Who, w.Tier, w.Until, w.Deadly, w.Price)).Single());
         // Two rests make it a light one, a third heals it; the board is another one each time.
         var rested = Do(Do(run, "camp.rest", new { }), "camp.rest", new { });
         Assert.Equal((1, 1, run.Contract + 2), (View(rested).Hurt.Single().Tier, View(rested).Hurt.Single().Until, rested.Contract));

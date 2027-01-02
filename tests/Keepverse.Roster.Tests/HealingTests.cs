@@ -16,7 +16,8 @@ public class HealingTests
 
     [Theory]
     [InlineData(new[] { Through.Fell }, 2, false)]
-    [InlineData(new[] { Through.Fell, Through.Fell }, 0, true)]
+    [InlineData(new[] { Through.Fell, Through.Fell }, 3, false)]
+    [InlineData(new[] { Through.Fell, Through.Fell, Through.Fell }, 0, true)]
     [InlineData(new[] { Through.Hurt, Through.Fell }, 3, false)]
     [InlineData(new[] { Through.Hurt, Through.Hurt, Through.Hurt, Through.Hurt }, 3, false)]
     [InlineData(new[] { Through.Whole, Through.Rested }, 0, false)]
