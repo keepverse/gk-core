@@ -1,0 +1,160 @@
+using Keepverse.Rpg;
+using Xunit;
+
+namespace Keepverse.Band.Tests;
+
+/// <summary>The peddler: when they come, what a thing is worth to them, and that bartering back and forth never pays.</summary>
+public sealed class MarketTests
+{
+    static readonly Camp Camp = Camp.Small;
+
+    static object Deal(Dictionary<string, int>? goods = null, string[]? items = null, string[]? buys = null, Dictionary<string, int>? bodies = null) => new { give = new { goods, items }, take = new { items = buys, bodies } };
+    static BarterView Try(RunState run, object deal) => (BarterView)Camp.Game.Preview(run, "market.barter", Camp.Give(deal)).Value!;
+    static Dictionary<string, int> Of(string good, int n) => new() { [good] = n };
+
+    [Fact]
+    public void A_peddler_comes_after_three_fights_and_their_wants_were_known_before()
+    {
+        var run = Camp.With(Camp.Start(2, ("foe.post", 9)), ("good.pole", 3));
+        var known = Camp.Market(run).Peddler;
+        Assert.Equal((3, false, 2, 2), (known.Fights, Camp.Market(run).Here, known.Craves.Count, known.Enough.Count));
+        Assert.Equal($"Nobody is here to barter with. {known.Name} comes after 3 more fights.", Camp.No(run, "market.barter", Deal(Of("good.pole", 1), buys: new[] { "p1-1" })));
+        for (var fight = 1; fight <= 3; fight++)
+        {
+            Assert.False(Camp.Market(run).Here);
+            run = Camp.Pick(Camp.Fight(run, enough: _ => true));
+        }
+        var market = Camp.Market(run);
+        Assert.Equal((true, 0, known.Name, 3, 2), (market.Here, market.Peddler.Fights, market.Peddler.Name, market.Gear.Count, market.People.Count));
+        Assert.Equal(known.Craves.Concat(known.Enough), market.Peddler.Craves.Concat(market.Peddler.Enough));
+        Assert.Equal(Camp.Game.Save(run), Camp.Game.Save(Camp.Tidied(run)));
+        // They stay until the next fight begins. Then somebody else is on the way.
+        run = Camp.Send(run, "contract.take", new { contract = run.Offers[0].Id });
+        Assert.Equal((false, 3), (Camp.Market(run).Here, Camp.Market(run).Peddler.Fights));
+        Assert.NotEqual(known.Name, Camp.Market(run).Peddler.Name);
+        Assert.Empty(Camp.Market(run).Gear);
+    }
+
+    [Fact]
+    public void Each_step_of_a_good_is_worth_a_tenth_less_and_never_less_than_a_fifth()
+    {
+        var peddlers = new Peddlers(Camp.Part, Camp.Table);
+        var p = new Peddler(1, "P", new[] { "good.lead" }, new[] { "good.wine" }, 4, Packs.Empty);
+        // Lead is worth 10, and craved 18.
+        Assert.Equal(new long[] { 18000, 18000, 16200, 14580, 13122, 3600 }, new[] { 0, 3, 4, 8, 12, 400 }.Select(had => peddlers.Next(p, "good.lead", had)));
+        Assert.Equal((4500, 6000), (peddlers.Next(p, "good.wine", 0), peddlers.Next(p, "good.pole", 3)));
+        Assert.Equal(4 * 18000 + 2 * 16200, peddlers.Worth(p, "good.lead", 6));
+        Assert.Equal(2 * 16200, peddlers.Worth(p with { Given = Packs.Of(new[] { ("good.lead", 4) }) }, "good.lead", 2));
+    }
+
+    [Fact]
+    public void The_scale_answers_while_it_is_not_level_and_says_the_least_that_makes_it_so()
+    {
+        for (var seed = 1UL; seed <= 40; seed++)
+        {
+            var draw = new Random((int)seed);
+            var run = Camp.Later(Camp.With(Camp.Start(seed, ("foe.post", 30)), ("good.lead", 12), ("good.pole", 20), ("good.wine", 9), ("good.bead", 40)), 3);
+            var market = Camp.Market(run);
+            var give = run.Goods.Where(_ => draw.Next(2) == 0).ToDictionary(g => g.Key, g => draw.Next(1, g.Value / 3));
+            var buys = market.Gear.Take(draw.Next(1, 3)).Select(g => g.Item.Id).ToArray();
+            var seen = Try(run, Deal(give, buys: buys));
+            Assert.Equal(seen.Scale.Gives >= seen.Scale.Asks, seen.Scale.Level);
+            Assert.Equal(market.Gear.Where(g => buys.Contains(g.Item.Id)).Sum(g => g.Asks), seen.Scale.Take.Sum(t => t.Worth));
+            if (!seen.Scale.Level) Assert.Contains("asks for", Camp.No(run, "market.barter", Deal(give, buys: buys)));
+            if (seen.Scale.Even is not { } even) continue;
+            Assert.Equal(seen.Scale.Level, even.Add.Count == 0);
+            Dictionary<string, int> With(int less, string? of = null) => give.Keys.Union(even.Add.Select(a => a.Id)).ToDictionary(id => id, id => give.GetValueOrDefault(id) + even.Add.Where(a => a.Id == id).Sum(a => a.N) - even.Back.Where(a => a.Id == id).Sum(a => a.N) - (id == of ? less : 0));
+            Assert.True(Try(run, Deal(With(0), buys: buys)).Scale.Level, $"seed {seed}");
+            // One unit less of anything that was added, and it is not level.
+            Assert.All(even.Add, a => Assert.False(Try(run, Deal(With(1, a.Id), buys: buys)).Scale.Level, $"seed {seed}: {a.Name} is needless"));
+            Assert.All(With(0).Where(x => x.Value > 0 && even.Back.Count > 0), x => Assert.False(Try(run, Deal(With(1, x.Key), buys: buys)).Scale.Level, $"seed {seed}: more {x.Key} could go back"));
+            // The page in the preview is the page that comes.
+            var done = Camp.Send(run, "market.barter", Deal(With(0), buys: buys));
+            Assert.Equal(Try(run, Deal(With(0), buys: buys)).Burden.Line.Select(b => b.Share), Camp.Burden(done).Line.Select(b => b.Share));
+            Assert.Equal(buys.Length, done.Bag.Count(i => buys.Contains(i.Id)));
+        }
+    }
+
+    [Fact]
+    public void Whoever_is_hired_falls_in_with_their_kind_or_stands_as_a_stack()
+    {
+        var run = Camp.Later(Camp.With(Camp.Start(1, ("foe.post", 20)), ("good.lead", 30)), 3);
+        // At level 1 two kinds are for hire, and one marches already.
+        var people = Camp.Market(run).People.ToDictionary(p => p.Kind);
+        Assert.Equal(new[] { "foe.post", "foe.walker" }, people.Keys.OrderBy(k => k));
+        Assert.Equal("Only " + people["foe.post"].Bodies + " post would come.", Camp.No(run, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.post", 9))));
+        run = Camp.Send(run, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.post", 2)));
+        Assert.Equal((1, 22), (run.Stacks.Count, run.Stacks[0].Bodies));
+        run = Camp.Send(run, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 2)));
+        Assert.Equal(("foe.walker", 2, true), (run.Stacks[1].Species, run.Stacks[1].Bodies, Camp.State(run).Backs.ContainsKey(run.Stacks[1].Id)));
+        Assert.Equal("You take nothing for it.", Camp.No(run, "market.barter", Deal(Of("good.lead", 1))));
+
+        var full = Camp.Later(Camp.With(Camp.Start(1, ("foe.post", 20), ("foe.bird", 1), ("foe.tank", 1), ("foe.root", 1)), ("good.lead", 30)), 3);
+        Assert.Equal("There is no place for another stack in the line.", Camp.No(full, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 1))));
+    }
+
+    [Fact]
+    public void What_is_bought_has_to_be_carried_too()
+    {
+        // The hero alone is full of lead; a mail of 5 only fits where a lead was.
+        var run = Camp.Later(Camp.With(Camp.Start(3), ("good.lead", 2)), 3);
+        var seen = Camp.Market(run).Gear.Select(g => (g.Item, Seen: Try(run, Deal(Of("good.lead", 1), buys: new[] { g.Item.Id })))).ToArray();
+        Assert.All(seen, x => Assert.Equal(x.Item.Slot == "Charm" ? 60 : x.Item.Slot == "Weapon" ? 70 : 100, x.Seen.Burden.Line[0].Share));
+        Assert.All(seen, x => Assert.Empty(x.Seen.Scale.Ground));
+        var two = Try(run, Deal(items: Array.Empty<string>(), buys: seen.Where(x => x.Item.Slot == "Armour").Select(x => x.Item.Id).ToArray()));
+        Assert.Equal(("lead", 1, "yours"), two.Scale.Ground.Single() is var g ? (g.Name, g.N, g.From) : default);
+    }
+
+    /// <summary>All there is, by kind: units of goods, pieces of gear that are alike, bodies.</summary>
+    static Dictionary<string, int> Wealth(RunState run)
+    {
+        var all = run.Goods.Select(g => (g.Key, g.Value)).Concat(run.Bag.Select(i => ($"{i.Base} {i.Rarity} {i.Level} {string.Join(",", i.Affixes)}", 1))).Concat(run.Stacks.Select(s => (s.Species, s.Bodies)))
+            .Concat(Camp.State(run).Ground.Select(h => (h.Item is { } i ? $"{i.Base} {i.Rarity} {i.Level} {string.Join(",", i.Affixes)}" : h.Id, h.N)));
+        return all.GroupBy(x => x.Item1).ToDictionary(g => g.Key, g => g.Sum(x => x.Item2));
+    }
+
+    [Fact]
+    public void No_round_of_barters_ends_with_as_much_of_everything_and_more_of_one()
+    {
+        // What the commands do, without their pages.
+        var peddlers = new Peddlers(Camp.Part, Camp.Table);
+        var (burdens, made) = (new Burdens(Camp.Part, Camp.Rules, peddlers), 0);
+        for (var seed = 1; seed <= 1000; seed++)
+        {
+            var draw = new Random(seed);
+            var run = burdens.Tidied(new RunState
+            {
+                Seed = (ulong)seed, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Xp = draw.Next(300),
+                Goods = new[] { "good.lead", "good.pole", "good.wine", "good.tusk" }.ToDictionary(g => g, _ => draw.Next(1, 12)),
+            }.WithStack("foe.post", 12));
+            var had = Wealth(run);
+            for (var day = 0; day < 4; day++)
+            {
+                // Any cart will do, and a full one takes long to draw.
+                Item Any(int n) => new($"d{day}-{n}", draw.Next(4) switch { 0 => "item.club", 1 => "item.mail", 2 => "item.coin", _ => "item.bow" }, (Rarity)draw.Next(3), draw.Next(1, 4), draw.Next(2) == 0 ? new[] { "affix.sharp" } : Array.Empty<string>());
+                var cart = Camp.State(run).Peddler! with { Gear = Enumerable.Range(1, 4).Select(Any).ToArray(), People = new[] { new Hire("foe.post", draw.Next(1, 4)), new Hire("foe.walker", draw.Next(1, 4)) } };
+                run = burdens.Tidied((Camp.State(run) with { Fights = 3, Peddler = cart }).In(run));
+                for (var i = 0; i < 3; i++)
+                {
+                    var p = Camp.State(run).Peddler!;
+                    var deal = new Deal(Packs.Of(run.Goods.Where(_ => draw.Next(2) == 0).Select(g => (g.Key, draw.Next(1, g.Value + 1)))), run.Bag.Where(_ => draw.Next(2) == 0).Select(x => x.Id).ToArray(),
+                        p.Gear!.Where(_ => draw.Next(3) == 0).Select(x => x.Id).ToArray(), Packs.Of(p.People!.Where(_ => draw.Next(3) == 0).Select(h => (h.Species, draw.Next(1, h.Bodies + 1)))));
+                    // Most players let the scale be made level.
+                    if (draw.Next(4) > 0 && peddlers.Even(run, p, deal) is { } even)
+                        deal = deal with
+                        {
+                            Goods = deal.Goods.Plus(even.Add).Minus(even.Back) is var all ? Packs.Of(all.Where(x => run.Goods.ContainsKey(x.Key)).Select(x => (x.Key, x.Value))) : Packs.Empty,
+                            Items = deal.Items.Concat(even.Add.Keys.Where(id => !run.Goods.ContainsKey(id))).Except(even.Back.Keys).ToArray(),
+                        };
+                    var step = peddlers.Barter(run, deal);
+                    if (step.Refusal is null) made++;
+                    run = burdens.Tidied(step.Run);
+                }
+                var has = Wealth(run);
+                Assert.False(had.All(x => has.GetValueOrDefault(x.Key) >= x.Value) && has.Any(x => x.Value > had.GetValueOrDefault(x.Key)), $"seed {seed}, day {day}");
+                run = peddlers.Left(run, Camp.State(run)).In(run);
+            }
+        }
+        Assert.True(made > 1000, $"only {made} barters were made");
+    }
+}

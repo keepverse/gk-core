@@ -1,0 +1,9 @@
+[
+  { "id": "good.tusk", "only": "-", "name": "tusk", "text": "-", "from": "foe.boar", "spoils": ["Impact"], "weight": 2, "perSlot": 2, "worth": 8, "tags": ["Dense"] },
+  { "id": "good.shard", "only": "-", "name": "shard", "text": "-", "from": "foe.boar", "asks": ["Impact"], "weight": 2, "perSlot": 2, "worth": 8, "tags": ["Dense"] },
+  { "id": "good.hide", "only": "-", "name": "hide", "text": "-", "from": "foe.boar", "spoils": ["Fire"], "weight": 1, "perSlot": 1, "worth": 5, "tags": ["Long"] },
+  { "id": "good.lead", "only": "-", "name": "lead", "text": "-", "weight": 5, "perSlot": 4, "worth": 10, "tags": ["Dense"] },
+  { "id": "good.pole", "only": "-", "name": "pole", "text": "-", "weight": 1, "perSlot": 1, "worth": 6, "tags": ["Long"] },
+  { "id": "good.wine", "only": "-", "name": "wine", "text": "-", "weight": 4, "perSlot": 2, "worth": 9, "tags": ["Liquid"] },
+  { "id": "good.bead", "only": "-", "name": "bead", "text": "-", "weight": 1, "perSlot": 4, "worth": 3, "tags": [] }
+]

@@ -205,7 +205,7 @@ public sealed class ContentTests
         {
             Seed = seed, Name = "R", Species = c.Species.All[random.Next(c.Species.All.Count)].Id, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Scores = scores, Worn = gear, Xp = 3600, Best = random.Next(3, 11), Won = 5,
         };
-        for (var tries = 0; tries < 200 && run.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(20)].Id).Run;
+        for (var tries = 0; tries < 200 && run.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(c.Nodes.All.Count)].Id).Run;
         return rules.TakeDrop(run with { Spoils = new Spoils(new[] { gear[0] with { Id = "spare" } }) }, "spare").Run;
     }
 }

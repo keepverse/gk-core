@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the band carries, who carries it, what it costs them, and the peddler who takes it. It plugs into the game and names
+       no species, no good and no other part. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Keepverse.Actor\Keepverse.Actor.csproj" />
+    <ProjectReference Include="..\Keepverse.Kernel\Keepverse.Kernel.csproj" />
+    <ProjectReference Include="..\Keepverse.Rpg\Keepverse.Rpg.csproj" />
+    <Using Include="Keepverse.Kernel" />
+    <!-- Units by id: of a good, or of a piece of spare gear. -->
+    <Using Include="System.Collections.Generic.IReadOnlyDictionary&lt;string, int&gt;" Alias="Pack" />
+    <InternalsVisibleTo Include="Keepverse.Band.Tests" />
+  </ItemGroup>
+</Project>
