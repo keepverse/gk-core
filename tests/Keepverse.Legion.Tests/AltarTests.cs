@@ -17,7 +17,7 @@ public class AltarTests
     {
         Seed = 5,
         People = new[] { new Person(RunState.HeroId, "H", "kin.plain") { Scores = new Dictionary<string, int> { ["red"] = 2, ["blue"] = 1 }, Worn = new[] { new Item("club", "item.club", Rarity.Plain, 1, Array.Empty<string>()) } } },
-    }.WithStack("foe.walker", bodies)) is var run ? run with { Kept = run.Kept.With(AltarPart.Name, AltarState.None with { Souls = souls }) } : null!;
+    }.WithStack("foe.walker", bodies)) is var run ? Purse.Gains(run, souls) : null!;
 
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Do(RunState run, string command, object give)

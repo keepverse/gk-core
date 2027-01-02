@@ -24,9 +24,9 @@ public sealed record Origin(Rung Rarity, bool Shining, string From, bool Locked 
 /// <param name="Called">How many calls there ever were; each has its own dice.</param>
 /// <param name="Known">Kinds whose souls were taken: their bodies can be called.</param>
 /// <param name="Last">Whose souls the last fight gave.</param>
-public sealed record AltarState(int Souls, Waited Waited, int Called, IReadOnlyList<string> Known, IReadOnlyList<Taken> Last)
+public sealed record AltarState(Waited Waited, int Called, IReadOnlyList<string> Known, IReadOnlyList<Taken> Last)
 {
-    public static readonly AltarState None = new(0, Waited.None, 0, Array.Empty<string>(), Array.Empty<Taken>());
+    public static readonly AltarState None = new(Waited.None, 0, Array.Empty<string>(), Array.Empty<Taken>());
 }
 
 /// <summary>Souls of one kind, and how many fell for them.</summary>
@@ -98,7 +98,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         _longRun ??= Calling.InTheLongRun(t.Rates, Stands);
         int? SureIn(Rung r) => r == Rung.Heirloom ? t.Rates.SureHeirloom - state.Waited.SinceHeirloom : r == Rung.Sunwoven ? t.Rates.SureSunwoven - state.Waited.SinceSunwoven : null;
         BodyOffer Offer(SpeciesEntry s, int times) => new(s.Id, s.Name, s.Tier, Souls(s) * times, run.Stacks.Where(x => x.Species == s.Id).Sum(x => x.Bodies));
-        return new(state.Souls, state.Last.Select(x => new TakenView(x.Species, x.Bodies == 1 ? C.Species[x.Species].One : C.Species[x.Species].Name, x.Bodies, x.Souls)).ToArray(), t.Rites.Select(r => new RiteView(r.Id, r.Name, r.Text, r.One, r.Ten, r.Leans > 1 ? ElementOf(run) : null, r.Leans > 1 ? t.Turns - (run.Contract - 1) % t.Turns : null)).ToArray(),
+        return new(Purse.Of(run), state.Last.Select(x => new TakenView(x.Species, x.Bodies == 1 ? C.Species[x.Species].One : C.Species[x.Species].Name, x.Bodies, x.Souls)).ToArray(), t.Rites.Select(r => new RiteView(r.Id, r.Name, r.Text, r.One, r.Ten, r.Leans > 1 ? ElementOf(run) : null, r.Leans > 1 ? t.Turns - (run.Contract - 1) % t.Turns : null)).ToArray(),
             _longRun.OrderByDescending(x => x.Key).Select(x => new RungView(x.Key.ToString(), x.Value / 10, SureIn(x.Key), C.Species.All.Where(s => s.Rarity == x.Key).Select(s => new KindView(s.Id, s.One, s.Text)).ToArray())).ToArray(),
             C.Species.All.Where(s => state.Known.Contains(s.Id)).Select(s => Offer(s, t.BodyPrice)).ToArray(),
             C.Species.All.Where(s => run.Stacks.Any(x => x.Species == s.Id)).Select(s => Offer(s, t.PromotePrice)).ToArray());
@@ -146,7 +146,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         if (T.Rites.FirstOrDefault(r => r.Id == rite) is not { } r) return No(run, "There is no such rite.");
         if (count is not (1 or 10)) return No(run, "One can be called, or ten.");
         var (state, price) = (Of(run), count == 10 ? r.Ten : r.One);
-        if (state.Souls < price) return No(run, $"That takes {price} souls, and you have {state.Souls}.");
+        if (Purse.Short(run, price) is { } poor) return No(run, poor);
         var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"call/{state.Called}/{rite}/{count}"));
         var (came, waited) = Calling.Roll(T.Rates, count, state.Waited, Stands, draw);
         var element = r.Leans > 1 ? ElementOf(run) : null;
@@ -155,7 +155,7 @@ public sealed class AltarPart : IActorPart, IGamePart
             var kinds = C.Species.All.Where(s => s.Rarity == rung).SelectMany(s => Enumerable.Repeat(s, ElementOf(s) == element && element is not null ? r.Leans : 1)).ToArray();
             run = Born(run, draw.Pick(kinds), rung, draw, r.Name);
         }
-        return Done(With(run, state with { Souls = state.Souls - price, Waited = waited, Called = state.Called + 1 }));
+        return Done(With(Purse.Pays(run, price), state with { Waited = waited, Called = state.Called + 1 }));
     }
 
     /// <summary>Someone new, at level 1, with the points everyone has spent the way their kind does. They rest in camp.</summary>
@@ -180,22 +180,22 @@ public sealed class AltarPart : IActorPart, IGamePart
         if (C.Species.Find(species) is not { } s || !state.Known.Contains(species)) return No(run, "You have taken no soul of that kind yet.");
         if (bodies < 1) return No(run, "Call one at least.");
         var price = Souls(s) * T.BodyPrice * bodies;
-        if (state.Souls < price) return No(run, $"That takes {price} souls, and you have {state.Souls}.");
+        if (Purse.Short(run, price) is { } poor) return No(run, poor);
         var step = _table!.Welcome(run, species, bodies);
-        return step.Refusal is null ? Done(With(step.Run, state with { Souls = state.Souls - price })) : step;
+        return step.Refusal is null ? Done(Purse.Pays(step.Run, price)) : step;
     }
 
     RunStep Promote(RunState run, string stack)
     {
         if (Fighting(run) is { } why) return No(run, why);
         if (run.Stacks.FirstOrDefault(x => x.Id == stack) is not { } from) return No(run, "There is no such stack.");
-        var (state, s) = (Of(run), C.Species[from.Species]);
+        var s = C.Species[from.Species];
         var price = Souls(s) * T.PromotePrice;
-        if (state.Souls < price) return No(run, $"That takes {price} souls, and you have {state.Souls}.");
+        if (Purse.Short(run, price) is { } poor) return No(run, poor);
         run = run with { Stacks = run.Stacks.Select(x => x == from ? x with { Bodies = x.Bodies - 1 } : x).Where(x => x.Bodies > 0).ToArray() };
         run = _table!.Tell(run, new StackChange(StackChange.Left, from.Id, null, 1, from.Bodies));
         var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"promote/{run.Named}"));
-        return Done(With(Born(run, s, s.Rarity, draw, $"one of your {s.Name}"), state with { Souls = state.Souls - price }));
+        return Done(Purse.Pays(Born(run, s, s.Rarity, draw, $"one of your {s.Name}"), price));
     }
 
     RunStep Rename(RunState run, string who, string name)
@@ -214,6 +214,6 @@ public sealed class AltarPart : IActorPart, IGamePart
         var fallen = story.Fallen.Where(f => f.Side == Side.Enemy).Select(f => C.Species[f.Species]).ToArray();
         var state = Of(after);
         var last = fallen.GroupBy(s => s).Select(g => new Taken(g.Key.Id, g.Count(), g.Count() * Souls(g.Key))).ToArray();
-        return With(after, state with { Last = last, Souls = state.Souls + last.Sum(x => x.Souls), Known = state.Known.Union(fallen.Select(s => s.Id)).OrderBy(id => id, StringComparer.Ordinal).ToArray() });
+        return With(Purse.Gains(after, last.Sum(x => x.Souls)), state with { Last = last, Known = state.Known.Union(fallen.Select(s => s.Id)).OrderBy(id => id, StringComparer.Ordinal).ToArray() });
     }
 }
