@@ -69,10 +69,12 @@ public sealed class BattleState
     public IReadOnlyList<Arrival> Arrivals { get; internal set; } = Array.Empty<Arrival>();
     public IReadOnlyList<Mark> Marks { get; internal set; } = Array.Empty<Mark>();
 
-    /// <summary>Packs on the ground, in the order they came there.</summary>
+    /// <summary>Packs that somebody put down or left, in that order, wherever they are now.</summary>
     public IReadOnlyList<Pile> Piles { get; internal set; } = Array.Empty<Pile>();
-    /// <summary>It was the other side's.</summary>
-    internal bool Wants(Fighter f, Pile p) => All[p.Owner].Side != f.Side;
+    /// <summary>What this one has of others.</summary>
+    public IEnumerable<Pile> BorneBy(Fighter f) => Piles.Where(p => p.By == f.Id);
+    /// <summary>It lies there, was the other side's, and is something for its kind. The player's people take nothing up in a fight.</summary>
+    internal bool Wants(Fighter f, Pile p) => p.By is null && f.Side == Side.Enemy && All[p.Owner].Side != f.Side && Content.Species[f.Build.Species].Mind.Packs > 0;
 
     internal bool Moved;
     internal int Mains;

@@ -67,10 +67,13 @@ public sealed class CarryBalanceTests
     /// <summary>One fight, and what is left of what was brought into it.</summary>
     /// <param name="Kept">Percent of the worth of the band's own goods.</param>
     /// <param name="Worth">Goods kept and won, less the bodies lost, each at its worth.</param>
-    sealed record Wager(string How, int At, string Path, int Seed, bool Won, decimal Lost, decimal Kept, decimal Worth, int Spoiled);
+    /// <param name="Off">Packs of the band that were carried off.</param>
+    /// <param name="Since">The round in which somebody first took one, 0 when nobody did.</param>
+    sealed record Wager(string How, int At, string Path, int Seed, bool Won, decimal Lost, decimal Kept, decimal Worth, int Off, int Since, int Rounds);
 
-    /// <summary>The same fights, entered by a band that bears all it can: with the packs on, with all of them put down first, and with
-    /// one stack that stays by them.</summary>
+    /// <summary>The same fights, entered by a band that bears all it can: with the packs on, with all of them put down first and
+    /// nobody minding them, and with one stack that stands on its own while everybody strikes at a thief they can reach. Whoever plays here
+    /// looks one turn ahead and runs after nobody, so what a chase is worth is not seen.</summary>
     [Theory]
     [InlineData(0)]
     [InlineData(4)]
@@ -83,7 +86,7 @@ public sealed class CarryBalanceTests
         foreach (var way in ways)
         {
             var all = results.Where(r => r.How == way).ToArray();
-            Say($"{Size(each)}, {way,-8}: won {100m * all.Count(r => r.Won) / all.Length:0.0}% of {all.Length}, lost {all.Average(r => r.Lost):0}% of its bodies, kept {all.Average(r => r.Kept):0}% of its goods ({all.Where(r => r.Won).Average(r => r.Kept):0}% after a win), worth {all.Average(r => r.Worth):0} a fight; spoiled {all.Average(r => r.Spoiled):0.0} times");
+            Say($"{Size(each)}, {way,-8}: won {100m * all.Count(r => r.Won) / all.Length:0.0}% of {all.Length}, lost {all.Average(r => r.Lost):0}% of its bodies, kept {all.Average(r => r.Kept):0}% of its goods ({all.Where(r => r.Won).Average(r => r.Kept):0}% after a win), worth {all.Average(r => r.Worth):0} a fight; a pack carried off in {100m * all.Count(r => r.Won && r.Off > 0) / all.Count(r => r.Won):0}% of wins and {100m * all.Count(r => r.Off > 0) / all.Length:0}% of all, {all.Average(r => r.Rounds):0.0} rounds, taken in {100m * all.Count(r => r.Since > 0) / all.Length:0}% and in round {all.Where(r => r.Since > 0).Select(r => r.Since).DefaultIfEmpty(0).Average():0.0}");
         }
         var on = results.Where(r => r.How == "kept on").ToDictionary(r => (r.Path, r.At, r.Seed));
         foreach (var way in ways.Skip(1))
@@ -111,22 +114,25 @@ public sealed class CarryBalanceTests
         var fight = run.Offers.Single(o => o.Kind == "Even").Fight;
         var names = run.Meet(Pack.Rules, fight).Warband.Select(p => p.Name).ToArray();
         var s = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, fight, way == "kept on" ? null : names)).State;
-        // The slowest stack is the one that stays.
+        // The slowest stack is the one that stays, on its own pack.
         var guard = s.Fighters.Where(f => f.Side == Side.Warband && f.Build.Id != RunState.HeroId).OrderBy(f => f.Stats.Move).ThenBy(f => f.Id).First().Id;
-        int Away(BattleState b) => b.Piles.Where(p => b.Fighters[p.Owner].Side == Side.Warband).Select(p => b.Field.Hexes[p.At].DistanceTo(b.Fighters[guard].Hex)).DefaultIfEmpty(0).Min();
+        // Somebody who minds the packs would rather fell a thief than hurt anybody else.
+        decimal Thieves(BattleState b) => b.Piles.Where(p => p.By is { } by && b.Fighters[p.Owner].Side == Side.Warband).Select(p => b.Fighters[p.By!.Value]).Distinct().Sum(f => f.Left ? 200 : f.Alive ? 50 + 100m * f.Hp / f.MaxHp : 0);
+        decimal Off(BattleState b) => b.Piles.FirstOrDefault(p => p.Owner == guard) is { By: null } own && own.At != b.Fighters[guard].At ? 500 : 0;
+        var since = 0;
         while (s.Outcome == Outcome.None)
         {
-            var now = s;
-            s = Battle.Apply(s, Greedy.Choose(s, way == "guarded" && s.Current!.Id == guard ? next => Away(next) <= 1 || Away(next) < Away(now) : null)).State;
+            if (since == 0 && s.Piles.Any(p => p.By is not null)) since = s.Round;
+            s = Battle.Apply(s, Greedy.Choose(s, way != "guarded" ? null : s.Current!.Id == guard ? b => -Thieves(b) - Off(b) : b => -Thieves(b))).State;
         }
         var (won, backs) = (s.Outcome == Outcome.Won, BandState.Of(run)!.Backs);
         decimal WorthOf(IReadOnlyDictionary<string, int> pack) => pack.Sum(x => (decimal)x.Value * c.Goods[x.Key].Worth);
-        decimal Of(Fighter f) => s.Piles.FirstOrDefault(p => p.Owner == f.Id) is not { } pile ? (f.Side == Side.Warband ? WorthOf(f.Build.Known.Of<Burden>("band")!.Pack) : 0) : won ? WorthOf(Burdens.Unspoiled(c, f.Build.Known.Of<Burden>("band")!.Pack, pile.Times)) : 0;
+        decimal Of(Fighter f) => (s.Piles.FirstOrDefault(p => p.Owner == f.Id) is { } pile ? won && pile.By is null : f.Side == Side.Warband) ? WorthOf(f.Build.Known.Of<Burden>("band")!.Pack) : 0;
         var ours = s.Fighters.Where(f => f.Side == Side.Warband).ToArray();
         var stacks = ours.Where(f => f.Build.Id != RunState.HeroId).ToArray();
         var fell = stacks.Sum(f => Number(Peddlers.WorthOf(t, c.Species[f.Build.Species])) * (f.StartBodies - (f.Fell ? 0 : f.Bodies)));
         var kept = ours.Sum(Of);
-        return new(way, at, path, seed, won, 100m * stacks.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies)) / stacks.Sum(f => f.StartBodies), 100 * kept / backs.Values.Sum(b => WorthOf(b.Pack)), kept + s.Fighters.Where(f => f.Side == Side.Enemy).Sum(Of) - fell, s.Piles.Sum(p => p.Times));
+        return new(way, at, path, seed, won, 100m * stacks.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies)) / stacks.Sum(f => f.StartBodies), 100 * kept / backs.Values.Sum(b => WorthOf(b.Pack)), kept + s.Fighters.Where(f => f.Side == Side.Enemy).Sum(Of) - fell, s.Piles.Count(p => p.By is { } by && s.Fighters[by].Left), since, s.Round);
     }
 
     /// <summary>A hero of this level with the stack they begin with, or with so many of three kinds. The contract is written for as many as

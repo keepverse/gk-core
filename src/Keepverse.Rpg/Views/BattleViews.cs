@@ -17,13 +17,13 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
     /// <summary>What it bore lies on the ground.</summary>
     public bool Down { get; init; }
 }
-/// <summary>A pack on the ground. There may be more than one on a hex.</summary>
+/// <summary>A pack on the ground, or on the back of whoever took it. There may be more than one on a hex. One that was carried off
+/// is no longer told.</summary>
 /// <param name="Side">Whose it was.</param>
-/// <param name="Left">Percent of it.</param>
-/// <param name="Holds">What is left in it.</param>
-public sealed record PileView(Hex At, string Owner, string Side, int Left, IReadOnlyList<Fact> Holds);
-/// <param name="Left">Percent of that pack, once it has been there.</param>
-public sealed record SpoilView(string Owner, Hex At, int Left);
+/// <param name="By">The enemy who has it.</param>
+/// <param name="Off">In which of its next turns that one is over the rim with it, if nobody stops it; none when it gets nowhere.</param>
+public sealed record PileView(Hex At, string Owner, string Side, IReadOnlyList<Fact> Holds, string? By = null, int? Off = null);
+public sealed record TakeView(string Owner, Hex At);
 public sealed record TileView(Hex At, string Ground);
 /// <param name="Astray">It will do as it likes in that turn, if nothing changes.</param>
 public sealed record TurnView(string Actor, string Round, string State, bool Astray = false);
@@ -38,8 +38,11 @@ public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? T
     public bool Leaves { get; init; }
     /// <summary>The Quick it adds to this turn.</summary>
     public QuickIntent? Quick { get; init; }
-    /// <summary>Packs it ends its turn on, and spoils a part of.</summary>
-    public IReadOnlyList<SpoilView> Spoils { get; init; } = Array.Empty<SpoilView>();
+    /// <summary>Packs it ends its turn on, and takes.</summary>
+    public IReadOnlyList<TakeView> Takes { get; init; } = Array.Empty<TakeView>();
+    /// <summary>In which of its turns it is over the rim with the packs it has or takes now, this one being the first. None when it
+    /// has none, or gets nowhere.</summary>
+    public int? Off { get; init; }
 }
 /// <param name="Hexes">Where it takes its owner, step by step, or else what it covers.</param>
 /// <param name="First">It comes before the Main.</param>
@@ -82,8 +85,9 @@ public static class BattlePages
         WordsOf(s), contract is null ? null : new ContractBrief(fight.Level, contract.Kind),
         CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null) { Piles = Piles(s) };
 
-    static IReadOnlyList<PileView> Piles(BattleState s) => s.Piles.Select(p => (Pile: p, Of: s.Fighters[p.Owner]))
-        .Select(x => new PileView(s.Field.Hexes[x.Pile.At], x.Of.Name, x.Of.Side == Side.Warband ? "warband" : "enemy", Rounding.HalfUp(s.Content.Tuning.Piles.Left(x.Pile.Times)), s.Content.Parts.SelectMany(p => p.Lies(s.Content, x.Of.Build.Known, x.Pile.Times)).ToArray())).ToArray();
+    static IReadOnlyList<PileView> Piles(BattleState s) => s.Piles.Select(p => (Pile: p, Of: s.Fighters[p.Owner], By: p.By is { } by ? s.Fighters[by] : null)).Where(x => x.By?.Left != true)
+        .Select(x => new PileView(x.By?.Hex ?? s.Field.Hexes[x.Pile.At], x.Of.Name, x.Of.Side == Side.Warband ? "warband" : "enemy", s.Content.Parts.SelectMany(p => p.Lies(s.Content, x.Of.Build.Known)).ToArray(),
+            x.By?.Name, x.By is null ? null : Resolver.TurnsToLeave(s, x.By))).ToArray();
 
     /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
     /// that anyone here, or still to come, is made of.</summary>

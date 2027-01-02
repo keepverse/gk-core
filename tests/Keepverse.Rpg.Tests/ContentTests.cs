@@ -1,5 +1,6 @@
 using System.Globalization;
 using Keepverse.Actor;
+using Keepverse.Band;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -100,7 +101,10 @@ public sealed class ContentTests
 
             // What fire and thorns leave comes only with the land a fight is on.
             var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = new[] { "ground.ash", "ground.bramble", "ground.pit" }[random.Next(3)] } : g).ToArray();
-            var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight with { Ground = ground }));
+            // Everybody has a light pack, and it lies on the ground.
+            run = (BandState.New with { Backs = run.Stacks.Select(s => s.Id).Append(RunState.HeroId).ToDictionary(id => id, _ => new Burden(Pack.Band.Tuning.Levels.All[0].Id, 50, new Dictionary<string, int>())) }).In(run);
+            var meet = run.Meet(Pack.Rules, offer.Fight with { Ground = ground });
+            var step = Battle.Start(Pack.Rules, meet with { Down = meet.Warband.Select(p => p.Name).ToArray() });
             foreach (var g in ground) Use(g.Ground);
             Use("ground.open");
             foreach (var t in offer.Fight.Twists.Append(offer.Fight.Opening)) Use(t);
