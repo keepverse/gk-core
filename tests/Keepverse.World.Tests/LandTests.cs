@@ -171,7 +171,7 @@ public class LandTests
         Assert.Equal("eaten", step.World.Find("cap-27")!.State);
         Assert.Null(Small.Land.Days(step.World, 3).World.Find("cap-27"));
         // The others were beaten, or are gone: theirs comes on the same day.
-        foreach (var left in new[] { 0, 1 }) Assert.Equal(day, Finds(Small.Land.Fought(w, "fight", "us", far, 3, left, won: true), near));
+        foreach (var left in new[] { 0, 1 }) Assert.Equal(day, Finds(Small.Land.Fought(w, "fight", "us", 3, new[] { (far, left) }, won: true), near));
         // Who is there first has it, and nobody else.
         var taken = Send(Send(Small.Land.Days(Send(w, "go", 14).World, 1).World, "go", 14).World, "use", -1, "cap-27/hand");
         Assert.Null(taken.Refusal);
@@ -271,12 +271,12 @@ public class LandTests
         w = Send(w, "go", 9).World;
         var met = Send(w, "meet", with: "wild-9");
         Assert.Equal(("met", "wild-9", Small.Us(w)[Marching.Effort] - 2), (met.Told.Single().What, met.Told.Single().Whom, Small.Us(met.World)[Marching.Effort]));
-        var lost = Small.Land.Fought(met.World, "fight", "us", "wild-9", 2, 3, won: false);
+        var lost = Small.Land.Fought(met.World, "fight", "us", 2, new[] { ("wild-9", 3) }, won: false);
         Assert.Equal((0, 0, 2, 3), (Small.Us(lost).At, Small.Us(lost)[Marching.Effort], Small.Us(lost)[Marching.Bodies], lost.Find("wild-9")![Marching.Bodies]));
         Assert.Equal(3, lost.Memory.Pieces.Single().Piece[Marching.Bodies]);
-        var won = Small.Land.Fought(met.World, "fight", "us", "wild-9", 5, 1, won: true);
+        var won = Small.Land.Fought(met.World, "fight", "us", 5, new[] { ("wild-9", 1) }, won: true);
         Assert.True(won.Page.Grid.Distance(won.Find("wild-9")!.At, Small.Us(won).At) > 1);
-        Assert.Null(Small.Land.Fought(met.World, "fight", "us", "wild-9", 5, 0, won: true).Find("wild-9"));
+        Assert.Null(Small.Land.Fought(met.World, "fight", "us", 5, new[] { ("wild-9", 0) }, won: true).Find("wild-9"));
     }
 
     [Fact]

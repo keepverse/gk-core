@@ -11,10 +11,11 @@ public sealed record AttributeEntry(string Id, string Name, string Text, IReadOn
 /// <param name="Swaps">Its owner and the one it is aimed at change places.</param>
 /// <param name="Stands">Nobody moves in this turn once they have used it.</param>
 /// <param name="Follows">It can only follow the Main of the same turn.</param>
+/// <param name="Blind">It strikes whoever stands there, friend or not.</param>
 /// <param name="Prepared">It is shown where it will land, and lands there when its owner acts again, whoever stands there then.</param>
 public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, IReadOnlyList<string> Tags, Shape Shape, int Range, int Radius,
     decimal Coef, int Cooldown, int Push, int Pull, int Chains, int Stacks, decimal Ward, decimal Heal, decimal Order, bool Cleanses, bool Prepared,
-    string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need) : Entry(Id, Name, Text);
+    string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need, bool Blind = false) : Entry(Id, Name, Text);
 
 /// <param name="Turns">Activations of the bearer it lasts; for a counted status, one is lost each.</param>
 /// <param name="Rounds">Or: round ends it outlives.</param>
@@ -51,10 +52,19 @@ public sealed record FoeRule(int From, bool Champion, bool Support, int Chance);
 /// <param name="Rounds">Where each of their days has them, over and over.</param>
 /// <param name="Range">How far from home they go, in effort.</param>
 /// <param name="Roams">What they walk in one night, in effort.</param>
-public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds, string Mood, string SleepsIn, string DrinksAt, IReadOnlyList<Haunt> Rounds, int Range, int Roams);
+/// <param name="From">The level of the hero from which on they come.</param>
+/// <param name="Most">There are never more of them in one place, however strong it is.</param>
+/// <param name="Hunts">How it lives, for the few that live on the others.</param>
+public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds, string Mood, string SleepsIn, string DrinksAt, IReadOnlyList<Haunt> Rounds, int Range, int Roams, int From = 1, int Most = int.MaxValue, Hunting? Hunts = null);
 
-/// <summary>Where a day has wild creatures: lying where their kind lies, at the nearest water, at home, or anywhere within their range.</summary>
-public enum Haunt { Sleep, Drink, Home, Far }
+/// <param name="Eats">The kinds it goes for, and takes from when it lies beside them.</param>
+/// <param name="Takes">So many bodies it eats in a night, at most.</param>
+/// <param name="Through">Ground that stops everybody else, and what is left of it where this one has gone through.</param>
+/// <param name="Effort">What a hex of that costs it.</param>
+public sealed record Hunting(IReadOnlyList<string> Eats, int Takes, IReadOnlyDictionary<string, string> Through, int Effort);
+
+/// <summary>Where a day has wild creatures: lying where their kind lies, at the nearest water, at home, anywhere within their range, or beside whoever they live on.</summary>
+public enum Haunt { Sleep, Drink, Home, Far, Hunt }
 
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>
