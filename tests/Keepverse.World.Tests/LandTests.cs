@@ -65,6 +65,19 @@ public class LandTests
     }
 
     [Fact]
+    public void Nobody_where_somebody_was_is_told_when_one_comes_to_look()
+    {
+        var w = Send(Small.Draw("C..W......"), "go", 1).World;
+        w = Small.Land.Days(w, 1).World;
+        // They move on while the legion is away.
+        w = Small.Land.Days(w with { Pieces = w.Pieces.Select(p => p.Id == "us" ? p with { At = 9 } : p).ToArray() }, 1).World;
+        var door = new Door(Small.Content, w);
+        door.Through(Hand.Sim, "test", new Change.Move("wild-3", 0));
+        var back = Small.Land.Send(door.World, Go(5));
+        Assert.Contains(back.Told, t => t.What == "gone" && t.At == 3 && t.Numbers["bodies"] == 4);
+    }
+
+    [Fact]
     public void A_thing_gives_once_and_time_fills_it_again()
     {
         var w = Small.Draw("CT..");

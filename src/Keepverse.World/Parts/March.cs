@@ -98,6 +98,8 @@ internal sealed class March : IWorldPart
     {
         var news = fresh.Where(p => p.Kind != Kinds.Sign).ToArray();
         foreach (var p in news) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
+        // Nobody where somebody was: worth a word, for it may be why one came.
+        foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Player, because, ("bodies", s.Piece[Marching.Bodies]));
         // Tracks are worth a word, and no reason to stop: one may follow them or not.
         if (news.Length == 0 && fresh.Where(p => p.Kind == Kinds.Sign).OrderByDescending(p => p.Since).FirstOrDefault() is { } track) door.Tell("tracks", track.At, id, track.Id, Hand.Player, because);
         return news.FirstOrDefault();

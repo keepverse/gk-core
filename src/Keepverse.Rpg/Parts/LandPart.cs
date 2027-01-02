@@ -169,7 +169,8 @@ public sealed class LandPart : IGamePart
         var (us, before) = (Who(give), Ready(run, w));
         var seen = _land.Foresee(before, new("foreseen", "use", us, -1, $"{Given.Text(give, "thing")}/{Given.Text(give, "with")}"));
         return seen.Refusal is { } why ? new(null, why) : new(new UsePreview(before.Find(us)![Marching.Effort] - seen.World.Find(us)![Marching.Effort],
-            seen.Told.Where(t => t.What == "changed").Select(t => new Becomes(w.Page.Grid.Hexes[t.At], Land.GroundAt(_world, seen.World, t.At).Id)).ToArray(), Threatened(seen.World)));
+            seen.Told.Where(t => t.What == "changed").Select(t => new Becomes(w.Page.Grid.Hexes[t.At], Land.GroundAt(_world, seen.World, t.At).Id)).ToArray(), Threatened(seen.World),
+            seen.World.Memory.Days.Zip(w.Memory.Days).Count(d => d.First > 0 && d.Second == 0)));
     }
 
     IReadOnlyList<Hex> Threatened(World.World w) => Deeds.Threatened(_world, _land.Believed(w)).Select(h => w.Page.Grid.Hexes[h]).ToArray();
@@ -259,7 +260,7 @@ public sealed class LandPart : IGamePart
         var hexes = Enumerable.Range(0, grid.Count).ToArray();
         return new(_pages.Brief(run), land.Name, land.Text, w.Day, w.Page.Wide, _world.Grounds.ToDictionary(g => g.Sign, g => g.Id),
             hexes.Chunk(w.Page.Wide).Select(row => new string(row.Select(h => b.GroundAt(h)?.Sign ?? ' ').ToArray())).ToArray(),
-            hexes.Select(h => b.InSight(h) ? 0 : b.SeenOn(h) == 0 ? -1 : Math.Max(1, w.Day - b.SeenOn(h))).ToArray(), Place(b.Camp),
+            hexes.Select(h => b.SeenOn(h) == 0 ? -1 : w.Day - b.SeenOn(h)).ToArray(), Place(b.Camp),
             b.Names.Select(n => new PlaceName(n.Zone.Name, Place(n.Zone.Centre), n.Seen)).ToArray(),
             b.Legions.Select(l => new LegionView(l.Id, run.Hero.Name, run.Hero.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp, _moods.NoticedAt(l),
                 run.People.Where(p => p.Legion is null && p.Id != RunState.HeroId).Select(p => new MarchingStack(p.Species, p.Name, 1)).Concat(With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies))).ToArray())).ToArray(),

@@ -270,7 +270,7 @@ def land(v):
     for r, row in enumerate(v["rows"]):
         cells = [on.get(f"{c},{r}") or ("!" if f"{c},{r}" in hot else None) or ("?" if sign == " " else sign) for c, sign in enumerate(row)]
         print(f"{r:>2} " + (" " if r % 2 else "") + "".join(x + ("'" if v["ages"][r * v["wide"] + c] > 0 else " ") for c, x in enumerate(cells)))
-    print("@ you, ^ camp, ? nobody has been there, ' not in sight now; " + ("! may burn tonight; " if hot else "") + ", ".join(f"{k} {v['words'][g]['name']}" for k, g in v["legend"].items()))
+    print("@ you, ^ camp, ? nobody has been there, ' not seen today; " + ("! may burn tonight; " if hot else "") + ", ".join(f"{k} {v['words'][g]['name']}" for k, g in v["legend"].items()))
     for n in v["names"]: print(f"  {n['name']} at {spot(n['at'])}{'' if n['seen'] else ', they say'}")
     for k, p in lettered(v).items():
         when = "they say" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
