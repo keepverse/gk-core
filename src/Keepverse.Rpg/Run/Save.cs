@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -15,12 +17,45 @@ public static class Save
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
     };
 
+    /// <summary>A list that a save does not speak of is empty, never null: it was written before anybody kept one. This holds for the
+    /// run and for whatever its parts keep, so a new list needs no step between versions.</summary>
+    internal static T Filled<T>(T read) where T : class
+    {
+        Fill(read);
+        return read;
+    }
+
+    static void Fill(object? read)
+    {
+        switch (read)
+        {
+            case null or string or Kept: return;
+            case System.Collections.IDictionary map: foreach (var x in map.Values) Fill(x); return;
+            case System.Collections.IEnumerable list: foreach (var x in list) Fill(x); return;
+        }
+        if (read.GetType().IsValueType || read.GetType().Namespace?.StartsWith("Keepverse", StringComparison.Ordinal) != true) return;
+        foreach (var (property, nothing) in Lists.GetOrAdd(read.GetType(), Holds))
+            if (property.GetValue(read) is { } there) Fill(there);
+            else if (nothing is not null) property.SetValue(read, Activator.CreateInstance(nothing));
+    }
+
+    /// <summary>What of a type may hold lists, and what stands for a list that is missing.</summary>
+    static (PropertyInfo Property, Type? Nothing)[] Holds(Type type)
+    {
+        var nullable = new NullabilityInfoContext();
+        Type? Nothing(PropertyInfo p) => p.PropertyType.IsGenericType && Empty.TryGetValue(p.PropertyType.GetGenericTypeDefinition(), out var of) && nullable.Create(p).WriteState == NullabilityState.NotNull ? of.MakeGenericType(p.PropertyType.GetGenericArguments()) : null;
+        return type.GetProperties().Where(p => p.CanWrite && !p.PropertyType.IsValueType && p.PropertyType != typeof(string) && p.GetCustomAttribute<JsonIgnoreAttribute>() is null).Select(p => (p, Nothing(p))).ToArray();
+    }
+
+    static readonly ConcurrentDictionary<Type, (PropertyInfo Property, Type? Nothing)[]> Lists = new();
+    static readonly IReadOnlyDictionary<Type, Type> Empty = new Dictionary<Type, Type> { [typeof(IReadOnlyList<>)] = typeof(List<>), [typeof(IReadOnlyDictionary<,>)] = typeof(Dictionary<,>) };
+
     public static string Write(RunState run) => JsonSerializer.Serialize(run, Options);
 
     public static RunState Read(RpgRules rules, string json)
     {
         RunState run;
-        try { run = JsonSerializer.Deserialize<RunState>(Upgraded(rules.Content, json), Options) ?? throw new JsonException("it is empty"); }
+        try { run = Filled(JsonSerializer.Deserialize<RunState>(Upgraded(rules.Content, json), Options) ?? throw new JsonException("it is empty")); }
         catch (JsonException e) { throw new ContentException($"save: {e.Message}"); }
         if (run.Version != RunState.CurrentVersion) throw new ContentException($"save: version {run.Version} cannot be read, only {RunState.CurrentVersion}");
         Check(rules.Content, run);
@@ -46,6 +81,7 @@ public static class Save
         if (Version() == 4) WithPeople(save);
         // Before version 6 nobody could put a pack down, and nothing has to be changed for it.
         if (Version() == 5) save["version"] = 6;
+        WithLevels(save);
         return save;
     }
 
@@ -110,6 +146,13 @@ public static class Save
         }
         save["people"] = new JsonArray(hero);
         save["version"] = 5;
+    }
+
+    /// <summary>Until stacks learned by themselves they were as good as their hero.</summary>
+    static void WithLevels(JsonObject save)
+    {
+        if (save["people"]?[0]?["xp"] is not { } hero) return;
+        foreach (var stack in save["stacks"]?.AsArray().OfType<JsonObject>() ?? Array.Empty<JsonObject>()) stack["xp"] ??= Copy(hero);
     }
 
     static void Check(RpgContent c, RunState run)

@@ -148,7 +148,7 @@ internal sealed class BandPages
         var (run, state) = Of(given);
         var p = state.Peddler!;
         return new(Peddler(state), _peddlers.Here(state), (p.Gear ?? Array.Empty<Item>()).Select(i => new ForSaleView(_table.Look(run, i), Peddlers.Told(_peddlers.Asks(i), up: true), _table.Wearing(run, i))).ToArray(),
-            (p.People ?? Array.Empty<Hire>()).Select(h => (h.Bodies, Kind: C.Species[h.Species])).Select(h => new PeopleView(h.Kind.Id, h.Bodies == 1 ? h.Kind.One : h.Kind.Name, h.Kind.Text, h.Bodies, Peddlers.Told(_peddlers.Asks(run, h.Kind.Id), up: true))).ToArray(),
+            (p.People ?? Array.Empty<Hire>()).Select(h => (h.Bodies, Kind: C.Species[h.Species])).Select(h => new PeopleView(h.Kind.Id, h.Bodies == 1 ? h.Kind.One : h.Kind.Name, h.Kind.Text, h.Bodies, Peddlers.Told(_peddlers.Asks(h.Kind.Id), up: true))).ToArray(),
             run.Goods.Select(g => Yours(p, g.Key, g.Value)).ToArray(), run.Bag.Select(i => new SpareView(_table.Look(run, i), Peddlers.Told(_peddlers.Worth(i)))).ToArray());
     }
 
@@ -175,8 +175,8 @@ internal sealed class BandPages
         var none = Array.Empty<string>();
         var give = d.Goods.Select(g => Good(g.Key, g.Value)).Concat(d.Items.Select(id => run.Bag.First(i => i.Id == id)).Select(i => new LineView(i.Id, NameOf(run, i), 1, Peddlers.Told(_peddlers.Worth(i)), none))).ToArray();
         var take = d.Buys.Select(id => p.Gear!.First(i => i.Id == id)).Select(i => new LineView(i.Id, NameOf(run, i), 1, Peddlers.Told(_peddlers.Asks(i), up: true), none))
-            .Concat(d.Bodies.Select(b => new LineView(b.Key, b.Value == 1 ? C.Species[b.Key].One : C.Species[b.Key].Name, b.Value, Peddlers.Told(b.Value * _peddlers.Asks(run, b.Key), up: true), none))).ToArray();
-        var (gives, asks) = (_peddlers.Gives(run, p, d), _peddlers.Asks(run, p, d));
+            .Concat(d.Bodies.Select(b => new LineView(b.Key, b.Value == 1 ? C.Species[b.Key].One : C.Species[b.Key].Name, b.Value, Peddlers.Told(b.Value * _peddlers.Asks(b.Key), up: true), none))).ToArray();
+        var (gives, asks) = (_peddlers.Gives(run, p, d), _peddlers.Asks(p, d));
         IReadOnlyList<ThingView> Things(Pack pack) => pack.Select(x => new ThingView(x.Key, NameOf(run, x.Key), x.Value)).ToArray();
         var even = _peddlers.Even(run, p, d) is { } e ? new EvenView(Things(e.Add), Things(e.Back)) : null;
         var after = _burdens.Tidied(_peddlers.Bartered(run, state, d).Run);

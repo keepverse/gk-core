@@ -133,7 +133,13 @@ public sealed class Run
     internal static RunState Earned(RunState run, BattleState field, int xp)
     {
         var (c, level) = (field.Content, run.Hero.Level(field.Content));
-        return field.Fighters.Select(f => f.Build.Id).OfType<string>().Aggregate(run, (now, who) => now.With(who, p => p with { Xp = p.Xp + xp * (100 + c.Tuning.Behind * Math.Max(0, level - p.Level(c))) / 100 }));
+        int After(int had) => had + xp * (100 + c.Tuning.Behind * Math.Max(0, level - Levels.Of(c, had))) / 100;
+        var there = field.Fighters.Select(f => f.Build.Id).OfType<string>().ToHashSet();
+        return run with
+        {
+            People = run.People.Select(p => there.Contains(p.Id) ? p with { Xp = After(p.Xp) } : p).ToArray(),
+            Stacks = run.Stacks.Select(s => there.Contains(s.Id) ? s with { Xp = After(s.Xp) } : s).ToArray(),
+        };
     }
 
     /// <param name="who">Whom it is for; the same for all that follow.</param>

@@ -20,7 +20,16 @@ public sealed record Captain(string Species, string Opening);
 /// <param name="Id">Its own for as long as it lasts, and never given again.</param>
 /// <param name="Legion">Where it stands: none with the hero, or the id of a legion that was split off.</param>
 /// <param name="Leader">Who leads it: none for the hero.</param>
-public sealed record Stack(string Id, string Species, int Bodies, string? Legion = null, string? Leader = null);
+public sealed record Stack(string Id, string Species, int Bodies, string? Legion = null, string? Leader = null)
+{
+    /// <summary>What its bodies have learned, on the average: whoever is new among them knows little.</summary>
+    public int Xp { get; init; }
+
+    public int Level(RpgContent c) => Levels.Of(c, Xp);
+
+    /// <summary>With so many more, who have learned so much.</summary>
+    public Stack Joined(int bodies, int xp) => this with { Bodies = Bodies + bodies, Xp = (int)(((long)Xp * Bodies + (long)xp * bodies) / (Bodies + bodies)) };
+}
 
 /// <summary>One player's whole game. Commands turn it into a new one; it is never changed.</summary>
 public sealed record RunState
@@ -51,8 +60,8 @@ public sealed record RunState
     public static string StackId(int born) => FormattableString.Invariant($"stack-{born}");
 
     /// <summary>With one more stack beside those there are.</summary>
-    public RunState WithStack(string species, int bodies, string? legion = null) =>
-        this with { Born = Born + 1, Stacks = Stacks.Append(new Stack(StackId(Born + 1), species, bodies, legion)).ToArray() };
+    public RunState WithStack(string species, int bodies, string? legion = null, int xp = 0) =>
+        this with { Born = Born + 1, Stacks = Stacks.Append(new Stack(StackId(Born + 1), species, bodies, legion) { Xp = xp }).ToArray() };
     /// <summary>Parts of creatures and whatever else can be carried, by id.</summary>
     public IReadOnlyDictionary<string, int> Goods { get; init; } = new Dictionary<string, int>();
     public int Won { get; init; }
@@ -102,16 +111,21 @@ public sealed record RunState
 
     public Build BuildOf(RpgRules rules, Person p) => p.Build(rules.Content) with { Known = Known(rules, p.Id) };
 
-    /// <summary>What the stacks that march are worth, in the prices of their species.</summary>
-    public decimal Worth(RpgContent c) => Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost)
-        + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * c.Tuning.Curve(Tuning.LevelCurve, p.Level(c)) / c.Tuning.Curve(Tuning.LevelCurve, Hero.Level(c)));
+    /// <summary>What everyone beside the hero is worth, in the prices of their species. Whoever has learned less than the hero counts
+    /// for less.</summary>
+    public decimal Worth(RpgContent c)
+    {
+        decimal Grown(int level) => c.Tuning.Curve(Tuning.LevelCurve, level) / c.Tuning.Curve(Tuning.LevelCurve, Hero.Level(c));
+        return Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost * Grown(s.Level(c)))
+            + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * Grown(p.Level(c)));
+    }
 
     /// <summary>Those with a name who march, the hero first.</summary>
     public IReadOnlyList<Build> Leaders(RpgRules rules) => People.Where(p => p.Legion is null).Select(p => BuildOf(rules, p)).ToArray();
 
     /// <summary>The stacks that march, each under one of <paramref name="leaders"/>.</summary>
     public IReadOnlyList<Build> March(RpgRules rules, IReadOnlyList<Build> leaders) => Stacks.Where(s => s.Legion is null)
-        .Select(s => Build.Stack(rules.Content, s.Species, leaders[0].Level, s.Bodies, Side.Warband, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0]) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
+        .Select(s => Build.Stack(rules.Content, s.Species, s.Level(rules.Content), s.Bodies, Side.Warband, leaders.FirstOrDefault(l => l.Id == s.Leader) ?? leaders[0]) with { Id = s.Id, Known = Known(rules, s.Id) }).ToArray();
 
     Kept Known(RpgRules rules, string who) => rules.Content.Parts.Aggregate(Kept.Nothing, (known, part) => part.Knows(rules, this, who) is { } what ? known.With(part.Id, what) : known);
 
@@ -124,8 +138,12 @@ public sealed record RunState
     }
 }
 
-internal static class Levels
+/// <summary>Experience and levels: one ladder for everybody.</summary>
+public static class Levels
 {
+    /// <summary>The experience a level begins at.</summary>
+    public static int At(RpgContent c, int level) => Enumerable.Range(1, Math.Min(level, c.Tuning.LevelCap) - 1).Sum(n => ToNext(c, n));
+
     public static int ToNext(RpgContent c, int level) => level >= c.Tuning.LevelCap ? 0 : c.Tuning.LevelXp + c.Tuning.LevelXpStep * (level - 1);
 
     public static int Of(RpgContent c, int xp)

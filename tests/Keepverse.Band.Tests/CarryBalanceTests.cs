@@ -121,7 +121,7 @@ public sealed class CarryBalanceTests
         decimal Of(Fighter f) => s.Piles.FirstOrDefault(p => p.Owner == f.Id) is not { } pile ? (f.Side == Side.Warband ? WorthOf(f.Build.Known.Of<Burden>("band")!.Pack) : 0) : won ? WorthOf(Burdens.Unspoiled(c, f.Build.Known.Of<Burden>("band")!.Pack, pile.Times)) : 0;
         var ours = s.Fighters.Where(f => f.Side == Side.Warband).ToArray();
         var stacks = ours.Where(f => f.Build.Id != RunState.HeroId).ToArray();
-        var fell = stacks.Sum(f => (f.StartBodies - (f.Fell ? 0 : f.Bodies)) * c.Species[f.Build.Species].Cost) * t.BodyWorth * (100 + t.PerLevel * (at - 1)) / 100;
+        var fell = stacks.Sum(f => (f.StartBodies - (f.Fell ? 0 : f.Bodies)) * Peddlers.WorthOf(t, c.Species[f.Build.Species]));
         var kept = ours.Sum(Of);
         return new(way, at, path, seed, won, 100m * stacks.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies)) / stacks.Sum(f => f.StartBodies), 100 * kept / backs.Values.Sum(b => WorthOf(b.Pack)), kept + s.Fighters.Where(f => f.Side == Side.Enemy).Sum(Of) - fell, s.Piles.Sum(p => p.Times));
     }
@@ -132,7 +132,7 @@ public sealed class CarryBalanceTests
     {
         var hero = GrownHero.Of(path, at);
         var own = hero.Run((ulong)seed * 7919);
-        return each == 0 ? own : new Run(Pack.Rules).TakeDrop(new[] { "species.spearman", "species.bowman", "species.swordsman" }.Aggregate(own with { Stacks = Array.Empty<Stack>() }, (r, kind) => r.WithStack(kind, each)) with { Spoils = new Spoils(new[] { hero.Gear[0] with { Id = "spare" } }) }, "spare").Run;
+        return each == 0 ? own : new Run(Pack.Rules).TakeDrop(new[] { "species.spearman", "species.bowman", "species.swordsman" }.Aggregate(own with { Stacks = Array.Empty<Stack>() }, (r, kind) => r.WithStack(kind, each, xp: r.Hero.Xp)) with { Spoils = new Spoils(new[] { hero.Gear[0] with { Id = "spare" } }) }, "spare").Run;
     }
 
     /// <summary>What one market day was.</summary>

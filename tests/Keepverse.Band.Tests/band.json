@@ -7,12 +7,12 @@
   ],
   "spareGear": {
     "weapon": { "weight": 2, "perSlot": 1, "tags": ["Long"] }, "armour": { "weight": 5, "perSlot": 1, "tags": [] }, "charm": { "weight": 1, "perSlot": 2, "tags": [] },
-    "worth": { "plain": 20, "wrought": 40, "fabled": 80 }
+    "worth": { "plain": 20, "wrought": 40, "fabled": 80, "perLevel": 50 }
   },
-  "bodyWorth": 20, "worthPerLevel": 50,
+  "bodyWorth": 20,
   "foes": { "fills": [25, 50], "twoKinds": 50, "goods": { "good.lead": 1, "good.pole": 1, "good.wine": 1, "good.bead": 1 } },
   "peddler": {
     "every": 3, "kinds": 2, "craved": 180, "enough": 50, "step": [4, 8], "tires": 90, "least": 20, "asks": 125,
-    "gear": 3, "peoples": 2, "bodies": [2, 4], "names": ["Ann", "Bob", "Cid"]
+    "gear": 3, "peoples": 2, "belowTier": 5, "bodies": [2, 4], "names": ["Ann", "Bob", "Cid"]
   }
 }

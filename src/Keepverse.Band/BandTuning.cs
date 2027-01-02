@@ -22,13 +22,13 @@ public sealed record FoesTuning((int Least, int Most) Fills, int TwoKinds, Pack 
 /// <param name="Tires">Percent of the step before.</param>
 /// <param name="Least">And never less than this percent of the first.</param>
 /// <param name="Asks">Percent of its worth for anything on the cart.</param>
-public sealed record PeddlerTuning(int Every, int Kinds, int Craved, int Enough, (int Least, int Most) Step, int Tires, int Least, int Asks, int Gear, int Peoples, (int Least, int Most) Bodies, IReadOnlyList<string> Names);
+/// <param name="BelowTier">Nobody of this tier or above comes along with a peddler.</param>
+public sealed record PeddlerTuning(int Every, int Kinds, int Craved, int Enough, (int Least, int Most) Step, int Tires, int Least, int Asks, int Gear, int Peoples, int BelowTier, (int Least, int Most) Bodies, IReadOnlyList<string> Names);
 
 /// <summary>What the pack says about carrying and bartering, in band.json.</summary>
-/// <param name="GearWorth">Of a piece of level 1.</param>
-/// <param name="BodyWorth">Of somebody of level 1, for one point of a species' cost.</param>
-/// <param name="PerLevel">Percent more for each level above the first, of a piece and of a body.</param>
-public sealed record BandTuning(Book<BurdenLevel> Levels, IReadOnlyDictionary<GearSlot, SpareTuning> Spare, IReadOnlyDictionary<Rarity, int> GearWorth, int BodyWorth, int PerLevel, FoesTuning Foes, PeddlerTuning Peddler)
+/// <param name="GearWorth">Of a piece of level 1; <paramref name="GearPerLevel"/> percent more for each level above.</param>
+/// <param name="BodyWorth">Of somebody who has learned nothing yet, for one point of a species' cost.</param>
+public sealed record BandTuning(Book<BurdenLevel> Levels, IReadOnlyDictionary<GearSlot, SpareTuning> Spare, IReadOnlyDictionary<Rarity, int> GearWorth, int GearPerLevel, int BodyWorth, FoesTuning Foes, PeddlerTuning Peddler)
 {
     public BurdenLevel At(int share) => Levels.All.First(l => share <= l.UpTo);
 
@@ -40,10 +40,11 @@ public sealed record BandTuning(Book<BurdenLevel> Levels, IReadOnlyDictionary<Ge
         var slots = Enum.GetValues<GearSlot>().ToDictionary(s => s, s => End(spare.Child(s.ToString().ToLowerInvariant()), x => new SpareTuning(Least(x, "weight"), Least(x, "perSlot"), GiftSpec.Scope(x, "tags", c.Vocabulary))));
         var worth = spare.Child("worth");
         var gear = Enum.GetValues<Rarity>().ToDictionary(r => r, r => Least(worth, r.ToString().ToLowerInvariant()));
+        var perLevel = worth.Int("perLevel");
         worth.End();
         spare.End();
-        var t = new BandTuning(levels, slots, gear, Least(n, "bodyWorth"), n.Int("worthPerLevel"), End(n.Child("foes"), f => ReadFoes(f, c, levels.All[0])), End(n.Child("peddler"), p => new PeddlerTuning(
-            Least(p, "every"), p.Int("kinds"), p.Int("craved"), p.Int("enough"), Pair(p, "step"), p.Int("tires"), p.Int("least"), p.Int("asks"), p.Int("gear"), p.Int("peoples"), Pair(p, "bodies"), p.Texts("names"))));
+        var t = new BandTuning(levels, slots, gear, perLevel, Least(n, "bodyWorth"), End(n.Child("foes"), f => ReadFoes(f, c, levels.All[0])), End(n.Child("peddler"), p => new PeddlerTuning(
+            Least(p, "every"), p.Int("kinds"), p.Int("craved"), p.Int("enough"), Pair(p, "step"), p.Int("tires"), p.Int("least"), p.Int("asks"), p.Int("gear"), p.Int("peoples"), p.Int("belowTier"), Pair(p, "bodies"), p.Texts("names"))));
         n.End();
         if (t.Peddler.Names.Count < 2) throw n.Wrong("peddler: at least two names, for each one is somebody else");
         if (c.Goods.All.FirstOrDefault(g => g.From is null && !t.Foes.Goods.ContainsKey(g.Id)) is { } lost) throw new ContentException($"goods.json, {lost.Id}: it has no source: nobody in band.json carries it, and it comes from no species");

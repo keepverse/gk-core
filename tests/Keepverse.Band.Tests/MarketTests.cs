@@ -93,6 +93,14 @@ public sealed class MarketTests
         Assert.Equal("A legion has 8 places for stacks, and all are taken.", Camp.No(full, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 1))));
     }
 
+    /// <summary>Whoever always asks for somebody to lead them is not for hire.</summary>
+    [Fact]
+    public void Nobody_of_a_high_tier_rides_on_a_cart()
+    {
+        var camp = new Camp((file, json) => { if (file == "species") Camp.Of(json, "foe.walker")["tier"] = 5; });
+        for (var seed = 1UL; seed <= 10; seed++) Assert.Equal("foe.post", camp.Market(camp.Later(camp.Start(seed, ("foe.post", 3)), 3)).People.Single().Kind);
+    }
+
     [Fact]
     public void What_is_bought_has_to_be_carried_too()
     {

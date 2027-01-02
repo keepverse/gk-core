@@ -28,13 +28,15 @@ public static class Calling
     /// <summary>Calls so many. A rung nobody stands on gives the next commoner one, and the counters follow what was really
     /// given.</summary>
     /// <param name="stands">Whether anyone can be called on this rung.</param>
-    public static (IReadOnlyList<Rung> Came, Waited Waited) Roll(CallingRates rates, int count, Waited waited, Func<Rung, bool> stands, RandomStream draw)
+    /// <param name="least">The first of them is of this rung at least.</param>
+    public static (IReadOnlyList<Rung> Came, Waited Waited) Roll(CallingRates rates, int count, Waited waited, Func<Rung, bool> stands, RandomStream draw, Rung least = Rung.Chaff)
     {
         var came = new List<Rung>(count);
         for (var i = 0; i < count; i++)
         {
             var rung = One(rates, waited, draw);
             if (count >= 10 && i == count - 1 && rung < rates.FloorOfTen && came.All(r => r < rates.FloorOfTen)) rung = rates.FloorOfTen;
+            if (i == 0 && rung < least) rung = least;
             rung = Given(rung, stands);
             waited = After(waited, rung);
             came.Add(rung);
