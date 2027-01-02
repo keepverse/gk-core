@@ -40,7 +40,7 @@ public sealed class LandPart : IGamePart
     LandPart(GameTable table, WorldContent world)
     {
         (_rules, _content, _world, _pages, _begin, _welcome) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin, table.Welcome);
-        _land = new Land(world, _herds = new Herds(_rules, world), _moods = new Moods(_content, world));
+        _land = new Land(world, _herds = new Herds(_rules, world), _moods = new Moods(_rules, world));
         foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
         // Fire and frost do to the land what they do to a field.
         foreach (var (g, deed, to) in world.Grounds.SelectMany(g => g.Changes.Select(x => (g, world.Deeds[x.Key], x.Value))))
@@ -261,8 +261,8 @@ public sealed class LandPart : IGamePart
                     run = Tell(run, on, Fortune, $"found/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new(), new() { ["what"] = finder.What, ["thing"] = step.World.Find(h.Whom!)!.What, ["trait"] = trait }, h.Because, _land.Believed(step.World).InSight(h.At));
                     break;
                 // Who only looked up is not worth a line.
-                case "fled" or "attacked" or "cornered" when step.World.Find(h.Who) is { } herd:
-                    run = Tell(run, on, Met, FormattableString.Invariant($"met/{h.Who}/{h.Day}"), h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = herd[Marching.Bodies] }, new() { ["what"] = herd.What, ["did"] = h.What }, h.Because);
+                case "fled" or "attacked" or "cornered" or "held" when step.World.Find(h.Who) is { } herd:
+                    run = Tell(run, on, Met, FormattableString.Invariant($"met/{h.Who}/{h.Day}/{h.What}"), h.At, new[] { h.Who, Ours }, new() { ["bodies"] = herd[Marching.Bodies] }, new() { ["what"] = herd.What, ["did"] = h.What }, h.Because, h.What != "held" || _land.Believed(step.World).InSight(h.At));
                     break;
             }
         }
@@ -321,8 +321,11 @@ public sealed class LandPart : IGamePart
         var step = _land.Send(w, order);
         if (step.Refusal is { } why) return RunStep.No(run, why);
         // Whoever creeps up finds them resting; whoever walks up is met.
-        return Clash(run, step.World, order.Who, order.With, resting: step.World.Find(order.Who)![Marching.Creeps] > 0);
+        return Clash(run, step.World, order.Who, order.With, resting: Resting(step.World, order));
     }
+
+    /// <summary>Whoever creeps up on them finds them so, and whoever comes while they sit in a pit.</summary>
+    static bool Resting(World.World w, Order order) => w.Find(order.Who)![Marching.Creeps] > 0 || w.Find(order.With)![Herds.Held] >= w.Day;
 
     /// <summary>The field it would be fought on, as far as anybody can see it, and whether they would be found resting.</summary>
     GameAnswer? ForeseeMeet(RunState run, JsonElement give)
@@ -330,7 +333,7 @@ public sealed class LandPart : IGamePart
         if (run.Place != Name || Of(run) is not { } w) return new(null, "Nobody of yours is out there.");
         var (order, seen) = (Meeting(w, give), _land.Foresee(w, Meeting(w, give)));
         if (seen.Refusal is { } why) return new(null, why);
-        var resting = seen.World.Find(order.Who)![Marching.Creeps] > 0;
+        var resting = Resting(seen.World, order);
         var field = FightOf(seen.World, order.Who, order.With, resting).Ground;
         return new(new MeetPreview(resting, field.GroupBy(g => g.Ground).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => new FieldGround(g.Key, _content.Grounds[g.Key].Name, g.Count())).ToArray()));
     }
@@ -444,10 +447,10 @@ public sealed class LandPart : IGamePart
         {
             var species = _content.Species[p.What];
             return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], _moods.MoodOf(p, WorthOf(run)), null, Array.Empty<UseView>(),
-                p.State is { } trait ? FortuneOf(Fortunes.First(f => f.Makes == trait), WildMaker.NameOf(_content, p.Id)) : null, asks, p[Herds.Home] > 0 && Watched(run, p.What) >= _content.Tuning.Watch ? Of(run)!.Page.Grid.Hexes[p[Herds.Home] - 1] : null);
+                p.State is { } trait ? FortuneOf(Fortunes.First(f => f.Makes == trait), WildMaker.NameOf(_content, p.Id)) : null, asks, p[Herds.Home] > 0 && Watched(run, p.What) >= _content.Tuning.Watch ? Of(run)!.Page.Grid.Hexes[p[Herds.Home] - 1] : null, p[Herds.Held] >= day);
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
-        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, null, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray(), state.Finds is { } finds ? FortuneOf(finds, null) : null, null, null);
+        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, null, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray(), state.Finds is { } finds ? FortuneOf(finds, null) : null, null, null, false);
     }
 }
 

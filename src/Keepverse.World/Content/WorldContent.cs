@@ -121,7 +121,7 @@ public sealed class WorldContent
 
     static LandGround Ground(Node n)
     {
-        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"), n.Flag("tracks"),
+        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"), n.Flag("tracks"), n.Flag("holds"),
             n.Map("on", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.Has("after") ? After(n.Child("after")) : null, n.Has("spreads") ? Spreads(n.Child("spreads")) : null);
         n.End();
         return g;

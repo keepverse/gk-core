@@ -8,6 +8,8 @@ public sealed class Herds : IWorldPart
 {
     /// <summary>What a wild legion on the land counts beside its bodies.</summary>
     public const string Full = "full", Level = "level", Stacks = "stacks", Home = "home", Round = "round";
+    /// <summary>The day until which it sits in a pit.</summary>
+    public const string Held = "held";
 
     readonly RpgRules _rules;
     readonly RpgContent _content;
@@ -46,10 +48,11 @@ public sealed class Herds : IWorldPart
 
     void Roam(Door door, Piece p, RandomStream draw)
     {
+        if (p[Held] > door.World.Day) return;
         var (w, grid, wild) = (door.World, door.World.Page.Grid, _content.Species[p.What].Wild!);
         LandGround Ground(int h) => Land.GroundAt(_world, w, h);
         // Who flies crosses everything alike, and comes down only where one can stand.
-        var flies = _rules.Stats(Build.Stack(_content, p.What, Math.Max(1, p[Level]), 1, Side.Enemy)).Is("Flying");
+        var flies = Flies(_rules, p);
         bool Stand(int h) => Ground(h).Cost is not null && w.Pieces.All(o => o.At != h || o.Id == p.Id || !o.Stands);
         int? Cost(int h) => flies ? 1 : Stand(h) ? Ground(h).Cost : null;
         var home = p[Home] - 1;
@@ -84,11 +87,27 @@ public sealed class Herds : IWorldPart
         if (!ways.Reaches(to)) return;
         var walked = ways.To(to).TakeWhile(h => ways.CostOf(h) <= wild.Roams).ToArray();
         while (walked.Length > 0 && !Stand(walked[^1])) walked = walked[..^1];
+        if (!flies) walked = UpToPit(_world, w, walked);
         if (walked.Length == 0) return;
         var there = walked[^1];
         door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there));
         if (!flies) Tread(door, grid, p, walked, Id);
         door.Tell("roamed", there, p.Id, null, Hand.Sim, Id);
+        if (!flies) Hold(door, _world, p.Id, Id);
+    }
+
+    internal static bool Flies(RpgRules rules, Piece p) => rules.Stats(Build.Stack(rules.Content, p.What, Math.Max(1, p[Level]), 1, Side.Enemy)).Is("Flying");
+
+    /// <summary>A way ends in the first pit on it.</summary>
+    internal static int[] UpToPit(WorldContent c, World.World w, int[] way) => Array.FindIndex(way, h => Land.GroundAt(c, w, h).Holds) is var n and >= 0 ? way[..(n + 1)] : way;
+
+    /// <summary>Whoever has gone into a pit sits there all the next day, and the pit is spent.</summary>
+    internal static void Hold(Door door, WorldContent c, string who, string because)
+    {
+        var p = door.World.Find(who)!;
+        if (!Land.GroundAt(c, door.World, p.At).Holds) return;
+        door.Through(Hand.Sim, because, new World.Change.Ground(p.At, c.Plain.Id), new World.Change.Count(who, Held, door.World.Day + 1));
+        door.Tell("held", p.At, who, null, Hand.Sim, because, (Marching.Bodies, p[Marching.Bodies]));
     }
 
     /// <summary>Whoever reads the ground can follow them, hex by hex, and see how many they were.</summary>
