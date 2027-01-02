@@ -123,4 +123,31 @@ public sealed class ChanceTests
         // At 10 it is half as thick.
         Assert.Equal((67, 100), (Left(100, 100, 10), Left(0, 100, 10)));
     }
+
+    [Fact]
+    public void A_mind_leaves_out_what_its_miss_made_impossible()
+    {
+        // It means to fell the one before it and step into their place, towards the hero behind. Often enough they are not where the blow
+        // lands, and then they still stand there.
+        const string Coward = "\"name\": \"coward\", \"text\": \"-\", \"hp\": 100", Flees = "{\"number\": \"flees\", \"op\": \"flat\", \"amount\": 50}";
+        var rules = Small.With(Array.Empty<IActorPart>(), ("blow", LastStep, Step("gone", "struck", "dodge", "accuracy", "0") + LastStep), ("species", Coward, Coward.Replace("100", "5")), ("species", Flees, Gives("dodge", 5000)));
+        var c = rules.Content;
+        var hero = Build.Of(c, "Hero", "kin.root", 1, new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 }, Array.Empty<string>(), new[] { Small.Item("club") });
+        var foe = Build.Stack(c, "foe.walker", 1, 1, Side.Enemy) with { Learns = new[] { "skill.step" }, Unique = true, Scores = new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 } };
+        // One way leads to the hero, and that is where the first one stands.
+        var rock = new Hex[] { new(0, 1), new(1, -1), new(0, -1), new(-1, 1), new(-1, 0), new(1, 1), new(2, -1) }.ToDictionary(h => h, _ => "ground.rock");
+        var missed = 0;
+        for (var seed = 1UL; seed <= 40; seed++)
+        {
+            var s = Battle.Start(rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(-2, 0)), new("first", Build.Stack(c, "foe.coward", 1, 1, Side.Warband, hero), default) }, new Placed[] { new("foe-1", foe, new(1, 0)) },
+                rock.Where(r => r.Key != new Hex(-1, 0)).ToDictionary(r => r.Key, r => r.Value), Array.Empty<string>(), Array.Empty<Arrival>()) { Seed = seed }).State;
+            for (var n = 0; n < 12 && s.Outcome == Outcome.None; n++)
+            {
+                var step = Battle.Apply(s, BattleCommand.End);
+                missed += step.Events.OfType<Hit>().Count(h => h.By == "foe-1" && h.Amount == 0);
+                s = step.State;
+            }
+        }
+        Assert.True(missed > 10, $"only {missed} missed");
+    }
 }
