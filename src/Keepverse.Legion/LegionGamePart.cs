@@ -33,6 +33,8 @@ public sealed class LegionGamePart : IGamePart
     /// <summary>A preview shows the whole legion as it would be, so that the price is seen before it is paid.</summary>
     Command Changes(string id, Func<RunState, System.Text.Json.JsonElement, RunStep> what) => new(id, what) { Gives = step => _pages.View(step.Run), Shows = (_, step, _) => _pages.View(step.Run) };
 
+    public IReadOnlyList<Alive> Spares(RunState before, FightStory story) => _legions.Spares(story);
+
     public RunState Ended(RunState before, FightStory story, RunState after) => _legions.Ended(before, story, after);
 
     public RunStep? Welcome(RunState run, string species, int bodies) => _legions.Welcome(run, species, bodies);

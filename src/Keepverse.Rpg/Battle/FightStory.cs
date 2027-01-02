@@ -12,6 +12,9 @@ public sealed record Fallen(string Actor, string Species, Side Side, IReadOnlyLi
 /// <param name="Called">A name of their own, or that of their kind.</param>
 public sealed record Remains(string Actor, string Called, string Species, Side Side, bool Unique, int Started, int Bodies, bool Left);
 
+/// <summary>Bodies of the enemy who went down and did not die.</summary>
+public sealed record Alive(string Species, int Bodies);
+
 /// <summary>A finished fight told by what came of it. Its blows are not kept: they can be played again from the log.</summary>
 /// <param name="Spared">Health the player's side still has, in percent of what it brought.</param>
 /// <param name="Dodged">Prepared blows that hit nobody.</param>
@@ -19,6 +22,18 @@ public sealed record Remains(string Actor, string Called, string Species, Side S
 public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Spared, int Dodged, int Walled, IReadOnlyList<Fallen> Fallen, IReadOnlyList<Remains> Remains)
 {
     public bool Won => Outcome == Outcome.Won;
+
+    /// <summary>Who of the beaten was only thought dead: they are not among the fallen.</summary>
+    public IReadOnlyList<Alive> Alive { get; init; } = Array.Empty<Alive>();
+
+    /// <summary>The same story, when some of those who fell still breathe.</summary>
+    internal FightStory Sparing(IReadOnlyList<Alive> alive)
+    {
+        var fallen = Fallen.ToList();
+        foreach (var a in alive)
+            for (var n = 0; n < a.Bodies && fallen.FindLastIndex(f => f.Side == Side.Enemy && f.Species == a.Species) is >= 0 and var at; n++) fallen.RemoveAt(at);
+        return this with { Fallen = fallen, Alive = Alive.Concat(alive).ToArray() };
+    }
 
     /// <summary>Plays the log once more and reads off what matters. The player may have walked away before the end.</summary>
     public static FightStory Of(RpgRules rules, RunState run)
