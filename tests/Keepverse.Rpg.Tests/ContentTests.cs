@@ -98,8 +98,10 @@ public sealed class ContentTests
             var label = $"battle {seed}: {run.Hero.Species[8..]} against {offer.Kind} C{offer.Fight.Level}, {offer.Fight.Title}";
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
-            var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight));
-            foreach (var g in offer.Fight.Ground) Use(g.Ground);
+            // What fire and thorns leave comes only with the land a fight is on.
+            var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = random.Next(2) == 0 ? "ground.ash" : "ground.bramble" } : g).ToArray();
+            var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight with { Ground = ground }));
+            foreach (var g in ground) Use(g.Ground);
             Use("ground.open");
             foreach (var t in offer.Fight.Twists.Append(offer.Fight.Opening)) Use(t);
             foreach (var f in step.State.Fighters.Where(f => f.Alive))

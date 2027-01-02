@@ -19,9 +19,19 @@ internal sealed class Things : IWorldPart
         if (door.World.Page.Grid.Distance(who.At, seen.At) > 1) return "It is too far away. Walk up to it first.";
         var thing = door.World.Find(id)!;
         if (_content.Things[thing.What].States[thing.State!].Uses.FirstOrDefault(u => u.With == with) is not { } use) return "Nothing comes of that.";
-        if (who[Marching.Effort] < use.Effort) return "They are too tired for that today. End the day first.";
+        var deed = _content.Deeds.Find(use.With);
+        if (deed is { From.Count: > 0 } && who[deed.Id] == 0) return "Nobody in this legion can do that.";
+        var price = deed?.Price(who[Marching.Bodies], who[Marching.Day]) ?? use.Effort;
+        if (who[Marching.Effort] < price) return "They are too tired for that today. End the day first.";
         if (use.To != thing.State) door.Through(Hand.Player, order.Key, new Change.Turn(id, use.To));
-        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - use.Effort));
+        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - price));
+        if (use.Lays is { } lays)
+            foreach (var h in Enumerable.Range(0, door.World.Page.Grid.Count).Where(h => door.World.Page.Grid.Distance(thing.At, h) <= lays.Within && lays.Over.Contains(Land.GroundAt(_content, door.World, h).Id)).ToArray())
+            {
+                if (_content[lays.To].Cost is null && door.World.Pieces.Any(p => p.At == h)) continue;
+                door.Through(Hand.Player, order.Key, new Change.Ground(h, lays.To));
+                door.Tell("changed", h, who.Id, id, Hand.Player, order.Key, ("effort", 0));
+            }
         door.Tell("used", thing.At, who.Id, id, Hand.Player, order.Key, use.Gives.Select(g => (g.Key, g.Value)).ToArray());
         var sight = Sight.Of(_content, door.World).ToHashSet();
         if (use.Sees > 0) sight.UnionWith(Enumerable.Range(0, door.World.Page.Grid.Count).Where(h => door.World.Page.Grid.Distance(thing.At, h) <= use.Sees));

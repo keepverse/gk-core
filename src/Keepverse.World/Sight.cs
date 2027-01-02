@@ -60,7 +60,7 @@ public sealed class Belief
         var rows = Enumerable.Range(0, page.High).Select(r => new string(Enumerable.Range(0, page.Wide).Select(c => (GroundAt(r * page.Wide + c) ?? _content.Plain).Sign).ToArray())).ToArray();
         return _world with
         {
-            Page = page with { Rows = rows }, Grounds = new Dictionary<int, string>(), Orders = Array.Empty<Done>(),
+            Page = page with { Rows = rows }, Grounds = new Dictionary<int, Laid>(), Orders = Array.Empty<Done>(),
             Pieces = Legions.Concat(Pieces.Where(s => _content[rows[s.Piece.At / page.Wide][s.Piece.At % page.Wide]].Cost is not null).Select(s => s.Piece)).ToArray(),
             Memory = _world.Memory with { Grounds = new Dictionary<int, string>(), Pieces = Pieces.Select(s => s with { Hearsay = false }).ToArray() },
         };

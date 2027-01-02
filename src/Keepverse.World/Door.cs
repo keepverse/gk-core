@@ -24,6 +24,10 @@ public sealed class Door
     public Door(WorldContent content, World world) => (_content, World) = (content, world);
 
     public World World { get; private set; }
+
+    /// <summary>Who was believed to be somewhere until the last look, which found nobody there.</summary>
+    public IReadOnlyList<Sighting> Missed { get; private set; } = Array.Empty<Sighting>();
+
     public IReadOnlyList<Happening> Told => _told;
 
     public void Through(Hand hand, string because, params Change[] changes)
@@ -52,7 +56,7 @@ public sealed class Door
                 var memory = World.Memory;
                 // Who does not look does not know: they still believe what they saw.
                 if (memory.Days[g.At] > 0 && !memory.Grounds.ContainsKey(g.At)) memory = memory with { Grounds = With(memory.Grounds, g.At, was.Id) };
-                return World with { Grounds = With(World.Grounds, g.At, _content[g.To].Id), Memory = memory };
+                return World with { Grounds = With(World.Grounds, g.At, new Laid(_content[g.To].Id, Today)), Memory = memory };
             case Change.Put p:
                 if (World.Find(p.Piece.Id) is not null) throw Wrong("there is one already");
                 Open(p.Piece.At);
@@ -66,7 +70,7 @@ public sealed class Door
             case Change.Turn t:
                 var thing = Known(t.Id);
                 if (!_content.Things[thing.What].States.ContainsKey(t.State)) throw Wrong("it is never like that");
-                return Change(thing with { State = t.State, Since = World.Day });
+                return Change(thing with { State = t.State, Since = Today });
             default:
                 throw Wrong("nobody carries that out");
         }
@@ -81,7 +85,7 @@ public sealed class Door
     };
 
     /// <summary>Somebody looks: what they see is known from now on, and where something was and is not, it is forgotten.</summary>
-    /// <returns>Pieces nobody had seen there before.</returns>
+    /// <returns>Pieces nobody had seen there before. Whoever was known to stand there and does not is in <see cref="Missed"/>.</returns>
     public IReadOnlyList<Piece> See(IReadOnlySet<int> hexes)
     {
         var m = World.Memory;
@@ -89,6 +93,7 @@ public sealed class Door
         foreach (var h in hexes) days[h] = World.Day;
         var there = World.Pieces.Where(p => p.Kind != Kinds.Legion && hexes.Contains(p.At)).ToArray();
         var known = m.Pieces.ToDictionary(s => s.Piece.Id, StringComparer.Ordinal);
+        Missed = m.Pieces.Where(s => s.Piece.Kind == Kinds.Wild && hexes.Contains(s.Piece.At) && there.All(p => p.Id != s.Piece.Id)).ToArray();
         var fresh = there.Where(p => !known.TryGetValue(p.Id, out var s) || s.Hearsay || s.Piece.At != p.At).ToArray();
         World = World with
         {
@@ -107,9 +112,14 @@ public sealed class Door
 
     internal void Remember(Done order) => World = World with { Orders = World.Orders.Where(o => o.Day >= World.Day - 1).Append(order).ToArray() };
 
-    /// <summary>A night passes.</summary>
-    internal void Dawn() => World = World with { Day = World.Day + 1 };
+    bool _night;
 
-    static IReadOnlyDictionary<int, string> With(IReadOnlyDictionary<int, string> all, int hex, string ground) =>
-        new SortedDictionary<int, string>(all.ToDictionary(x => x.Key, x => x.Value)) { [hex] = ground };
+    /// <summary>What happens at night is there from the next morning on.</summary>
+    int Today => _night ? World.Day + 1 : World.Day;
+
+    internal void Dusk() => _night = true;
+    internal void Dawn() => (_night, World) = (false, World with { Day = World.Day + 1 });
+
+    static IReadOnlyDictionary<int, T> With<T>(IReadOnlyDictionary<int, T> all, int hex, T ground) =>
+        new SortedDictionary<int, T>(all.ToDictionary(x => x.Key, x => x.Value)) { [hex] = ground };
 }

@@ -45,9 +45,13 @@ public sealed record Memory(IReadOnlyList<int> Days, IReadOnlyDictionary<int, st
 /// <summary>An order that was carried out.</summary>
 public sealed record Done(string Key, string Order, int Day);
 
+/// <summary>Ground that is not what was forged there.</summary>
+/// <param name="Since">The day it was laid.</param>
+public sealed record Laid(string Ground, int Since);
+
 /// <summary>The land as it is: forged once, changed by what happened, on a day. It is never changed itself; every step gives
 /// a new one.</summary>
-public sealed record World(Page Page, int Day, IReadOnlyDictionary<int, string> Grounds, IReadOnlyList<Piece> Pieces, Memory Memory, IReadOnlyList<Done> Orders)
+public sealed record World(Page Page, int Day, IReadOnlyDictionary<int, Laid> Grounds, IReadOnlyList<Piece> Pieces, Memory Memory, IReadOnlyList<Done> Orders)
 {
     public Piece? Find(string id) => Pieces.FirstOrDefault(p => p.Id == id);
     public IEnumerable<Piece> Of(string kind) => Pieces.Where(p => p.Kind == kind);

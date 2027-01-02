@@ -2,13 +2,28 @@ namespace Keepverse.Rpg;
 
 /// <summary>The land as the player knows it, and nothing behind that.</summary>
 /// <param name="Wide">Hexes in a row; row by row they make the lists below.</param>
+/// <param name="Threatened">Hexes that may burn tonight, as far as anyone can see.</param>
 /// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
-/// <param name="Ages">How many days ago each hex was last seen: 0 for in sight, -1 for never.</param>
+/// <param name="Ages">How many days ago each hex was last seen: 0 for today, -1 for never.</param>
 public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
-    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
+
+/// <summary>Something a legion can do to a hex beside it.</summary>
+/// <param name="Can">This legion can. If not, <paramref name="From"/> names skills that would let it.</param>
+/// <param name="Makes">What becomes of each ground it does anything to.</param>
+public sealed record DeedView(string Id, string Name, string Text, int Effort, bool Can, IReadOnlyDictionary<string, string> Makes, IReadOnlyList<string> From);
+
+/// <param name="Makes">The ground that will be there.</param>
+/// <param name="Threatened">Hexes that may burn tonight, then.</param>
+public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened);
+
+/// <summary>What using a thing would do.</summary>
+/// <param name="Unseen">How many hexes it would show that nobody has ever seen.</param>
+public sealed record UsePreview(int Effort, IReadOnlyList<Becomes> Changes, IReadOnlyList<Hex> Threatened, int Unseen);
+public sealed record Becomes(Hex At, string Ground);
 
 /// <param name="Seen">Somebody has been where the name is written; otherwise it is only told of.</param>
 public sealed record PlaceName(string Name, Hex At, bool Seen);
@@ -26,7 +41,8 @@ public sealed record MarchingStack(string Kind, string Name, int Bodies);
 /// <param name="State">How a thing is now.</param>
 public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? State, IReadOnlyList<UseView> Uses);
 /// <param name="Sees">How far one sees from it, or 0.</param>
-public sealed record UseView(string With, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
+/// <param name="Deed">The name of the deed it takes, when it takes one; its price is then the deed's.</param>
+public sealed record UseView(string With, string? Deed, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
 
 /// <summary>What happened after an order, in order. <paramref name="At"/> is where.</summary>
 public sealed record ToldView(string What, int Day, Hex At, string Who, string? Whom, IReadOnlyDictionary<string, int> Numbers);
