@@ -102,7 +102,7 @@ internal sealed class BandPages
             var (burden, hand) = (state.Backs.GetValueOrDefault(back.Id) ?? new Burden(T.Levels.All[0].Id, 0, Packs.Empty), state.ByHand.GetValueOrDefault(back.Id));
             var (used, at) = (back.Used(burden.Pack), T.Levels[burden.Level]);
             var next = T.Levels.All.FirstOrDefault(l => l.UpTo > at.UpTo);
-            return new(back.Id, b.Species, back.Id == RunState.HeroId || b.Bodies > 1 ? b.Name : C.Species[b.Species].One, b.Bodies, burden.Share, Level(at, bare), next is null ? null : Level(next, bare),
+            return new(back.Id, b.Species, back.Id == RunState.HeroId || back.Bodies != 1 ? b.Name : C.Species[b.Species].One, back.Bodies, burden.Share, Level(at, bare), next is null ? null : Level(next, bare),
                 new(used.Weight / (decimal)Bulk.Hundredths, back.Has.Weight / (decimal)Bulk.Hundredths), new(Math.Round(used.Room / (decimal)Bulk.Slot, 2), Math.Round(back.Has.Room / (decimal)Bulk.Slot, 2)),
                 burden.Pack.Select(x => new CarriedView(x.Key, Name(x.Key), x.Value, hand?.GetValueOrDefault(x.Key) ?? 0, names.ContainsKey(x.Key))).ToArray());
         }

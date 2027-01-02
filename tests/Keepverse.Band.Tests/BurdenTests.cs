@@ -86,6 +86,16 @@ public sealed class BurdenTests
     }
 
     [Fact]
+    public void Who_is_sent_home_by_what_the_hero_wears_carries_nothing()
+    {
+        var camp = new Camp((file, json) => { if (file == "bases") Camp.Of(json, "item.coin")["gifts"] = JsonNode.Parse("""[{ "number": "troop:bodies", "op": "more", "amount": -100 }]"""); });
+        var run = camp.With(camp.Start(1, ("foe.post", 5)), ("good.pole", 6));
+        var coin = run with { Bag = new[] { new Item("coin", "item.coin", Rarity.Plain, 1, Array.Empty<string>()) } };
+        run = camp.Send(camp.Tidied(coin), "gear.wear", new { item = "coin" });
+        Assert.Equal((0, 4, 2), (camp.Burden(run).Line[1].Bodies, Camp.On(run, "hero", "good.pole"), Camp.Lying(run, "good.pole")));
+    }
+
+    [Fact]
     public void Spare_gear_weighs_and_worn_gear_does_not()
     {
         var run = Camp.Start(1);

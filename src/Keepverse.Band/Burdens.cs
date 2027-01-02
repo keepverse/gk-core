@@ -33,7 +33,8 @@ internal sealed class Burdens
     public Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
     public Ware WareOf(Item i) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.WorthOf(i), spare.Tags) : null!;
 
-    /// <summary>A back's numbers, read from the actor without its burden.</summary>
+    /// <summary>A back's numbers, read from the actor without its burden. Its bodies are the hub's too: whoever is sent home carries
+    /// nothing.</summary>
     public Back BackOf(string id, Build build, IEnumerable<Ware> wares)
     {
         var stats = _rules.StatsWithout(build, BandPart.Name);
@@ -44,9 +45,9 @@ internal sealed class Burdens
                 Math.Max(1, Bulk.Slot / Math.Max(1, Rounding.HalfUp((decimal)stats.Actor.Number(BandPart.Fits, alike.Key.Tags, alike.Key.PerSlot)))));
             foreach (var w in alike) takes[w.Id] = one;
         }
-        var has = new Bulk().Plus(new(Rounding.HalfUp(Bulk.Hundredths * (decimal)stats.Actor.Number(BandPart.Load)), Rounding.HalfUp(Bulk.Slot * (decimal)stats.Actor.Number(BandPart.Slots))), build.Bodies);
+        var has = new Bulk().Plus(new(Rounding.HalfUp(Bulk.Hundredths * (decimal)stats.Actor.Number(BandPart.Load)), Rounding.HalfUp(Bulk.Slot * (decimal)stats.Actor.Number(BandPart.Slots))), stats.StartBodies);
         var robbed = T.Levels.All.Select(l => l.Gifts.Count(g => Robs(g, stats))).ToArray();
-        return new(id, build.Bodies, has, takes, robbed.Select((n, l) => n > (l == 0 ? 0 : robbed[l - 1])).ToArray());
+        return new(id, stats.StartBodies, has, takes, robbed.Select((n, l) => n > (l == 0 ? 0 : robbed[l - 1])).ToArray());
     }
 
     /// <summary>It takes all of something this one has: what it gains by every hex it runs, or its wings.</summary>

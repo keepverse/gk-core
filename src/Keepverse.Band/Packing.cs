@@ -32,7 +32,7 @@ public sealed record Back(string Id, int Bodies, Bulk Has, IReadOnlyDictionary<s
     static long Percent(long used, long has) => used == 0 ? 0 : (used * 100 + has - 1) / has;
 
     /// <summary>How much of it one of its bodies holds, in thousandths.</summary>
-    public long Each(string ware) => Takes[ware] is var one ? Math.Min(Has.Weight * 1000 / (one.Weight * Bodies), Has.Room * 1000 / (one.Room * Bodies)) : 0;
+    public long Each(string ware) => Bodies > 0 && Takes[ware] is var one ? Math.Min(Has.Weight * 1000 / (one.Weight * Bodies), Has.Room * 1000 / (one.Room * Bodies)) : 0;
 
     public Bulk Used(Pack pack) => pack.Aggregate(new Bulk(), (sum, x) => sum.Plus(Takes[x.Key], x.Value));
 }
