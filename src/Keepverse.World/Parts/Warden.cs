@@ -28,10 +28,10 @@ public sealed class Warden : IWorldPart
             if (rule.Warns == 0)
             {
                 door.Through(Hand.Gm, rule.Id, new Change.Note(rule.Id, door.World.Day));
-                Begins(door, rule, at, FormattableString.Invariant($"{rule.Id}-{door.World.Day}"));
+                Begins(door, rule, at, FormattableString.Invariant($"{rule.Id}-{door.World.Page.Land}-{door.World.Day}"));
                 return;
             }
-            var omen = new Piece(FormattableString.Invariant($"omen-{door.World.Day}"), Kinds.Omen, rule.Id, at, new Dictionary<string, int> { [Due] = door.World.Day + 1 + rule.Warns }, null, door.World.Day + 1);
+            var omen = new Piece(FormattableString.Invariant($"omen-{door.World.Page.Land}-{door.World.Day}"), Kinds.Omen, rule.Id, at, new Dictionary<string, int> { [Due] = door.World.Day + 1 + rule.Warns }, null, door.World.Day + 1);
             door.Through(Hand.Gm, rule.Id, new Change.Put(omen), new Change.Note(rule.Id, door.World.Day));
             if (rule.Harms) door.Through(Hand.Gm, rule.Id, new Change.Note("harm", door.World.Day));
             // Nobody has to find a warning.

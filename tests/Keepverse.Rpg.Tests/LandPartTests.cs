@@ -30,7 +30,9 @@ public class LandPartTests
         ["rules"] = "[]",
         ["lands"] = """
             [ { "id": "land.small", "name": "small", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "only", "only", "only"], "spare": "some", "ridges": "mixed", "gates": "some", "brush": "some", "water": "some", "stone": "some",
-                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["A", "B", "C", "D"] } ]
+                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["A", "B", "C", "D"] },
+              { "id": "land.far", "name": "far", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "only", "only", "only"], "spare": "some", "ridges": "mixed", "gates": "some", "brush": "some", "water": "some", "stone": "some",
+                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["K", "L", "M", "N"], "opens": { "land": "land.small", "parts": 2 } } ]
             """,
     });
 
@@ -208,6 +210,32 @@ public class LandPartTests
             w = land.Days(step.World, 1).World;
         }
         Assert.True(far[0] > far[1] && far[1] > far[2] && far[2] == 0, string.Join(" ", far));
+    }
+
+    [Fact]
+    public void Another_land_opens_to_whoever_has_seen_enough_and_the_first_lives_on_meanwhile()
+    {
+        var run = Do(Do(Start(), "land.enter"), "land.leave");
+        LandBrief Far(RunState r) => ((LandsView)G.Read(r, "lands").Value!).Lands.Single(l => l.Id == "land.far");
+        Assert.Equal("Nobody knows the way there yet. Whoever has seen 2 parts of small finds it; you have seen 1.", No(run, "land.enter", new { land = "land.far" }));
+        Assert.Equal((1, 4, null, true), (Far(run).Seen + 1, Far(run).Parts, Far(run).Ago, Far(run).Closed is not null));
+        // Somebody has seen the middle of every part.
+        var door = new Door(World, run.Kept.Of<LandPart.Kept>("map")!.World);
+        door.See(door.World.Page.Zones.Select(z => z.Centre).ToHashSet());
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        var first = door.World;
+        var there = Do(run, "land.enter", new { land = "land.far" });
+        Assert.Equal(("far", first.Day), (Map(there).Name, Map(there).Day));
+        for (var day = 0; day < 9; day++) there = Do(there, "land.end");
+        there = Do(there, "land.leave");
+        Assert.Equal((0, null), (Far(there).Ago, Far(there).Closed));
+        // Whoever comes back finds nine days gone by, the same as if they had gone by one after another.
+        var back = G.Load(G.Save(Do(there, "land.enter", new { land = "land.small" }))).Kept.Of<LandPart.Kept>("map")!;
+        var lived = new Land(World, new Herds(Small.Rules, World), new Moods(Small.Rules.Content, World)).Days(first, 9).World;
+        Assert.Equal(first.Day + 9, back.World.Day);
+        string Wild(World.World w) => JsonSerializer.Serialize(w.Of(Kinds.Wild));
+        Assert.Equal(Wild(lived), Wild(back.World));
+        Assert.Equal("land.far", Assert.Single(back.Elsewhere).Page.Land);
     }
 
     static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });

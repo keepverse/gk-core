@@ -20,7 +20,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
   take safe|even|bold                                       take a contract
   creatures | make NAME | chronicle                         the book of wild creatures; what their parts make; what has happened
-  out | map | home                                          leave camp for the land; what is known of it; come back in, at the camp
+  lands | out [LAND] | map | home                           the lands one can go to; leave camp for one; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
   on                                                        goes on with a way of several days until they are there or something happens
   burn|freeze|smash|clear C,R | try burn C,R ...            change a hex beside the legion; `deeds` lists them, and who can
@@ -522,8 +522,12 @@ def act(p, words):
             v = p.read("map"); way = None if v["legions"][0]["atCamp"] else p.preview("land.go", to=v["camp"])
             if way: raise Refused(f"the camp is {way['effort']} effort away" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else "") + f". `walk {spot(v['camp'])}` goes there")
             p.send("land.leave"); page(p, "camp"); return
-        if do == "out": p.send("land.enter")
+        if do == "out": p.send("land.enter", **({"land": find(p.read("lands")["lands"], " ".join(rest), "name", "id")["id"]} if rest else {}))
         land(p.read("map"))
+    elif do == "lands":
+        for l in p.read("lands")["lands"]:
+            when = "nobody has been there" if l["ago"] is None else "left today" if l["ago"] == 0 else f"left {l['ago']} days ago"
+            print(f"  {l['name']}: {l['text']} " + (l["closed"] or f"{when}, {l['seen']} of {l['parts']} parts seen" + (f", home of {' and '.join(k.split('.')[-1] for k in l['kinds'])}" if l["kinds"] else "")))
     elif do == "deeds":
         v = p.read("map")
         for d in v["deeds"]: print(f"  {d['name'].lower()} ({d['effort']} effort{'' if d['can'] else ', NOBODY CAN: it takes ' + ' or '.join(d['from'])}): {d['text']} " + "; ".join(f"{v['words'][a]['name']} becomes {v['words'][b]['name']}" for a, b in d["makes"].items()))

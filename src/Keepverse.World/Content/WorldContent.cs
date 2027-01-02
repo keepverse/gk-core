@@ -102,6 +102,9 @@ public sealed class WorldContent
         }
         // Nobody is ever shut in: whoever has time gets through.
         if (!this[Tuning.Gate].Changes.Keys.Any(d => Deeds[d].From.Count == 0)) throw new ContentException("tuning.json, gate: there is nothing everybody can do about it");
+        if (Lands.All[0].Opens is not null) throw new ContentException("lands.json: everybody knows the way to the first land");
+        foreach (var l in Lands.All)
+            if (l.Opens is { } way && way.Parts > Lands[way.Land].Zones.Count) throw new ContentException($"lands.json, {l.Id}: {way.Land} has no {way.Parts} parts");
         foreach (var l in Lands.All)
             foreach (var s in l.Things)
             {
@@ -189,11 +192,18 @@ public sealed class WorldContent
         return l;
     }
 
+    static WayIn Way(Node n)
+    {
+        var w = new WayIn(n.Text("land"), n.Int("parts"));
+        n.End();
+        return w;
+    }
+
     LandEntry Land(Node n)
     {
         IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near"), s.TextOrNull("beside"), s.Flag("later")); s.End(); return x; }).ToArray();
         var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("gates"), n.Text("brush"), n.Text("water"), n.Text("stone"),
-            Stands("wild"), Stands("things"), n.Texts("names"));
+            Stands("wild"), Stands("things"), n.Texts("names"), n.Has("opens") ? Way(n.Child("opens")) : null);
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");
         if (l.Names.Count < l.Zones.Count) throw n.Wrong("there are fewer names than parts");
         foreach (var (kind, word) in new[] { ("spare", l.Spare), ("ridges", l.Ridges), ("gates", l.Gates), ("brush", l.Brush), ("water", l.Water), ("stone", l.Stone) }) _ = Tuning.Means(kind, word);

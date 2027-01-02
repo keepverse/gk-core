@@ -23,7 +23,7 @@ public static class Errands
 /// <summary>What was asked for, when it was taken on.</summary>
 /// <param name="Of">The species, the good or the omen it is about.</param>
 /// <param name="Since">The last fact before it: whatever it asks for has to happen after that.</param>
-public sealed record Quest(string Id, string Record, string Of, string Place, int Need, int Until, int Since, Pay Pay);
+public sealed record Quest(string Id, string Record, string Of, string Place, int Need, int Until, int Since, Pay Pay, string? Land = null);
 
 /// <param name="Done">Ids of those that are over, so that nobody asks twice.</param>
 /// <param name="Shunned">Until that day nobody asks for anything, because a word was broken.</param>
@@ -128,9 +128,9 @@ public sealed class QuestPart : IGamePart
             if (about is not { } a) continue;
             // Nobody pays with what they ask for.
             var pays = q.Pays.Where(p => p.Good is null || _content.Goods[p.Good].From != a.Species).DefaultIfEmpty(q.Pays[0]).ToArray();
-            var id = FormattableString.Invariant($"{q.Id}/{(q.Asks == Errands.Ward ? a.Of : week)}");
+            var id = FormattableString.Invariant($"{q.Id}/{w.Page.Land}/{(q.Asks == Errands.Ward ? a.Of : week)}");
             if (kept.Done.Contains(id) || kept.Taken.Any(t => t.Id == id)) continue;
-            yield return new(id, q.Id, a.Of, w.Page.ZoneAt(a.At).Name, a.Need, q.Asks == Errands.Ward ? w.Find(a.Of)![Warden.Due] - 1 : w.Day + q.Days, 0, draw.Pick(pays));
+            yield return new(id, q.Id, a.Of, w.Page.ZoneAt(a.At).Name, a.Need, q.Asks == Errands.Ward ? w.Find(a.Of)![Warden.Due] - 1 : w.Day + q.Days, 0, draw.Pick(pays), w.Page.Land);
         }
     }
 
@@ -200,7 +200,8 @@ public sealed class QuestPart : IGamePart
             var (record, have) = (_quests[q.Record], Have(run, q, w.Day));
             var of = record.Asks switch { Errands.Fell => _content.Species[q.Of].Name, Errands.Bring => _content.Goods[q.Of].Name, _ => _world.Rules[ChroniclePart.Of(run).Facts.First(f => f.Key == $"foretold/{q.Of}").Who[0]].Name };
             var pay = q.Pay.Good is { } good ? new PayView(good, _content.Goods[good].Name, _content.Goods[good].Text, q.Pay.Count, false) : new PayView(q.Pay.Joins!, _content.Species[q.Pay.Joins!].Name, _content.Species[q.Pay.Joins!].Text, q.Pay.Count, true);
-            return new(q.Id, record.Name, record.Text, record.Asks, of, q.Place, w.Page.Grid.Hexes[w.Page.Zones.First(z => z.Name == q.Place).Centre], Math.Min(q.Need, state is null ? have ?? 0 : 0), q.Need, Math.Max(0, q.Until - w.Day),
+            var there = (q.Land is { } land ? run.Kept.Of<LandPart.Kept>(LandPart.Name)!.Of(land) : null) ?? w;
+            return new(q.Id, record.Name, record.Text, record.Asks, of, q.Place, there.Page.Grid.Hexes[there.Page.Zones.First(z => z.Name == q.Place).Centre], Math.Min(q.Need, state is null ? have ?? 0 : 0), q.Need, Math.Max(0, q.Until - w.Day),
                 state ?? (have is null ? "over" : have >= q.Need ? "ready" : "open"), pay);
         }
         var all = Of(run).Taken.Select(q => Show(q, null)).Concat(Offered(run, w).Select(q => Show(q, "offered"))).ToArray();

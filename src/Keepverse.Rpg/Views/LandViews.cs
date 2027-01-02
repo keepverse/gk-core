@@ -11,6 +11,15 @@ public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
 
+/// <summary>The lands one can go out to.</summary>
+public sealed record LandsView(HeroBrief Hero, int Day, IReadOnlyList<LandBrief> Lands);
+
+/// <param name="Closed">Why nobody can go there yet; null for a land that is open.</param>
+/// <param name="Seen">How many of its parts somebody has been in, out of <paramref name="Parts"/>.</param>
+/// <param name="Ago">Days since anybody was there; null for never.</param>
+/// <param name="Kinds">Creatures that are known to live there.</param>
+public sealed record LandBrief(string Id, string Name, string Text, string? Closed, int Seen, int Parts, int? Ago, IReadOnlyList<string> Kinds);
+
 /// <summary>What people told today of the time nobody was out there.</summary>
 /// <param name="Name">What came about: a rule, or what a fortune made of somebody.</param>
 /// <param name="Who">Of a fortune: who came by it, and by which <paramref name="Thing"/>.</param>

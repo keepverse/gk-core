@@ -72,8 +72,12 @@ public sealed record Later(int Days, string? To);
 /// <param name="Spare">How many ways there are beside those that are needed.</param>
 /// <param name="Gates">How many of the ways between its parts are grown over.</param>
 /// <param name="Names">What its parts may be called.</param>
+/// <param name="Opens">What has to be done before anybody knows the way there; nothing for the first.</param>
 public sealed record LandEntry(string Id, string Name, string Text, int Wide, int High, IReadOnlyList<string> Zones, string Spare, string Ridges, string Gates, string Brush, string Water,
-    string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names) : Entry(Id, Name, Text);
+    string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names, WayIn? Opens) : Entry(Id, Name, Text);
+
+/// <summary>The way to a land is known to whoever has seen so many parts of another.</summary>
+public sealed record WayIn(string Land, int Parts);
 
 /// <param name="Zone">How deep in the land: 0 is the camp's own part.</param>
 /// <param name="Near">It stands where one comes by, not where one has to look for it.</param>
