@@ -22,8 +22,11 @@ internal sealed class BattlePart : IGamePart
             Shows = (before, step, give) => BattlePages.Preview(before.Live!, new BattleStep(step.Run.Live!, step.Events), Given.As<BattleCommand>(give)),
             Gives = step => new BattleReport(step.Events, View(step.Run)),
         },
+        new Command("battle.down", (run, give) => _run.Unload(run, Given.As<Unloading>(give).Who ?? Array.Empty<string>())) { Shows = (_, step, _) => View(step.Run), Gives = step => new BattleReport(step.Events, View(step.Run)) },
         new Command("battle.leave", (run, _) => run.Battle is null ? RunStep.No(run, "There is no battle.") : _settle(run)),
     };
+
+    sealed record Unloading(IReadOnlyList<string>? Who);
 
     static BattleView View(RunState run) => BattlePages.View(run.Live!, run.Battle!.Fight, run.Taken);
 }

@@ -17,6 +17,7 @@ public static class Battle
         }
         foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.Field, s.All.Count, p.Name, p.Build, s.Field.IndexOf(p.At), setup.Twists));
         var r = new Resolver(s);
+        foreach (var f in s.All.Where(f => setup.Down?.Contains(f.Name) == true && f.Carries)) r.PutDown(f);
         r.StartRound();
         var from = s.Copy();
         r.Advance();
@@ -37,6 +38,7 @@ public static class Battle
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "leave": r.Leave(f); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
+            case "down": r.PutDown(f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
         }
         if (!r.Settled() && !f.Alive)
@@ -64,6 +66,7 @@ public static class Battle
         {
             case "end": return null;
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
+            case "down": return CanPutDown(s) ? null : f.Carries ? "It takes the whole turn, and it has already acted." : f.Down ? "Its pack is down already." : "It bears nothing.";
             case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
             case "back": return CanTakeBack(s) ? null : s.Moved ? "Too late: something came of that move, or has been done since." : "It has not moved.";
             case "move":
@@ -102,6 +105,7 @@ public static class Battle
             all.AddRange(Targets(s, id).Select(at => BattleCommand.Use(id, at)));
         if (CanTakeBack(s)) all.Add(BattleCommand.Back);
         if (CanHold(s)) all.Add(BattleCommand.Hold);
+        if (CanPutDown(s)) all.Add(BattleCommand.Down);
         all.Add(BattleCommand.End);
         return all;
     }
@@ -121,5 +125,9 @@ public static class Battle
 
     public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
 
-    static bool Untouched(BattleState s, Fighter f) => !s.Moved && s.Mains == f.Stats.Mains && s.Quicks == 1;
+    /// <summary>It may have walked first, but has done nothing else.</summary>
+    public static bool CanPutDown(BattleState s) => s.Current is { Carries: true } f && Unspent(s, f);
+
+    static bool Untouched(BattleState s, Fighter f) => !s.Moved && Unspent(s, f);
+    static bool Unspent(BattleState s, Fighter f) => s.Mains == f.Stats.Mains && s.Quicks == 1;
 }

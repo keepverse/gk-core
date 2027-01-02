@@ -7,6 +7,12 @@ public sealed record Fallen(string Actor, string Species, Side Side, IReadOnlyLi
 /// <summary>What is left of somebody when the field is empty.</summary>
 public sealed record Remains(string Actor, string Species, Side Side, bool Unique, int Started, int Bodies, bool Left);
 
+/// <summary>A pack that lay on the ground at the end.</summary>
+/// <param name="Who">Which of the player's people bore it; none for anyone else.</param>
+/// <param name="Known">What every part knew of its bearer, and so what was in it.</param>
+/// <param name="Times">How often an enemy has been at it.</param>
+public sealed record Lain(string? Who, Side Side, Kept Known, int Times);
+
 /// <summary>A finished fight told by what came of it. Its blows are not kept: they can be played again from the log.</summary>
 /// <param name="Spared">Health the player's side still has, in percent of what it brought.</param>
 /// <param name="Dodged">Prepared blows that hit nobody.</param>
@@ -15,11 +21,14 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
 {
     public bool Won => Outcome == Outcome.Won;
 
+    /// <summary>What lay on the ground, on both sides. What somebody still had on their back is not here.</summary>
+    public IReadOnlyList<Lain> Piles { get; init; } = Array.Empty<Lain>();
+
     /// <summary>Plays the log once more and reads off what matters. The player may have walked away before the end.</summary>
     public static FightStory Of(RpgRules rules, RunState run)
     {
         var (log, content) = (run.Battle!, rules.Content);
-        var step = Battle.Start(rules, run.Meet(rules, log.Fight));
+        var step = Battle.Start(rules, run.Meet(rules, log.Fight, log.Down));
         var events = step.Events.ToList();
         foreach (var c in log.Commands) events.AddRange((step = Battle.Apply(step.State, c)).Events);
         var (end, fallen, blow) = (step.State, new List<Fallen>(), new Dictionary<string, IReadOnlyList<string>>());
@@ -46,6 +55,7 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
             }
         var ours = end.Fighters.Where(f => f.Side == Side.Warband && f.StartBodies > 0).ToArray();
         return new(log.Fight, end.Outcome == Outcome.None ? Outcome.Lost : end.Outcome, end.Round, Rounding.HalfUp(100m * ours.Sum(f => f.Hp) / Math.Max(1, ours.Sum(f => f.MaxHp))), dodged, walled, fallen,
-            end.Fighters.Where(f => f.StartBodies > 0).Select(f => new Remains(f.Name, f.Build.Species, f.Side, f.Build.Unique, f.StartBodies, f.Fell ? 0 : f.Bodies, f.Left)).ToArray());
+            end.Fighters.Where(f => f.StartBodies > 0).Select(f => new Remains(f.Name, f.Build.Species, f.Side, f.Build.Unique, f.StartBodies, f.Fell ? 0 : f.Bodies, f.Left)).ToArray())
+        { Piles = end.Piles.Select(p => end.Fighters[p.Owner] is var bore ? new Lain(bore.Build.Id, bore.Side, bore.Build.Known, p.Times) : null!).ToArray() };
     }
 }

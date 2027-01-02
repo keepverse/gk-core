@@ -16,14 +16,14 @@ public class PartTests
         public Warmth(GameTable? table = null) => _table = table;
 
         public string Id => "warmth";
-        public Vocabulary Words => new(new[] { new ChannelWord("heat", 0, "heat") }, tags: new[] { "Liquid" }, actorTags: new[] { "Grounded" });
+        public Vocabulary Words => new(new[] { new ChannelWord("heat", 0, "heat") }, tags: new[] { "Liquid" }, actorTags: new[] { "Warm" });
         public IEnumerable<PerPoint> PerPoint(RpgContent content) => new[] { new PerPoint("red", "heat", Op.Flat, 2, TagSet.Any) };
         public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Giver();
 
         sealed class Giver : IContributor<Subject>
         {
             public string Id => "warmth";
-            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Grounded"), Need.None) }
+            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Warm"), Need.None) }
                 .Concat(s.Build.Known.Of<Coals>("warmth") is { } c ? new[] { new Contribution("blanket", new Gift.Number("heat", Op.Flat, c.Left * 100, TagSet.Any), Need.None) } : Array.Empty<Contribution>()), "-");
         }
 
@@ -53,7 +53,7 @@ public class PartTests
     {
         var actor = new RpgRules(Content).Stats(Small.Hero(red: 3)).Actor;
         Assert.Equal((6, 11), (actor.Number("heat"), actor.Number("heat", TagSet.Of("Liquid"))));
-        Assert.True(actor.Tags.Has("Grounded"));
+        Assert.True(actor.Tags.Has("Warm"));
         Assert.Equal("heat", Content.Words.Channel("heat"));
     }
 
@@ -97,6 +97,31 @@ public class PartTests
         Assert.Equal(("battle", 6), (run.Place, ((BattleView)game.Read(run, "battle").Value!).Radius));
         run = game.Send(game.Load(game.Save(run)), "battle.leave", Nothing).Run!;
         Assert.Equal(("camp", 99), (run.Place, run.Kept.Of<Warmth.Coals>("warmth")!.Left));
+    }
+
+    /// <summary>The best contract is an even one here, whoever changed it.</summary>
+    sealed class Even : IGamePart
+    {
+        public string Id => "even";
+        public IEnumerable<Command> Commands => new[]
+        {
+            new Command("even.add", (run, _) => new(run with { Best = run.Best + 1 }, Array.Empty<BattleEvent>(), run.Best > 3 ? "That is enough." : null)) { Shows = (_, step, _) => step.Run.Best, Gives = step => step.Run.Best },
+        };
+        public RunState Tidied(RunState run) => run.Best % 2 == 0 ? run : run with { Best = run.Best + 1 };
+    }
+
+    [Fact]
+    public void A_part_puts_the_run_right_after_every_command_and_when_a_save_is_opened()
+    {
+        var game = new Game(Small.Rules.Content, () => 1, _ => new Even());
+        var run = SomeRun(game);
+        Assert.Equal(2, game.Preview(run, "even.add", Nothing).Value);
+        var reply = game.Send(run, "even.add", Nothing);
+        Assert.Equal((2, 2), (reply.Run!.Best, reply.Result));
+        run = game.Load(game.Save(run with { Best = 5 }));
+        Assert.Equal(6, run.Best);
+        // Nothing was done, so nothing is put right.
+        Assert.Same(run, game.Send(run, "even.add", Nothing).Run);
     }
 
     [Fact]

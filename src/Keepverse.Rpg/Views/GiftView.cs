@@ -10,7 +10,7 @@ public sealed record NeedView(string Score, int Minimum, bool Met);
 /// <param name="From">The id of the record that gives it.</param>
 public sealed record GiftView(string From, string Source, string Text, string Op, IReadOnlyList<string> Tags, IReadOnlyList<NeedView> Needs);
 
-internal static class GiftText
+public static class GiftText
 {
     public static IReadOnlyList<NeedView> Needs(RpgContent c, Need need, IReadOnlyDictionary<string, int>? scores) => c.Attributes.All.Where(a => need.Scores.ContainsKey(a.Id))
         .Select(a => new NeedView(a.Id, (int)need.Scores[a.Id], (scores?.GetValueOrDefault(a.Id) ?? 0) >= need.Scores[a.Id])).ToArray();

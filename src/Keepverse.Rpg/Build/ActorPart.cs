@@ -17,9 +17,6 @@ public interface IActorPart
     /// <summary>One of them, once everything else is read.</summary>
     void Read(string file, Node root, RpgContent content) { }
 
-    /// <summary>What a record of its own is called, for whoever shows where a number comes from.</summary>
-    Word? WordOf(string id) => null;
-
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
@@ -29,6 +26,16 @@ public interface IActorPart
     /// contributor reads the answer from <see cref="Build.Known"/>, so a fight goes on with what was true at its start.</summary>
     /// <param name="who"><see cref="RunState.HeroId"/> or the id of a stack.</param>
     object? Knows(RpgRules rules, RunState run, string who) => null;
+
+    /// <summary>The name and text of something only this system has, where it names it as a source.</summary>
+    Word? WordOf(string id) => null;
+
+    /// <summary>What a page says of someone because of what this system knows of them, on either side.</summary>
+    IEnumerable<Fact> Tells(RpgContent content, Kept known) => Array.Empty<Fact>();
+
+    /// <summary>What lies there when they put down or left behind what they bore.</summary>
+    /// <param name="times">How often an enemy has been at it.</param>
+    IEnumerable<Fact> Lies(RpgContent content, Kept known, int times) => Array.Empty<Fact>();
 }
 
 /// <summary>The parts every game has.</summary>

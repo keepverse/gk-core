@@ -82,7 +82,11 @@ internal sealed partial class Resolver
         var shelter = S.Beside(target).Where(f => f.Side == target.Side).Select(f => f.Stats.Shelter).DefaultIfEmpty(0).Max();
         damage *= 1 - shelter / 100;
         var ground = S.Grounds[target.At];
-        if (ground.Cover != 0 && a.Ranged && distance >= ground.CoverFrom) damage *= 1 - ground.Cover / 100;
+        if (ground.Cover != 0 && a.Ranged && distance >= ground.CoverFrom)
+        {
+            damage *= 1 - ground.Cover / 100;
+            if (ground.Cover < 0) boosts.Add(ground.Id);
+        }
 
         if (target.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) boosts.Add(reeling.Source);
         if (by.Reaching(target) < by.Bodies) boosts.Add(RuleSource.Crowd);
@@ -126,6 +130,7 @@ internal sealed partial class Resolver
             {
                 Emit(source, new ActorFell(target.Name));
                 S.Marks = S.Marks.Where(m => m.Owner != target.Id).ToArray();
+                LeaveBehind(target);
                 LeaveLeaderless(target);
                 EndGiven(target);
             }

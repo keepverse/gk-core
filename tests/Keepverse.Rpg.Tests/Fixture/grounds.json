@@ -5,5 +5,6 @@
   { "id": "ground.lake", "only": "-", "name": "Lake", "text": "-", "tag": "Water", "cost": 2, "clears": "status.burn" },
   { "id": "ground.frost", "only": "-", "name": "Frost", "text": "-", "slides": 1 },
   { "id": "ground.rock", "only": "-", "name": "Rock", "text": "-", "blocksMove": true, "blocksSight": true, "breaks": true },
-  { "id": "ground.hole", "only": "-", "name": "hole", "text": "-", "grants": "status.stun", "grantShare": 0 }
+  { "id": "ground.hole", "only": "-", "name": "hole", "text": "-", "grants": "status.stun", "grantShare": 0 },
+  { "id": "ground.glare", "only": "-", "name": "Glare", "text": "-", "cover": -50, "coverFrom": 2 }
 ]

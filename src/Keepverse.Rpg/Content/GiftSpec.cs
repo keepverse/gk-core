@@ -33,7 +33,8 @@ public sealed class GiftSpec
         return new Contribution(source, _make((double)amount), _need);
     }
 
-    internal static GiftSpec Read(Node n, string key, Tuning tuning)
+    /// <param name="key">Names it among all gifts of the content.</param>
+    public static GiftSpec Read(Node n, string key, Tuning tuning)
     {
         var words = tuning.Vocabulary;
         var scope = Scope(n, "for", words);
@@ -90,7 +91,7 @@ public sealed class GiftSpec
             had, distance, ground, without, n.Flag("anyRange"), n.Flag("noPush"), n.TextOrNull("name"));
     }
 
-    internal static TagSet Scope(Node n, string field, Vocabulary words) => TagSet.From(Tags(n, field, words));
+    public static TagSet Scope(Node n, string field, Vocabulary words) => TagSet.From(Tags(n, field, words));
 
     internal static IReadOnlyList<string> Tags(Node n, string field, Vocabulary words)
     {
