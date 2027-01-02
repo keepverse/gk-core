@@ -48,10 +48,10 @@ internal static class OfferMaker
     static Draft Write(RpgRules rules, RunState run, OfferRule rule, IReadOnlyList<string> captains)
     {
         var c = rules.Content;
-        var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
+        var (t, level) = (c.Tuning.Contract, Math.Max(1, run.Might(c).Level + rule.Levels));
         var draw = run.Draw("contract", rule.Id);
         // Whoever marches with far less than a beginner has lost enough: only a contract that is known for it has a captain then.
-        var elite = level >= rule.EliteFrom && (rule.EliteSure || run.Worth(c) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
+        var elite = level >= rule.EliteFrom && (rule.EliteSure || Followers(c, run) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         // Whoever comes late needs a place as well.
         var places = MostStacks(c) - (twists.Any(id => c.Twists[id].Late is not null) ? 1 : 0);
@@ -156,8 +156,6 @@ internal static class OfferMaker
     /// <summary>The species that fill the ranks of a contract of this level.</summary>
     static SpeciesEntry[] Ranks(RpgContent c, int level) => c.Species.All.Where(x => x.Foe is { Champion: false } f && f.From <= level).ToArray();
 
-    static int LevelOf(RpgContent c, RunState run, OfferRule rule) => Math.Max(1, run.Hero.Level(c) + rule.Levels);
-
     static IReadOnlyList<string> Twists(RpgContent c, OfferRule rule, int level, bool elite, RandomStream draw)
     {
         var count = rule.Twists.Count(from => level >= from);
@@ -168,23 +166,24 @@ internal static class OfferMaker
         return twists.Select(t => t.Id).ToArray();
     }
 
-    /// <summary>Body points of a contract of this strength for a warband of this worth. Only contracts ask who comes: what lives
-    /// out there is as many as its place feeds.</summary>
-    /// <param name="worth">None for a warband as it first sets out.</param>
-    public static decimal Budget(RpgContent c, OfferRule rule, int level, decimal? worth = null) => c.Tuning.Contract is var t
-        ? t.Budget + t.BudgetPerLevel * (level - 1) + (worth ?? c.Tuning.StartWorth) * rule.Share / 100 + (level >= rule.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
+    /// <summary>What marches with the hero, in the prices of their species.</summary>
+    static decimal Followers(RpgContent c, RunState run) => run.Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost)
+        + run.People.Where(p => p.Legion is null && p.Id != RunState.HeroId).Sum(p => c.Species[p.Species].Cost + c.Tuning.EliteCost);
 
     static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, int places, IReadOnlyList<string> captains, RandomStream draw)
     {
         var t = c.Tuning.Contract;
         var last = run.Captains.Select(x => x.Species).ToHashSet();
-        var budget = Budget(c, rule, level, run.Worth(c));
+        // A contract is written for whoever marches, all of them together; what lives out there asks nobody who comes.
+        var budget = run.Might(c).Bodies * rule.Share / 100;
         // Of a kind dearer than a whole stack, nobody brings one that would be nearly all they have.
         var open = Ranks(c, level).Where(s => (s.Cost <= t.StackWorth || s.Cost <= budget * t.DearestShare / 100) && (s.Foe!.Chance == 100 || draw.Chance(s.Foe.Chance))).ToArray();
         // A large enemy comes as many stacks, not as a few huge ones, as far as the field has places.
         // The more commanders come, the more captains wait for them.
         var elites = elite ? 1 + run.People.Count(p => p.Legion is null && p.Id != RunState.HeroId) / t.EliteEvery : 0;
         var count = Math.Min(places, Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)) + Math.Max(0, elites - 1));
+        // No more kinds than may stand together: a strong band of a low level would otherwise ask for more than there are.
+        count = Math.Min(count, open.Length - Math.Max(0, open.Count(s => s.Foe!.Support) - 1));
         IReadOnlyList<SpeciesEntry> kinds;
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
@@ -195,7 +194,8 @@ internal static class OfferMaker
             kinds = kinds.OrderBy(u => u.Cost > t.StackWorth).ThenBy(u => captains.Contains(u.Id)).ThenBy(u => last.Contains(u.Id)).ToArray();
             if (level >= t.ChampionFrom && draw.Chance(t.ChampionChance) && c.Species.All.Where(x => x.Foe is { Champion: true } f && f.From <= level && !captains.Contains(x.Id)).ToArray() is { Length: > 0 } champions)
                 kinds = kinds.Skip(1).Prepend(draw.Pick(champions)).ToArray();
-            budget -= elites * (c.Tuning.EliteCost + (mirror ? t.MirrorCost : 0));
+            // A captain grows with gear, nodes and skills as the player's own people do, and is counted alike.
+            budget -= elites * (c.Tuning.EliteCost * c.Tuning.Curve(Tuning.LevelCurve, level) + (mirror ? t.MirrorCost : 0));
         }
 
         var bodies = kinds.Select(_ => 1).ToArray();

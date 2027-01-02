@@ -217,7 +217,9 @@ public sealed class BurdenTests
             met++;
             Assert.Equal(Camp.Burden(won).Line.Select(b => (b.Id, b.Share, b.Level.Id)), haul.Line.Select(b => (b.Id, b.Share, b.Level.Id)));
             Assert.Equal(Camp.Burden(won).Ground.Select(g => (g.Id, g.N)), haul.Left.Select(g => (g.Id, g.N)));
-            Assert.InRange(haul.Band.Share, haul.Line.Min(b => b.Share), haul.Line.Max(b => b.Share));
+            // One back may be full of weight and another of things that take room, so all of them together are never fuller than the fullest,
+            // and may be less full than the emptiest.
+            Assert.InRange(haul.Band.Share, 1, haul.Line.Max(b => b.Share));
         }
         Assert.True(met > 2, $"only {met} fights cost nobody");
     }
@@ -364,7 +366,7 @@ public sealed class BurdenTests
         var camp = new Camp((file, json) =>
         {
             if (file == "band") json["foes"]!["worthPerPoint"] = 4;
-            if (file == "tuning") json["contract"]!["budget"] = 30;
+            if (file == "tuning") json["offers"]![0]!["share"] = 500;
         });
         for (var seed = 1UL; seed <= 30; seed++)
         {
