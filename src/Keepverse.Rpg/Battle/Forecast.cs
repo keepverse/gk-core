@@ -47,11 +47,21 @@ public static class Forecast
         return (r.S, r.Events);
     }
 
-    internal static IReadOnlyList<Harm> Harms(BattleState state, Mark m) => Harms(Landed(state, m.Owner).Events.Where(e => e.Source == m.Skill));
+    internal static IReadOnlyList<Harm> Harms(BattleState state, Mark m)
+    {
+        var alone = state.Copy();
+        alone.Marks = new[] { m };
+        return Harms(Landed(alone, m.Owner).Events);
+    }
 
-    /// <summary>All that comes of a blow belongs to it: being thrown into something, and whatever that sets off.</summary>
-    static Harm[] Harms(IEnumerable<BattleEvent> events) => events.Select(e => e switch { Hit h => (h.Actor, h.Amount), Impact i => (i.Actor, i.Amount), _ => (Actor: "", Amount: 0) })
-        .Where(x => x.Amount > 0).GroupBy(x => x.Actor, StringComparer.Ordinal).Select(g => new Harm(g.Key, g.Sum(x => x.Amount))).ToArray();
+    /// <summary>Everyone hurt in what happened. All that comes of a blow belongs to it: being thrown into something, and whatever
+    /// that sets off.</summary>
+    static IReadOnlyList<Harm> Harms(IReadOnlyList<BattleEvent> events)
+    {
+        var fell = events.OfType<ActorFell>().Select(f => f.Actor).ToHashSet();
+        return events.Select(e => e switch { Hit h => (h.Actor, h.Amount), Impact i => (i.Actor, i.Amount), Tick t => (t.Actor, t.Amount), _ => (Actor: "", Amount: 0) })
+            .Where(x => x.Amount > 0).GroupBy(x => x.Actor, StringComparer.Ordinal).Select(g => new Harm(g.Key, g.Sum(x => x.Amount), fell.Contains(g.Key))).ToArray();
+    }
 
     static IntentView Read(RpgContent c, Fighter f, IReadOnlyList<BattleEvent> events, bool sure)
     {
@@ -62,14 +72,15 @@ public static class Forecast
         var (act, quick) = (acts.LastOrDefault(a => !IsQuick(a)), acts.FirstOrDefault(IsQuick));
         IReadOnlyList<Hex> Steps(Func<Moved, bool> which) => turn.OfType<Moved>().Where(m => m.Actor == f.Name && m.How is not "pushed" && which(m)).SelectMany(m => m.Path).ToArray();
         var path = Steps(m => m.Source != quick?.Skill);
-        var hits = turn.SkipWhile(e => e != act).OfType<Hit>().Where(h => h.By == f.Name).ToArray();
-        var harms = Harms(turn.SkipWhile(e => e != act));
-        var healed = turn.SkipWhile(e => e != act).OfType<Healed>().FirstOrDefault(h => h.Source == act?.Skill);
+        var main = turn.SkipWhile(e => e != act).ToArray();
+        var hits = main.OfType<Hit>().Where(h => h.By == f.Name).ToArray();
+        var harms = Harms(turn);
+        var healed = main.OfType<Healed>().FirstOrDefault(h => h.Source == act?.Skill);
         var target = act is null ? null : hits.FirstOrDefault()?.Actor ?? healed?.Actor;
         var (ready, leaves) = (turn.OfType<Prepared>().LastOrDefault(p => p.Actor == f.Name && p.Source != quick?.Skill), turn.OfType<Left>().Any(l => l.Actor == f.Name));
         var with = quick is null ? null : new QuickIntent(quick.Skill, quick.Target, Steps(m => m.Source == quick.Skill) is { Count: > 0 } steps ? steps : quick.Area, act is null || Array.IndexOf(turn, quick) < Array.IndexOf(turn, act));
         // At whom it will lower its head is its own thought until it does. Whoever looks along the lines can guess.
-        if (ready is not null && target is null) return new(f.Name, Array.Empty<Hex>(), null, ready.Skill, 0, sure);
-        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? harms.First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms };
+        if (ready is not null && target is null) return new(f.Name, Array.Empty<Hex>(), null, ready.Skill, 0, sure) { Harms = harms };
+        return new IntentView(f.Name, path, target, act?.Skill, target is null ? 0 : hits.Length > 0 ? Harms(main).First(h => h.Actor == target).Amount : healed!.Amount, sure) { Leaves = leaves, Quick = with, Harms = harms };
     }
 }

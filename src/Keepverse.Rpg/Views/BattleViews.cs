@@ -16,10 +16,12 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
 public sealed record TileView(Hex At, string Ground);
 /// <param name="Astray">It will do as it likes in that turn, if nothing changes.</param>
 public sealed record TurnView(string Actor, string Round, string State, bool Astray = false);
-public sealed record Harm(string Actor, int Amount);
+/// <param name="Amount">Its Ward and whatever is more than it had left included.</param>
+public sealed record Harm(string Actor, int Amount, bool Falls);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure)
 {
-    /// <summary>Everyone it will hurt in that turn and by how much, walls and bodies they are thrown against included.</summary>
+    /// <summary>Everyone who will be hurt in that turn, itself too, by how much in all, and whether they fall: by its Quick and its
+    /// Main, by what they are thrown against, by answers, and by what burns or bleeds.</summary>
     public IReadOnlyList<Harm> Harms { get; init; } = Array.Empty<Harm>();
     /// <summary>It will go over the rim.</summary>
     public bool Leaves { get; init; }
@@ -81,7 +83,8 @@ public static class BattlePages
         // A blow that lands later is shown as it would land if nobody moved.
         var (shown, events) = (after, step.Events);
         if (command.Skill is { } used && before.Content.Skills[used].Prepared && after.Current == after.Fighters[before.Current!.Id]) (shown, events) = Forecast.Landed(after, before.Current.Id);
-        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content)).Where(o => o is not null)
+        var warded = command.Skill is { } guard && before.Content.Skills[guard].Ward > 0 ? before.At(before.Field.IndexOf(command.At!.Value)) : null;
+        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
             .Select(o => shown == after ? o! : o! with { Notes = o!.Notes.Prepend(before.Content.Words.Say("note.later")).ToArray() }).ToArray();
         return new(path, area, outcomes, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
             step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray());
@@ -89,11 +92,14 @@ public static class BattlePages
 
     static string? ResultOf(BattleState s) => s.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => null };
 
-    static ActorOutcome? Compare(Fighter was, Fighter now, IReadOnlyList<BattleEvent> events, RpgContent c)
+    /// <param name="warded">It was given Ward.</param>
+    static ActorOutcome? Compare(Fighter was, Fighter now, IReadOnlyList<BattleEvent> events, RpgContent c, bool warded)
     {
         var (before, after) = (Statuses(c, was), Statuses(c, now));
         var notes = Notes(now, events, c);
         var moved = now.At != was.At;
+        IEnumerable<Status> Wards(Fighter f) => f.Statuses.Where(s => c.Statuses[s.Id].Absorbs);
+        if (warded && Wards(was).SequenceEqual(Wards(now))) notes = notes.Append(c.Words.Say("note.ward")).ToArray();
         if (was.Hp == now.Hp && was.Ward == now.Ward && !moved && before.SequenceEqual(after) && notes.Count == 0) return null;
         return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && now.Fell, after, notes);
     }

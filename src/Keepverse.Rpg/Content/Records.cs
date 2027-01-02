@@ -9,7 +9,7 @@ public sealed record AttributeEntry(string Id, string Name, string Text, IReadOn
 /// <param name="Makes">The ground it leaves on the hex it is aimed at.</param>
 /// <param name="Marks">The skill that lands there when its owner acts again.</param>
 /// <param name="Swaps">Its owner and the one it is aimed at change places.</param>
-/// <param name="Stands">It takes the place of this turn's Move.</param>
+/// <param name="Stands">Nobody moves in this turn once they have used it.</param>
 /// <param name="Follows">It can only follow the Main of the same turn.</param>
 /// <param name="Prepared">It is shown where it will land, and lands there when its owner acts again, whoever stands there then.</param>
 public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, IReadOnlyList<string> Tags, Shape Shape, int Range, int Radius,

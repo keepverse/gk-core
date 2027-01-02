@@ -69,6 +69,7 @@ public sealed class WholeTests
                     Assert.Equal(i.Skill, own.OfType<Acted>().LastOrDefault(a => a.Actor == i.Actor && !IsQuick(a.Skill))?.Skill ?? own.OfType<Prepared>().LastOrDefault(p => p.Source != i.Quick?.Skill)?.Skill);
                     Assert.Equal(i.Quick?.Skill, own.OfType<Acted>().FirstOrDefault(a => a.Actor == i.Actor && IsQuick(a.Skill))?.Skill);
                     Assert.Equal(i.Leaves, own.OfType<Left>().Any());
+                    Assert.Equal(HarmTests.Done(own), i.Harms.OrderBy(h => h.Actor, StringComparer.Ordinal));
                     seen++;
                 }
                 if (s.State.Outcome != Outcome.None) break;

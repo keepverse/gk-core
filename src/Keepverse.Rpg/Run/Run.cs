@@ -99,7 +99,8 @@ public sealed class Run
         var foes = live.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
         var broken = foes.Sum(f => (decimal)(f.MaxHp - f.Hp)) / foes.Sum(f => (decimal)f.MaxHp);
         var xp = won ? contract.Xp : Rounding.HalfUp(contract.Xp * t.LossShare / 100m * broken);
-        var after = Earned(run with { Battle = null, Live = null, Taken = null }, live, xp);
+        var fallen = foes.Where(f => f.Build.Unique && f.Fell).Select(f => f.Build.Name);
+        var after = Earned(run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, xp);
         after = after with { News = new News(won, xp, after.Hero.Level(_content) > run.Hero.Level(_content)) };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
         var prizes = new DropMaker(_rules, after);

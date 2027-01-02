@@ -186,6 +186,8 @@ internal static class Minds
                     if (a.Skill.Prepared && Aim.Area(moved.S, me.At, at, a).Select(moved.S.At).Any(o => o is not null && o.Id != me.Id && o.Side == me.Side)) continue;
                     var tried = new Resolver(moved.S.Copy());
                     tried.Use(tried.S.All[f.Id], a, at);
+                    // Healing the healthy, and whatever else changes nothing, is no option.
+                    if (tried.Events.All(e => e is Acted)) continue;
                     yield return new Option(Worth(s, tried, f, a, alone), i, target.Id, hex, a.Id, at);
                 }
             }
