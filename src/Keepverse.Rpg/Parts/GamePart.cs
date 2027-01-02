@@ -87,6 +87,9 @@ public interface IGamePart
     /// <summary>Somebody with a name is about to march beside the hero. Why they will not, or null.</summary>
     string? Objects(RunState run, string who) => null;
 
+    /// <summary>Newcomers would spoil what this stack has in common, so they stand apart as long as there is a place.</summary>
+    bool Apart(RunState run, string stack) => false;
+
     /// <summary>Somebody with a name is about to be given away for good. Why they must stay, or null.</summary>
     string? Keeps(RunState run, string who) => null;
 
@@ -201,6 +204,9 @@ public sealed class GameTable
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>Whether newcomers would spoil what this stack has in common.</summary>
+    public bool Apart(RunState run, string stack) => _parts().Any(p => p.Apart(run, stack));
 
     /// <summary>Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</summary>
     public string? Keeps(RunState run, string who) => _parts().Select(p => p.Keeps(run, who)).FirstOrDefault(why => why is not null);

@@ -74,6 +74,15 @@ public class WoundTests
         Assert.Single(View(run).Graves);
     }
 
+    /// <summary>The press would be a cure otherwise.</summary>
+    [Fact]
+    public void Nobody_who_is_hurt_is_given_away()
+    {
+        var part = new WoundPart(Parts.Wounds, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
+        Assert.Contains("is hurt", part.Keeps(Start(null, new Wound(1, 0)), "ada"));
+        Assert.Null(part.Keeps(Start(new Wound(1, 0), null), "ada"));
+    }
+
     /// <summary>A night on the land heals who was left in camp and wears down who walks with a wound.</summary>
     [Fact]
     public void Nights_heal_in_camp_and_hurt_on_the_way()

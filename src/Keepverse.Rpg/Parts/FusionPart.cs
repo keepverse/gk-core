@@ -28,9 +28,10 @@ public sealed record FusionView(IReadOnlyList<ForgedView> People, IReadOnlyList<
 /// <summary>What two people would become.</summary>
 /// <param name="Name">None while nobody has made one.</param>
 /// <param name="Traits">How many it will have. Those who are picked are sure, the others come from the same list by chance.</param>
+/// <param name="Level">They begin at: what the two had learned goes with them.</param>
 /// <param name="Needs">For everything that is picked, together.</param>
 /// <param name="Picks">Every trait either of them or their kinds could pass on, and what being sure of it asks for.</param>
-public sealed record FusionOffer(string? Kind, string? Name, string Rung, IReadOnlyList<RecipeNeed> Needs, int Traits, IReadOnlyList<PickView> Picks);
+public sealed record FusionOffer(string? Kind, string? Name, string Rung, int Level, IReadOnlyList<RecipeNeed> Needs, int Traits, IReadOnlyList<PickView> Picks);
 public sealed record PickView(string Trait, Word Word, IReadOnlyList<RecipeNeed> Needs, bool Picked);
 
 /// <summary>People into people: a star for one out of others, or one of a rarer kind out of two. Nothing is hidden but what nobody
@@ -197,7 +198,7 @@ public sealed class FusionPart : IActorPart, IGamePart
         if (recipe is null) return new(null, why);
         var (makes, pool, keep) = (C.Species[recipe.Makes], Pool(two, recipe.Makes), m.Keep ?? Array.Empty<string>());
         var made = Of(run).Made.Contains(recipe.Makes);
-        return new(new FusionOffer(made ? makes.Id : null, made ? makes.One : null, Called(makes.Rarity), Stock.Needs(C, run, Price(pool.Where(keep.Contains))), R.Traits[makes.Rarity],
+        return new(new FusionOffer(made ? makes.Id : null, made ? makes.One : null, Called(makes.Rarity), 1, Stock.Needs(C, run, Price(pool.Where(keep.Contains))), R.Traits[makes.Rarity],
             pool.Select(t => new PickView(t, C.WordOf(t)!, Stock.Needs(C, run, R.Pick[t]), keep.Contains(t))).ToArray()));
     }
 

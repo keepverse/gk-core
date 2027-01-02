@@ -38,8 +38,10 @@ public sealed record Outfits(IReadOnlyDictionary<string, IReadOnlyDictionary<str
     static IReadOnlyDictionary<string, T> Sorted<T>(IEnumerable<KeyValuePair<string, T>> all) => new SortedDictionary<string, T>(all.ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal);
 }
 
-/// <summary>What a stack has whole when it goes to a fight.</summary>
-public sealed record Fitted(IReadOnlyList<string> Ids);
+/// <summary>What a stack has when it goes to a fight.</summary>
+/// <param name="Ids">What all of them have.</param>
+/// <param name="Lacking">What only some have, and so is of no use.</param>
+public sealed record Fitted(IReadOnlyList<string> Ids, IReadOnlyList<Fit> Lacking, int Bodies);
 
 /// <param name="Bodies">How many have it, out of <paramref name="Of"/>.</param>
 /// <param name="Needs">What it takes until everybody has it; what lies in store is used first.</param>
@@ -103,7 +105,8 @@ public sealed class OutfitPart : IActorPart, IGamePart
 
     public Word? WordOf(string id) => All.Find(id) is { } e ? new Word(e.Name, e.Text) : null;
 
-    public object? Knows(RpgRules rules, RunState run, string who) => run.Stacks.FirstOrDefault(s => s.Id == who) is { } s && Of(run).On(who).Values.Where(f => f.Works(s.Bodies)).Select(f => f.Id).ToArray() is { Length: > 0 } ids ? new Fitted(ids) : null;
+    public object? Knows(RpgRules rules, RunState run, string who) => run.Stacks.FirstOrDefault(s => s.Id == who) is { } s && Of(run).On(who).Values.ToArray() is { Length: > 0 } on
+        ? new Fitted(on.Where(f => f.Works(s.Bodies)).Select(f => f.Id).ToArray(), on.Where(f => !f.Works(s.Bodies)).ToArray(), s.Bodies) : null;
 
     public IReadOnlyList<string> Teaches(Build b) => b.Known.Of<Fitted>(Name) is { } f ? f.Ids.SelectMany(id => All[id].Gifts).Select(g => g.Teaches).OfType<string>().ToArray() : Array.Empty<string>();
 
@@ -116,11 +119,15 @@ public sealed class OutfitPart : IActorPart, IGamePart
         public Giver(OutfitPart part, RpgContent content) => (_part, _content) = (part, content);
         public string Id => Name;
         public Contributed From(Subject s) => s.Build.Known.Of<Fitted>(Name) is { } f
-            ? Contributed.Of(f.Ids.Select(id => _part.All[id]).SelectMany(e => e.Gifts.Select(g => g.From(e.Id, _content.Tuning))), "") : Contributed.Nothing("they have nothing in common yet");
+            ? Contributed.Of(f.Ids.Select(id => _part.All[id]).SelectMany(e => e.Gifts.Select(g => g.From(e.Id, _content.Tuning))), "not everybody has it yet") : Contributed.Nothing("they have nothing in common yet");
     }
 
     /// <summary>What they have in common is seen on the field.</summary>
-    public IEnumerable<Fact> Tells(RpgContent content, Kept known) => known.Of<Fitted>(Name) is { } f ? f.Ids.Select(id => All[id]).Select(e => new Fact(e.Name, e.Text, e.Id)) : Array.Empty<Fact>();
+    public IEnumerable<Fact> Tells(RpgContent content, Kept known) => known.Of<Fitted>(Name) is { } f ? f.Ids.Select(id => All[id]).Select(e => new Fact(e.Name, e.Text, e.Id))
+        .Concat(f.Lacking.Select(l => new Fact(All[l.Id].Name, FormattableString.Invariant($"{l.Bodies} of {f.Bodies} have it, and it is of no use yet"), l.Id))) : Array.Empty<Fact>();
+
+    /// <summary>They have something in common that a newcomer would lack.</summary>
+    public bool Apart(RunState run, string stack) => run.Stacks.FirstOrDefault(s => s.Id == stack) is { } s && Of(run).On(stack).Values.Any(f => f.Works(s.Bodies));
 
     // ----- what the player sees
 
@@ -219,8 +226,13 @@ public sealed class OutfitPart : IActorPart, IGamePart
                 case StackChange.Split: now = now.With(change.Stack, place, stays).With(change.To!, place, goes); break;
                 case StackChange.Joined when now.On(change.To!).GetValueOrDefault(place) is { } there && there.Id == fit.Id:
                     now = now.With(change.Stack, place, stays).With(change.To!, place, there with { Bodies = there.Bodies + goes.Bodies }); break;
-                // They take up what the others have, and hand in their own.
-                case StackChange.Joined: now = now.With(change.Stack, place, stays).Stored(fit.Id, place == OutfitEntry.Path ? 0 : goes.Bodies); break;
+                // One of each place: what more of them have stays, and the others take it up.
+                case StackChange.Joined:
+                    var theirs = now.On(change.To!).GetValueOrDefault(place);
+                    var (keeps, hands) = theirs is null || goes.Bodies > theirs.Bodies ? (goes, theirs) : (theirs, goes);
+                    now = now.With(change.Stack, place, stays).With(change.To!, place, keeps);
+                    if (hands is not null && place != OutfitEntry.Path) now = now.Stored(hands.Id, hands.Bodies);
+                    break;
                 default: now = now.With(change.Stack, place, fit.Left(change.Of - change.Bodies)); break;
             }
         }

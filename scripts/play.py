@@ -514,7 +514,7 @@ def page(p, name):
     elif name == "standard":
         say = lambda gifts: "; ".join(g["text"] for g in gifts) or "nothing yet"
         who = next((x["name"] for x in p.read("people") if x["id"] == v["bearer"]), None)
-        print("  the legion has no standard" if not v["name"] else f"  {v['name']}: " + (f"TAKEN by {v['taken']}; beat one of their captains and the cloth comes home" if v["taken"] else f"carried by {who}" + ("" if v["flies"] else ", who does not march, so it does not fly")))
+        print("  the legion has no standard" if not v["name"] else f"  {v['name']}: " + (f"TAKEN by {v['taken']}; beat one of their captains and the cloth comes home, or cut a new one" if v["taken"] else f"carried by {who}" + ("" if v["flies"] else ", who does not march, so it does not fly")))
         for x in v["patterns"]: print(f"  {x['name']}{' (cut like this)' if x['on'] else ', for ' + needs(x['needs'])}: {x['text']} ({say(x['gifts'])})")
         for x in v["ribbons"]: print(f"  {x['name']} {x['rank']}/{x['ranks']}: {x['text']} {x['done']}{' of %d' % x['for'] if x['for'] else ''} so far; gives {say(x['gifts'])}" + (f", next {say(x['next'])} for {needs(x['needs'])}{' (READY)' if x['ready'] else ''}" if x["for"] else ""))
     elif name == "captures":
@@ -860,13 +860,16 @@ def act(p, words):
         elif do == "strip": p.send("outfit.take", stack=s["stack"], place=what)
         else: p.send("company.name", stack=s["stack"], name=what); return page(p, "companies")
         outfit(p, [words_[1]])
+    elif do == "try" and rest and rest[0] == "star":
+        who = someone(p, rest[1]); seen = p.preview("fusion.star", who=who, given=[someone(p, w) for w in rest[2:]])
+        print("  " + next(f"{x['name']} would have {x['stars']} of {x['mostStars']} stars (+{x['strength']:g}%)" for x in seen["people"] if x["who"] == who) + "; gone for good: " + "; ".join(person(next(y for y in p.read("people") if y["id"] == someone(p, w))) for w in rest[2:]))
     elif do == "star": p.send("fusion.star", who=someone(p, rest[0]), given=[someone(p, w) for w in rest[1:]]); page(p, "fusion")
     elif do == "rise": p.send("fusion.rise", who=someone(p, rest[0])); page(p, "fusion")
     elif do == "fuse" or do == "try" and rest and rest[0] == "fuse":
         a, b, *keep = rest[1:] if do == "try" else rest
         give = {"first": someone(p, a), "second": someone(p, b)}; seen = p.preview("fusion.make", **give)
         give["keep"] = [find([x | x["word"] for x in seen["picks"]], k, "trait", "name")["trait"] for k in keep]; seen = p.preview("fusion.make", **give)
-        print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, {seen['traits']} traits{', for ' + needs(seen['needs']) if seen['needs'] else ''}. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({needs(x['needs'])})" for x in seen["picks"]))
+        print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, of level {seen['level']} (what the two had learned is gone), {seen['traits']} traits{', for ' + needs(seen['needs']) if seen['needs'] else ''}. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({needs(x['needs'])})" for x in seen["picks"]))
         if do == "fuse": p.send("fusion.make", **give); page(p, "people")
     elif do == "tend": p.send("wound.tend", who=someone(p, rest[0])); page(p, "wounds")
     elif do == "farewell": mourn(p, p.read("wounds")); p.send("wound.farewell")
@@ -886,7 +889,7 @@ def act(p, words):
         r = p.send("altar.call", rite=find(p.read("altar")["rites"], rest[0], "id", "name")["id"], count=int(rest[1]) if rest[1:] else 1)
         for x in r["came"]: print("  " + person(x))
         return {"came": [(x["kind"], x["rarity"]) for x in r["came"]], "souls": r["altar"]["souls"]}
-    elif do == "muster": command, give = arrange(p, words); altar(p.send(command, **give))
+    elif do == "muster": command, give = arrange(p, words); altar(p.send(command, **give)); outfit(p, [])
     elif do == "try" and rest and rest[0] == "muster": command, give = arrange(p, rest); altar(p.preview(command, **give))
     elif do == "promote": command, give = arrange(p, words); print("  " + person(p.send(command, **give)))
     elif do == "rename": p.send("person.name", who=someone(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")

@@ -10,8 +10,9 @@ internal sealed class Legions
     readonly RpgContent _content;
     readonly Func<RunState, StackChange, RunState> _tell;
     readonly Func<RunState, string, string?> _objects;
+    readonly Func<RunState, string, bool> _apart;
 
-    public Legions(LegionPart part, GameTable table) => (_part, _content, _tell, _objects) = (part, table.Rules.Content, table.Tell, table.Objects);
+    public Legions(LegionPart part, GameTable table) => (_part, _content, _tell, _objects, _apart) = (part, table.Rules.Content, table.Tell, table.Objects, table.Apart);
 
     LegionTuning T => _part.Tuning;
 
@@ -128,7 +129,9 @@ internal sealed class Legions
     /// <param name="xp">What they have learned already.</param>
     public RunStep Welcome(RunState run, string species, int bodies, int xp = 0)
     {
-        var kin = In(run, null).FirstOrDefault(s => s.Species == species);
+        var kind = In(run, null).Where(s => s.Species == species).ToArray();
+        // Whoever was raised as one stays one: newcomers join them when the player says so, or when there is no other place.
+        var kin = kind.FirstOrDefault(s => !_apart(run, s.Id)) ?? (Full(run, null) is null ? null : kind.FirstOrDefault());
         if (kin is null && Full(run, null) is { } full) return No(run, full);
         if (kin is null) run = run.WithStack(species, bodies, xp: xp);
         else run = run with { Stacks = run.Stacks.Select(s => s.Id == kin.Id ? s.Joined(bodies, xp) : s).ToArray() };
