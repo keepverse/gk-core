@@ -16,7 +16,7 @@ internal sealed class ContractPart : IGamePart
 
     public IEnumerable<Page> Pages => new Page[]
     {
-        new("contracts", run => new(_pages.Contracts(run))),
+        new("contracts", run => new(_pages.Contracts(run, _table.Takes))),
         new("drop", run => run.Spoils is null ? new(null, "There is nothing to take.") : new(_pages.Drop(run))),
     };
 

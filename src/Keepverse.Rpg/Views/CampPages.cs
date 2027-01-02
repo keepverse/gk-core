@@ -30,10 +30,10 @@ internal sealed class CampPages
 
     IReadOnlyList<OwnSkill> OwnSkills(SpeciesEntry s) => s.Skills.Select(id => _content.Skills[id]).Where(x => !x.Tags.Contains("Strike")).Select(x => new OwnSkill(x.Id, x.Name, x.Slot.ToString(), x.Text)).ToArray();
 
-    public CampView Camp(RunState run)
+    public CampView Camp(RunState run, IReadOnlyList<string> warnings)
     {
         var troops = run.March(_rules, run.Leaders(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
-        return new(Brief(run), troops, Notes(run), run.News);
+        return new(Brief(run), troops, Notes(run), run.News, warnings);
     }
 
     IReadOnlyList<string> Notes(RunState run)
@@ -51,13 +51,14 @@ internal sealed class CampPages
         return notes;
     }
 
-    public IReadOnlyList<ContractView> Contracts(RunState run)
+    /// <param name="days">How long any of them takes.</param>
+    public IReadOnlyList<ContractView> Contracts(RunState run, int days)
     {
         var now = Sheet(run);
-        return run.Offers.Select(o => Contract(run, now, o)).ToArray();
+        return run.Offers.Select(o => Contract(run, now, o, days)).ToArray();
     }
 
-    ContractView Contract(RunState run, Sheet now, Offer o)
+    ContractView Contract(RunState run, Sheet now, Offer o, int days)
     {
         var f = o.Fight;
         // As many as will stand there: whoever leads them may bring more, or nobody.
@@ -68,7 +69,7 @@ internal sealed class CampPages
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select((x, n) => Foe(x, n, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, f.Foes.Count, l.Round) } : Array.Empty<FoeView>()).Where(x => x.Bodies > 0).ToArray(), grounds,
             f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Hero.Scores), Learning.Of(_content, f),
-            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
+            grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]), days);
     }
 
     /// <summary>A captain before the fight: what it takes and gives, and what it is made of.</summary>

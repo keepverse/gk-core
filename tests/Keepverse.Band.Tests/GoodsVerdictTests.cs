@@ -14,6 +14,24 @@ public sealed class GoodsVerdictTests
     public GoodsVerdictTests(ITestOutputHelper output) => _out = output;
 
     [Fact]
+    public void A_made_piece_fetches_more_than_one_of_its_smallest_parts_and_never_more_than_all()
+    {
+        var (c, peddlers) = (Pack.Content, new Peddlers(Pack.Band, new(Pack.Rules, null!, null!)));
+        foreach (var recipe in c.Recipes.All)
+            for (var seed = 1; seed <= 1000; seed++)
+            {
+                var p = peddlers.Tidied(new RunState { Seed = (ulong)seed * 7919 }, BandState.New).Peddler!;
+                var piece = new Item("made", recipe.Makes, Rarity.Wrought, 1 + seed % 20, Array.Empty<string>());
+                var (parts, run) = (peddlers.Parts(piece)!, new RunState { Bag = new[] { piece } });
+                var made = peddlers.Gives(run, p, new(Packs.Empty, new[] { piece.Id }, Array.Empty<string>(), Packs.Empty));
+                Assert.True(made <= parts.Sum(g => peddlers.Worth(p, g.Key, g.Value)), $"{recipe.Id}, seed {seed}");
+                // Not than one wyrm tooth: a maul is one tooth and three tusks, and they take only a share of it.
+                var least = parts.Keys.MinBy(g => c.Goods[g].Worth)!;
+                Assert.True(made > peddlers.Next(p, least, 0), $"{recipe.Id} fetches less than one {least}, seed {seed}");
+            }
+    }
+
+    [Fact]
     public void No_good_is_the_best_load_for_more_than_a_third_of_the_peddlers()
     {
         const int many = 1000;

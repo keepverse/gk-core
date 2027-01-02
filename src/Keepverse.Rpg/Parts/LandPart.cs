@@ -398,6 +398,8 @@ public sealed class LandPart : IGamePart
     /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after) => story.Fight.From == Name || after.Out is not null ? after : _table.Days(after, NightSpent.Contract);
 
+    public int? Takes => _world.Tuning.Away;
+
     public RunState Days(RunState run, string where)
     {
         NightSpent Night(int day) => new(day, where, Water: true, Rested: where == NightSpent.Camp);
