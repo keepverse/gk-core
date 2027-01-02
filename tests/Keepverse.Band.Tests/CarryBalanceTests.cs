@@ -138,7 +138,7 @@ public sealed class CarryBalanceTests
 
     /// <summary>A hero of this level with the stack they begin with, or with so many of three kinds. The contract is written for as many as
     /// they are.</summary>
-    static RunState Warband(string path, int at, int seed, int each)
+    internal static RunState Warband(string path, int at, int seed, int each)
     {
         var hero = GrownHero.Of(path, at);
         var own = hero.Run((ulong)seed * 7919);
