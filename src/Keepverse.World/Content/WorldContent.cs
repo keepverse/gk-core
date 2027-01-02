@@ -27,6 +27,8 @@ public sealed class WorldTuning
     public int Away { get; }
     /// <summary>So many hexes closer an ambush begins.</summary>
     public int Nearer { get; }
+    /// <summary>So many days after it was told, nobody believes a thing any more that nobody has gone to see.</summary>
+    public int Told { get; }
     /// <summary>So many days at least lie between one harm and the next.</summary>
     public int HarmGap { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
@@ -41,7 +43,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks, SignDays, HarmGap, Away, Nearer) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"), n.Int("nearer"));
+        (FallBack, Landmarks, SignDays, HarmGap, Away, Nearer, Told) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"), n.Int("nearer"), n.Int("told"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
@@ -92,6 +94,7 @@ public sealed class WorldContent
         foreach (var g in Grounds)
         {
             foreach (var (deed, to) in g.Changes) (_, _) = (Deeds[deed], this[to]);
+            foreach (var deed in g.Gives.Keys) if (!g.Changes.ContainsKey(deed)) throw new ContentException($"grounds.json, {g.Id}: '{deed}' does nothing there and gives nothing");
             if (g.After is { } after) _ = this[after.To ?? throw new ContentException($"grounds.json, {g.Id}: there is always some ground")];
             if (g.Spreads is { } s) foreach (var over in s.Over.Append(s.To)) _ = this[over];
         }
@@ -102,6 +105,9 @@ public sealed class WorldContent
         }
         // Nobody is ever shut in: whoever has time gets through.
         if (!this[Tuning.Gate].Changes.Keys.Any(d => Deeds[d].From.Count == 0)) throw new ContentException("tuning.json, gate: there is nothing everybody can do about it");
+        if (Lands.All[0].Opens is not null) throw new ContentException("lands.json: everybody knows the way to the first land");
+        foreach (var l in Lands.All)
+            if (l.Opens is { } way && way.Parts > Lands[way.Land].Zones.Count) throw new ContentException($"lands.json, {l.Id}: {way.Land} has no {way.Parts} parts");
         foreach (var l in Lands.All)
             foreach (var s in l.Things)
             {
@@ -118,8 +124,9 @@ public sealed class WorldContent
 
     static LandGround Ground(Node n)
     {
-        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"), n.Flag("tracks"),
-            n.Map("on", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.Has("after") ? After(n.Child("after")) : null, n.Has("spreads") ? Spreads(n.Child("spreads")) : null);
+        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"), n.Flag("tracks"), n.Flag("holds"),
+            n.Map("on", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal),
+            n.Map("gives", (c, k) => (IReadOnlyDictionary<string, int>)c.Map(k, (g, good) => g.Int(good)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.Has("after") ? After(n.Child("after")) : null, n.Has("spreads") ? Spreads(n.Child("spreads")) : null);
         n.End();
         return g;
     }
@@ -160,7 +167,7 @@ public sealed class WorldContent
         var (weather, days) = (w.Text("weather"), w.Int("days"));
         w.End();
         if (weather is not (Weather.Dry or Weather.Wet)) throw n.Wrong($"there is no '{weather}' weather");
-        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.Int("within", 0), n.TextOrNull("puts"), n.Flag("shows"));
+        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.Int("within", 0), n.TextOrNull("puts"), n.Flag("shows"), n.Flag("stays"));
         if (r.Beside is { } beside) _ = this[beside];
         if (r.Lays is { } lays) _ = this[lays];
         if (r.Puts is { } puts) _ = Things[puts];
@@ -189,11 +196,18 @@ public sealed class WorldContent
         return l;
     }
 
+    static WayIn Way(Node n)
+    {
+        var w = new WayIn(n.Text("land"), n.Int("parts"));
+        n.End();
+        return w;
+    }
+
     LandEntry Land(Node n)
     {
         IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near"), s.TextOrNull("beside"), s.Flag("later")); s.End(); return x; }).ToArray();
         var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("gates"), n.Text("brush"), n.Text("water"), n.Text("stone"),
-            Stands("wild"), Stands("things"), n.Texts("names"));
+            Stands("wild"), Stands("things"), n.Texts("names"), n.Has("opens") ? Way(n.Child("opens")) : null);
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");
         if (l.Names.Count < l.Zones.Count) throw n.Wrong("there are fewer names than parts");
         foreach (var (kind, word) in new[] { ("spare", l.Spare), ("ridges", l.Ridges), ("gates", l.Gates), ("brush", l.Brush), ("water", l.Water), ("stone", l.Stone) }) _ = Tuning.Means(kind, word);

@@ -19,12 +19,14 @@ public sealed class Moods : IWorldPart
     /// <summary>From those who come closest to those who go for the throat. Strangers move along it, never off its ends.</summary>
     static readonly string[] Ladder = { "eager", "open", "wary", "hostile" };
 
+    readonly RpgRules _rules;
     readonly RpgContent _content;
     readonly WorldContent _world;
 
-    public Moods(RpgContent content, WorldContent world)
+    public Moods(RpgRules rules, WorldContent world)
     {
-        (_content, _world) = (content, world);
+        var content = rules.Content;
+        (_rules, _content, _world) = (rules, content, world);
         foreach (var mood in Ladder)
             if (new[] { "joins", "leaves", "flees", "attacks" }.Sum(o => Means(mood, o)) != 100) throw new ContentException($"tuning.json, {mood}: what they do must add up to 100");
         foreach (var s in content.Species.All.Where(s => s.Wild is not null))
@@ -64,7 +66,7 @@ public sealed class Moods : IWorldPart
         if (told.What == "fought" && door.World.Find(told.Who) is { } survivor) door.Through(Hand.Sim, Id, new World.Change.Count(survivor.Id, Fought, survivor[Fought] + 1));
         if (told.What != "moved" || told.By != Hand.Player || door.World.Find(told.Who) is not { Kind: Kinds.Legion } legion) return;
         var grid = door.World.Page.Grid;
-        foreach (var p in door.World.Of(Kinds.Wild).Where(p => p[Noticed] != door.World.Day && grid.Distance(p.At, legion.At) <= NoticedAt(legion)).OrderBy(p => grid.Distance(p.At, legion.At)).ThenBy(p => p.Id, StringComparer.Ordinal).ToArray())
+        foreach (var p in door.World.Of(Kinds.Wild).Where(p => p[Noticed] != door.World.Day && p[Herds.Held] < door.World.Day && grid.Distance(p.At, legion.At) <= NoticedAt(legion)).OrderBy(p => grid.Distance(p.At, legion.At)).ThenBy(p => p.Id, StringComparer.Ordinal).ToArray())
         {
             // Nobody is set upon by somebody they could not have seen.
             if (!Sight.From(_world, door.World, legion.At, _world.Tuning.Sight).Contains(p.At)) continue;
@@ -94,13 +96,17 @@ public sealed class Moods : IWorldPart
         // Whoever is followed day after day tires: each time they get half as far, and the third time they turn round.
         var times = p[RanOn] > 0 && w.Day - p[RanOn] <= 2 ? p[Ran] + 1 : 1;
         if (times > 2) return false;
-        var ways = Ways.From(grid, p.At, wild.Roams / times, h => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Land.GroundAt(_world, w, h).Cost);
+        var flies = Herds.Flies(_rules, p);
+        var ways = Ways.From(grid, p.At, wild.Roams / times, h => flies ? 1 : w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Herds.Felt(_world, w, h));
         var now = grid.Distance(p.At, from.At);
-        var to = Enumerable.Range(0, grid.Count).Where(h => ways.Reaches(h) && grid.Distance(h, from.At) >= now + 2).OrderByDescending(h => grid.Distance(h, from.At)).ThenBy(ways.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault();
+        var to = Enumerable.Range(0, grid.Count).Where(h => ways.Reaches(h) && grid.Distance(h, from.At) >= now + 2 && Land.GroundAt(_world, w, h).Cost is not null && w.Pieces.All(o => o.At != h || !o.Stands)).OrderByDescending(h => grid.Distance(h, from.At)).ThenBy(ways.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault();
         if (to is not { } there) return false;
+        var way = ways.To(there).ToArray();
+        if (!flies) there = (way = Herds.UpToPit(_world, w, way))[^1];
         door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there), new World.Change.Count(p.Id, RanOn, w.Day), new World.Change.Count(p.Id, Ran, times));
-        Herds.Tread(door, grid, p, ways.To(there), Id);
+        if (!flies) Herds.Tread(door, grid, p, way, Id);
         door.Tell("fled", p.At, p.Id, from.Id, Hand.Sim, Id, ("to", there));
+        if (!flies) Herds.Hold(door, _world, p.Id, Id);
         // Everybody saw them go: they are believed to be where they are seen now, or nowhere.
         door.See(Sight.Of(_world, door.World));
         return true;

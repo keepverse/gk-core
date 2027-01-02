@@ -13,8 +13,8 @@ public static class WholeGame
     public static Game In(string content, Func<ulong> newSeed)
     {
         var land = Path.Combine(content, "world");
-        var (legion, altar, band, world) = (new LegionPart(), new AltarPart(), new BandPart(), WorldContent.Load(land));
-        return new Game(RpgContent.Load(content, legion, altar, band), newSeed, table => new LegionGamePart(legion, table), table => new AltarPart(altar, table),
+        var (legion, altar, sets, band, world) = (new LegionPart(), new AltarPart(), new SetPart(), new BandPart(), WorldContent.Load(land));
+        return new Game(RpgContent.Load(content, legion, altar, sets, band), newSeed, table => new LegionGamePart(legion, table), table => new AltarPart(altar, table), table => new SetPart(sets, table),
             LandPart.With(world), QuestPart.With(world, Path.Combine(land, "quests.json")), table => new BandGamePart(band, table));
     }
 }
