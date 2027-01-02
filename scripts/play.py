@@ -437,14 +437,14 @@ def arrange(p, words):
     if do == "split": return "legion.split", {"stack": stack(rest[0]), "bodies": int(rest[1])}
     if do == "join": return "legion.join", {"stack": stack(rest[0]), "into": stack(rest[1])}
     if do == "send": return "legion.send", {"stack": stack(rest[0]), "bodies": int(rest[1]), "legion": {"new": "new", "home": None}[rest[2]] if rest[2] in ("new", "home") else v["others"][int(rest[2]) - 1]["id"]}
-    if do in ("march", "rest"): return "legion.station", {"who": whom(p, rest[0]), "marches": do == "march"}
-    if do == "lead": return "legion.lead", {"stack": stack(rest[0]), "who": whom(p, rest[1])}
+    if do in ("march", "rest"): return "legion.station", {"who": someone(p, rest[0]), "marches": do == "march"}
+    if do == "lead": return "legion.lead", {"stack": stack(rest[0]), "who": someone(p, rest[1])}
     if do == "promote": return "altar.promote", {"stack": stack(rest[0])}
     if do == "muster": return "altar.bodies", {"species": find(p.read("altar")["bodies"], rest[0], "kind", "name")["kind"], "bodies": int(rest[1])}
     return "legion.accept", {"bodies": int(rest[0])}
 
 
-def whom(p, text):
+def someone(p, text):
     return "hero" if text == "hero" else find(p.read("people"), text, "name")["id"]
 
 
@@ -475,7 +475,7 @@ def act(p, words):
         page(p, "camp")
     elif do in ("camp", "hero", "tree", "legion", "altar", "people"): page(p, do)
     elif do == "of":
-        p.who = whom(p, rest[0])
+        p.who = someone(p, rest[0])
         try: return act(p, rest[1:])
         finally: p.who = None
     elif do == "call":
@@ -485,8 +485,8 @@ def act(p, words):
     elif do == "muster": command, give = arrange(p, words); altar(p.send(command, **give))
     elif do == "try" and rest and rest[0] == "muster": command, give = arrange(p, rest); altar(p.preview(command, **give))
     elif do == "promote": command, give = arrange(p, words); print("  " + person(p.send(command, **give)))
-    elif do == "rename": p.send("person.name", who=whom(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")
-    elif do == "lock": p.send("person.lock", who=whom(p, rest[0])); page(p, "people")
+    elif do == "rename": p.send("person.name", who=someone(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")
+    elif do == "lock": p.send("person.lock", who=someone(p, rest[0])); page(p, "people")
     elif do in STACKS: command, give = arrange(p, words); legion(p.send(command, **give))
     elif do == "try" and rest and rest[0] in STACKS: command, give = arrange(p, rest); legion(p.preview(command, **give))
     elif do == "board": page(p, "contracts")

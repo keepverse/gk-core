@@ -35,7 +35,8 @@ public sealed class Run
     {
         var t = _content.Tuning;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
-        if (!_content.Species.Has(species)) return "There is no such species.";
+        if (_content.Species.Find(species) is not { } kind) return "There is no such species.";
+        if (!_content.Begins(kind)) return $"Nobody begins as a {kind.One}.";
         if (weapon is not null && _content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
         if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
