@@ -14,10 +14,12 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
 public sealed record TileView(Hex At, string Ground);
 /// <param name="Astray">It will do as it likes in that turn, if nothing changes.</param>
 public sealed record TurnView(string Actor, string Round, string State, bool Astray = false);
-public sealed record Harm(string Actor, int Amount);
+/// <param name="Amount">Its Ward and whatever is more than it had left included.</param>
+public sealed record Harm(string Actor, int Amount, bool Falls);
 public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? Target, string? Skill, int Amount, bool Sure)
 {
-    /// <summary>Everyone it will hurt in that turn and by how much, walls and bodies they are thrown against included.</summary>
+    /// <summary>Everyone who will be hurt in that turn, itself too, by how much in all, and whether they fall: by its Quick and its
+    /// Main, by what they are thrown against, by answers, and by what burns or bleeds.</summary>
     public IReadOnlyList<Harm> Harms { get; init; } = Array.Empty<Harm>();
     /// <summary>It will go over the rim.</summary>
     public bool Leaves { get; init; }

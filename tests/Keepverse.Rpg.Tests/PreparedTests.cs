@@ -112,7 +112,7 @@ public class PreparedTests
         // It lands, and prepares nothing new in the same turn.
         s.End();
         // Once it is announced, all of it is told.
-        Assert.Equal(new[] { new Harm("hero", 20) }, Assert.Single(BattlePages.View(s.State, Scene.Any).Marks).Harms);
+        Assert.Equal(new[] { new Harm("hero", 20, false) }, Assert.Single(BattlePages.View(s.State, Scene.Any).Marks).Harms);
         s.End();
         Assert.Empty(Marked(s));
         Assert.DoesNotContain(s.Events, e => e is Prepared);
