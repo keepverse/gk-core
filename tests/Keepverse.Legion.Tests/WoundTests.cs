@@ -57,6 +57,18 @@ public class WoundTests
         Assert.Equal(("club-ada", "ada"), run.Lost.Select(i => (i.Id, i.Once!)).Single());
     }
 
+    /// <summary>A day on the land heals who stayed in camp and wears down who walks with a wound.</summary>
+    [Fact]
+    public void Days_heal_in_camp_and_hurt_on_the_way()
+    {
+        var run = Start(new Wound(2, 0), new Wound(2, 0)).With("ada", p => p with { Legion = Person.Resting });
+        var part = new WoundPart(Parts.Wounds, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), (r, _) => r, (r, _, _) => new RunStep(r, Array.Empty<BattleEvent>()), (_, _) => null, (r, _) => r, (r, _) => r));
+        for (var day = 0; day < 3; day++) run = part.Passed(run, camped: false);
+        Assert.Equal((RunState.HeroId, 3), View(run).Hurt.Select(w => (w.Who, w.Tier)).Single());
+        for (var day = 0; day < 3; day++) run = part.Passed(run, camped: false);
+        Assert.Equal(("hero is dead. This tale is over.", ""), (run.Over, View(run).Graves.Single().Where));
+    }
+
     [Fact]
     public void The_tale_ends_with_the_hero_and_can_still_be_read()
     {

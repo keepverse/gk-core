@@ -5,7 +5,7 @@ using Keepverse.Roster;
 namespace Keepverse.Rpg;
 
 /// <summary>Somebody who is dead, and what is remembered of them.</summary>
-/// <param name="Where">The fight they did not come back from, or after which their wound killed them.</param>
+/// <param name="Where">The fight they did not come back from, or after which their wound killed them; empty when they died on the way.</param>
 /// <param name="By">Who struck the last blow; none when the wound did it.</param>
 public sealed record Grave(string Id, string Name, string Species, int Level, int Contract, string Where, string? By, IReadOnlyList<string> Traits);
 
@@ -97,7 +97,16 @@ public sealed class WoundPart : IActorPart, IGamePart
 
     // ----- what time does
 
-    public RunState Rested(RunState run) => run.People.Aggregate(run, (now, p) => Now(now, p, Healing.After(R, p.Kept.Of<Wound>(Name), Through.Rested).Now));
+    /// <summary>Who stays in camp heals. Who is on the way with a wound gets worse, and may die of it.</summary>
+    public RunState Passed(RunState run, bool camped)
+    {
+        foreach (var p in run.People)
+        {
+            var (wound, dies) = Healing.After(R, p.Kept.Of<Wound>(Name), camped || p.Legion is not null ? Through.Rested : Through.Whole);
+            run = dies ? Dies(run, p, run.Contract, "", null, home: true) : Now(run, p, wound);
+        }
+        return run;
+    }
 
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
@@ -107,22 +116,24 @@ public sealed class WoundPart : IActorPart, IGamePart
             var f = fought.GetValueOrDefault(p.Id);
             var how = f is null ? Through.Rested : f.Fell ? Through.Fell : 100m * f.Hp < R.Below * (decimal)f.MaxHp ? Through.Hurt : Through.Whole;
             var (wound, dies) = Healing.After(R, p.Kept.Of<Wound>(Name), how);
-            after = dies ? Dies(after, p, before.Contract, story, f?.Name) : Now(after, p, wound);
+            after = dies ? Dies(after, p, before.Contract, story.Fight.Title, Killer(story, f?.Name), story.Won) : Now(after, p, wound);
         }
         return after;
     }
 
-    RunState Dies(RunState run, Person p, int contract, FightStory story, string? actor)
+    static string? Killer(FightStory story, string? actor) => story.Fallen.LastOrDefault(f => f.Actor == actor)?.By is { } killer ? story.Remains.FirstOrDefault(r => r.Actor == killer)?.Called : null;
+
+    /// <param name="where">The fight; empty when it was on the way.</param>
+    /// <param name="home">Others were there to carry home what they wore.</param>
+    RunState Dies(RunState run, Person p, int contract, string where, string? by, bool home)
     {
-        var last = story.Fallen.LastOrDefault(f => f.Actor == actor);
-        var by = last?.By is { } killer ? story.Remains.FirstOrDefault(r => r.Actor == killer)?.Called : null;
-        var grave = new Grave(p.Id, p.Name, p.Species, p.Level(C), contract, story.Fight.Title, by, p.Traits);
+        var grave = new Grave(p.Id, p.Name, p.Species, p.Level(C), contract, where, by, p.Traits);
         run = run with { Kept = run.Kept.With(Name, new Graves(GravesOf(run).Append(grave).ToArray())) };
         // The story engine will judge what a dead hero means; until it does, the tale ends here.
         if (p.Id == RunState.HeroId) return run with { Over = $"{p.Name} is dead. This tale is over." };
         // What they wore is carried home after a win. Otherwise it lies on a field that others hold.
         run = run with { People = run.People.Where(x => x.Id != p.Id).ToArray(), Stacks = run.Stacks.Select(s => s.Leader == p.Id ? s with { Leader = null } : s).ToArray() };
         var left = p.Worn.Select(i => i with { Once = p.Name }).ToArray();
-        return story.Won ? run with { Bag = run.Bag.Concat(left).ToArray() } : run with { Lost = run.Lost.Concat(left).ToArray() };
+        return home ? run with { Bag = run.Bag.Concat(left).ToArray() } : run with { Lost = run.Lost.Concat(left).ToArray() };
     }
 }

@@ -15,30 +15,30 @@ public sealed record Memory(string Kind, string? What, string Where, int Contrac
 }
 
 /// <param name="Felled">Bodies that fell to their hand.</param>
-public sealed record Deeds(int Fights, int Won, int Felled, int Fell, IReadOnlyList<Memory> Memories)
+public sealed record Renown(int Fights, int Won, int Felled, int Fell, IReadOnlyList<Memory> Memories)
 {
-    public static readonly Deeds None = new(0, 0, 0, 0, Array.Empty<Memory>());
+    public static readonly Renown None = new(0, 0, 0, 0, Array.Empty<Memory>());
 }
 
 /// <param name="Name">Of whom it was about, as it is told.</param>
 public sealed record MemoryView(string Kind, string? Name, string Where, int Contract);
-public sealed record DeedsView(string Who, string Name, int Fights, int Won, int Felled, int Fell, IReadOnlyList<MemoryView> Memories);
+public sealed record RenownView(string Who, string Name, int Fights, int Won, int Felled, int Fell, IReadOnlyList<MemoryView> Memories);
 
 /// <summary>What each of the player's people has done. Nothing depends on it: it is why one of them is not just anyone.</summary>
-public sealed class DeedsPart : IGamePart
+public sealed class RenownPart : IGamePart
 {
-    public const string Name = "deeds";
+    public const string Name = "renown";
 
     readonly RpgContent _content;
-    public DeedsPart(GameTable table) => _content = table.Rules.Content;
+    public RenownPart(GameTable table) => _content = table.Rules.Content;
 
     public string Id => Name;
 
-    public static Deeds Of(Person p) => p.Kept.Of<Deeds>(Name) ?? Deeds.None;
+    public static Renown Of(Person p) => p.Kept.Of<Renown>(Name) ?? Renown.None;
 
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(run.People.Select(View).ToArray())) };
 
-    DeedsView View(Person p) => Of(p) is var d ? new(p.Id, p.Name, d.Fights, d.Won, d.Felled, d.Fell,
+    RenownView View(Person p) => Of(p) is var d ? new(p.Id, p.Name, d.Fights, d.Won, d.Felled, d.Fell,
         d.Memories.Select(m => new MemoryView(m.Kind, m.What is { } what && _content.Species.Find(what) is { } s ? s.One : m.What, m.Where, m.Contract)).ToArray()) : null!;
 
     public RunState Ended(RunState before, FightStory story, RunState after)
@@ -56,7 +56,7 @@ public sealed class DeedsPart : IGamePart
             if (felled.Select(x => x.Species).MaxBy(Dear) is { } great && Dear(great) > d.Memories.Where(m => m.Kind == Memory.Greatest).Select(m => Dear(m.What!)).DefaultIfEmpty(1).Max()) Tell(Memory.Greatest, great);
             if (story.Won && !f.Fell && ours.Length > 1 && ours.All(o => o == f || o.Fell)) Tell(Memory.Last, null);
             if (f.Fell) Tell(Memory.Fell, story.Fallen.LastOrDefault(x => x.Actor == f.Name)?.By is { } by ? story.Remains.FirstOrDefault(r => r.Actor == by)?.Called : null);
-            after = after.With(p.Id, x => x with { Kept = x.Kept.With(Name, new Deeds(d.Fights + 1, d.Won + (story.Won ? 1 : 0), d.Felled + felled.Length, d.Fell + (f.Fell ? 1 : 0), d.Memories.Concat(news).ToArray())) });
+            after = after.With(p.Id, x => x with { Kept = x.Kept.With(Name, new Renown(d.Fights + 1, d.Won + (story.Won ? 1 : 0), d.Felled + felled.Length, d.Fell + (f.Fell ? 1 : 0), d.Memories.Concat(news).ToArray())) });
         }
         return after;
     }

@@ -47,8 +47,9 @@ public interface IGamePart
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
-    /// <summary>Time went by in camp, as much as a fight takes, and everyone rested.</summary>
-    RunState Rested(RunState run) => run;
+    /// <summary>Time went by without a fight, as much as one takes, or a day on the land.</summary>
+    /// <param name="camped">Everyone stayed in camp. Otherwise whoever marches was on the way.</param>
+    RunState Passed(RunState run, bool camped) => run;
 
     /// <summary>Somebody with a name has joined the player's people.</summary>
     RunState Joined(RunState run, string who) => run;
@@ -82,9 +83,10 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 /// <param name="Begin">Starts any fight for the player.</param>
 /// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
 /// <param name="Joined">Lets every part know of somebody with a name who is new among the player's people.</param>
+/// <param name="Passed">Lets every part know that time went by without a fight.</param>
 /// <param name="Objects">Why somebody with a name will not march, whoever knows of it; null when nobody does.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome, Func<RunState, string, string?> Objects, Func<RunState, string, RunState> Joined)
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome, Func<RunState, string, string?> Objects, Func<RunState, string, RunState> Joined, Func<RunState, bool, RunState> Passed)
 {
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;

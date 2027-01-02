@@ -27,10 +27,11 @@ public sealed class LandPart : IGamePart
     readonly Herds _herds;
     readonly CampPages _pages;
     readonly Func<RunState, Fight, RunStep> _begin;
+    readonly Func<RunState, bool, RunState> _passed;
 
     LandPart(GameTable table, WorldContent world)
     {
-        (_rules, _content, _world, _pages, _begin) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin);
+        (_rules, _content, _world, _pages, _begin, _passed) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin, table.Passed);
         (_herds, _land) = (new Herds(_content, world), new Land(world, new Herds(_content, world)));
         foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
         // Fire and frost do to the land what they do to a field.
@@ -127,12 +128,15 @@ public sealed class LandPart : IGamePart
     {
         if (run.Place != Name || Of(run) is not { } w) return RunStep.No(run, "Nobody of yours is out there.");
         var step = _land.Send(Ready(run, w), Keyed(w, give, read(w, Who(give), give)));
-        return step.Refusal is { } why ? RunStep.No(run, why) : RunStep.To(Heard(With(run, step.World) with { News = null }, step)) with { Told = step.Told };
+        return step.Refusal is { } why ? RunStep.No(run, why) : RunStep.To(Days(Heard(With(run, step.World) with { News = null }, step), step.World.Day - w.Day)) with { Told = step.Told };
     })
     {
         // What creatures do is told only where somebody of ours can see it.
         Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.By != Hand.Sim || b.InSight(h.At)).Select(h => Told(w, h)).ToArray(), View(step.Run, w)) : null,
     };
+
+    /// <summary>Every part hears of each day that went by: wounds heal in camp and get worse on the way.</summary>
+    RunState Days(RunState run, int days) => Enumerable.Range(0, Math.Max(0, days)).Aggregate(run, (now, _) => now.Over is null ? _passed(now, false) : now);
 
     static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("legion", out var v) && v.GetString() is { } who ? who : Ours;
 

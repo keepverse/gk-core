@@ -17,7 +17,7 @@ builder.WebHost.UseUrls(Setting("KEEPVERSE_URL", "http://127.0.0.1:5090"));
 var app = builder.Build();
 
 var (legion, altar, wounds, pacts, patron, captures) = (new LegionPart(), new AltarPart(), new WoundPart(), new PactPart(), new PatronPart(), new CapturePart());
-var game = new Game(RpgContent.Load(Beside("content"), legion, altar, wounds, pacts, patron, captures), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table), table => new AltarPart(altar, table), table => new DeedsPart(table), table => new WoundPart(wounds, table), table => new PactPart(pacts, table), table => new PatronPart(patron, table), table => new CapturePart(captures, table),
+var game = new Game(RpgContent.Load(Beside("content"), legion, altar, wounds, pacts, patron, captures), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table), table => new AltarPart(altar, table), table => new RenownPart(table), table => new WoundPart(wounds, table), table => new PactPart(pacts, table), table => new PatronPart(patron, table), table => new CapturePart(captures, table),
     LandPart.With(WorldContent.Load(Beside(Path.Combine("content", "world")))));
 var saves = new SaveFolder(Setting("KEEPVERSE_SAVES", Beside("saves")));
 var turn = new object(); // one player, one machine: commands are taken one at a time
