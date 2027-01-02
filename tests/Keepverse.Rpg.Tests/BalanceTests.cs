@@ -97,7 +97,7 @@ public sealed class BalanceTests
             foreach (var strength in Pack.Content.Tuning.Offers.Select(o => o.Name))
             {
                 var run = GrownHero.Of(path, level).Run(977);
-                var herd = ((CompendiumView)game.Read(run, "compendium").Value!).Creatures[0].Herds.Single(h => h.Strength == strength);
+                var herd = ((CompendiumView)game.Read(run, "compendium").Value!).Creatures.SelectMany(c => c.Herds).Single(h => h.Strength == strength);
                 var before = run.Hero.Xp;
                 run = game.Send(run, "wild.meet", JsonSerializer.SerializeToElement(new { herd = herd.Id })).Run!;
                 while (run.Live!.Outcome == Outcome.None) run = new Run(Pack.Rules).Act(run, Greedy.Choose(run.Live)).Run;
