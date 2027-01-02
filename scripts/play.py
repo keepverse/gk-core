@@ -14,7 +14,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   creatures | meet safe|even|bold | make NAME               wild creatures: their book, a fight with them, what their parts make
   out | map | home                                          leave camp for the land; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
-  attack NAME | gather NAME                                 wild creatures or a thing beside the legion, by the letter on the map
+  attack NAME | gather NAME | climb NAME                    wild creatures or a thing beside the legion, by the letter on the map
   look | plans                                              the field; what the enemy means to do
   what WORD                                                 explains a word of the field: a ground, a status, a skill, pincer
   tries                                                     what every ready skill would do to every target
@@ -255,7 +255,7 @@ def land(v):
     for n in v["names"]: print(f"  {n['name']} at {spot(n['at'])}{'' if n['seen'] else ', they say'}")
     for k, p in lettered(v).items():
         when = "they say" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
-        print(f"  {k} {p['name']} at {spot(p['at'])}, {when}: " + (f"{p['bodies']} bodies, level {p['level']}" if p["kind"] == "wild" else f"{p['state']}. {p['text']}" + "".join(f" `gather {k}`: {', '.join([str(g['have']) + ' ' + g['name'] for g in u['gives']] + (['see %d hexes far' % u['sees']] if u['sees'] else []))}, for {u['effort']} effort." for u in p["uses"])))
+        print(f"  {k} {p['name']} at {spot(p['at'])}, {when}: " + (f"{p['bodies']} bodies, level {p['level']}" if p["kind"] == "wild" else f"{p['state']}. {p['text']}" + "".join(f" `{'climb' if u['sees'] else 'gather'} {k}`: {', '.join([str(g['have']) + ' ' + g['name'] for g in u['gives']] + (['see %d hexes far' % u['sees']] if u['sees'] else []))}, for {u['effort']} effort." for u in p["uses"])))
     for l in v["legions"]:
         print(f"{l['name']} and {', '.join(str(s['bodies']) + ' ' + s['name'] for s in l['stacks'])} at {spot(l['at'])}{' (camp)' if l['atCamp'] else ''}: effort {l['effort']['now']}/{l['effort']['max']}{', creeping' if l['creeps'] else ''}{', on the way to ' + spot(l['goal']) if l['goal'] else ''}")
 
@@ -266,7 +266,7 @@ def happened(v, told):
     if walked: print(f"  walked {' '.join(spot(t['at']) for t in walked)} for {sum(t['numbers']['effort'] for t in walked)} effort")
     for t in told:
         if t["what"] == "sighted": print(f"  SEEN: {names.get(t['whom'], t['whom'])} at {spot(t['at'])}")
-        elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {g}' for g, n in t['numbers'].items())}")
+        elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {g}' for g, n in t['numbers'].items())}" if t["numbers"] else "  looked around from the top")
         elif t["what"] == "barred": print("  the way is barred")
 
 
@@ -362,13 +362,13 @@ def act(p, words):
         if do == "home": p.send("land.leave"); page(p, "camp"); return
         if do == "out": p.send("land.enter")
         land(p.read("map"))
-    elif do in ("walk", "creep", "rise", "halt", "night", "gather"):
+    elif do in ("walk", "creep", "rise", "halt", "night", "gather", "climb"):
         give = {"to": hexed(rest[0])} if do == "walk" else {"creeps": do == "creep"} if do in ("creep", "rise") else {}
-        if do == "gather":
+        if do in ("gather", "climb"):
             thing = lettered(p.read("map")).get(rest[0])
             if not thing or not thing["uses"]: raise Refused("nothing to gather there")
             give = {"thing": thing["id"], "with": thing["uses"][0]["with"]}
-        r = p.send({"walk": "land.go", "creep": "land.creep", "rise": "land.creep", "halt": "land.halt", "night": "land.end", "gather": "land.use"}[do], **give)
+        r = p.send({"walk": "land.go", "creep": "land.creep", "rise": "land.creep", "halt": "land.halt", "night": "land.end", "gather": "land.use", "climb": "land.use"}[do], **give)
         happened(r["map"], r["told"]); land(r["map"])
         return {"day": r["map"]["day"], "told": r["told"]}
     elif do == "attack":
