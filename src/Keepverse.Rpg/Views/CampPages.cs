@@ -91,11 +91,13 @@ internal sealed class CampPages
     public HeroView Hero(RunState run, string who = RunState.HeroId)
     {
         var (sheet, p) = (Sheet(run, who), run.Find(who)!);
+        var earned = Skillset.Earned(_content, p.Species, p.Scores);
         ItemView? Worn(GearSlot slot) => p.Worn.FirstOrDefault(i => _run.SlotOf(i) == slot) is { } i ? Item(i, p.Scores) : null;
         return new(Brief(run, who), _content.Attributes.All.Select(a => Attribute(a, p.Scores[a.Id])).ToArray(), sheet.Numbers,
-            _content.SkillsOf(run.BuildOf(_rules, p)).Select(id => _content.Skills[id]).Select(s => new HeroSkill(s.Id, s.Name, s.Slot.ToString(), SkillTags(sheet.Hero, s), s.Text,
-                sheet.Hero.Actor.Actions.Contains(s.Id), NeedText.Of(_content, s.Need), GiftText.Needs(_content, s.Need, p.Scores))).ToArray(),
-            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, p.Scores)).ToArray(), sheet.Locked);
+            _content.SkillsOf(run.BuildOf(_rules, p) with { Learns = _content.Tuning.Learn }).Select(id => _content.Skills[id]).Select(s => (Skill: s, Learned: _content.Tuning.Learn.Contains(s.Id) && !_content.Species[p.Species].Skills.Contains(s.Id)))
+                .Select(x => new HeroSkill(x.Skill.Id, x.Skill.Name, x.Skill.Slot.ToString(), SkillTags(sheet.Hero, x.Skill), x.Skill.Text,
+                    !x.Learned || earned.Contains(x.Skill.Id), NeedText.Of(_content, x.Skill.Need), GiftText.Needs(_content, x.Skill.Need, p.Scores)) { Carried = sheet.Hero.Actor.Actions.Contains(x.Skill.Id), Places = x.Learned }).ToArray(),
+            new WornView(Worn(GearSlot.Weapon), Worn(GearSlot.Armour), Worn(GearSlot.Charm)), run.Bag.Select(i => Item(i, p.Scores)).ToArray(), sheet.Locked) { SkillPlaces = _content.Tuning.SkillPlaces, AgainPrice = Run.PriceOfAgain(_content, p) };
     }
 
     public TreeView Tree(RunState run, string who = RunState.HeroId)

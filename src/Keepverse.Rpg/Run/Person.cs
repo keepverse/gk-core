@@ -17,6 +17,10 @@ public sealed record Person(string Id, string Name, string Species)
     public IReadOnlyDictionary<string, int> Scores { get; init; } = new Dictionary<string, int>();
     public IReadOnlyList<string> Nodes { get; init; } = Array.Empty<string>();
     public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
+    /// <summary>How often they began anew with their points or their nodes.</summary>
+    public int Again { get; init; }
+    /// <summary>The learned skills they chose to take into a fight; none for who never chose.</summary>
+    public IReadOnlyList<string>? Carries { get; init; }
     public IReadOnlyList<string> Traits { get; init; } = Array.Empty<string>();
 
     /// <summary>Where they are: none with the hero, or <see cref="Resting"/>.</summary>
@@ -38,5 +42,5 @@ public sealed record Person(string Id, string Name, string Species)
     /// <summary>What would be worn with this item in the place of its slot.</summary>
     internal IReadOnlyList<Item> WornWith(RpgContent c, Item item) => Worn.Where(i => c.Bases[i.Base].Slot != c.Bases[item.Base].Slot).Append(item).OrderBy(i => c.Bases[i.Base].Slot).ToArray();
 
-    internal Build Build(RpgContent c) => Rpg.Build.Of(c, Name, Species, Level(c), Scores, Nodes, Worn) with { Id = Id, Traits = Traits };
+    internal Build Build(RpgContent c) => Rpg.Build.Of(c, Name, Species, Level(c), Scores, Nodes, Worn, Carries) with { Id = Id, Traits = Traits };
 }

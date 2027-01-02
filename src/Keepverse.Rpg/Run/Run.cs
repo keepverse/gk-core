@@ -158,9 +158,17 @@ public sealed class Run
     /// whose need is no longer met closes, and so does one that hung on it.</summary>
     public RunStep ResetAttributes(RunState run, string who = RunState.HeroId) => For(run, who, p =>
     {
+        if (p.Scores.Values.All(v => v == 1)) return RunStep.No(run, "No point is spent.");
         var scores = new SortedDictionary<string, int>(p.Scores.ToDictionary(s => s.Key, _ => 1), StringComparer.Ordinal);
-        return RunStep.To(run.With(who, x => x with { Scores = scores, Nodes = Tree.Standing(_content, p.Nodes, scores) }));
+        return Again(run, p, x => x with { Scores = scores, Nodes = Tree.Standing(_content, p.Nodes, scores) });
     });
+
+    /// <summary>What it costs somebody to begin anew with their points or their nodes: nothing the first time, and each time more, or
+    /// a player would refit their people for every fight.</summary>
+    public static int PriceOfAgain(RpgContent c, Person p) => c.Tuning.AgainPrice * p.Again;
+
+    RunStep Again(RunState run, Person p, Func<Person, Person> change) => Purse.Short(run, PriceOfAgain(_content, p)) is { } poor ? RunStep.No(run, poor)
+        : RunStep.To(Purse.Pays(run, PriceOfAgain(_content, p)).With(p.Id, x => change(x) with { Again = x.Again + 1 }));
 
     public RunStep OpenNode(RunState run, string node, string who = RunState.HeroId) => For(run, who, p =>
     {
@@ -172,7 +180,12 @@ public sealed class Run
         return RunStep.To(run.With(who, x => x with { Nodes = p.Nodes.Append(node).ToArray() }));
     });
 
-    public RunStep ResetNodes(RunState run, string who = RunState.HeroId) => For(run, who, _ => RunStep.To(run.With(who, x => x with { Nodes = Array.Empty<string>() })));
+    /// <param name="skills">Those learned skills that come along into a fight, in the order of their places.</param>
+    public RunStep Carry(RunState run, IReadOnlyList<string> skills, string who = RunState.HeroId) => For(run, who, p =>
+        Skillset.Refuse(_content, p, skills) is { } why ? RunStep.No(run, why) : RunStep.To(run.With(who, x => x with { Carries = skills })));
+
+    public RunStep ResetNodes(RunState run, string who = RunState.HeroId) => For(run, who, p =>
+        p.Nodes.Count == 0 ? RunStep.No(run, "No node is open.") : Again(run, p, x => x with { Nodes = Array.Empty<string>() }));
 
     static RunStep For(RunState run, string who, Func<Person, RunStep> what) =>
         Busy(run) is { } why ? RunStep.No(run, why) : run.Find(who) is { } p ? what(p) : RunStep.No(run, "There is nobody of that name.");
