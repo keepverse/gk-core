@@ -12,10 +12,11 @@ public sealed record Rite(string Id, string Name, string Text, int One, int Ten,
 /// <param name="BodyPrice">How many times its own souls a body costs to call.</param>
 /// <param name="PromotePrice">How many times its own souls it costs to make somebody of a body.</param>
 /// <param name="First">The first who ever answers is of this rung at least.</param>
+/// <param name="FirstShare">Percent of its price the very first call asks for, so that it comes while a tale is young.</param>
 /// <param name="Turns">After so many contracts the leaning rite turns to the next element.</param>
 /// <param name="Shining">One in so many is shining.</param>
 /// <param name="Called">What each rung is called.</param>
-public sealed record AltarTuning(CallingRates Rates, IReadOnlyList<Rite> Rites, int SoulsPerCost, int BodyPrice, int PromotePrice, Rung First, int Turns, int Shining, IReadOnlyDictionary<Rung, int> Traits, IReadOnlyDictionary<Rung, string> Called,
+public sealed record AltarTuning(CallingRates Rates, IReadOnlyList<Rite> Rites, int SoulsPerCost, int BodyPrice, int PromotePrice, Rung First, int FirstShare, int Turns, int Shining, IReadOnlyDictionary<Rung, int> Traits, IReadOnlyDictionary<Rung, string> Called,
     IReadOnlyList<string> Names, IReadOnlyList<string> Bynames);
 
 /// <param name="Called">How many calls there ever were; each has its own dice.</param>
@@ -80,7 +81,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         IReadOnlyDictionary<Rung, int> ByRung(string field) => n.Map(field, (c, k) => (Rung: Rung(c, k), N: c.Int(k))).ToDictionary(x => x.Value.Rung, x => x.Value.N);
         _tuning = new(new CallingRates(ByRung("perMille"), sure.Int("heirloom"), sure.Int("sunwoven"), sure.Int("rampFrom"), sure.Int("ramp"), Rung(n, n.Text("floorOfTen"))),
             n.Children("rites").Select(r => { var rite = new Rite(r.Text("id"), r.Text("name"), r.Text("text"), r.Int("one"), r.Int("ten"), r.Int("leans", 1)); r.End(); return rite; }).ToArray(),
-            souls.Int("perCost"), souls.Int("body"), souls.Int("promote"), Rung(n, n.Text("first")), n.Int("turns"), n.Int("shining"), ByRung("traits"), n.Map("rungs", (c, k) => (Rung: Rung(c, k), Name: c.Text(k))).ToDictionary(x => x.Value.Rung, x => x.Value.Name), n.Texts("names"), n.Texts("bynames"));
+            souls.Int("perCost"), souls.Int("body"), souls.Int("promote"), Rung(n, n.Text("first")), n.Int("firstShare"), n.Int("turns"), n.Int("shining"), ByRung("traits"), n.Map("rungs", (c, k) => (Rung: Rung(c, k), Name: c.Text(k))).ToDictionary(x => x.Value.Rung, x => x.Value.Name), n.Texts("names"), n.Texts("bynames"));
         sure.End();
         souls.End();
         n.End();
@@ -104,7 +105,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         _longRun ??= Calling.InTheLongRun(t.Rates, Stands);
         int? SureIn(Rung r) => r == Rung.Heirloom ? t.Rates.SureHeirloom - state.Waited.SinceHeirloom : r == Rung.Sunwoven ? t.Rates.SureSunwoven - state.Waited.SinceSunwoven : null;
         BodyOffer Offer(SpeciesEntry s, int times) => new(s.Id, s.Name, s.Tier, Souls(s) * times, run.Stacks.Where(x => x.Species == s.Id).Sum(x => x.Bodies));
-        return new(Purse.Of(run), state.Called == 0 ? T.Called[T.First] : null, state.Last.Select(x => new TakenView(x.Species, x.Bodies == 1 ? C.Species[x.Species].One : C.Species[x.Species].Name, x.Bodies, x.Souls, x.Called)).ToArray(), t.Rites.Select(r => new RiteView(r.Id, r.Name, r.Text, r.One, r.Ten, r.Leans > 1 ? ElementOf(run) : null, r.Leans > 1 ? t.Turns - (run.Contract - 1) % t.Turns : null, r.Leans, r.Leans > 1 ? C.Species.All.Where(k => ElementOf(k) == ElementOf(run)).Select(k => k.Id).ToArray() : Array.Empty<string>())).ToArray(),
+        return new(Purse.Of(run), state.Called == 0 ? T.Called[T.First] : null, state.Last.Select(x => new TakenView(x.Species, x.Bodies == 1 ? C.Species[x.Species].One : C.Species[x.Species].Name, x.Bodies, x.Souls, x.Called)).ToArray(), t.Rites.Select(r => new RiteView(r.Id, r.Name, r.Text, One(r, state), r.Ten, r.Leans > 1 ? ElementOf(run) : null, r.Leans > 1 ? t.Turns - (run.Contract - 1) % t.Turns : null, r.Leans, r.Leans > 1 ? C.Species.All.Where(k => ElementOf(k) == ElementOf(run)).Select(k => k.Id).ToArray() : Array.Empty<string>())).ToArray(),
             _longRun.OrderByDescending(x => x.Key).Select(x => new RungView(x.Key.ToString(), t.Called[x.Key], x.Value / 10, SureIn(x.Key), C.Species.All.Where(s => s.Rarity == x.Key).Select(s => new KindView(s.Id, s.One, s.Text)).ToArray())).ToArray(),
             C.Species.All.Where(s => Purse.Knows(run, s.Id)).Select(s => Offer(s, t.BodyPrice)).ToArray(),
             C.Species.All.Where(s => run.Stacks.Any(x => x.Species == s.Id)).Select(s => Offer(s, t.PromotePrice)).ToArray(),
@@ -147,12 +148,14 @@ public sealed class AltarPart : IActorPart, IGamePart
     static RunStep No(RunState run, string why) => new(run, Array.Empty<BattleEvent>(), why);
     static string? Fighting(RunState run) => run.Battle is null ? null : "Finish the battle first.";
 
+    int One(Rite r, AltarState state) => state.Called == 0 ? r.One * T.FirstShare / 100 : r.One;
+
     RunStep Called(RunState run, string rite, int count)
     {
         if (Fighting(run) is { } why) return No(run, why);
         if (T.Rites.FirstOrDefault(r => r.Id == rite) is not { } r) return No(run, "There is no such rite.");
         if (count is not (1 or 10)) return No(run, "One can be called, or ten.");
-        var (state, price) = (Of(run), count == 10 ? r.Ten : r.One);
+        var (state, price) = (Of(run), count == 10 ? r.Ten : One(r, Of(run)));
         if (Purse.Short(run, price) is { } poor) return No(run, poor);
         var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"call/{state.Called}/{rite}/{count}"));
         var (came, waited) = Calling.Roll(T.Rates, count, state.Waited, Stands, draw, state.Called == 0 ? T.First : Rung.Chaff);
