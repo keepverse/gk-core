@@ -142,7 +142,7 @@ public sealed class ContentTests
     static string Mechanism(string id) => string.Join(", ", (Record(id) switch
     {
         SkillEntry s => new[] { $"{s.Slot} skill: {s.Shape}".ToLowerInvariant(), s.Push > 0 ? "push" : "", s.Pull > 0 ? "pull" : "", s.Chains > 0 ? "chains" : "", s.Ward > 0 ? "ward" : "", s.Heal > 0 ? "heal" : "", s.Order > 0 ? "troop order" : "", s.Status is { } gives ? Pack.Content.NameOf(gives) : "", s.Makes is { } makes ? "makes " + Pack.Content.NameOf(makes) : "", s.Marks is not null ? "mark" : "",
-            s.Cleanses ? "cleanse" : "", s.Swaps ? "swap" : "", s.Stands ? "instead of moving" : "", s.Follows ? "after a Main" : "" },
+            s.Cleanses ? "cleanse" : "", s.Swaps ? "swap" : "", s.Stands ? "no moving after" : "", s.Follows ? "after a Main" : "" },
         StatusEntry s => new[] { "status", s.StartTick > 0 ? "tick at turn start" : "", s.HexTick > 0 ? "tick per hex" : "", s.FreezeAt > 0 ? "lost turn" : "", s.HitMore > 0 ? "next hit" : "", s.Absorbs ? "absorbs" : "", s.Redirects ? "redirects hits" : "", s.UntilTurn ? "until the giver's turn" : "" }.Concat(Gifts(s.Gifts)),
         GroundEntry g => new[] { "ground", g.BlocksSight ? "sight" : "", g.BlocksMove ? "blocks" : "", g.Cover > 0 ? "cover" : "", g.Grants is not null ? "gives a status" : "", g.Cost > 1 ? "move cost" : "", g.Slides > 0 ? "push length" : "", g.SpreadsTo is not null ? "spreads" : "" },
         TwistEntry t => new[] { "twist", t.Ring is not null ? "closing ring" : "", t.Late is not null ? "late stack" : "", t.Mirror ? "mirrored nodes" : "" }.Concat(Gifts(t.Gifts)),

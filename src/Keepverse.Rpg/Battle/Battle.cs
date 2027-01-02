@@ -89,7 +89,6 @@ public static class Battle
         var a = f.Stats.Ability(skill);
         if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
         if ((a.Slot == Slot.Main ? s.Mains : s.Quicks) <= 0) return $"No {a.Slot} action left.";
-        if (a.Skill.Stands && s.Moved) return "Too late: this takes the place of moving.";
         return a.Skill.Follows && !s.Followed ? "Only after a Main skill." : null;
     }
 
