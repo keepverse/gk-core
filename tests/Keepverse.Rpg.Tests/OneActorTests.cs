@@ -71,6 +71,15 @@ public sealed class OneActorTests
     }
 
     /// <summary>An elite is as strong as its level, its points and its gear make anyone; nothing else is added.</summary>
+    /// <summary>However many captains were met in however many ways, there is another board.</summary>
+    [Fact]
+    public void A_board_is_drawn_even_when_every_way_of_every_captain_was_seen()
+    {
+        var run = GrownHero.Of("Ram", 9).Run(3) with { Spoils = new Spoils(new[] { Pack.Item("base.coat", 1) }) };
+        run = run with { Captains = C.Species.All.SelectMany(s => C.Openings.All.Select(o => new Captain(s.Id, o.Id))).ToArray() };
+        Assert.Equal(C.Tuning.Offers.Count, new Run(Pack.Rules).TakeDrop(run, run.Spoils!.Items[0].Id).Run.Offers.Count);
+    }
+
     /// <summary>However few are left, somebody has work for them.</summary>
     [Fact]
     public void A_hero_alone_still_finds_contracts()
