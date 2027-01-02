@@ -67,6 +67,10 @@ public sealed class Tuning
     public IReadOnlyDictionary<string, double> Base { get; private set; } = null!;
     /// <summary>What anyone with a growth of their own can learn.</summary>
     public IReadOnlyList<string> Learn { get; private set; } = null!;
+    /// <summary>Souls for taking points or nodes back, times how often it was done before.</summary>
+    public int AgainPrice { get; private set; }
+    /// <summary>How many learned skills one person takes into a fight.</summary>
+    public int SkillPlaces { get; private set; }
     public string StartArmour { get; private set; } = "";
     /// <summary>The species a new warband may bring a stack of.</summary>
     public IReadOnlyList<string> StartStacks { get; private set; } = null!;
@@ -149,7 +153,7 @@ public sealed class Tuning
     {
         if (!Curves.ContainsKey(LevelCurve)) throw n.Wrong($"curves: '{LevelCurve}' is missing");
         Base = n.Map("base", (c, k) => Vocabulary.HasChannel(k) ? (double)c.Number(k) : throw c.Wrong($"unknown channel '{k}'")).ToDictionary(x => x.Key, x => x.Value);
-        Learn = n.Texts("learn");
+        (Learn, SkillPlaces, AgainPrice) = (n.Texts("learn"), n.Int("skillPlaces"), n.Int("againPrice"));
         var start = n.Child("start");
         (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();

@@ -50,6 +50,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   down | down all | down H 1...                             puts a pack down: for a turn; or, before the first order, exactly these
   flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
+  carry SKILL SKILL...                                      the learned skills that come along into a fight
   raise SCORE | reset | node NODE | forget                  points and nodes
 """
 import argparse, json, os, re, sys, tempfile, urllib.request
@@ -435,7 +436,8 @@ def page(p, name):
         print(brief(v["hero"]))
         print("scores: " + ", ".join(f"{a['name']} {a['score']} ({a['gives']})" for a in v["attributes"]))
         for n in v["numbers"]: print(f"  {n['name']} {n['value']}  <- {'; '.join(g['from'].split('.')[-1] + ' ' + g['text'] for g in n['gifts'])}")
-        for s in v["skills"]: print(f"  skill {s['name']} ({s['slot']}){'' if s['open'] else ' NEEDS ' + s['needs']}: {s['text']}")
+        for s in v["skills"]: print(f"  skill {s['name']} ({s['slot']}){'' if s['open'] else ' NEEDS ' + s['needs']}{'' if s['carried'] or not s['open'] else ' STAYS HOME'}: {s['text']}")
+        print(f"  places for {v['skillPlaces']} learned skills, {sum(s['carried'] and s['places'] for s in v['skills'])} taken; beginning anew costs {v['againPrice']} souls")
         for slot, i in v["worn"].items(): print(f"  {slot}: {item(i) if i else 'none'}")
         for n, i in enumerate(v["bag"], 1): print(f"  bag {n}: {item(i)}")
     elif name == "tree":
@@ -824,6 +826,7 @@ def act(p, words):
     elif do == "raise":
         a = find(p.read("hero")["attributes"], rest[0], "id")["id"]
         print(changes(p.preview("attribute.raise", attribute=a))); p.send("attribute.raise", attribute=a)
+    elif do == "carry": p.send("skills.carry", skills=[find(p.read("hero")["skills"], w, "id", "name")["id"] for w in rest]); page(p, "hero")
     elif do == "reset": p.send("attribute.reset"); page(p, "hero")
     elif do == "node":
         n = find(p.read("tree")["nodes"], " ".join(rest), "id", "name")["id"]

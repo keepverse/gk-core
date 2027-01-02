@@ -27,12 +27,15 @@ internal sealed class HeroPart : IGamePart
     /// <summary>Whom a command is for: the hero, when it does not say.</summary>
     static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("who", out var who) && who.ValueKind == JsonValueKind.String ? who.GetString()! : RunState.HeroId;
 
+    sealed record Carried(IReadOnlyList<string> Skills);
+
     public IEnumerable<Command> Commands => new[]
     {
         new("hero.create", (_, give) => Given.As<HeroDraft>(give) is var d ? _run.Create(_newSeed(), d.Name, d.Species, d.Weapon, StackOf(d), d.Attributes) : throw new JsonException(), Begins: true) { Foresees = Draft },
         new("save.open", (run, _) => RunStep.To(run)),
         Grows("gear.wear", (run, give) => _run.Wear(run, Given.Text(give, "item"), Who(give))),
         Grows("gear.remove", (run, give) => Enum.TryParse<GearSlot>(Given.Text(give, "slot"), out var slot) ? _run.Remove(run, slot, Who(give)) : RunStep.No(run, "There is no such slot.")),
+        Grows("skills.carry", (run, give) => _run.Carry(run, Given.As<Carried>(give).Skills ?? Array.Empty<string>(), Who(give))),
         Grows("attribute.raise", (run, give) => _run.Raise(run, Given.Text(give, "attribute"), Who(give))),
         Grows("attribute.reset", (run, give) => _run.ResetAttributes(run, Who(give))) with { Shows = null },
         Climbs("tree.open", (run, give) => _run.OpenNode(run, Given.Text(give, "node"), Who(give))) with { Foresees = NodeAlone },
