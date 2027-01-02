@@ -8,17 +8,21 @@ public sealed record Herd(string Id, string Species, int Level, int Bodies, stri
 /// from the legion that comes.</summary>
 internal static class WildMaker
 {
+    /// <summary>Body points of a place of this strength and level.</summary>
+    static decimal Budget(RpgContent c, OfferRule rule, int level) => (c.Tuning.Wild, rule.Wild) is var (t, w)
+        ? t.Budget + t.BudgetPerLevel * (level - 1) + c.Tuning.StartWorth * w.Share / 100 + (level >= rule.EliteFrom ? w.Budget + w.BudgetPerLevel * (level - 1) : 0) : 0;
+
     /// <summary>How many of a species there are where it is that strong, and of what level, for a hero of this one. Who comes
     /// with that hero is not asked.</summary>
     public static (int Level, int Bodies) Census(RpgContent c, SpeciesEntry species, OfferRule rule, int hero, RandomStream draw)
     {
         var level = Math.Max(1, hero + rule.Levels);
-        return (level, Math.Clamp((int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-25, 25))) / 10000 / species.Cost), species.Wild!.Least, species.Wild.Most));
+        return (level, Math.Clamp((int)(Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-25, 25))) / 10000 / species.Cost), species.Wild!.Least, species.Wild.Most));
     }
 
     /// <summary>What an ordinary wild legion of this level is worth. All of it pays what a contract does, and a part of it a part:
     /// few pay little, whatever their strength is called.</summary>
-    public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? OfferMaker.Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
+    public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
 
     /// <summary>A fight with wild legions on some ground, the one that was met first. One count becomes several stacks: the weaker of
     /// the two comes from fewer sides.</summary>

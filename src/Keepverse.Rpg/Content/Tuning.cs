@@ -3,14 +3,20 @@ namespace Keepverse.Rpg;
 /// <summary>Wild creatures of one strength.</summary>
 /// <param name="Stacks">From how many sides they come.</param>
 /// <param name="Worth">Percent of the body points a contract of this strength has.</param>
-public sealed record WildStrength(int Stacks, int Worth);
-
-/// <param name="Share">Body points for the stacks that march, in percent of what those are worth: a contract is written for a
-/// warband of that size.</param>
-/// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
+/// <param name="Share">Of what a warband is worth as it first sets out, in percent.</param>
+/// <param name="Budget">Body points for those who lead them, from the level captains appear at.</param>
 /// <param name="BudgetPerLevel">And as many for each level above the first.</param>
+public sealed record WildStrength(int Stacks, int Worth, int Share, decimal Budget, decimal BudgetPerLevel);
+
+/// <summary>How many a place feeds, before its strength is asked.</summary>
+/// <param name="BudgetPerLevel">More body points for each level above the first.</param>
+public sealed record WildTuning(decimal Budget, decimal BudgetPerLevel);
+
+/// <param name="Share">Body points, in percent of what everybody who marches is worth together: a contract is written for a
+/// warband, so a small and a large one both find an even fight. Captains are paid out of them.</param>
+/// <param name="Levels">Above or below what they have learned.</param>
 /// <param name="EliteFrom">The level captains appear at: that of every contract, unless this strength waits longer.</param>
-public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Mirrors, int EliteFrom);
+public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Mirrors, int EliteFrom);
 
 public sealed record CountFrom(int From, int Count);
 
@@ -27,7 +33,7 @@ public sealed record LearningTuning(int First, int PerLevel, int PerTwist, int T
 /// <param name="DearestShare">Percent of a contract's body points one body may cost that is dearer than a whole stack.</param>
 /// <param name="EliteEvery">One more elite for so many commanders who march.</param>
 /// <param name="MirrorCost">Body points an elite with the hero's own nodes is worth on top.</param>
-public sealed record ContractTuning(decimal Budget, decimal BudgetPerLevel, decimal StackWorth, int DearestShare,
+public sealed record ContractTuning(decimal StackWorth, int DearestShare,
     IReadOnlyList<CountFrom> Actors, int EliteFrom, int EliteChance, int EliteEvery, int ChampionFrom, int ChampionChance, int MirrorFrom, decimal MirrorCost, int Drops, int DropsHeroFell, int FabledWin);
 
 public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int WroughtPerLevel, int SameWeapon,
@@ -129,6 +135,7 @@ public sealed class Tuning
 
     /// <summary>Points for attributes somebody who has learned so much has had to spend.</summary>
     public int PointsAt(int xp) => CreationPoints + xp / PointXp;
+    public WildTuning Wild { get; private set; } = null!;
     public ContractTuning Contract { get; private set; } = null!;
     public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
     public DropTuning Drop { get; private set; } = null!;
@@ -171,7 +178,7 @@ public sealed class Tuning
         (EliteCost, EliteLevels, EliteNames, EliteHeirs, Leaning) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"), elite.Texts("heirs"), elite.Int("leaning"));
         elite.End();
         var wild = n.Child("wild");
-        (WildNames, Watch, Outgrown) = (wild.Texts("names"), wild.Int("watch"), wild.Int("outgrown"));
+        (WildNames, Watch, Outgrown, Wild) = (wild.Texts("names"), wild.Int("watch"), wild.Int("outgrown"), new(wild.Number("budget"), wild.Number("budgetPerLevel")));
         wild.End();
     }
 
@@ -214,10 +221,10 @@ public sealed class Tuning
         (CreationPoints, CreationMax) = (creation.Int("points"), creation.Int("max"));
         creation.End();
         var c = n.Child("contract");
-        Contract = End(c, new ContractTuning(c.Number("budget"), c.Number("budgetPerLevel"), c.Number("stackWorth"), c.Int("dearestShare"),
+        Contract = End(c, new ContractTuning(c.Number("stackWorth"), c.Int("dearestShare"),
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"), c.Int("eliteEvery"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
-        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("share"), o.Int("levels"), o.Number("budget"), o.Number("budgetPerLevel", 0), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
+        Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"), w.Int("share"), w.Number("budget"), w.Number("budgetPerLevel"))), o.Int("share"), o.Int("levels"), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
             o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("mirrors"), o.Has("eliteFrom") ? o.Int("eliteFrom") : Contract.EliteFrom))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),

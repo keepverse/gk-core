@@ -108,7 +108,7 @@ public sealed class LandPart : IGamePart
     RunStep Enter(RunState run, JsonElement give)
     {
         if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
-        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Hero.Level(_content), _world.Tuning.Effort);
+        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Might(_content).Level, _world.Tuning.Effort);
         var (to, today) = (give.ValueKind == JsonValueKind.Object && give.TryGetProperty("land", out var l) && l.GetString() is { } id ? id : kept?.World.Page.Land ?? _world.Lands.All[0].Id, kept?.World.Day ?? 1);
         if (_world.Lands.Find(to) is not { } land) return RunStep.No(run, "Nobody knows of such a land.");
         if (Closed(kept, land) is { } why) return RunStep.No(run, why);
@@ -165,7 +165,7 @@ public sealed class LandPart : IGamePart
         // What a skill is, in the words a deed asks for: its tags, its shape and its own name.
         var can = leaders.Concat(run.March(_rules, leaders)).Select(_rules.Stats).SelectMany(s => s.Actor.Actions.Select(s.Ability)).SelectMany(a => a.Tags.Tags.Append(a.Skill.Shape.ToString()).Append(a.Id)).ToHashSet(StringComparer.Ordinal);
         var numbers = _world.Deeds.All.Where(d => d.From.Count > 0).Select(d => (Number: d.Id, Value: d.From.Any(can.Contains) ? 1 : 0))
-            .Append((Number: Marching.Bodies, Value: Bodies(run))).Append((Number: Herds.Level, Value: run.Hero.Level(_content))).Append((Number: Moods.Worth, Value: WorthOf(run))).Where(n => us[n.Number] != n.Value).ToArray();
+            .Append((Number: Marching.Bodies, Value: Bodies(run))).Append((Number: Herds.Level, Value: run.Might(_content).Level)).Append((Number: Moods.Worth, Value: WorthOf(run))).Where(n => us[n.Number] != n.Value).ToArray();
         if (numbers.Length == 0) return w;
         var door = new Door(_world, w);
         door.Through(Hand.Player, "ready", numbers.Select(n => new World.Change.Count(Ours, n.Number, n.Value)).ToArray());
@@ -173,7 +173,7 @@ public sealed class LandPart : IGamePart
     }
 
     /// <summary>Everyone with a name stands for half of what is ordinary at their level; the stacks for what they cost.</summary>
-    int WorthOf(RunState run) => (int)(run.Worth(_content) + run.People.Where(p => p.Legion is null).Sum(p => WildMaker.Plain(_content, p.Level(_content)) / 2));
+    int WorthOf(RunState run) => (int)run.Might(_content).Bodies;
 
     // ---- orders
 
