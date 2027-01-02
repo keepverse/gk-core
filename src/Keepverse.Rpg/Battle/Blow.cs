@@ -124,7 +124,7 @@ internal static class BlowSteps
         ["cover"] = (_, _) => new Cover(),
         ["armour"] = (n, id) => new Armour(id, n.Number("hardness"), n.TextOrNull("against"), n.Number("half", 1)),
         ["chance"] = (n, id) => new Happens(id, n.Word<Whose>("whose"), n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.Word<Deciding>("decided"),
-            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment"), n.TextOrNull("outcome")),
+            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment"), n.TextOrNull("outcome"), n.Number("least", 0)),
         ["reflect"] = (n, id) => new Reflects(id, n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half")),
         ["bodies"] = (_, id) => new Bodies(id),
     };
@@ -234,7 +234,8 @@ internal static class BlowSteps
     /// <param name="More">A number of the same one that makes that more, and <paramref name="Less"/> of the other against it.</param>
     /// <param name="Moment">When it comes off, they may answer that.</param>
     /// <param name="Outcome">Of all steps that decide this together only one comes off for a blow.</param>
-    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment, string? Outcome) : IBlowStep
+    /// <param name="Least">What would come more seldom, in percent, never comes: everybody has a few points of everything, and no plan would be sure.</param>
+    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment, string? Outcome, decimal Least) : IBlowStep
     {
         public bool Anywhere => true;
         public void Take(Harming b)
@@ -244,7 +245,9 @@ internal static class BlowSteps
             decimal Over(string? of, string? against) => of is null ? 0 : Math.Max(0, own.Stats.Share(of, b.Tags) - (against is null ? 0 : other.Stats.Share(against, b.Tags)));
             if (Over(Number, Against) is not (> 0 and var over)) return;
             if (b.Unsettled(Outcome) is not (> 0 and var open)) return;
-            var part = open * b.Chance(own, Id, Most / 100 * over / (over + Half), Decided);
+            var rate = Most * over / (over + Half);
+            if (rate < Least) return;
+            var part = open * b.Chance(own, Id, rate / 100, Decided);
             if (part <= 0) return;
             b.Settle(Outcome, part);
             b.May(Id, part);
