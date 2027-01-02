@@ -26,7 +26,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, StartBodies, Statuses, Cooldowns, Begun, Held, Tug) = (f.At, f.Hp, f.Left, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Tug);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Tug) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Tug);
     }
 
     internal Fighter Copy() => new(this);
@@ -66,6 +66,13 @@ public sealed class Fighter
     public bool Fell => Hp <= 0;
     /// <summary>It went over the rim alive.</summary>
     public bool Left { get; internal set; }
+    /// <summary>It bears something that it could put down.</summary>
+    public bool Carries => Stats.Share("pack") > 0;
+    /// <summary>What it bore lies somewhere now and weighs on it no longer.</summary>
+    public bool Down { get; private set; }
+    internal void Unload() => (Down, _stats) = (true, null);
+    /// <summary>It goes over everything. What holds it to the ground is stronger than its wings.</summary>
+    public bool Flies => Stats.Is("Flying") && !Stats.Is("Grounded");
     /// <summary>It stands on the field.</summary>
     public bool Alive => !Fell && !Left;
     public int MaxHp => Stats.BodyHp * StartBodies;
@@ -83,7 +90,7 @@ public sealed class Fighter
     internal decimal LeastShare => _rules.Content.Tuning.LeastShare;
     public int Ward => Statuses.Where(s => _rules.Content.Statuses[s.Id].Absorbs).Sum(s => (int)s.Amount);
 
-    public Stats Stats => _stats ??= _resolved.GetOrAdd(string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists)));
+    public Stats Stats => _stats ??= _resolved.GetOrAdd((Down ? "down " : "") + string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists) { Down = Down }));
 
     /// <summary>The statuses that change what the fighter is, not only what happens to it.</summary>
     IEnumerable<(string, int)> Giving(IReadOnlyList<Status> statuses) => statuses.Where(s => s.Stacks > 0 && _rules.Content.Statuses[s.Id].Gifts.Count > 0).Select(s => (s.Id, s.Stacks));

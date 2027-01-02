@@ -53,3 +53,11 @@ public sealed record Triggered(string Actor, string Name) : BattleEvent;
 public sealed record BodyFell(string Actor, int Bodies) : BattleEvent;
 public sealed record ActorFell(string Actor) : BattleEvent;
 public sealed record Ended(string Result) : BattleEvent;
+
+/// <summary>A pack lies on the ground now, because its bearer wanted it so.</summary>
+public sealed record PutDown(string Actor, Hex At) : BattleEvent;
+/// <summary>The same, because its bearer fell.</summary>
+public sealed record LeftBehind(string Actor, Hex At) : BattleEvent;
+/// <param name="Owner">Whose pack it was.</param>
+/// <param name="Left">Percent of it that is left.</param>
+public sealed record Spoiled(string Actor, Hex At, string Owner, int Left) : BattleEvent;

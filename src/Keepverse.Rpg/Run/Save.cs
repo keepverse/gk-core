@@ -60,7 +60,7 @@ public static class Save
         if (run.Version != RunState.CurrentVersion) throw new ContentException($"save: version {run.Version} cannot be read, only {RunState.CurrentVersion}");
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
-        var step = Battle.Start(rules, run.Meet(rules, log.Fight));
+        var step = Battle.Start(rules, run.Meet(rules, log.Fight, log.Down));
         var first = step.State;
         foreach (var c in log.Commands)
         {
@@ -79,6 +79,8 @@ public static class Save
         if (Version() == 2) WithFights(c, save);
         if (Version() == 3) WithIds(save);
         if (Version() == 4) WithPeople(save);
+        // Before version 6 nobody could put a pack down, and nothing has to be changed for it.
+        if (Version() == 5) save["version"] = 6;
         WithLevels(save);
         return save;
     }
@@ -143,7 +145,7 @@ public static class Save
             if (value is not null) hero[name] = value;
         }
         save["people"] = new JsonArray(hero);
-        save["version"] = RunState.CurrentVersion;
+        save["version"] = 5;
     }
 
     /// <summary>Until stacks learned by themselves they were as good as their hero.</summary>

@@ -70,6 +70,14 @@ public sealed class GroundTests
     }
 
     [Fact]
+    public void A_ground_may_expose_as_well_as_cover_and_the_hit_says_so()
+    {
+        var hit = new Scene().Foe("post", 2, 0).Ground("glare", (2, 0)).Use("line", 2, 0).Events.OfType<Hit>().First();
+        Assert.Equal((15, "ground.glare"), (hit.Amount, hit.Boosts.Single()));
+        Assert.Empty(new Scene().Foe("post", 1, 0).Ground("glare", (1, 0)).Use("line", 1, 0).Events.OfType<Hit>().First().Boosts);
+    }
+
+    [Fact]
     public void A_closing_ring_burns_for_good_and_stays_burning()
     {
         var s = new Scene().At(0, 0).Foe("post", 2, 0).Twist("ring").Start().End().End();

@@ -67,11 +67,11 @@ public sealed class BoardTests
         }
     }
 
-    /// <summary>The captain alone against a host.</summary>
+    /// <summary>The captain alone against a host nobody runs away from.</summary>
     static RunState Beat(RunState run, Offer offer)
     {
         var alone = offer with { Fight = offer.Fight with { Foes = new[] { offer.Fight.Captain! }, Late = null, Twists = Array.Empty<string>() } };
-        var now = Rules.Take(run with { Offers = new[] { alone }, Stacks = run.Stacks.Select(s => s with { Bodies = 200 }).ToArray() }, offer.Id).Run;
+        var now = Rules.Take(run with { Offers = new[] { alone }, Stacks = run.Stacks.Select(s => s with { Species = "species.bowman", Bodies = 200 }).ToArray() }, offer.Id).Run;
         while (now.Live!.Outcome == Outcome.None) now = Rules.Act(now, Greedy.Choose(now.Live)).Run;
         Assert.Equal(Outcome.Won, now.Live.Outcome);
         now = Rules.Leave(now).Run;
