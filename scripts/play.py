@@ -17,8 +17,10 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   burden | goods                                            who carries what and what it costs them; every good, and whose back suits it
   move N|all GOOD FROM TO | move bag N FROM TO              by hand; FROM and TO are H, a number from "burden", or ground
   pack                                                      forgets what was moved by hand and packs from the start
+  try take KIND | try night | try stay                      what the days there and back, the night, or three days in camp would take of
+                                                            food, water and strength
   market                                                    who comes to barter, what they want, what they have and would take for it
-  barter N GOOD... bag N... for N... N KIND... [even]       goods and spare gear for pieces of the cart and people; "even" adds
+  barter N GOOD... bag N... for N... N KIND... [even]       goods and spare gear for pieces of the cart, food and people; "even" adds
                                                             or takes back the least that makes it level; "try" looks first here too
   altar | people                                            what the souls of the fallen call; everyone with a name
   call RITE [10] | muster KIND N | promote N                people; bodies; somebody out of stack N. "try muster" looks first
@@ -362,6 +364,10 @@ def land(v):
         print(f"{l['name']}{' and ' if l['stacks'] else ', alone,'}{', '.join(str(s['bodies']) + ' ' + s['name'] for s in l['stacks'])} at {spot(l['at'])}{' (camp)' if l['atCamp'] else ''}: effort {l['effort']['now']}/{l['effort']['max']}{', creeping (every step costs double)' if l['creeps'] else ''}{', on the way to ' + spot(l['goal']) if l['goal'] else ''}; a fight costs {v['costs']['fight']}, getting down {v['costs']['crouch']}; noticed {l['noticedAt']} hexes off")
 
 
+def outside(p, v):
+    land(v); print(stores(p.read("burden")["stores"]))
+
+
 def quests(v):
     if v["nothing"]: print(v["nothing"])
     for n, q in enumerate(v["quests"], 1):
@@ -512,6 +518,7 @@ def page(p, name):
             print(f"{c['offer']} {c['level']}: {c['title']}. {foes}. {c['opening']['name']}. {'; '.join(t['name'] + ': ' + t['text'] for t in c['twists'])}"
                   f"\n   ground {', '.join(c['words'][g]['name'] for g in c['grounds'])}; {c['xp']} experience; {item(c['promised'])}\n   worn: {changes(c['changes'])}")
             haul(hauls[c["id"]], b["band"])
+        if v: print(stores(b["stores"]))
     elif name == "hero":
         print(brief(v["hero"]))
         print("scores: " + ", ".join(f"{a['name']} {a['score']} ({a['gives']})" for a in v["attributes"]))
@@ -531,7 +538,7 @@ def page(p, name):
         for c in v["creatures"]:
             print(f"{c['name']}: {c['text']} {c['habit'] or 'How they live nobody can say yet: seen on %d days of the %d it takes.' % (c['watched']['days'], c['watched']['of'])} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
             for s in c["skills"]: print(f"  {s['name']}: {s['text']}")
-            for g in c["parts"]: print(f"  {g['have']} {g['name']}, for the {' and the '.join(g['uses'])}. {g['text']}")
+            for g in c["parts"]: print(f"  {g['have']} {g['name']}{', for the ' + ' and the '.join(g['uses']) if g['uses'] else ''}. {g['text']}")
             for h in c["where"]: print(f"  {h['bodies']} of level {h['level']} at {h['place']}, {spot(h['at'])}, {'they say' if h['hearsay'] else 'seen today' if h['ago'] == 0 else 'seen %d days ago' % h['ago']}")
             for r in c["recipes"]:
                 print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'ready' if r['ready'] else 'not yet'}{'' if r['owned'] is None else ', yours is of level %d' % r['owned']}{', your %s goes into it' % r['from'] if r['from'] else ''}; worn: {changes(r['changes'])}")
@@ -646,12 +653,30 @@ def backs(v):
     p = v["peddler"]
     print("backs: " + "; ".join(full) + (f". On the ground: {things(v['ground'])}, gone when the next fight begins" if v["ground"] else "")
           + f". {p['name']} {'is here to barter (market)' if p['fights'] == 0 else 'comes to barter after %d more fight%s' % (p['fights'], '' if p['fights'] == 1 else 's')}")
+    print(stores(v["stores"]))
+
+
+def stores(s):
+    """What is always in sight: food, water, and how fresh they are."""
+    soon = [f"{x['n']} {x['name']} {'tonight' if x['nights'] == 1 else 'in %d nights' % x['nights']}" for x in s["soon"]]
+    return (f"stores: food for {s['food']:g} day{'' if s['food'] == 1 else 's'}, water for {s['water']:g}; " + (f"the weariest is {s['weariest']}, {s['fresh']}% fresh" if s["fresh"] < 100 else "everybody is fresh") + (f"; the hungriest has {s['fed']}% of their fill" if s["fed"] < 100 else "")
+            + (f". Goes bad: {', '.join(soon)}" if soon else "") + (f". WENT BAD: {things(s['spoilt'])}" if s["spoilt"] else ""))
+
+
+def nights(now, then):
+    """What days to come would take, from the burden page as it is and as it would be."""
+    a, b, had = now["stores"], then["stores"], {x["id"]: x for x in now["line"]}
+    print(f"  food for {a['food']:g} -> {b['food']:g} days, water for {a['water']:g} -> {b['water']:g}" + (f"; {things(b['spoilt'])} would go bad" if b["spoilt"] and b["spoilt"] != a["spoilt"] else ""))
+    for x in then["line"]:
+        was = {q["id"]: q["left"] for q in had[x["id"]]["pools"]} if x["id"] in had else {}
+        print(f"  {who(x)}: " + ", ".join(f"{q['name']} {was.get(q['id'], q['left'])} -> {q['left']} of {q['most']}{' ' + q['status']['name'].upper() if q['status'] else ''}" for q in x["pools"]))
 
 
 def haul(h, now):
     """What there is to win on their backs, and what it would make of the band."""
     print("   they carry " + (", ".join(f"{g['n']} {g['name']}{why(g)}" for g in h["goods"]) or "nothing") + f". It brings {bar(h['share'])}{' the most of the three' if h['share'] == 100 else ''}")
     print(f"   the backs: {now['share']}% -> {h['band']['share']}% {h['band']['level']['name']}. " + "; ".join(f"{who(b)} {b['share']}% {level(b['level'])}" for b in h["line"]) + (f". Would stay behind: {things(h['left'])}" if h["left"] else ""))
+    print(f"   home with it: {stores(h['home'])[8:]}")
 
 
 def brought(last):
@@ -685,6 +710,9 @@ def burden(v):
               + (f". Past {b['level']['upTo']}%: {level(b['next'])}" if b["next"] else ""))
     for l in v["ground"]: print(f"  on the ground: {l['n']} {l['name']} ({'spoils' if l['from'] == 'spoils' else 'yours'}, {'put down' if l['byHand'] else 'no room'})")
     if v["ground"]: print("  what lies on the ground is gone when the next fight begins")
+    s = v["stores"]
+    print(f"  in a day they eat {s['eats']:g} rations and drink {s['drinks']:g}: " + ", ".join(f"{who(b)} {b['eats']:g} and {b['drinks']:g}" for b in sorted(v["line"], key=lambda b: -b["eats"])))
+    print("  " + stores(s))
     coming(v)
 
 
@@ -698,6 +726,7 @@ def market(v):
     coming(v)
     for n, g in enumerate(v["gear"], 1): print(f"  cart {n}: {item(g['item'])}\n     for it {ways(g['ways'])}\n     worn: {changes(g['changes'])}")
     for h in v["people"]: print(f"  {h['bodies']} {h['name']} would march along. {h['text']}\n     for one {ways(h['ways'])}")
+    for f in v["food"]: print(f"  {f['n']} {f['name']}, for you {f['days']:g} days. {f['text']}\n     for one {ways(f['ways'])}")
     for y in v["yours"]: print(f"  yours: {bar(y['share'])} {y['have']} {y['name']}{why(y)}, less after {y['until']}")
     for n, s in enumerate(v["spare"], 1): print(f"  yours: {bar(s['share'])} bag {n} {s['item']['name']}")
 
@@ -739,13 +768,15 @@ def deal(p, words):
     if even: words.pop()
     mine, theirs = (words[:words.index("for")], words[words.index("for") + 1:]) if "for" in words else (words, [])
     v = p.read("market")
-    give, take = {"goods": {}, "items": []}, {"items": [], "bodies": {}}
+    give, take = {"goods": {}, "items": []}, {"items": [], "bodies": {}, "goods": {}}
     while mine:
         if mine[0] == "bag": give["items"].append(v["spare"][int(mine[1]) - 1]["item"]["id"])
         else: give["goods"][find(v["yours"], mine[1], "id", "name")["id"]] = int(mine[0])
         mine = mine[2:]
     while theirs:
-        if len(theirs) > 1 and not theirs[1].isdigit(): take["bodies"][find(v["people"], theirs[1], "kind", "name")["kind"]] = int(theirs[0]); theirs = theirs[2:]
+        if len(theirs) > 1 and not theirs[1].isdigit():
+            what = find([{"id": h["kind"], "name": h["name"], "of": "bodies"} for h in v["people"]] + [f | {"of": "goods"} for f in v["food"]], theirs[1], "id", "name")
+            take[what["of"]][what["id"]] = int(theirs[0]); theirs = theirs[2:]
         else: take["items"].append(v["gear"][int(theirs[0]) - 1]["item"]["id"]); theirs = theirs[1:]
     if even and (e := p.preview("market.barter", give=give, take=take)["scale"]["even"]):
         for sign, list_ in ((1, e["add"]), (-1, e["back"])):
@@ -837,6 +868,9 @@ def act(p, words):
         if do == "march": risks(p)
     elif do == "try" and rest and rest[0] in STACKS: command, give = arrange(p, rest); legion(p.preview(command, **give))
     elif do == "board": page(p, "contracts"); risks(p)
+    elif do == "try" and rest and rest[0] in ("take", "night", "stay"):
+        give = {"contract": find(p.read("contracts"), rest[1], "offer", "title")["id"]} if rest[0] == "take" else None
+        nights(p.read("burden"), p.call("preview", command={"take": "contract.take", "night": "land.end", "stay": "camp.rest"}[rest[0]], give=give, page="burden"))
     elif do == "take":
         p.send("contract.take", contract=find(p.read("contracts"), rest[0], "offer", "title")["id"])
         v = p.read("battle")
@@ -863,7 +897,7 @@ def act(p, words):
             if way: raise Refused(f"the camp is {way['effort']} effort away" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else "") + f". `walk {spot(v['camp'])}` goes there")
             p.send("land.leave"); page(p, "camp"); return
         if do == "out": p.send("land.enter", **({"land": find(p.read("lands")["lands"], " ".join(rest), "name", "id")["id"]} if rest else {}))
-        land(p.read("map"))
+        outside(p, p.read("map"))
     elif do == "lands":
         for l in p.read("lands")["lands"]:
             when = "nobody has been there" if l["ago"] is None else "left today" if l["ago"] == 0 else f"left {l['ago']} days ago"
@@ -872,7 +906,7 @@ def act(p, words):
         v = p.read("map")
         for d in v["deeds"]: print(f"  {d['name'].lower()} ({d['effort']} effort{'' if d['can'] else ', NOBODY CAN: it takes ' + ' or '.join(d['from'])}): {d['text']} " + "; ".join(f"{v['words'][a]['name']} becomes {v['words'][b]['name']}" for a, b in d["makes"].items()))
     elif do in ("burn", "freeze", "smash", "clear", "dig"):
-        r = p.send("land.do", deed=deed(p.read("map"), do), to=hexed(rest[0])); happened(r["map"], r["told"]); land(r["map"])
+        r = p.send("land.do", deed=deed(p.read("map"), do), to=hexed(rest[0])); happened(r["map"], r["told"]); outside(p, r["map"])
         return {"day": r["map"]["day"], "told": r["told"]}
     elif do in ("walk", "creep", "rise", "halt", "night", "use") and (do != "use" or not fighting(p)):
         give = {"to": hexed(rest[0])} if do == "walk" else {"creeps": do == "creep"} if do in ("creep", "rise") else {}
@@ -889,7 +923,7 @@ def act(p, words):
             v = p.read("battle")
             if v["before"]: told(v, v["before"]["events"])
             field(v)
-        else: land(r["map"])
+        else: outside(p, r["map"])
         if do == "use": backs(p.read("burden"))
         return {"day": r["map"]["day"], "told": r["told"]}
     elif do == "on":
@@ -901,11 +935,11 @@ def act(p, words):
             r = p.send("land.end"); happened(r["map"], r["told"], before)
             if r["place"] == "battle": field(p.read("battle")); return
             if not r["map"]["legions"][0]["goal"] or any(t["what"] not in quiet for t in r["told"]): break
-        land(r["map"])
+        outside(p, r["map"])
     elif do == "welcome":
         met = lettered(p.read("map")).get(rest[0])
         if not met: raise Refused("nobody by that letter")
-        land(p.send("land.welcome", whom=met["id"], **({"bodies": int(rest[1])} if rest[1:] else {}))["map"])
+        outside(p, p.send("land.welcome", whom=met["id"], **({"bodies": int(rest[1])} if rest[1:] else {}))["map"])
     elif do == "try" and rest[0] == "welcome":
         met = lettered(p.read("map")).get(rest[1])
         if not met: raise Refused("nobody by that letter")
@@ -967,7 +1001,7 @@ def act(p, words):
         if last(p): return
         mourn(p, p.read("wounds")); stepped(p, p.read("companies"))
         if where != "drop": brought(b["last"])
-        land(p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
+        outside(p, p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
         if where in ("map", "compendium"): backs(b)
     elif do == "pick":
         i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])
