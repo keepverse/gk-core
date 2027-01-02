@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg;
 
 public sealed record Meter(int Now, int Max);
-/// <param name="Kind">What a fact is about, for a page that shows some apart: trait, scores, carries, skills or nodes.</param>
+/// <param name="Kind">What a fact is about, for a page that shows some apart: trait, scores, carries, skills or nodes, or the id of a record.</param>
 public sealed record Fact(string Name, string Value, string? Kind = null);
 public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
     IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn)
@@ -12,7 +12,18 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
     public int Place { get; init; } = 1;
     /// <summary>How near the next turn of its own is, out of 100.</summary>
     public decimal Tug { get; init; }
+    /// <summary>It bears something it could put down.</summary>
+    public bool Carries { get; init; }
+    /// <summary>What it bore lies on the ground.</summary>
+    public bool Down { get; init; }
 }
+/// <summary>A pack on the ground. There may be more than one on a hex.</summary>
+/// <param name="Side">Whose it was.</param>
+/// <param name="Left">Percent of it.</param>
+/// <param name="Holds">What is left in it.</param>
+public sealed record PileView(Hex At, string Owner, string Side, int Left, IReadOnlyList<Fact> Holds);
+/// <param name="Left">Percent of that pack, once it has been there.</param>
+public sealed record SpoilView(string Owner, Hex At, int Left);
 public sealed record TileView(Hex At, string Ground);
 /// <param name="Astray">It will do as it likes in that turn, if nothing changes.</param>
 public sealed record TurnView(string Actor, string Round, string State, bool Astray = false);
@@ -27,6 +38,8 @@ public sealed record IntentView(string Actor, IReadOnlyList<Hex> Path, string? T
     public bool Leaves { get; init; }
     /// <summary>The Quick it adds to this turn.</summary>
     public QuickIntent? Quick { get; init; }
+    /// <summary>Packs it ends its turn on, and spoils a part of.</summary>
+    public IReadOnlyList<SpoilView> Spoils { get; init; } = Array.Empty<SpoilView>();
 }
 /// <param name="Hexes">Where it takes its owner, step by step, or else what it covers.</param>
 /// <param name="First">It comes before the Main.</param>
@@ -34,21 +47,29 @@ public sealed record QuickIntent(string Skill, string? Target, IReadOnlyList<Hex
 /// <param name="Reach">How many hexes away it can be aimed now; 0 for one that is used on oneself.</param>
 public sealed record SkillChoice(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, bool Ready, string? Blocked, int Cooldown, IReadOnlyList<Hex> Targets,
     IReadOnlyList<NeedView> Missing, int Reach);
-public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack);
+public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyList<SkillChoice> Skills, bool CanHold, bool CanLeave, bool CanTakeBack, bool CanPutDown);
 /// <param name="From">Where a charge down these hexes begins; none for a blow that falls on them.</param>
 /// <param name="Harms">What it would do as everybody stands now, also to its owner.</param>
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From, IReadOnlyList<Harm> Harms);
 public sealed record ContractBrief(int Level, string Offer);
-/// <summary>What happened before the player's first choice, from the field as it was set up.</summary>
+/// <summary>What happened before the player's first choice, from the field as it was set up. It is there until the first
+/// order, and so long packs can still be put down by as many as like (battle.down).</summary>
 public sealed record Before(BattleView From, IReadOnlyList<BattleEvent> Events);
 public sealed record BattleView(string Title, int Round, int LastRound, int Radius, IReadOnlyList<TileView> Tiles, IReadOnlyList<ActorView> Actors,
     IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result,
-    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract, OpeningView Opening, Before? Before);
+    IReadOnlyList<TwistView> Twists, IReadOnlyList<MarkView> Marks, IReadOnlyDictionary<string, Word> Words, ContractBrief? Contract, OpeningView Opening, Before? Before)
+{
+    public IReadOnlyList<PileView> Piles { get; init; } = Array.Empty<PileView>();
+}
 
 public sealed record Change(int Before, int After);
 public sealed record ActorOutcome(string Actor, Change Hp, Change Bodies, Hex? To, bool Falls, IReadOnlyList<StatusView> Statuses, IReadOnlyList<string> Notes);
 public sealed record BattlePreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Area, IReadOnlyList<ActorOutcome> Outcomes, IReadOnlyList<TileView> Grounds, IReadOnlyList<IntentView> Intents,
-    IReadOnlyList<BattleEvent> Events);
+    IReadOnlyList<BattleEvent> Events)
+{
+    /// <summary>All there would be then.</summary>
+    public IReadOnlyList<PileView> Piles { get; init; } = Array.Empty<PileView>();
+}
 public sealed record BattleReport(IReadOnlyList<BattleEvent> Events, BattleView View);
 
 /// <summary>A battle as screens see it.</summary>
@@ -59,7 +80,10 @@ public static class BattlePages
         s.Twists.Select(id => s.Content.Twists[id]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(),
         s.Marks.Where(m => !Aim.Lost(s, m)).Select(m => new MarkView(s.Fighters[m.Owner].Name, m.Skill, Aim.Covered(s, m).Select(i => s.Field.Hexes[i]).ToArray(), s.Content.Skills[m.Skill].Shape == Shape.Charge ? s.Field.Hexes[m.From] : null, Forecast.Harms(s, m))).ToArray(),
         WordsOf(s), contract is null ? null : new ContractBrief(fight.Level, contract.Kind),
-        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null);
+        CampPages.OpeningOf(s.Opening ?? s.Content.Openings.All[0]), s.Before is { } b ? new Before(View(b.From, fight, contract), b.Events) : null) { Piles = Piles(s) };
+
+    static IReadOnlyList<PileView> Piles(BattleState s) => s.Piles.Select(p => (Pile: p, Of: s.Fighters[p.Owner]))
+        .Select(x => new PileView(s.Field.Hexes[x.Pile.At], x.Of.Name, x.Of.Side == Side.Warband ? "warband" : "enemy", Rounding.HalfUp(s.Content.Tuning.Piles.Left(x.Pile.Times)), s.Content.Parts.SelectMany(p => p.Lies(s.Content, x.Of.Build.Known, x.Pile.Times)).ToArray())).ToArray();
 
     /// <summary>Words for whatever an event of this battle may name: the ground, the statuses, the rules, and all
     /// that anyone here, or still to come, is made of.</summary>
@@ -87,7 +111,7 @@ public static class BattlePages
         var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
             .Select(o => shown == after ? o! : o! with { Notes = o!.Notes.Prepend(before.Content.Words.Say("note.later")).ToArray() }).ToArray();
         return new(path, area, outcomes, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
-            step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray());
+            step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray()) { Piles = Piles(after) };
     }
 
     static string? ResultOf(BattleState s) => s.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => null };
@@ -131,7 +155,7 @@ public static class BattlePages
         var rank = !f.Build.Unique ? "troop" : f.Side == Side.Enemy ? "elite" : f.Build.Id is null or RunState.HeroId ? "hero" : "commander";
         return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s.Content, f), Facts(s, f),
             s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null)
-        { Control = f.Stats.Control, Tug = f.Tug, Place = 1 + s.Fighters.TakeWhile(o => o != f).Count(o => o.Side == f.Side && o.Build.Unique == f.Build.Unique) };
+        { Carries = f.Carries, Down = f.Down, Control = f.Stats.Control, Tug = f.Tug, Place = 1 + s.Fighters.TakeWhile(o => o != f).Count(o => o.Side == f.Side && o.Build.Unique == f.Build.Unique) };
     }
 
     static IReadOnlyList<StatusView> Statuses(RpgContent c, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
@@ -156,6 +180,7 @@ public static class BattlePages
         facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build, f.Stats));
+        if (!f.Down) facts.AddRange(c.Parts.SelectMany(p => p.Tells(c, f.Build.Known)));
         return facts;
     }
 
@@ -188,7 +213,7 @@ public static class BattlePages
     static Choices? ChoicesOf(BattleState s)
     {
         if (s.Current is not { Begun: true } f) return null;
-        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s), Battle.CanTakeBack(s));
+        return new(f.Name, Battle.Moves(s), s.Content.SkillsOf(f.Build).Select(id => Choice(s, f, s.Content.Skills[id])).ToArray(), Battle.CanHold(s), Battle.CanLeave(s), Battle.CanTakeBack(s), Battle.CanPutDown(s));
     }
 
     static SkillChoice Choice(BattleState s, Fighter f, SkillEntry skill)

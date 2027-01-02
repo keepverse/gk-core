@@ -26,12 +26,14 @@ public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
     string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);
 
+/// <param name="Cover">Percent less from ranged hits that come from <paramref name="CoverFrom"/> hexes away or further; below nothing, more.</param>
 public sealed record GroundEntry(string Id, string Name, string Text, bool Plain, bool BlocksMove, bool BlocksSight, bool Breaks, decimal Cover, int CoverFrom,
     TagSet Tag, int Cost, int Slides, string? Grants, decimal GrantShare, string? Clears, int Lasts, string? SpreadsTo) : Entry(Id, Name, Text);
 
 /// <summary>How a species weighs what it could do, when nobody orders it.</summary>
 /// <param name="Lone">For hurting a stack of one body.</param>
-public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lone, decimal Status, decimal Heal, decimal Friends, int Keep);
+/// <param name="Packs">For ending its turn on a full pack of the other side.</param>
+public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lone, decimal Status, decimal Heal, decimal Friends, int Keep, decimal Packs);
 
 /// <summary>The blow a body is born with. A weapon in hand takes its place.</summary>
 public sealed record Blow(decimal Power, int Range, IReadOnlyList<string> Tags);
@@ -79,7 +81,10 @@ public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slo
 /// <param name="From">The species it comes from, and from nobody else.</param>
 /// <param name="Asks">How one has to fall to leave it, in tags of the last blow and statuses it had then: one of them will do. None: any way does.</param>
 /// <param name="Spoils">The same, for what leaves nothing of it.</param>
-public sealed record GoodEntry(string Id, string Name, string Text, string? From, IReadOnlyList<string> Asks, IReadOnlyList<string> Spoils) : Entry(Id, Name, Text)
+/// <param name="PerSlot">How many go into one slot.</param>
+/// <param name="Worth">What one is worth to somebody who neither craves it nor has enough of it.</param>
+/// <param name="Tags">What it is like to carry.</param>
+public sealed record GoodEntry(string Id, string Name, string Text, string? From, IReadOnlyList<string> Asks, IReadOnlyList<string> Spoils, int Weight, int PerSlot, int Worth, TagSet Tags) : Entry(Id, Name, Text)
 {
     public bool LeftBy(Fallen f) => From == f.Species && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains);
 }

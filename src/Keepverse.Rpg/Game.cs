@@ -66,7 +66,12 @@ public sealed class Game
 
     public string Save(RunState run) => Rpg.Save.Write(run);
 
-    public RunState Load(string save) => _parts.Aggregate(Rpg.Save.Read(Rules, save), (run, part) => part.Opened(run));
+    public RunState Load(string save) => Tidied(_parts.Aggregate(Rpg.Save.Read(Rules, save), (run, part) => part.Opened(run)));
+
+    RunState Tidied(RunState run) => _parts.Aggregate(run, (at, part) => part.Tidied(at));
+
+    /// <summary>The command itself, and the run put right after it.</summary>
+    RunStep Done(Command c, RunState run, JsonElement give) => c.Do(run, give) is var step && step.Refusal is null ? step with { Run = Tidied(step.Run) } : step;
 
     /// <summary>The title page lists every save, so the host that keeps them names them.</summary>
     public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost = 0) => _pages.Title(saves, lost);
@@ -87,15 +92,15 @@ public sealed class Game
     /// matter most to another.</param>
     public GameAnswer Preview(RunState? run, string command, JsonElement give, string? page = null) => Given(run, command, (c, now) =>
     {
-        if (page is not null) return c.Do(now, give) is { Refusal: null } then ? Read(then.Run, page) : new(null, c.Do(now, give).Refusal);
+        if (page is not null) return Done(c, now, give) is var then && then.Refusal is null ? Read(then.Run, page) : new(null, then.Refusal);
         if (c.Foresees?.Invoke(now, give) is { } seen) return seen;
-        var step = c.Do(now, give);
+        var step = Done(c, now, give);
         return step.Refusal is not null ? new(null, step.Refusal) : new(c.Shows?.Invoke(now, step, give));
     }, why => new(null, why));
 
     public GameReply Send(RunState? run, string command, JsonElement give) => Given<GameReply>(run, command, (c, now) =>
     {
-        var step = c.Do(now, give);
+        var step = Done(c, now, give);
         return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Returns(step, give));
     }, why => new(run, null, why));
 

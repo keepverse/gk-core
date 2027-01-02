@@ -13,7 +13,7 @@ internal sealed partial class Resolver
     void Walk(Fighter f, IReadOnlyList<int> path, string source)
     {
         var near = S.Living.Where(o => Hostile(o, f) && S.Adjacent(o, f)).ToArray();
-        var flies = f.Stats.Is("Flying");
+        var flies = f.Flies;
         for (var i = 0; i < path.Count && f.Alive; i++)
         {
             if (!f.Stats.Is("Evasive")) PartingBlows(f, S.Field.Hexes[path[i]]);

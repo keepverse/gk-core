@@ -82,7 +82,7 @@ internal static class Aim
         var distance = f.Hex.DistanceTo(target);
         if (direction < 0 || distance > a.Range) return null;
         var path = Enumerable.Range(1, distance - 1).Select(i => s.Field.IndexOf(f.Hex + Hex.Directions[direction] * i)).ToArray();
-        var flies = f.Stats.Is("Flying");
+        var flies = f.Flies;
         bool Free(int i) => s.At(i) is null && !s.Grounds[i].BlocksMove;
         return path.Length == 0 || (flies ? Free(path[^1]) : path.All(Free)) ? path : null;
     }

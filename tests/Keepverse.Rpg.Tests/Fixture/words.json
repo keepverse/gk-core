@@ -18,6 +18,7 @@
   "mains": "mains",
   "pincer": "pincer",
   "crowd": "crowd",
+  "pack": "pack",
   "sweep": "sweep",
   "stacks": "stacks",
   "cost": "cost",
@@ -97,6 +98,10 @@
   ]
  },
  "rules": {
+  "packs": {
+   "name": "packs",
+   "text": "-"
+  },
   "crowd": {
    "name": "crowd",
    "text": "-"

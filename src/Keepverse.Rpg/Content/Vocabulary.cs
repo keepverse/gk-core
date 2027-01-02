@@ -3,7 +3,8 @@ namespace Keepverse.Rpg;
 /// <summary>A number of an actor that gifts may name.</summary>
 /// <param name="Least">It never comes to less.</param>
 /// <param name="Name">What the player reads. Without one the pack's words.json must name it.</param>
-public sealed record ChannelWord(string Id, double Least = 0, string? Name = null);
+/// <param name="Listed">The sheet lists it, though no rule of the game itself reads it.</param>
+public sealed record ChannelWord(string Id, double Least = 0, string? Name = null, bool Listed = false);
 
 /// <summary>Words content may use. Every part of the game brings its own, and the loader refuses any other, so a typo
 /// cannot become a gift that silently does nothing.</summary>

@@ -47,6 +47,10 @@ public interface IGamePart
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
+    /// <summary>Puts right what this part answers for, whoever changed the run. It is asked after every command that was not refused,
+    /// in a preview too, and when a save is opened. Where nothing is wrong it gives back the very same run.</summary>
+    RunState Tidied(RunState run) => run;
+
     /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
     RunStep? Welcome(RunState run, string species, int bodies) => null;
 
@@ -80,6 +84,12 @@ public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Be
 {
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;
+
+    /// <summary>An item as a page shows it to this hero.</summary>
+    public ItemView Look(RunState run, Item item) => Pages.Item(item, run.Hero.Scores);
+
+    /// <summary>What wearing it would change.</summary>
+    public IReadOnlyList<ChangeView> Wearing(RunState run, Item item) => Pages.Wearing(run, Pages.Sheet(run), item);
 }
 
 /// <summary>Reads what a command was given.</summary>
