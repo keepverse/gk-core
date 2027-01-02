@@ -27,9 +27,10 @@ internal static class OfferMaker
         string KindOf(string name) => RandomStream.Of(run.Seed, "who/" + name).Pick(all).Id;
         Foe Somebody(Foe f)
         {
-            var free = c.Tuning.EliteNames.Where(n => !taken.Contains(n) && !run.Fallen.Contains(n)).ToArray();
-            var fit = free.Where(n => KindOf(n) == f.Species).ToArray();
-            var name = draw.Pick(fit.Length > 0 ? fit : free.Length > 0 ? free : c.Tuning.EliteNames);
+            var here = c.Tuning.EliteNames.Where(n => !taken.Contains(n)).ToArray();
+            var alive = here.Where(n => !run.Fallen.Contains(n)).ToArray();
+            var fit = alive.Where(n => KindOf(n) == f.Species).ToArray();
+            var name = draw.Pick(fit.Length > 0 ? fit : alive.Length > 0 ? alive : here.Length > 0 ? here : c.Tuning.EliteNames);
             taken.Add(name);
             var own = RandomStream.Of(run.Seed, $"who/{name}/{f.Species}");
             return f with { Title = name, Trait = own.Pick(c.Species[f.Species].Traits), Leans = own.Pick(c.Attributes.All).Id };
