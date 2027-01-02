@@ -130,6 +130,8 @@ public sealed class CompanyPart : IActorPart, IGamePart
             }
             if (!story.Won || !R.May(began, left) || !before.Draw("survivor", id).Chance(R.Chance)) continue;
             if (_table!.Names(after, f.Build.Species, FormattableString.Invariant($"the {(left == 1 ? "last" : $"last {left}")} of {Called(f.Build.Species, company)}, {story.Fight.Title}")) is not { } named) continue;
+            // What the ranks went through, they went through too.
+            named = named.With(named.People[^1].Id, p => p with { Kept = p.Kept.With(RenownPart.Name, new Renown(company.Fights, company.Won, 0, 0, new[] { new Memory(Memory.Last, null, story.Fight.Title, before.Contract) })) });
             stepped.Add(new(named.People[^1].Id, id, Called(f.Build.Species, company), left, began, story.Fight.Title));
             // They leave the ranks; when it was the last one, the stack is no more.
             after = _table.Tell(named with { Stacks = named.Stacks.Select(s => s.Id == id ? s with { Bodies = s.Bodies - 1 } : s).Where(s => s.Bodies > 0).ToArray() }, new StackChange(StackChange.Left, id, null, 1, left));
