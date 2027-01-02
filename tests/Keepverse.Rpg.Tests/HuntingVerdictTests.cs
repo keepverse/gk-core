@@ -86,7 +86,14 @@ public class HuntingVerdictTests
         door.Through(Hand.Sim, "test", new World.Change.Put(new("wild-5.1", Kinds.Wild, Wyrm, beside[1], new Dictionary<string, int> { [Marching.Bodies] = 1, [Herds.Full] = 1, [Herds.Level] = 1, [Herds.Stacks] = 5 })));
         door.See(Sight.Of(World, door.World));
         run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
-        Assert.Equal(new[] { (Wyrm, 1) }, ((MeetPreview)g.Preview(run, "land.meet", Give(new { whom = boars.Id })).Value!).Beside.Select(x => (x.What, x.Bodies)));
+        // One step to another side of them: they have eyes only for each other, so nobody runs and nobody comes.
+        Assert.Equal(new[] { "prey", "prey" }, ((MapView)g.Read(run, "map").Value!).Pieces.Where(p => p.Id == boars.Id || p.Id == "wild-5.1").Select(p => p.Bound));
+        var step = Enumerable.Range(0, 6).Select(d => grid.Neighbour(beside[0], d)).First(h => Free(h) && h != beside[1]);
+        run = Do(Do(run, "land.go", new { to = grid.Hexes[step] }), "land.go", new { to = grid.Hexes[beside[0]] });
+        Assert.Equal(("map", boars.At), (run.Place, Of(run).Find(boars.Id)!.At));
+        var seen = (MeetPreview)g.Preview(run, "land.meet", Give(new { whom = boars.Id })).Value!;
+        Assert.True(seen.Resting);
+        Assert.Equal(new[] { (Wyrm, 1) }, seen.Beside.Select(x => (x.What, x.Bodies)));
 
         run = Do(run, "land.meet", new { whom = boars.Id });
         Assert.Equal(boars[Marching.Bodies], run.Battle!.Fight.Foes.Where(f => f.Species == boars.What).Sum(f => f.Bodies));
@@ -97,5 +104,17 @@ public class HuntingVerdictTests
         run = Do(run, "battle.leave", new { });
         Assert.Equal((Left(boars.What), Left(Wyrm)), (Of(run).Find(boars.Id)?[Marching.Bodies] ?? 0, Of(run).Find("wild-5.1")?[Marching.Bodies] ?? 0));
         _out.WriteLine($"{story.Outcome}; {Left(boars.What)} of {boars[Marching.Bodies]} boars and {Left(Wyrm)} wyrm left");
+    }
+
+    [Fact]
+    public void What_is_made_of_its_tooth_opens_stone_for_who_could_not()
+    {
+        JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
+        var (g, preset) = (new Game(Pack.Content, () => 1, LandPart.With(World)), Pack.Content.Presets["preset.captain"]);
+        RunState Do(RunState? run, string command, object give) { var r = g.Send(run, command, Give(give)); Assert.Null(r.Refusal); return r.Run!; }
+        var run = Do(Do(null, "hero.create", new { name = "H", species = preset.Species, weapon = preset.Weapon, stack = preset.Stack, attributes = preset.Scores }), "land.enter", new { });
+        bool Smashes(RunState r) => ((MapView)g.Read(r, "map").Value!).Deeds.Single(d => d.Id == "deed.smash").Can;
+        Assert.False(Smashes(run));
+        Assert.True(Smashes(run with { People = run.People.Select(p => p.Id == RunState.HeroId ? p with { Worn = new[] { Pack.Item("base.wyrm-maul", 5) } } : p).ToArray() }));
     }
 }

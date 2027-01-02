@@ -83,9 +83,9 @@ public sealed record TrackView(Hex At, Hex To, int Age, string What, string Name
 /// <param name="Mood">How a wild legion would meet this one, as far as anybody can tell: eager, open, wary or hostile.</param>
 /// <param name="State">How a thing is now.</param>
 /// <param name="Asks">They would come along today, each for so many souls; null when they would not.</param>
-/// <param name="Held">They sit in a pit today: they neither run nor come at anybody, and are found resting.</param>
+/// <param name="Bound">What keeps them today, "pit" or "prey" (who eats them, or whom they eat): they neither run nor come at anybody, and are found resting.</param>
 /// <param name="Home">Where they live, once their kind has been watched long enough.</param>
-public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune, int? Asks, Hex? Home, bool Held);
+public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune, int? Asks, Hex? Home, string? Bound);
 
 /// <param name="Bodies">How many would come along, out of <paramref name="Of"/>.</param>
 /// <param name="Left">Souls that are left then.</param>
