@@ -46,9 +46,11 @@ public class HuntingVerdictTests
         foreach (var level in new[] { 5, 8 })
             foreach (var what in new[] { Wyrm, "species.gryphon" })
             {
-                var (won, left, all) = (0, 0m, 0);
+                var told = new List<string>();
                 foreach (var path in new[] { "Ram", "Kiln", "Captain" })
-                    Parallel.For(0, 12, i =>
+                {
+                    var won = 0;
+                    Parallel.For(0, 24, i =>
                     {
                         var (run, draw) = (GrownHero.Of(path, level).Run((ulong)(i + 1) * 7919), RandomStream.Of((ulong)i, what));
                         var (at, opening) = (Herds.Census(what, "bold", level, draw), Pack.Content.Openings.All[0]);
@@ -57,9 +59,41 @@ public class HuntingVerdictTests
                         var fight = new Fight("test", "", at[Herds.Level], Pack.Content.Tuning.Board.Radius, foes, null, Array.Empty<string>(), Array.Empty<GroundAt>(), opening.Id);
                         var state = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, fight)).State;
                         while (state.Outcome == Outcome.None) state = Battle.Apply(state, Greedy.Choose(state)).State;
-                        lock (this) { all++; if (state.Outcome == Outcome.Won) { won++; left += 100m * state.Fighters[0].Hp / state.Fighters[0].MaxHp; } }
+                        if (state.Outcome == Outcome.Won) Interlocked.Increment(ref won);
                     });
-                _out.WriteLine($"level {level}, {what}: won {100 * won / all}%, {(won > 0 ? left / won : 0):0}% of the hero left");
+                    told.Add($"{path} {100 * won / 24}%");
+                }
+                _out.WriteLine($"level {level}, {what}: won by {string.Join(", ", told)}");
             }
+    }
+
+    [Fact]
+    public void Whoever_stands_beside_the_one_that_is_met_is_in_the_fight_and_each_herd_keeps_its_own_dead()
+    {
+        JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
+        var (g, preset) = (new Game(Pack.Content, () => 1, LandPart.With(World)), Pack.Content.Presets["preset.ram"]);
+        RunState Do(RunState? run, string command, object give) { var r = g.Send(run, command, Give(give)); Assert.Null(r.Refusal); return r.Run!; }
+        World.World Of(RunState run) => run.Kept.Of<LandPart.Kept>("map")!.World;
+        var run = Do(Do(null, "hero.create", new { name = "H", species = preset.Species, weapon = preset.Weapon, stack = preset.Stack, attributes = preset.Scores }), "land.enter", new { });
+        var (w, grid) = (Of(run), Of(run).Page.Grid);
+        bool Free(int h) => h >= 0 && Keepverse.World.Land.GroundAt(World, w, h).Cost is not null && w.Pieces.All(p => p.At != h);
+        var boars = w.Of(Kinds.Wild).First(p => p.What == "species.bramble-boar" && Enumerable.Range(0, 6).Count(d => Free(grid.Neighbour(p.At, d))) >= 2);
+        var beside = Enumerable.Range(0, 6).Select(d => grid.Neighbour(boars.At, d)).Where(Free).ToArray();
+        var door = new Door(World, w);
+        door.Through(Hand.Player, "test", new World.Change.Move("legion-1", beside[0]));
+        door.Through(Hand.Sim, "test", new World.Change.Put(new("wild-5.1", Kinds.Wild, Wyrm, beside[1], new Dictionary<string, int> { [Marching.Bodies] = 1, [Herds.Full] = 1, [Herds.Level] = 1, [Herds.Stacks] = 5 })));
+        door.See(Sight.Of(World, door.World));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        Assert.Equal(new[] { (Wyrm, 1) }, ((MeetPreview)g.Preview(run, "land.meet", Give(new { whom = boars.Id })).Value!).Beside.Select(x => (x.What, x.Bodies)));
+
+        run = Do(run, "land.meet", new { whom = boars.Id });
+        Assert.Equal(boars[Marching.Bodies], run.Battle!.Fight.Foes.Where(f => f.Species == boars.What).Sum(f => f.Bodies));
+        Assert.Equal(1, run.Battle.Fight.Foes.Where(f => f.Species == Wyrm).Sum(f => f.Bodies));
+        while (run.Live!.Outcome == Outcome.None) run = Do(run, "battle.act", Greedy.Choose(run.Live));
+        var story = FightStory.Of(Pack.Rules, run);
+        int Left(string what) => story.Remains.Where(r => r.Side == Side.Enemy && r.Species == what).Sum(r => r.Bodies);
+        run = Do(run, "battle.leave", new { });
+        Assert.Equal((Left(boars.What), Left(Wyrm)), (Of(run).Find(boars.Id)?[Marching.Bodies] ?? 0, Of(run).Find("wild-5.1")?[Marching.Bodies] ?? 0));
+        _out.WriteLine($"{story.Outcome}; {Left(boars.What)} of {boars[Marching.Bodies]} boars and {Left(Wyrm)} wyrm left");
     }
 }
