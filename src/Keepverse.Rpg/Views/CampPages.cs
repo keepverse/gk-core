@@ -59,10 +59,13 @@ internal sealed class CampPages
     ContractView Contract(RunState run, Sheet now, Offer o)
     {
         var f = o.Fight;
-        FoeView Foe(Foe x, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, x.Bodies, x.Elite, late,
+        // As many as will stand there: whoever leads them may bring more, or nobody.
+        var setup = f.Setup(_content, run.Hero(_rules), Array.Empty<Build>());
+        var bodies = setup.Enemies.Select(p => p.Build).Concat(setup.Arrivals.Select(a => a.Build)).Select(b => _rules.Stats(new Subject(b, Array.Empty<Status>(), f.Twists)).StartBodies).ToArray();
+        FoeView Foe(Foe x, int n, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, bodies[n], x.Elite, late,
             x.Elite ? Captain(f.Elite(_content, x, run.Hero(_rules))) : Array.Empty<Fact>());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
-        return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select(x => Foe(x, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
+        return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select((x, n) => Foe(x, n, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, f.Foes.Count, l.Round) } : Array.Empty<FoeView>()).Where(x => x.Bodies > 0).ToArray(), grounds,
             f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
             grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
     }
