@@ -107,10 +107,9 @@ public sealed class Forge
 
         // 7. Where too much can be seen from one place, a thicket grows into the view.
         draw = Draw("views");
-        int View(int from) => Enumerable.Range(0, grid.Count).Count(h => grid.Clear(from, h, i => _content[ground[i]].Hides));
         for (var n = 0; n < 8; n++)
         {
-            var widest = Enumerable.Range(0, grid.Count).Where(h => h % 5 == n % 5 && _content[ground[h]].Cost is not null).Select(h => (View: View(h), Hex: h)).Max();
+            var widest = Widest(grid, ground, n);
             if (widest.View * 100 < grid.Count * (TooWide - 8)) break;
             var start = draw.Pick(Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, widest.Hex) is >= 2 and <= 5 && !kept.Contains(h) && ground[h] == _content.Plain.Sign).DefaultIfEmpty(widest.Hex).ToArray());
             foreach (var h in Patch(grid, draw, 5, h => grid.Distance(h, start) <= 2 && !kept.Contains(h) && ground[h] == _content.Plain.Sign)) ground[h] = brush;
@@ -157,9 +156,23 @@ public sealed class Forge
         foreach (var z in page.Zones.Where(z => z.Depth > 0))
             // Whoever goes to the end of a way finds something there.
             if (w.Pieces.All(p => page.ZoneAt(p.At) != z) && Ends(page, grid, w, z)) return "a dead end holds nothing";
-        foreach (var h in open.Where(h => h % 3 == 0))
-            if (Sight.From(_content, w, h, 99).Count() * 100 > grid.Count * TooWide) return "too much can be seen from one place";
-        return null;
+        return Widest(grid, Enumerable.Range(0, grid.Count).Select(page.SignAt).ToArray(), 0).View * 100 > grid.Count * TooWide ? "too much can be seen from one place" : null;
+    }
+
+    /// <summary>The place with the widest view, looked for in every seventh hex.</summary>
+    (int View, int Hex) Widest(Grid grid, char[] ground, int from)
+    {
+        var hides = ground.Select(g => _content[g].Hides).ToArray();
+        Func<int, bool> blocks = i => hides[i];
+        var widest = (View: 0, Hex: 0);
+        for (var h = from % 7; h < grid.Count; h += 7)
+        {
+            if (_content[ground[h]].Cost is null) continue;
+            var view = 0;
+            for (var to = 0; to < grid.Count; to++) if (grid.Clear(h, to, blocks)) view++;
+            if (view > widest.View) widest = (view, h);
+        }
+        return widest;
     }
 
     /// <summary>A part with one neighbour that can be walked to.</summary>
