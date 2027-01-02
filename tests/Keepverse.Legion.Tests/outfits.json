@@ -1,0 +1,86 @@
+{
+  "places": {
+    "path": "Path",
+    "coats": "Coats"
+  },
+  "pathFrom": 2,
+  "outfits": [
+    {
+      "id": "path.wall",
+      "name": "Wall",
+      "text": "-",
+      "only": "-",
+      "place": "path",
+      "species": "foe.walker",
+      "per": 5,
+      "asks": {
+        "good.hide": 1
+      },
+      "gifts": [
+        {
+          "number": "armour",
+          "op": "flat",
+          "amount": 3
+        }
+      ]
+    },
+    {
+      "id": "path.rush",
+      "name": "Rush",
+      "text": "-",
+      "only": "stays",
+      "place": "path",
+      "species": "foe.walker",
+      "per": 5,
+      "asks": {
+        "good.tusk": 1
+      },
+      "gifts": [
+        {
+          "number": "move",
+          "op": "flat",
+          "amount": 2
+        },
+        {
+          "action": "skill.charge"
+        }
+      ]
+    },
+    {
+      "id": "outfit.coats",
+      "name": "Coats",
+      "text": "-",
+      "only": "warm",
+      "place": "coats",
+      "per": 2,
+      "asks": {
+        "good.hide": 1
+      },
+      "gifts": [
+        {
+          "number": "hp",
+          "op": "increased",
+          "amount": 50
+        }
+      ]
+    },
+    {
+      "id": "outfit.rags",
+      "name": "Rags",
+      "text": "-",
+      "only": "thin",
+      "place": "coats",
+      "per": 2,
+      "asks": {
+        "good.hide": 1
+      },
+      "gifts": [
+        {
+          "number": "speed",
+          "op": "flat",
+          "amount": 1
+        }
+      ]
+    }
+  ]
+}

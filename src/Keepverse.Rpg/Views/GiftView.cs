@@ -28,8 +28,8 @@ public static class GiftText
         return new GiftView(gift.Source, c.NameOf(gift.Source), TextOf(c, gift), op, tags, Needs(c, gift.Needs, scores));
     }
 
-    /// <summary>A number says itself; anything else is what its record says it does.</summary>
-    static string TextOf(RpgContent c, Contribution gift) => gift.Gives is Gift.Number n && !n.Channel.StartsWith(Words.GainsPrefix, StringComparison.Ordinal)
+    /// <summary>A number says itself, and a skill somebody else teaches is told as that skill; anything else is what its record says it does.</summary>
+    static string TextOf(RpgContent c, Contribution gift) => gift.Gives is Gift.Action a && a.ActionId != gift.Source && c.Skills.Find(a.ActionId) is { } taught ? $"{taught.Name}: {taught.Text}" : gift.Gives is Gift.Number n && !n.Channel.StartsWith(Words.GainsPrefix, StringComparison.Ordinal)
         ? NumberText(c, n.Channel, n.Op, n.Amount, n.For) : c.TextOf(gift.Source) is { Length: > 0 } text ? text : c.NameOf(gift.Source);
 
     public static string NumberText(RpgContent c, string channel, Op op, double amount, TagSet scope)
