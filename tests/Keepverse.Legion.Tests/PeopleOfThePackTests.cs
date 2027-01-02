@@ -81,4 +81,37 @@ public class PeopleOfThePackTests
         run = Do(Do(run, "contract.take", new { contract = bold.Id }), "battle.leave", new { });
         Assert.Equal("plate-of-ada", run.Offers.Single(o => o.Kind == "Bold").Promised.Id);
     }
+
+    /// <summary>A captain who falls under the seal serves as often as the page said, and comes as they were.</summary>
+    [Fact]
+    public void A_sealed_captain_may_serve_as_often_as_it_was_told()
+    {
+        var loaded = new CapturePart();
+        var rules = new RpgRules(RpgContent.Load(Pack.Folder, loaded));
+        var part = new CapturePart(loaded, new GameTable(rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), (r, _) => r, (r, _, _) => new RunStep(r, Array.Empty<BattleEvent>()), (_, _) => null, (r, _) => r));
+        var hero = GrownHero.Of("Ram", 6);
+        var run = Camp(new RunState { People = new[] { new Person(RunState.HeroId, "H", hero.Species) { Xp = XpOf(6), Scores = hero.Scores, Nodes = hero.Nodes, Worn = hero.Gear } } }.WithStack("species.spearman", 9));
+        run = Do(run, "contract.take", new { contract = run.Offers.Single(o => o.Kind == "Bold").Id });
+        var captain = run.Live!.Fighters.First(f => f.Side == Side.Enemy && f.Build.Unique);
+        var told = ((CapturesView)part.Pages.Single().Read(run).Value!).Here.First(c => c.Actor == captain.Name);
+        Assert.Equal((captain.Build.Name, false), (told.Name, told.Bound));
+        FightStory Story(params string[] ails) => new(run.Battle!.Fight, Outcome.Won, 3, 50, 0, 0, new[] { new Fallen(captain.Name, captain.Build.Species, Side.Enemy, ails) }, Array.Empty<Remains>());
+
+        Assert.Equal(run.People.Count, part.Ended(run, Story("status.burning"), run).People.Count);
+        var taken = 0;
+        for (ulong seed = 1; seed <= 2000; seed++)
+        {
+            var after = part.Ended(run with { Seed = seed }, Story("status.sealed"), run with { Seed = seed });
+            if (after.People.Count == run.People.Count) continue;
+            taken++;
+            var who = after.People[^1];
+            Assert.Equal((captain.Build.Name, captain.Build.Level, captain.Build.Species, run.Battle!.Fight.Title), (who.Name, who.Level(C), who.Species, who.Origin!.From));
+            Assert.Equal(captain.Build.Scores, who.Scores);
+        }
+        Assert.InRange(taken / 20m, told.Chance - 4, told.Chance + 4);
+        // Burning as well, and having lost one before, makes it likelier.
+        var lost = Enumerable.Range(1, 99).Select(n => part.Ended(run with { Seed = (ulong)n }, Story("status.sealed"), run with { Seed = (ulong)n })).First(r => r.People.Count == run.People.Count);
+        var again = ((CapturesView)part.Pages.Single().Read(part.Ended(lost, Story("status.sealed", "status.burning"), lost)).Value!).Last.Single();
+        Assert.Equal(Math.Min(95, told.Chance + 25), again.Chance);
+    }
 }
