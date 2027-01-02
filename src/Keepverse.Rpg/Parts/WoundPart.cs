@@ -9,7 +9,7 @@ namespace Keepverse.Rpg;
 /// <param name="By">Who struck the last blow; none when the wound did it.</param>
 public sealed record Grave(string Id, int Contract, string Where, string? By);
 
-/// <param name="New">Who died of the last thing that happened.</param>
+/// <param name="New">Who died and has not been bidden farewell.</param>
 public sealed record Graves(IReadOnlyList<Grave> All, IReadOnlyList<string> New);
 
 /// <summary>Something a dead one wore, and where it is now.</summary>
@@ -23,14 +23,14 @@ public sealed record LeftView(ItemView Item, string Where, string? By, string? O
     public const string Captain = "captain";
 }
 
-/// <param name="Until">Fights in camp until they are well.</param>
-/// <param name="Left">Fights on the march until it is a step worse.</param>
+/// <param name="Until">Nights in camp until they are well.</param>
+/// <param name="Left">Nights on the march until it is a step worse.</param>
 /// <param name="Deadly">One more fall kills them.</param>
 /// <param name="Price">Souls for one step better at once.</param>
 public sealed record WoundView(string Who, string Name, int Tier, int Tiers, Word Word, int Health, int Until, int Left, bool Deadly, int Price);
 /// <param name="Falls">What a fall does to someone who is well, and to each who is hurt: the name of the step, or none for death.</param>
 public sealed record GraveView(string Id, string Kind, string Name, int Level, int Contract, string Where, string? By, IReadOnlyList<Word> Traits, IReadOnlyList<LeftView> Left, OutfitView? Worn);
-/// <param name="New">Ids of who died of the last thing that happened: a fight, a day on the way or a rest.</param>
+/// <param name="New">Ids of the dead nobody has bidden farewell yet.</param>
 public sealed record WoundsView(IReadOnlyList<WoundView> Hurt, IReadOnlyList<GraveView> Graves, IReadOnlyList<string> New, string? Over);
 
 /// <summary>Wounds of everyone with a name, the hero too: what a fight leaves of them, what a rest heals, and the graves of
@@ -82,9 +82,6 @@ public sealed class WoundPart : IActorPart, IGamePart
 
     static Graves GravesOf(RunState run) => run.Kept.Of<Graves>(Name) ?? new(Array.Empty<Grave>(), Array.Empty<string>());
 
-    /// <summary>A fight or a day begins: nobody has died of it yet.</summary>
-    static RunState Nobody(RunState run) => GravesOf(run) is { New.Count: > 0 } g ? run with { Kept = run.Kept.With(Name, g with { New = Array.Empty<string>() }) } : run;
-
     LeftView Left(RunState run, Item i)
     {
         var item = _table!.Pages.Item(i, null);
@@ -108,6 +105,7 @@ public sealed class WoundPart : IActorPart, IGamePart
     public IEnumerable<Command> Commands => new[]
     {
         new Command("wound.tend", (run, give) => Tend(run, Given.Text(give, "who"))) { Gives = step => View(step.Run), Shows = (_, step, _) => View(step.Run) },
+        new Command("wound.farewell", (run, _) => GravesOf(run) is { New.Count: > 0 } g ? RunStep.To(run with { Kept = run.Kept.With(Name, g with { New = Array.Empty<string>() }) }) : RunStep.No(run, "There is nobody to part from.")) { Gives = step => View(step.Run) },
     };
 
     RunStep Tend(RunState run, string who)
@@ -123,12 +121,12 @@ public sealed class WoundPart : IActorPart, IGamePart
     // ----- what time does
 
     /// <summary>Who stays in camp heals. Who is on the way with a wound gets worse, and may die of it.</summary>
-    public RunState Passed(RunState run, bool camped)
+    public RunState Night(RunState run, NightSpent night)
     {
-        run = Nobody(run);
         foreach (var p in run.People)
         {
-            var (wound, dies) = Healing.After(R, p.Kept.Of<Wound>(Name), camped || p.Legion is not null ? Through.Rested : Through.Whole);
+            if (p.Kept.Of<Wound>(Name) is not { } was) continue;
+            var (wound, dies) = Healing.After(R, was, p.Legion is not null || night.Where == NightSpent.Camp || night.Rested ? Through.Rested : Through.Whole);
             run = dies ? Dies(run, p, run.Contract, "", null, home: true) : Now(run, p, wound);
         }
         return run;
@@ -137,13 +135,12 @@ public sealed class WoundPart : IActorPart, IGamePart
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
         var fought = before.Live!.Fighters.Where(f => f.Side == Side.Warband && f.Build.Id is not null).ToDictionary(f => f.Build.Id!);
-        after = Nobody(after);
         foreach (var p in after.People)
         {
-            var f = fought.GetValueOrDefault(p.Id);
-            var how = f is null ? Through.Rested : f.Fell ? Through.Fell : 100m * f.Hp < R.Below * (decimal)f.MaxHp ? Through.Hurt : Through.Whole;
-            var (wound, dies) = Healing.After(R, p.Kept.Of<Wound>(Name), how);
-            after = dies ? Dies(after, p, before.Contract, story.Fight.Title, Killer(story, f?.Name), story.Won) : Now(after, p, wound);
+            // The nights count the time; a fight counts only for what it did to them.
+            if (fought.GetValueOrDefault(p.Id) is not { } f || !f.Fell && 100m * f.Hp >= R.Below * (decimal)f.MaxHp) continue;
+            var (wound, dies) = Healing.After(R, p.Kept.Of<Wound>(Name), f.Fell ? Through.Fell : Through.Hurt);
+            after = dies ? Dies(after, p, before.Contract, story.Fight.Title, Killer(story, f.Name), story.Won) : Now(after, p, wound);
         }
         return after;
     }

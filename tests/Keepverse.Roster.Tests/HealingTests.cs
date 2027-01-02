@@ -20,6 +20,8 @@ public class HealingTests
     [InlineData(new[] { Through.Fell, Through.Fell, Through.Fell }, 0, true)]
     [InlineData(new[] { Through.Hurt, Through.Fell }, 3, false)]
     [InlineData(new[] { Through.Hurt, Through.Hurt, Through.Hurt, Through.Hurt }, 3, false)]
+    [InlineData(new[] { Through.Hurt, Through.Hurt, Through.Hurt, Through.Whole, Through.Hurt, Through.Whole }, 3, false)]
+    [InlineData(new[] { Through.Hurt, Through.Hurt, Through.Hurt, Through.Whole, Through.Hurt, Through.Whole, Through.Whole }, 0, true)]
     [InlineData(new[] { Through.Whole, Through.Rested }, 0, false)]
     // Left alone on the march it gets worse, and in the end it kills.
     [InlineData(new[] { Through.Fell, Through.Whole, Through.Whole }, 2, false)]

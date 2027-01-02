@@ -87,6 +87,19 @@ public class PactTests
         Assert.True(View(run).People[0].Loyalty > 300);
     }
 
+    /// <summary>A hungry day takes loyalty, and never the last of it.</summary>
+    [Fact]
+    public void Hunger_wears_trust_down_but_makes_nobody_refuse()
+    {
+        var run = Called(1);
+        var who = run.People[1].Id;
+        var part = new PactPart(Parts.Pacts, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
+        var hungry = part.Starved(run, who);
+        Assert.InRange(View(hungry).People[0].Loyalty, 260, 299);
+        for (var day = 0; day < 20; day++) hungry = part.Starved(hungry, who);
+        Assert.Equal((200, false), (View(hungry).People[0].Loyalty, View(hungry).People[0].Refuses));
+    }
+
     /// <summary>A patron stays in camp and lends the hero some of what they strike with. The first costs nothing.</summary>
     [Fact]
     public void A_patron_stands_behind_the_hero_and_does_not_march()

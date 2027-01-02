@@ -14,7 +14,11 @@ public sealed record PactState(int Bought);
 public sealed record PactView(string Who, string Name, bool Bound, int Loyalty, int Most, string? Rank, IReadOnlyList<GiftView> Gifts, string? Next, int? NextAt, Word Temper, bool Refuses, int Price, int Brings);
 /// <param name="Price">Souls for one place more.</param>
 /// <param name="Ranks">Every rank and the loyalty it begins at, the lowest first.</param>
-public sealed record PactsView(Meter Places, int Price, int Won, int Lost, IReadOnlyList<RankView> Ranks, IReadOnlyList<PactView> People);
+public sealed record PactsView(Meter Places, int Price, int Won, int Lost, IReadOnlyList<RankView> Ranks, IReadOnlyList<PactView> People)
+{
+    /// <summary>What those who are dead felt in the end.</summary>
+    public IReadOnlyList<PactView> Dead { get; init; } = Array.Empty<PactView>();
+}
 public sealed record RankView(string Name, int From);
 
 /// <summary>What somebody with a name feels for whom they serve. A pact takes a place, grows with every fight they march in, and
@@ -85,13 +89,15 @@ public sealed class PactPart : IActorPart, IGamePart
 
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
 
-    PactsView View(RunState run) => new(new(Kept(run), Places(run)), Pacts.PriceOfPlace(R, Of(run).Bought), R.Won, R.Lost, R.Ranks.Select(r => new RankView(r.Name, r.From)).ToArray(), run.People.Where(p => p.Id != RunState.HeroId).Select(p =>
+    PactsView View(RunState run) => new(new(Kept(run), Places(run)), Pacts.PriceOfPlace(R, Of(run).Bought), R.Won, R.Lost, R.Ranks.Select(r => new RankView(r.Name, r.From)).ToArray(), Seen(run, run.People)) { Dead = Seen(run, run.Dead) };
+
+    PactView[] Seen(RunState run, IEnumerable<Person> people) => people.Where(p => p.Id != RunState.HeroId).Select(p =>
     {
         var (pact, temper) = (Of(p) ?? new Pact(R.Begins, false), TemperOf(run, p.Id));
         var (rank, next) = (Pacts.RankOf(R, pact), Pacts.Next(R, pact));
         return new PactView(p.Id, p.Name, pact.Bound, pact.Loyalty, R.Most, rank?.Name, rank is null ? Array.Empty<GiftView>() : _loaded!._gives[rank.Id].Select(g => GiftText.Of(C, g)).ToArray(),
             next?.Name, next?.From, new(temper.Name, temper.Text), Pacts.Refuses(R, pact), Price(p), Pacts.Honoured(R, pact, temper).Loyalty - pact.Loyalty);
-    }).ToArray());
+    }).ToArray();
 
     // ----- what the player does
 
@@ -123,6 +129,8 @@ public sealed class PactPart : IActorPart, IGamePart
 
     public string? Objects(RunState run, string who) => run.Find(who) is not { } p || who == RunState.HeroId ? null
         : Of(p) is not { Bound: true } pact ? $"No pact binds {p.Name}." : Pacts.Refuses(R, pact) ? $"{p.Name} has lost faith in you and will not march." : null;
+
+    public RunState Starved(RunState run, string who) => run.Find(who) is { } p && Of(p) is { Bound: true } pact ? Now(run, p, Pacts.Starved(R, pact, TemperOf(run, who))) : run;
 
     public RunState Ended(RunState before, FightStory story, RunState after)
     {

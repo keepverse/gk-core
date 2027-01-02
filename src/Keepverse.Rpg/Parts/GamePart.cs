@@ -46,16 +46,23 @@ public interface IGamePart
     /// <param name="before">The run as it stood on the field.</param>
     RunState Ended(RunState before, FightStory story, RunState after) => after;
 
+    /// <summary>A night is over for the player's band. It is asked once for every night, in order, by whoever let the day pass; a part
+    /// changes what is its own, and never lets a day pass from in here.</summary>
+    RunState Night(RunState run, NightSpent night) => run;
+
+    /// <summary>As many days go by as a contract takes. Whoever keeps the world lets it go on, tells of each night, and gives the run
+    /// back; null from everybody else.</summary>
+    RunState? Days(RunState run, string where) => null;
+
     /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
-    /// <summary>Time went by without a fight, as much as one takes, or a day on the land.</summary>
-    /// <param name="camped">Everyone stayed in camp. Otherwise whoever marches was on the way.</param>
-    RunState Passed(RunState run, bool camped) => run;
-
     /// <summary>Somebody with a name has joined the player's people.</summary>
     RunState Joined(RunState run, string who) => run;
+
+    /// <summary>Somebody with a name went a day without food.</summary>
+    RunState Starved(RunState run, string who) => run;
 
     /// <summary>Somebody with a name is about to march beside the hero. Why they will not, or null.</summary>
     string? Objects(RunState run, string who) => null;
@@ -89,6 +96,16 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
     public const string Came = "came";
 }
 
+/// <summary>How the band spent a night.</summary>
+/// <param name="Day">The day that ended with it.</param>
+/// <param name="Where"><see cref="Land"/>, <see cref="Camp"/>, <see cref="Contract"/>, or a word of whoever brings another way to spend one.</param>
+/// <param name="Water">There was water where they slept.</param>
+/// <param name="Rested">They had not marched that day.</param>
+public sealed record NightSpent(int Day, string Where, bool Water, bool Rested)
+{
+    public const string Land = "land", Camp = "camp", Contract = "contract";
+}
+
 /// <summary>What a part may use of the game it is in. Whatever it asks here it asks of every part, and learns from none who answered.</summary>
 public sealed class GameTable
 {
@@ -112,8 +129,16 @@ public sealed class GameTable
     /// <summary>Lets every part know of somebody with a name who is new among the player's people.</summary>
     public RunState Joined(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Joined(now, who));
 
-    /// <summary>Lets every part know that time went by without a fight.</summary>
-    public RunState Passed(RunState run, bool camped) => _parts().Aggregate(run, (now, part) => part.Passed(now, camped));
+    /// <summary>Lets every part know of somebody with a name who had nothing to eat; for whoever feeds them.</summary>
+    public RunState Starved(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Starved(now, who));
+
+    /// <summary>Lets every part hear that a night is over; for whoever lets a day pass.</summary>
+    public RunState Night(RunState run, NightSpent night) => _parts().Aggregate(run, (now, part) => now.Over is null ? part.Night(now, night) : now);
+
+    /// <summary>Lets as many days go by as a contract takes, and the world goes on meanwhile.</summary>
+    /// <param name="where">How they are spent: a word of <see cref="NightSpent"/>.</param>
+    public RunState Days(RunState run, string where) => _parts().Select(p => p.Days(run, where)).FirstOrDefault(r => r is not null)
+        ?? Enumerable.Range(1, 3).Aggregate(run, (now, day) => Night(now, new(day, where, Water: true, Rested: where == NightSpent.Camp)));
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);
