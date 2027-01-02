@@ -52,7 +52,8 @@ public sealed record Choices(string Actor, IReadOnlyList<Hex> Move, IReadOnlyLis
 /// <param name="Harms">What it would do as everybody stands now, also to its owner.</param>
 public sealed record MarkView(string Actor, string Skill, IReadOnlyList<Hex> Hexes, Hex? From, IReadOnlyList<Harm> Harms);
 public sealed record ContractBrief(int Level, string Offer);
-/// <summary>What happened before the player's first choice, from the field as it was set up.</summary>
+/// <summary>What happened before the player's first choice, from the field as it was set up. It is there until the first
+/// order, and so long packs can still be put down by as many as like (battle.down).</summary>
 public sealed record Before(BattleView From, IReadOnlyList<BattleEvent> Events);
 public sealed record BattleView(string Title, int Round, int LastRound, int Radius, IReadOnlyList<TileView> Tiles, IReadOnlyList<ActorView> Actors,
     IReadOnlyList<TurnView> Order, IReadOnlyList<IntentView> Intents, Choices? Choices, string? Result,

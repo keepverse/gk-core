@@ -68,7 +68,7 @@ public sealed class BattleState
 
     /// <summary>Packs on the ground, in the order they came there.</summary>
     public IReadOnlyList<Pile> Piles { get; internal set; } = Array.Empty<Pile>();
-    /// <summary>It belongs to the other side, and there is something left of it.</summary>
+    /// <summary>It was the other side's.</summary>
     internal bool Wants(Fighter f, Pile p) => All[p.Owner].Side != f.Side;
 
     internal bool Moved;
