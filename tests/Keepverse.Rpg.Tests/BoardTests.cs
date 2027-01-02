@@ -6,6 +6,7 @@ namespace Keepverse.Rpg.Tests;
 [Trait("Category", "ContentVerdict")]
 public sealed class BoardTests
 {
+    static readonly Run Rules = new(Pack.Rules);
     static readonly Game Game = new(Pack.Content, () => 1);
 
     static Item Plain(string item) => new("any", item, Rarity.Plain, 1, Array.Empty<string>());
@@ -43,5 +44,37 @@ public sealed class BoardTests
                 Assert.Equal(Come(board, worn), Told(board, worn));
             }
         });
+    }
+
+    [Fact]
+    public void A_captain_who_fell_does_not_come_back_while_others_are_left()
+    {
+        var names = Pack.Content.Tuning.EliteNames;
+        for (var seed = 1UL; seed <= 4; seed++)
+        {
+            var run = GrownHero.Of("Ram", 6).Run(seed * 49979687);
+            var dead = new HashSet<string>();
+            for (var i = 0; i < names.Count + 4; i++)
+            {
+                var led = run.Offers.Where(o => o.Fight.Captain is not null).ToArray();
+                Assert.Equal(led.Length, led.Select(o => o.Fight.Captain!.Title).Distinct().Count());
+                // Three names are on a board at once, so the last few have to do for more than one.
+                if (names.Count - dead.Count >= led.Length) Assert.DoesNotContain(led, o => dead.Contains(o.Fight.Captain!.Title!));
+                dead.Add(led[0].Fight.Captain!.Title!);
+                run = Beat(run, led[0]);
+            }
+            Assert.Equal(dead.Order(), run.Fallen.Order());
+        }
+    }
+
+    /// <summary>The captain alone against a host.</summary>
+    static RunState Beat(RunState run, Offer offer)
+    {
+        var alone = offer with { Fight = offer.Fight with { Foes = new[] { offer.Fight.Captain! }, Late = null, Twists = Array.Empty<string>() } };
+        var now = Rules.Take(run with { Offers = new[] { alone }, Stacks = run.Stacks.Select(s => s with { Bodies = 200 }).ToArray() }, offer.Id).Run;
+        while (now.Live!.Outcome == Outcome.None) now = Rules.Act(now, Greedy.Choose(now.Live)).Run;
+        Assert.Equal(Outcome.Won, now.Live.Outcome);
+        now = Rules.Leave(now).Run;
+        return Rules.TakeDrop(now, now.Spoils!.Items[0].Id).Run with { Stacks = run.Stacks, Bag = Array.Empty<Item>(), Xp = run.Xp };
     }
 }

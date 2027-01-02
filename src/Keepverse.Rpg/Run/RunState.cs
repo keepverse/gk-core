@@ -59,6 +59,8 @@ public sealed record RunState
     public IReadOnlyList<Offer> Offers { get; init; } = Array.Empty<Offer>();
     /// <summary>Of the last board drawn, so that the next one is different.</summary>
     public IReadOnlyList<Captain> Captains { get; init; } = Array.Empty<Captain>();
+    /// <summary>Names of captains who fell, and do not come back while there are others.</summary>
+    public IReadOnlyList<string> Fallen { get; init; } = Array.Empty<string>();
     /// <summary>Fabled items shown to this hero, by id, since all that could be were last seen.</summary>
     public IReadOnlyList<string> Seen { get; init; } = Array.Empty<string>();
     /// <summary>The contract being carried out.</summary>

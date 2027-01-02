@@ -13,9 +13,19 @@ internal static class OfferMaker
         var c = rules.Content;
         var drafts = new List<Draft>();
         foreach (var rule in c.Tuning.Offers)
-            drafts.Add(Write(rules, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray()));
+            drafts.Add(Named(c, run, drafts, Write(rules, run, rule, drafts.SelectMany(d => d.Foes).Where(f => f.Elite).Select(f => f.Species).ToArray())));
         var promised = Promises(rules, run, drafts, prizes);
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
+    }
+
+    /// <summary>The same contract, led by somebody else if its captain has fallen already or leads another one of this board, as
+    /// long as there are other names.</summary>
+    static Draft Named(RpgContent c, RunState run, IReadOnlyList<Draft> board, Draft draft)
+    {
+        var here = board.SelectMany(d => d.Foes).Select(f => f.Title).ToHashSet();
+        var names = c.Tuning.EliteNames.Where(n => !here.Contains(n)).ToArray();
+        if (names.Except(run.Fallen).ToArray() is { Length: > 0 } alive) names = alive;
+        return draft with { Foes = draft.Foes.Select(f => f.Title is null || names.Length == 0 || names.Contains(f.Title) ? f : f with { Title = run.Draw("name", draft.Rule.Id).Pick(names) }).ToArray() };
     }
 
     /// <param name="captains">Species that already lead a contract of this board.</param>
