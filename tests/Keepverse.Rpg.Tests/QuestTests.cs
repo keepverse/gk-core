@@ -66,9 +66,12 @@ public class QuestTests
         var fell = Quests(run).Quests.Single(q => q.Asks == "fell");
         run = Do(run, "quest.take", new { quest = fell.Id });
         var kept = run.Kept.Of<LandPart.Kept>("map")!;
-        run = Felled(run with { Kept = run.Kept.With("map", kept with { World = kept.World with { Day = kept.World.Day + 6 } }) }, fell.Need);
+        run = run with { Kept = run.Kept.With("map", kept with { World = kept.World with { Day = kept.World.Day + 6 } }) };
+        // Done in time and told late is done.
+        Assert.Equal("ready", Quests(Felled(run, fell.Need)).Quests.Single(q => q.Id == fell.Id).State);
         Assert.Equal("over", Quests(run).Quests.Single(q => q.Id == fell.Id).State);
         run = Do(run, "quest.close", new { quest = fell.Id });
         Assert.Equal((false, "broken"), (run.Goods.ContainsKey("good.charm"), Told(run).Facts[^1].Words["result"]));
+        Assert.Equal((0, "You broke your word. Nobody asks you for anything for 7 days."), (Quests(run).Quests.Count, Quests(run).Nothing));
     }
 }

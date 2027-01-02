@@ -40,6 +40,14 @@ public sealed class Moods : IWorldPart
         return legion[Marching.Creeps] > 0 ? Math.Max(0, loud - Means("notice", "creeps")) : loud;
     }
 
+    /// <summary>What one of them wants for coming along: food for the road, in souls.</summary>
+    public int Asks(Piece wild, int worth) => (int)Math.Ceiling(_content.Species[wild.What].Cost * Means(MoodOf(wild, worth), "asks"));
+
+    /// <summary>Why they would not come along today, or null when they would.</summary>
+    public string? Unwilling(Piece wild, int day) => wild[Willing] == day ? null
+        : wild.State is not null ? $"They follow {WildMaker.NameOf(_content, wild.Id)}, and nobody else."
+        : wild[Noticed] == day ? "They let you be today, and no more. Tomorrow they may think otherwise." : "They have not noticed you yet. Let them see you first.";
+
     public string MoodOf(Piece wild, int worth)
     {
         var theirs = (int)(wild[Marching.Bodies] * _content.Species[wild.What].Cost + (wild.State is null ? 0 : _content.Tuning.EliteCost));

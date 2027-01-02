@@ -150,6 +150,11 @@ public class LandTests
         }
         // A strip on both sides: only that hex burns.
         Assert.Equal(1, Burnt(land.Days(Until(Cleared(w, omen.Piece.At - 1, omen.Piece.At + 1), s => s.Told.Any(t => t.What == "came")), 2).World));
+        // Whoever clears it sees at once that it is turned away.
+        var near = new Door(content, w);
+        near.Through(Hand.Player, "test", new Change.Move("us", omen.Piece.At - 1), new Change.Count("us", Marching.Effort, 6));
+        var cut = land.Send(near.World, new("cut", "do", "us", omen.Piece.At, "cut"));
+        Assert.Equal((null, true, 0), (cut.Refusal, cut.Told.Any(t => t.What == "averted" && Omens.Known(t)), cut.World.Of(Kinds.Omen).Count()));
         // The place itself cleared: it does not come at all.
         Assert.Equal(0, Burnt(land.Days(Until(Cleared(w, omen.Piece.At), s => s.Told.Any(t => t.What == "averted")), 4).World));
     }

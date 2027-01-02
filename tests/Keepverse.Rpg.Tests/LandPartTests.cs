@@ -10,8 +10,8 @@ public class LandPartTests
     internal static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "away": 3, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
-              "words": { "dry": { "least": 4, "most": 8 }, "wet": { "least": 2, "most": 4 }, "eager": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0 }, "open": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0 }, "wary": { "joins": 0, "leaves": 0, "flees": 100, "attacks": 0 }, "hostile": { "joins": 0, "leaves": 0, "flees": 0, "attacks": 100 },
+            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "away": 3, "nearer": 1, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
+              "words": { "dry": { "least": 4, "most": 8 }, "wet": { "least": 2, "most": 4 }, "eager": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0, "asks": 10 }, "open": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0, "asks": 10 }, "wary": { "joins": 0, "leaves": 0, "flees": 100, "attacks": 0, "asks": 10 }, "hostile": { "joins": 0, "leaves": 0, "flees": 0, "attacks": 100, "asks": 10 },
                 "strength": { "near": 15, "far": 40 }, "notice": { "base": 2, "bodies": 8, "most": 6, "creeps": 2 }, "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["deeds"] = """
@@ -163,16 +163,22 @@ public class LandPartTests
     public void Who_is_willing_comes_along_when_asked_that_day_and_is_on_the_land_no_more()
     {
         var (run, boars) = Find(Do(Start(), "land.enter"), "wild");
-        Assert.Equal("They would not come along.", No(run, "land.welcome", new { whom = boars.Id }));
+        Assert.Contains(No(run, "land.welcome", new { whom = boars.Id }), new[] { "They have not noticed you yet. Let them see you first.", "They let you be today, and no more. Tomorrow they may think otherwise." });
         var w = run.Kept.Of<LandPart.Kept>("map")!.World;
         var door = new Door(World, w);
         door.Through(Hand.Sim, "test", new World.Change.Count(boars.Id, Moods.Willing, w.Day));
         run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
-        Assert.True(Map(run).Pieces.Single(p => p.Id == boars.Id).Willing);
+        var asks = Map(run).Pieces.Single(p => p.Id == boars.Id).Asks!.Value;
+        Assert.Equal($"That takes {asks} souls, and you have 0.", No(run, "land.welcome", new { whom = boars.Id }));
+        run = Purse.Gains(run, asks * boars.Bodies + 5);
+        Assert.Equal(new WelcomePreview(1, boars.Bodies, asks, asks * (boars.Bodies - 1) + 5), G.Preview(run, "land.welcome", Give(new { whom = boars.Id, bodies = 1 })).Value);
+        // One of them alone: the others stay, and have thought better of it.
+        var one = Do(run, "land.welcome", new { whom = boars.Id, bodies = 1 });
+        Assert.Equal((1, boars.Bodies - 1, null), (one.Stacks.Single(s => s.Species == "foe.boar").Bodies, Map(one).Pieces.Single(p => p.Id == boars.Id).Bodies, Map(one).Pieces.Single(p => p.Id == boars.Id).Asks));
         // Tomorrow they have thought better of it, or have gone.
         Assert.NotNull(No(Do(run, "land.end"), "land.welcome", new { whom = boars.Id }));
         run = Do(run, "land.welcome", new { whom = boars.Id });
-        Assert.Equal(boars.Bodies, run.Stacks.Single(s => s.Species == "foe.boar").Bodies);
+        Assert.Equal((boars.Bodies, 5), (run.Stacks.Single(s => s.Species == "foe.boar").Bodies, Purse.Of(run)));
         Assert.DoesNotContain(Map(run).Pieces, p => p.Id == boars.Id);
     }
 

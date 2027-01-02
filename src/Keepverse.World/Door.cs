@@ -77,6 +77,8 @@ public sealed class Door
                 Open(p.Piece.At);
                 return World with { Pieces = World.Pieces.Append(p.Piece).ToArray() };
             case Change.Take t:
+                // What the player took away nobody believes to be there still.
+                if (hand == Hand.Player) Forget(t.Id);
                 return World with { Pieces = World.Pieces.Where(x => x.Id != t.Id).ToArray() };
             case Change.Move m:
                 return Change(Known(m.Id) with { At = Open(m.To) });

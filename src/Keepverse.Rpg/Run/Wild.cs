@@ -21,7 +21,7 @@ internal static class WildMaker
     public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? OfferMaker.Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
 
     /// <summary>A fight with a wild legion on some ground. One count becomes several stacks: the weaker of the two comes from fewer sides.</summary>
-    public static Fight Make(RpgContent c, RandomStream draw, Herd herd, int most, OpeningEntry opening, Func<IReadOnlyList<Foe>, IReadOnlyList<GroundAt>> ground)
+    public static Fight Make(RpgContent c, RandomStream draw, Herd herd, int most, OpeningEntry opening, Func<IReadOnlyList<Foe>, IReadOnlyList<GroundAt>> ground, int nearer = 0)
     {
         var (places, many) = (opening.StartsOf(c.Species[herd.Species]), herd.Fortune is null ? herd.Bodies : herd.Bodies - 1);
         var stacks = Math.Min(Math.Min(most, many), places.Count);
@@ -29,6 +29,12 @@ internal static class WildMaker
         var foes = Enumerable.Range(0, stacks).Select(i => new Foe(herd.Species, many / stacks + (i < many % stacks ? 1 : 0), false, null, starts[i])).ToArray();
         // The one that is not like them stands behind them.
         if (herd.Fortune is { } trait) foes = foes.Append(new Foe(herd.Species, 1, true, NameOf(c, herd.Id), draw.Pick(opening.Melee.Concat(opening.Ranged).Except(places).ToArray()), Trait: trait)).ToArray();
+        // Whoever crept up on them stands closer when it begins.
+        var hero = c.Tuning.Starts.Hero;
+        for (var step = 0; step < nearer; step++)
+            for (var i = 0; i < foes.Length; i++)
+                if (Hex.Directions.Select(d => foes[i].At + d).Where(h => h.DistanceTo(hero) is >= 3 and var far && far < foes[i].At.DistanceTo(hero) && foes.All(f => f.At != h)).OrderBy(h => h.DistanceTo(hero)).Cast<Hex?>().FirstOrDefault() is { } there)
+                    foes[i] = foes[i] with { At = there };
         var board = ground(foes);
         Scatter(c, draw, foes, board);
         return new("", "", herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);

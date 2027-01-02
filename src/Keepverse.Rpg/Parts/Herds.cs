@@ -119,7 +119,7 @@ public sealed class Herds : IWorldPart
             // A draw of its own, so that one empty place has no say in who comes to another.
             var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/{place}/{w.Day}"));
             // A land that has become what somebody likes does not wait long for them.
-            if (!draw.Chance(land.Wild[i].Later ? 40 : 20)) continue;
+            if (!draw.Chance(land.Wild[i].Later ? 40 : 30)) continue;
             var (what, grid) = (land.Wild[i].What, w.Page.Grid);
             var sight = Sight.Of(_world, w);
             var zones = w.Page.Zones.Where(z => z.Depth >= Math.Min(land.Wild[i].Zone, w.Page.Zones.Max(x => x.Depth))).ToArray();
@@ -132,15 +132,28 @@ public sealed class Herds : IWorldPart
         }
     }
 
+    /// <summary>A land is never silent for long: when nobody has known of any creature for some days, somebody on the road tells of the nearest.</summary>
+    public void Morning(Door door, string because)
+    {
+        var w = door.World;
+        if (w.Of(Kinds.Legion).FirstOrDefault() is not { } us || w.Memory.Pieces.Any(s => s.Piece.Kind == Kinds.Wild && w.Day - s.Day < 3)) return;
+        if (w.Of(Kinds.Wild).OrderBy(p => w.Page.Grid.Distance(p.At, us.At)).ThenBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault() is not { } near) return;
+        About(door, near, RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/road/{w.Day}")));
+        door.Tell("heard", door.World.Memory.Pieces.First(s => s.Piece.Id == near.Id).Piece.At, near.Id, null, Hand.Player, because);
+    }
+
+    void About(Door door, Piece p, RandomStream draw)
+    {
+        var (w, grid) = (door.World, door.World.Page.Grid);
+        var about = Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, p.At) is 1 or 2 && Land.GroundAt(_world, w, h).Cost is not null).DefaultIfEmpty(p.At).ToArray();
+        door.Hear(new(p with { At = draw.Pick(about) }, w.Day));
+    }
+
     /// <summary>People come by the camp and tell what they saw, more or less where it was.</summary>
     public void Camp(Door door, RandomStream draw)
     {
-        var (w, grid) = (door.World, door.World.Page.Grid);
+        var w = door.World;
         var stale = w.Of(Kinds.Wild).Where(p => w.Memory.Pieces.FirstOrDefault(s => s.Piece.Id == p.Id) is not { } s || w.Day - s.Day >= 3).ToArray();
-        foreach (var p in draw.Pick(stale, 2))
-        {
-            var about = Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, p.At) is 1 or 2 && Land.GroundAt(_world, w, h).Cost is not null).DefaultIfEmpty(p.At).ToArray();
-            door.Hear(new(p with { At = draw.Pick(about) }, w.Day));
-        }
+        foreach (var p in draw.Pick(stale, 2)) About(door, p, draw);
     }
 }

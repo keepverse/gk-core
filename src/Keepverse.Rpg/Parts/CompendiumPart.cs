@@ -86,11 +86,11 @@ internal sealed class CompendiumPart : IGamePart
 
     CompendiumView View(RunState run)
     {
-        var (w, seen) = (run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World, ChroniclePart.Of(run).Read(kinds: new[] { LandPart.Saw.Id }).ToLookup(f => f.Words["what"], f => f.Day));
+        var w = run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World;
         var all = _content.Species.All.Where(s => s.Wild is not null).ToArray();
         // Whoever has a part of one knows that there is such a creature.
-        var known = all.Where(s => seen.Contains(s.Id) || w is not null && w.Memory.Pieces.Any(p => p.Piece.What == s.Id) || _content.Goods.All.Any(g => g.From == s.Id && run.Goods.ContainsKey(g.Id))).ToArray();
-        return new(_pages.Brief(run), known.Select(s => Creature(run, w, s, seen[s.Id].Distinct().Count())).ToArray(), all.Length - known.Length);
+        var known = all.Where(s => LandPart.Watched(run, s.Id) > 0 || w is not null && w.Memory.Pieces.Any(p => p.Piece.What == s.Id) || _content.Goods.All.Any(g => g.From == s.Id && run.Goods.ContainsKey(g.Id))).ToArray();
+        return new(_pages.Brief(run), known.Select(s => Creature(run, w, s, LandPart.Watched(run, s.Id))).ToArray(), all.Length - known.Length);
     }
 
     CreatureView Creature(RunState run, World.World? w, SpeciesEntry s, int days)

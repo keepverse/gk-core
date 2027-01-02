@@ -41,6 +41,13 @@ public sealed class Warden : IWorldPart
         }
     }
 
+    /// <summary>Whoever changes that place sees at once that the harm is turned away.</summary>
+    public void Answer(Door door, Happening told)
+    {
+        if (told.What != "changed") return;
+        foreach (var omen in door.World.Of(Kinds.Omen).Where(o => o.At == told.At && Land.GroundAt(_content, door.World, o.At).Id != _content.Rules[o.What].Ground).ToArray()) Comes(door, omen);
+    }
+
     static int Last(Door door, string key) => door.World.Notes.GetValueOrDefault(key, -1000);
 
     void Comes(Door door, Piece omen)
@@ -59,7 +66,9 @@ public sealed class Warden : IWorldPart
 
     void Begins(Door door, RuleEntry rule, int at, string id)
     {
-        if (rule.Lays is { } ground) door.Through(Hand.Gm, rule.Id, new Change.Ground(at, ground));
+        if (rule.Lays is { } ground)
+            foreach (var h in Enumerable.Range(0, door.World.Page.Grid.Count).Where(h => h == at || door.World.Page.Grid.Distance(h, at) <= rule.Within && Land.GroundAt(_content, door.World, h).Id == rule.Ground && door.World.Pieces.All(p => p.At != h)).ToArray())
+                door.Through(Hand.Gm, rule.Id, new Change.Ground(h, ground));
         if (rule.Puts is { } what)
         {
             var thing = new Piece(id, Kinds.Thing, what, at, new Dictionary<string, int>(), _content.Things[what].Start, door.World.Day + 1);
@@ -79,4 +88,10 @@ public sealed class Warden : IWorldPart
         var best = (rule.Puts is null ? fit.OrderByDescending(h => of.Count(o => grid.Distance(o, h) <= 2)).ThenBy(h => h).Take(5) : fit.Where(h => w.Pieces.All(p => p.At != h)).OrderBy(h => h)).ToArray();
         return best.Length == 0 ? null : draw.Pick(best);
     }
+}
+
+public static class Omens
+{
+    /// <summary>What was foretold to everybody ends before everybody: the smoke is seen from afar, and so is that there is none.</summary>
+    public static bool Known(Happening h) => h.What is "foretold" or "came" or "averted" && h.Who.StartsWith("omen-", StringComparison.Ordinal);
 }

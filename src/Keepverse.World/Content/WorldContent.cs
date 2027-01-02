@@ -25,6 +25,8 @@ public sealed class WorldTuning
     public int SignDays { get; }
     /// <summary>So many days a contract keeps the band away.</summary>
     public int Away { get; }
+    /// <summary>So many hexes closer an ambush begins.</summary>
+    public int Nearer { get; }
     /// <summary>So many days at least lie between one harm and the next.</summary>
     public int HarmGap { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
@@ -39,7 +41,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks, SignDays, HarmGap, Away) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"));
+        (FallBack, Landmarks, SignDays, HarmGap, Away, Nearer) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"), n.Int("nearer"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
@@ -158,7 +160,7 @@ public sealed class WorldContent
         var (weather, days) = (w.Text("weather"), w.Int("days"));
         w.End();
         if (weather is not (Weather.Dry or Weather.Wet)) throw n.Wrong($"there is no '{weather}' weather");
-        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.TextOrNull("puts"), n.Flag("shows"));
+        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.Int("within", 0), n.TextOrNull("puts"), n.Flag("shows"));
         if (r.Beside is { } beside) _ = this[beside];
         if (r.Lays is { } lays) _ = this[lays];
         if (r.Puts is { } puts) _ = Things[puts];
