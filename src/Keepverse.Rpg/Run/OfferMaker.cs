@@ -26,7 +26,7 @@ internal static class OfferMaker
         var names = c.Tuning.EliteNames.Where(n => !here.Contains(n)).ToArray();
         if (names.Except(run.Fallen).ToArray() is { Length: > 0 } alive) names = alive;
         var draw = run.Draw("name", draft.Rule.Id);
-        var free = names.Except(draft.Foes.Select(f => f.Title)).ToList();
+        var free = names.Except(draft.Foes.Select(f => f.Title).OfType<string>()).ToList();
         string Another()
         {
             if (free.Count == 0) return draw.Pick(names);
