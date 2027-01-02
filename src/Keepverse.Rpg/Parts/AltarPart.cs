@@ -34,7 +34,9 @@ public sealed record Taken(string Species, int Bodies, int Souls)
 }
 public sealed record TakenView(string Kind, string Name, int Bodies, int Souls, IReadOnlyList<string> Called);
 
-public sealed record RiteView(string Id, string Name, string Text, int One, int Ten, string? Element, int? Turns);
+/// <param name="Leans">So many times likelier is a kind of that element among its rung.</param>
+/// <param name="Toward">The kinds of that element.</param>
+public sealed record RiteView(string Id, string Name, string Text, int One, int Ten, string? Element, int? Turns, int Leans, IReadOnlyList<string> Toward);
 /// <param name="Name">As the world calls it.</param>
 /// <param name="Each">Percent of a call in a long row, with the sure calls counted in.</param>
 /// <param name="SureIn">So many calls from now one this rare or rarer has come for sure.</param>
@@ -102,7 +104,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         _longRun ??= Calling.InTheLongRun(t.Rates, Stands);
         int? SureIn(Rung r) => r == Rung.Heirloom ? t.Rates.SureHeirloom - state.Waited.SinceHeirloom : r == Rung.Sunwoven ? t.Rates.SureSunwoven - state.Waited.SinceSunwoven : null;
         BodyOffer Offer(SpeciesEntry s, int times) => new(s.Id, s.Name, s.Tier, Souls(s) * times, run.Stacks.Where(x => x.Species == s.Id).Sum(x => x.Bodies));
-        return new(Purse.Of(run), state.Called == 0 ? T.Called[T.First] : null, state.Last.Select(x => new TakenView(x.Species, x.Bodies == 1 ? C.Species[x.Species].One : C.Species[x.Species].Name, x.Bodies, x.Souls, x.Called)).ToArray(), t.Rites.Select(r => new RiteView(r.Id, r.Name, r.Text, r.One, r.Ten, r.Leans > 1 ? ElementOf(run) : null, r.Leans > 1 ? t.Turns - (run.Contract - 1) % t.Turns : null)).ToArray(),
+        return new(Purse.Of(run), state.Called == 0 ? T.Called[T.First] : null, state.Last.Select(x => new TakenView(x.Species, x.Bodies == 1 ? C.Species[x.Species].One : C.Species[x.Species].Name, x.Bodies, x.Souls, x.Called)).ToArray(), t.Rites.Select(r => new RiteView(r.Id, r.Name, r.Text, r.One, r.Ten, r.Leans > 1 ? ElementOf(run) : null, r.Leans > 1 ? t.Turns - (run.Contract - 1) % t.Turns : null, r.Leans, r.Leans > 1 ? C.Species.All.Where(k => ElementOf(k) == ElementOf(run)).Select(k => k.Id).ToArray() : Array.Empty<string>())).ToArray(),
             _longRun.OrderByDescending(x => x.Key).Select(x => new RungView(x.Key.ToString(), t.Called[x.Key], x.Value / 10, SureIn(x.Key), C.Species.All.Where(s => s.Rarity == x.Key).Select(s => new KindView(s.Id, s.One, s.Text)).ToArray())).ToArray(),
             C.Species.All.Where(s => state.Known.Contains(s.Id)).Select(s => Offer(s, t.BodyPrice)).ToArray(),
             C.Species.All.Where(s => run.Stacks.Any(x => x.Species == s.Id)).Select(s => Offer(s, t.PromotePrice)).ToArray(),
