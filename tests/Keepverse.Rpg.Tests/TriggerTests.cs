@@ -18,6 +18,13 @@ public sealed class TriggerTests
     public void Pushing_gives_ward() => Assert.Equal(10, Hero("bulwark").Foe("post", 1, 0).Use("shove", 1, 0).Hero.Ward);
 
     [Fact]
+    public void Nobody_answers_an_answer()
+    {
+        var s = Hero("answer").Foe("thorn", 1, 0).Use("hit", 1, 0);
+        Assert.Equal((95, 90), (s.Hero.Hp, s[1].Hp));
+    }
+
+    [Fact]
     public void Answering_happens_once_a_round_and_thorns_every_time()
     {
         var s = Hero("answer").Foe("post", 1, 0).Foe("post", 0, 1).End();
