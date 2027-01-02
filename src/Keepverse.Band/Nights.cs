@@ -85,7 +85,8 @@ internal sealed class Nights
         var (mouths, pools, all) = (Everyone(_table.Rules, run).Where(m => m.Bodies > 0).ToArray(), PoolState.Of(run), Packs.Of(run.Goods.Select(g => (g.Key, g.Value))));
         decimal Days(Want want, NeedTuning need, long first)
         {
-            var (larder, have, each) = (state.Larder!, all, mouths.Sum(m => m.Needs(want)) is var needs ? needs - needs * need.Finds.Values.Min() / 100 : 0);
+            // A fight of an older tale is fought to its end before they are given anything.
+            var (larder, have, each) = (state.Larder ?? Larder.Empty, all, mouths.Sum(m => m.Needs(want)) is var needs ? needs - needs * need.Finds.Values.Min() / 100 : 0);
             if (each == 0) return Longest;
             for (var day = 0; day < Longest; day++, first = 0)
             {

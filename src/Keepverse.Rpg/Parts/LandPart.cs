@@ -398,16 +398,20 @@ public sealed class LandPart : IGamePart
 
     static int Marched(int left, int day) => day == 0 ? 0 : Math.Clamp(100 * (day - left) / day, 0, 100);
 
+    public IReadOnlyList<NightSpent> Nights(RunState run, string where)
+    {
+        // Who came home today has that day's way behind them already. Whoever has not seen the land yet lives through the nights all the same.
+        var (day, away, spent) = (Of(run)?.Day ?? 1, _world.Tuning.Away, run.Kept.Of<Kept>(Name)?.Spent);
+        var before = spent?.Day == day ? Marched(spent.Effort, _world.Tuning.Effort) : 0;
+        return Enumerable.Range(1, away).Select(n => NightSpent.Of(day + n - 1, n, away, where, before)).ToArray();
+    }
+
+    /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
     public RunState Days(RunState run, string where)
     {
-        // Whoever has not seen the land yet lives through the nights all the same.
-        if (Of(run) is not { } w) return Enumerable.Range(1, _world.Tuning.Away).Aggregate(run, (now, day) => _table.Night(now, NightSpent.Of(day, day, _world.Tuning.Away, where)));
-        // Who came home today has that day's way behind them already.
-        var before = run.Kept.Of<Kept>(Name)!.Spent is { } spent && spent.Day == w.Day ? Marched(spent.Effort, _world.Tuning.Effort) : 0;
-        var step = _land.Days(w, _world.Tuning.Away, "away");
-        run = Heard(With(run, step.World), step);
-        for (var day = w.Day; day < step.World.Day; day++) run = _table.Night(run, NightSpent.Of(day, day - w.Day + 1, _world.Tuning.Away, where, before));
-        return run;
+        var nights = Nights(run, where);
+        if (Of(run) is { } w && _land.Days(w, nights.Count, "away") is var step) run = Heard(With(run, step.World), step);
+        return nights.Aggregate(run, _table.Night);
     }
 
     /// <summary>What people in the camp tell of the days the band was away: the last three things worth it.</summary>

@@ -61,6 +61,9 @@ public interface IGamePart
     /// back; null from everybody else.</summary>
     RunState? Days(RunState run, string where) => null;
 
+    /// <summary>The nights those days have, as far as the band goes. Null from everybody but whoever keeps the world.</summary>
+    IReadOnlyList<NightSpent>? Nights(RunState run, string where) => null;
+
     /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
@@ -168,7 +171,11 @@ public sealed class GameTable
     /// <summary>Lets as many days go by as a contract takes, and the world goes on meanwhile.</summary>
     /// <param name="where">How they are spent: a word of <see cref="NightSpent"/>.</param>
     public RunState Days(RunState run, string where) => _parts().Select(p => p.Days(run, where)).FirstOrDefault(r => r is not null)
-        ?? Enumerable.Range(1, 3).Aggregate(run, (now, n) => Night(now, NightSpent.Of(n, n, 3, where)));
+        ?? Foreseen(run, where);
+
+    /// <summary>The same for the band alone: what the nights will make of it, when nothing else happens. What the world does meanwhile is for nobody
+    /// to know.</summary>
+    public RunState Foreseen(RunState run, string where) => (_parts().Select(p => p.Nights(run, where)).FirstOrDefault(n => n is not null) ?? Enumerable.Range(1, 3).Select(n => NightSpent.Of(n, n, 3, where))).Aggregate(run, Night);
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);

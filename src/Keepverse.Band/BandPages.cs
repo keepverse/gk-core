@@ -190,7 +190,7 @@ internal sealed class BandPages
             var then = BandState.Of(after)!;
             var line = Laden(after, then);
             return new(o.Id, goods.Select(g => Good(p, g.Key, g.Value, Had(g.Key))).ToArray(), brings[o.Id].Share(brings.Values.Max()), Line(after, then, line, names), Whole(then, line),
-                then.Ground.Select(h => new ThingView(h.Id, NameOf(run, h.Id, h.N), h.N)).ToArray(), Of(_table.Days(after, NightSpent.Contract)) is var home ? Stores(home.Run, home.State) : null!);
+                then.Ground.Select(h => new ThingView(h.Id, NameOf(run, h.Id, h.N), h.N)).ToArray(), Of(_table.Foreseen(after, NightSpent.Contract)) is var home ? Stores(home.Run, home.State) : null!);
         }
         return new(Peddler(away), Whole(state, Laden(run, state)), Levels(), run.Offers.Select(Haul).ToArray(), Stores(run, state));
     }
@@ -200,7 +200,7 @@ internal sealed class BandPages
         var leaders = run.Leaders(_table.Rules);
         var line = leaders.Concat(run.March(_table.Rules, leaders)).ToArray();
         (int Percent, string Who) Least(NeedTuning need) => line.Select(b => (Percent: b.Known.Of<Fills>(PoolPart.Name)?.By.GetValueOrDefault(need.Pool) is { Most: > 0 } f ? 100 * f.Left / f.Most : 100, b.Name)).MinBy(x => x.Percent);
-        var (larder, weary) = (state.Larder!, Least(T.Water));
+        var (larder, weary) = (state.Larder ?? Larder.Empty, Least(T.Water));
         var (food, water, eats, drinks) = _nights.Lasts(run, state);
         return new(food, water, Rations(eats), Rations(drinks), weary.Percent, weary.Who, Least(T.Food).Percent,
             larder.Ages.SelectMany(a => a.Value.Select((n, age) => new SpoilsView(a.Key, C.Goods[a.Key].Called(n), n, a.Value.Count - age))).Where(x => x.N > 0).OrderBy(x => x.Nights).ToArray(), larder.Spoilt.Select(x => new ThingView(x.Key, C.Goods[x.Key].Called(x.Value), x.Value)).ToArray());

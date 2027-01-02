@@ -24,7 +24,7 @@ internal sealed class ContractPart : IGamePart
     {
         new Command("camp.rest", (run, _) => _run.Rest(run) is { Refusal: null } step ? RunStep.To(_table.Days(step.Run, NightSpent.Camp)) : _run.Rest(run)),
         // What the days there and back take is known; what comes of the fight is not.
-        new("contract.take", (run, give) => _run.Take(run, Given.Text(give, "contract"))) { Expects = (run, _) => _table.Days(run, NightSpent.Contract) },
+        new("contract.take", (run, give) => _run.Take(run, Given.Text(give, "contract"))) { Expects = (run, _) => _table.Foreseen(run, NightSpent.Contract) },
         new Command("drop.take", (run, give) => _run.TakeDrop(run, Given.Text(give, "item"))) { Foresees = Worn },
     };
 
