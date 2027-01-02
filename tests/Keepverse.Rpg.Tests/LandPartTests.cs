@@ -337,4 +337,14 @@ public class LandPartTests
         Assert.Equal("They are there already.", G.Preview(run, "land.go", Give(new { to = map.Camp })).Refusal);
         Assert.Equal("Nobody knows of them.", G.Preview(run, "land.meet", Give(new { whom = "wild-9" })).Refusal);
     }
+
+    [Fact]
+    public void A_tale_with_tracks_of_nobody_known_still_opens_its_page()
+    {
+        var run = Do(Start(), "land.enter");
+        var kept = run.Kept.Of<LandPart.Kept>(LandPart.Name)!;
+        var track = new Piece("sign-9", Kinds.Sign, "wild-2", kept.World.Page.Camp, new Dictionary<string, int> { [Marching.Way] = 0, [Marching.Bodies] = 3 }, null, kept.World.Day);
+        var world = kept.World with { Pieces = kept.World.Pieces.Append(track).ToArray(), Memory = kept.World.Memory with { Pieces = kept.World.Memory.Pieces.Append(new Sighting(track, kept.World.Day)).ToArray() } };
+        Assert.Empty(Map(run with { Kept = run.Kept.With(LandPart.Name, kept with { World = world }) }).Tracks);
+    }
 }
