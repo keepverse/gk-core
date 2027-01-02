@@ -16,13 +16,16 @@ public sealed record RunStep(RunState Run, IReadOnlyList<BattleEvent> Events, st
 /// <summary>Everything a player does between and around battles, as functions from one run to the next.</summary>
 public sealed class Run
 {
+    /// <summary>In place of a stack: nobody marches along, and the first contracts are written for one.</summary>
+    public const string Alone = "alone";
+
     readonly RpgRules _rules;
     readonly RpgContent _content;
 
     public Run(RpgRules rules) => (_rules, _content) = (rules, rules.Content);
 
     /// <param name="weapon">None for whoever fights with what it was born with.</param>
-    /// <param name="stack">The species whose bodies march along.</param>
+    /// <param name="stack">The species whose bodies march along, or <see cref="Alone"/>.</param>
     public RunStep Create(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores)
     {
         if (RefuseDraft(name, species, weapon, stack, scores) is { } why) return RunStep.No(null, why);
@@ -37,7 +40,7 @@ public sealed class Run
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
         if (!_content.Species.Has(species)) return "There is no such species.";
         if (weapon is not null && _content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
-        if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
+        if (stack != Alone && !t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
         if (scores.Values.Any(v => v < 1 || v > t.CreationMax)) return $"An attribute starts between 1 and {t.CreationMax}.";
         return Spent(scores) > t.CreationPoints ? $"You have only {t.CreationPoints} points." : null;
@@ -56,7 +59,7 @@ public sealed class Run
                 Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
             },
         },
-    }.WithStack(stack, _content.StartBodies(species, stack));
+    } is var run && stack != Alone ? run.WithStack(stack, _content.StartBodies(species, stack)) : run;
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
 

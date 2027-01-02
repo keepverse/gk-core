@@ -836,12 +836,13 @@ def act(p, words):
             for x in c["species"]: print(f"  {x['id'].split('.')[-1]}: {x['gift']}")
             for w in c["weapons"]: print(f"  {w['base'].split('.')[-1]}: {'; '.join(g['text'] for g in w['gifts'])}")
             print(f"  {c['points']} points on top of 1 each, {c['maximum']} at most: " + "; ".join(f"{x['id']} ({x['gives']})" for x in c["attributes"]))
-            print("  stacks: " + ", ".join(x["kind"].split(".")[-1] for x in c["stacks"]))
+            print("  stacks: " + ", ".join(x["kind"].split(".")[-1] for x in c["stacks"]) + ", or alone: nobody marches with you, and the contracts are written for one")
             raise Refused("new NAME SPECIES WEAPON|none [STACK] SCORE=N...")
         scores = {a["id"]: 1 for a in c["attributes"]}
         stack = None
         for s in rest[3:]:
             if "=" in s: name, n = s.split("="); scores[find(c["attributes"], name, "id")["id"]] = int(n)
+            elif s == "alone": stack = s
             else: stack = find(c["stacks"], s, "kind", "name")["kind"]
         weapon = None if rest[2] == "none" else find(c["weapons"], rest[2], "base", "name")["base"]
         p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)

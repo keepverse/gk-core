@@ -15,7 +15,7 @@ sealed class Campaign(Arena arena)
     /// <param name="ByPeople">The share of enemies who fell to somebody with a name.</param>
     public sealed record Turn(int Fight, string Kind, bool Won, int Level, int Bodies, int People, int Marching, int Stars, int Souls, int Gained, IReadOnlyDictionary<string, int> Spent, int Felled, int ByPeople, int Down, int Dead);
 
-    sealed class Player(Game game, ulong seed, string offer)
+    sealed class Player(Game game, ulong seed, string offer, bool alone)
     {
         public RunState Run = new();
         public Dictionary<string, int> Spent = new();
@@ -35,7 +35,7 @@ sealed class Campaign(Arena arena)
         {
             var (dice, t) = (new Random((int)seed), game.Rules.Content.Tuning);
             var preset = C.Presets.All[dice.Next(C.Presets.All.Count)];
-            Run = new Run(game.Rules).Create(seed * 7919, preset.Name, preset.Species, preset.Weapon, preset.Stack, preset.Scores).Run;
+            Run = new Run(game.Rules).Create(seed * 7919, preset.Name, preset.Species, preset.Weapon, alone ? Keepverse.Rpg.Run.Alone : preset.Stack, preset.Scores).Run;
         }
 
         /// <summary>Everything a player does in camp before the next contract.</summary>
@@ -48,6 +48,8 @@ sealed class Campaign(Arena arena)
             if (Run.Offers.Count > 1 && Run.Offers[^1].Kind != offer && Run.People.Any(p => p.Legion is null && Hurt(p.Id, 1))) Do("camp.rest", new { });
             // The player themselves never marches one fall from death: souls first, then time.
             while (Hurt(Run.Player, 3) && (Do("wound.tend", new { who = Run.Player }) || Do("camp.rest", new { }))) { }
+            // Whoever goes alone calls nobody and leads nobody.
+            if (alone) return;
             foreach (var p in Run.People.Where(p => p.Id != RunState.HeroId && Hurt(p.Id, 2)).ToArray()) Do("legion.station", new { who = p.Id, marches = false });
 
             while (Run.People.Count < Math.Min(7, 2 + Run.Stacks.Sum(s => s.Bodies) / 3) && Do("altar.call", new { rite = "rite.open", count = 1 })) { }
@@ -114,12 +116,12 @@ sealed class Campaign(Arena arena)
     }
 
     /// <param name="auto">Everybody fights by themselves; otherwise the simple player gives the orders.</param>
-    public IReadOnlyList<Turn> Play(int games, int fights, string offer, bool auto, int cores)
+    public IReadOnlyList<Turn> Play(int games, int fights, string offer, bool auto, int cores, bool alone = false)
     {
         var (turns, game) = (new ConcurrentBag<Turn>(), arena.Game());
         Parallel.For(1, games + 1, new ParallelOptions { MaxDegreeOfParallelism = cores }, g =>
         {
-            var p = new Player(game, (ulong)g, offer);
+            var p = new Player(game, (ulong)g, offer, alone);
             p.Begin();
             for (var n = 1; n <= fights && p.Run.Over is null; n++)
             {
@@ -135,7 +137,7 @@ sealed class Campaign(Arena arena)
                 var (felled, won, down, marching) = (story.Fallen.Where(f => f.Side == Side.Enemy).ToArray(), story.Won, p.Run.Live.Fighters.Count(f => named.Contains(f.Name) && f.Fell), named.Count - 1);
                 p.Do("battle.leave", new { });
                 turns.Add(new(n, kind, won, p.Run.Hero.Level(p.C), bodies, people, marching, p.See<FusionView>("fusion").People.Sum(x => x.Stars), souls, Purse.Of(p.Run) - souls, new Dictionary<string, int>(p.Spent), felled.Length, felled.Count(f => f.By is { } by && named.Contains(by)), down, p.Run.Dead.Count));
-                if (p.See<LegionView>("legion").After?.Yielded is { } y) for (var take = y.Bodies; take > 0 && !(p.Run is var before && p.Do("legion.accept", new { bodies = take }) && (p.See<LegionView>("legion").Stacks.All(s => s.Control >= 100) || Back(p, before))); take /= 2) { }
+                if (!alone && p.See<LegionView>("legion").After?.Yielded is { } y) for (var take = y.Bodies; take > 0 && !(p.Run is var before && p.Do("legion.accept", new { bodies = take }) && (p.See<LegionView>("legion").Stacks.All(s => s.Control >= 100) || Back(p, before))); take /= 2) { }
                 if (p.Run.Spoils is { } s) p.Do("drop.take", new { item = s.Items.OrderByDescending(i => i.Rarity).First().Id });
                 if (p.See<WoundsView>("wounds").New.Count > 0) p.Do("wound.farewell", new { });
             }

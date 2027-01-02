@@ -38,7 +38,7 @@ switch (args.FirstOrDefault())
         foreach (var line in Fingerprint.Of(arena.Rules(), int.Parse(Setting("fights", "150")), cores)) Console.WriteLine(line);
         return 0;
     case "campaign":
-        var turns = new Campaign(arena).Play(int.Parse(Setting("games", "8")), int.Parse(Setting("fights", "50")), Setting("offer", "Even"), args.Contains("--auto"), cores);
+        var turns = new Campaign(arena).Play(int.Parse(Setting("games", "8")), int.Parse(Setting("fights", "50")), Setting("offer", "Even"), args.Contains("--auto"), cores, args.Contains("--alone"));
         Console.WriteLine($"{"fights",-8}{"won",5}{"took it",9}{"level",7}{"bodies",8}{"people",8}{"stars",7}{"down",6}{"dead",6}{"by people",11}{"souls held",12}{"gained",8}  spent on");
         foreach (var g in turns.GroupBy(t => (t.Fight - 1) / 5).OrderBy(g => g.Key))
             Console.WriteLine($"{$"{g.Key * 5 + 1}-{g.Key * 5 + 5}",-8}{100.0 * g.Count(t => t.Won) / g.Count(),4:0}%{100.0 * g.Count(t => t.Kind == Setting("offer", "Even")) / g.Count(),8:0}%{g.Average(t => t.Level),7:0.0}{g.Average(t => t.Bodies),8:0}{g.Average(t => t.People),8:0.0}{g.Average(t => t.Stars),7:0.0}{g.Average(t => t.Down),6:0.0}{g.Average(t => t.Dead),6:0.0}"
@@ -57,8 +57,8 @@ switch (args.FirstOrDefault())
             balance income [--seconds 50]
               What a won contract pays at each level, and how many it takes to be offered each item: what things are worth, in fights.
               The player is a simple one: it sees the next step, not the plan behind a build.
-            balance campaign [--games 8] [--fights 50] [--offer Even] [--auto]
-              Whole games by a player who calls, musters, tends, fuses and fits out (--auto: and lets everybody fight by themselves): whether souls
+            balance campaign [--games 8] [--fights 50] [--offer Even] [--auto] [--alone]
+              Whole games by a player who calls, musters, tends, fuses and fits out (--auto: and lets everybody fight by themselves; --alone: one hero whom nobody ever follows): whether souls
               pile up or run out over the fights, what they go to, and how much of the felling people with a name do.
             """);
         return 1;
