@@ -41,10 +41,13 @@ public class AltarTests
         var fallen = run.Live.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
         var bodies = fallen.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies));
         run = Do(run, "battle.leave", new { });
+        // Whoever only went down and asks to come along left no soul.
+        bodies -= ((LegionView)G.Read(run, "legion").Value!).After!.Yielded!.Bodies;
         Assert.Equal(20 * bodies, View(run).Souls);
         Assert.Equal((bodies, 20 * bodies), (View(run).Last.Sum(x => x.Bodies), View(run).Last.Sum(x => x.Souls)));
 
         // One costs twice its own souls.
+        run = Purse.Gains(run, 100);
         var offer = View(run).Bodies[0];
         Assert.Equal(40, offer.Price);
         var had = run.Stacks.Sum(s => s.Bodies);
@@ -52,7 +55,7 @@ public class AltarTests
         var then = (LegionView)G.Preview(run, "altar.bodies", Give(new { species = offer.Kind, bodies = 1 }), "legion").Value!;
         Assert.Equal(had + 1, then.Stacks.Sum(s => s.Bodies));
         run = Do(run, "altar.bodies", new { species = offer.Kind, bodies = 1 });
-        Assert.Equal((had + 1, 20 * bodies - 40), (run.Stacks.Sum(s => s.Bodies), View(run).Souls));
+        Assert.Equal((had + 1, 20 * bodies + 60), (run.Stacks.Sum(s => s.Bodies), View(run).Souls));
         Assert.Contains("you have", No(run, "altar.bodies", new { species = offer.Kind, bodies = 50 }));
     }
 

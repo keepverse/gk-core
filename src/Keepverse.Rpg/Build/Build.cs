@@ -1,7 +1,11 @@
 namespace Keepverse.Rpg;
 
 /// <summary>One thing that was made once: a base, its affixes, and the level that scales both.</summary>
-public sealed record Item(string Id, string Base, Rarity Rarity, int Level, IReadOnlyList<string> Affixes, string? Fabled = null);
+public sealed record Item(string Id, string Base, Rarity Rarity, int Level, IReadOnlyList<string> Affixes, string? Fabled = null)
+{
+    /// <summary>The name of whoever wore it and is dead.</summary>
+    public string? Once { get; init; }
+}
 
 /// <summary>Everything an actor is before a battle touches it, whoever it is and wherever it stands; the contributors
 /// turn it into numbers.</summary>

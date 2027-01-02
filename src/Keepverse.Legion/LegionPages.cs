@@ -6,9 +6,8 @@ namespace Keepverse.Legion;
 public sealed record LeadershipView(string Id, string Name, decimal Has, decimal Used);
 /// <summary>Someone who leads, or could: who rests in camp leads nobody.</summary>
 /// <param name="Leads">Ids of their stacks; the hero's are all that nobody else leads.</param>
-/// <param name="Rests">So many more fights they miss because they fell.</param>
 /// <param name="Most">How many they can lead; none for the hero, who has no such bound.</param>
-public sealed record LeaderView(string Id, string Kind, string Name, int Level, bool Marches, int Rests, IReadOnlyList<string> Leads, int? Most, IReadOnlyList<LeadershipView> Leadership);
+public sealed record LeaderView(string Id, string Kind, string Name, int Level, bool Marches, IReadOnlyList<string> Leads, int? Most, IReadOnlyList<LeadershipView> Leadership);
 /// <param name="Amount">Of that attribute's leadership, for one body.</param>
 public sealed record AskView(string Id, string Name, decimal Amount);
 
@@ -28,7 +27,10 @@ public sealed record StackView(string Id, string Kind, string Name, string Text,
     decimal? Astray, bool Wild, bool Late, int Leaves, IReadOnlyList<Fact> Facts);
 /// <param name="Level">Of those who come.</param>
 public sealed record CountView(string Kind, string Name, int Bodies, int Level);
-public sealed record AfterView(IReadOnlyList<CountView> Fell, IReadOnlyList<string> Down, IReadOnlyList<CountView> Left, CountView? Yielded);
+/// <summary>Somebody with a name who fell.</summary>
+/// <param name="Dead">It was one fall too many.</param>
+public sealed record DownView(string Id, string Name, bool Dead);
+public sealed record AfterView(IReadOnlyList<CountView> Fell, IReadOnlyList<DownView> Down, IReadOnlyList<CountView> Left, CountView? Yielded);
 public sealed record OtherView(string Id, string Name, IReadOnlyList<StackView> Stacks);
 
 /// <param name="Free">Bodies that ask nothing, and how many of them are taken.</param>
@@ -58,15 +60,15 @@ internal sealed class LegionPages
         return new(run.Stacks.Where(s => s.Legion is null).Select(s => Stack(s, mine[s.Id], standing.Left[RunState.HeroId], _rules.Stats(builds[s.Id]))).ToArray(), t.Stacks, new(mine.Values.Sum(s => s.Covered), t.Free), t.FreeBelow,
             run.People.OrderBy(p => p.Legion is not null).Select(p => Leader(run, p, standing)).ToArray(), C.Tuning.Starts.Commanders.Count,
             state.Others.Select(l => (l, Shares: _part.Led(_rules, run, l.Id).Stacks)).Select(x => new OtherView(x.l.Id, x.l.Name, run.Stacks.Where(s => s.Legion == x.l.Id).Select(s => Stack(s, x.Shares[s.Id], new Dictionary<string, decimal>(), null)).ToArray())).ToArray(),
-            t.SplitOff, state.After is { } after ? new(after.Fell.Select(Counted).ToArray(), after.Down.Select(id => run.Find(id)?.Name).OfType<string>().ToArray(), after.Left.Select(Counted).ToArray(), after.Yielded is { } y ? Counted(y) : null) : null);
+            t.SplitOff, state.After is { } after ? new(after.Fell.Select(Counted).ToArray(), after.Down.Select(id => (run.Find(id) ?? run.Dead.FirstOrDefault(d => d.Id == id)) is { } p ? new DownView(id, p.Name, run.Dead.Any(d => d.Id == id)) : null).OfType<DownView>().ToArray(), after.Left.Select(Counted).ToArray(), after.Yielded is { } y ? Counted(y) : null) : null);
     }
 
     LeaderView Leader(RunState run, Person p, Standing standing)
     {
         var (hero, marches) = (p.Id == RunState.HeroId, p.Legion is null);
-        var own = marches ? run.Stacks.Where(s => s.Legion is null && (s.Leader ?? RunState.HeroId) == p.Id).ToArray() : Array.Empty<Stack>();
+        var own = marches ? run.Stacks.Where(s => s.Legion is null && run.LeaderOf(s) == p.Id).ToArray() : Array.Empty<Stack>();
         var has = _part.LeadershipOf(_rules, run, p);
-        return new(p.Id, p.Species, p.Name, p.Level(C), marches, Recovering.Of(run, p), own.Select(s => s.Id).ToArray(), hero ? null : _part.Tuning.Leads,
+        return new(p.Id, p.Species, p.Name, p.Level(C), marches, own.Select(s => s.Id).ToArray(), hero ? null : _part.Tuning.Leads,
             C.Attributes.All.Select(a => new LeadershipView(a.Id, a.Name, has[a.Id], marches ? has[a.Id] - standing.Left[p.Id][a.Id] : 0)).ToArray());
     }
 

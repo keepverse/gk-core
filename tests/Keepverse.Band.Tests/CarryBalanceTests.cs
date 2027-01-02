@@ -103,7 +103,7 @@ public sealed class CarryBalanceTests
     static Wager Play(string path, int at, int seed, int each, string way)
     {
         var (c, t, draw) = (Pack.Content, Pack.Band.Tuning, new Random(seed));
-        var burdens = new Burdens(Pack.Band, Pack.Rules, new Peddlers(Pack.Band, new(Pack.Rules, null!, null!, null!)));
+        var burdens = new Burdens(Pack.Band, Pack.Rules, new Peddlers(Pack.Band, new(Pack.Rules, null!, null!)));
         var run = Warband(path, at, seed, each);
         // More of three goods than they can bear, so that every back is full to the top.
         var goods = t.Foes.Goods.Keys.OrderBy(_ => draw.Next()).Take(3).ToDictionary(g => g, _ => 200);
@@ -152,7 +152,7 @@ public sealed class CarryBalanceTests
             var (band, root) = (new BandPart(), System.Text.Json.Nodes.JsonNode.Parse(json)!);
             root["foes"]!["worthPerPoint"] = ceiling;
             band.Read("band", new Node(System.Text.Json.JsonDocument.Parse(root.ToJsonString()).RootElement, "band.json"), Pack.Content);
-            return new(band, Pack.Rules, new Peddlers(band, new(Pack.Rules, null!, null!, null!)));
+            return new(band, Pack.Rules, new Peddlers(band, new(Pack.Rules, null!, null!)));
         }
         var ways = new[] { ("without", With(1_000_000)), ("with", With(Setting("KEEPVERSE_CEILING", Pack.Band.Tuning.Foes.WorthPerPoint))) };
         var boards = new ConcurrentBag<(string How, decimal Safe, decimal Even, decimal Bold)>();

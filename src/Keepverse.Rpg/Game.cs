@@ -33,9 +33,8 @@ public sealed class Game
         Rules = new RpgRules(content);
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
-        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)),
-            (at, species, bodies) => _parts!.Select(p => p.Welcome(at, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(at.WithStack(species, bodies))) { Pages = _pages, Night = (at, night) => _parts!.Aggregate(at, (now, part) => part.Night(now, night)) };
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, _pages), new ChroniclePart(Named) }.Concat(more.Select(make => make(table))).ToArray();
+        var table = new GameTable(Rules, run.Begin, () => _parts!) { Pages = _pages };
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages, table), new BattlePart(run, Settle), new CompendiumPart(Rules, _pages), new ChroniclePart(Named) }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
@@ -58,7 +57,7 @@ public sealed class Game
         var maker = _parts.FirstOrDefault(p => p.Id == run.Battle!.Fight.From) ?? throw new ContentException($"save: nobody here settles a fight of '{run.Battle!.Fight.From}'");
         var step = maker.Settle(run);
         if (step.Refusal is not null) return step;
-        var story = FightStory.Of(Rules, run);
+        var story = _parts.Aggregate(FightStory.Of(Rules, run), (told, part) => told.Sparing(part.Spares(run, told)));
         return step with { Run = _parts.Aggregate(step.Run, (after, part) => part.Ended(run, story, after)) };
     }
 
@@ -108,6 +107,7 @@ public sealed class Game
     {
         if (!_commands.TryGetValue(command, out var c)) return refuse($"There is no command '{command}'.");
         if (run is null && !c.Begins) return refuse(Nobody);
+        if (run?.Over is { } end && !c.Begins && !c.Ever) return refuse(end);
         try { return go(c, run ?? new RunState()); }
         catch (JsonException e) { return refuse($"That command cannot be read: {e.Message}"); }
     }

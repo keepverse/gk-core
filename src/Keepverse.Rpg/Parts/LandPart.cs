@@ -36,11 +36,11 @@ public sealed class LandPart : IGamePart
     readonly CampPages _pages;
     readonly Func<RunState, Fight, RunStep> _begin;
     readonly Func<RunState, string, int, RunStep> _welcome;
-    readonly Func<RunState, NightSpent, RunState> _night;
+    readonly GameTable _table;
 
     LandPart(GameTable table, WorldContent world)
     {
-        (_rules, _content, _world, _pages, _begin, _welcome, _night) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin, table.Welcome, table.Night);
+        (_rules, _content, _world, _pages, _begin, _welcome, _table) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin, table.Welcome, table);
         _land = new Land(world, _herds = new Herds(_rules, world), _moods = new Moods(_rules, world));
         foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
         // Fire and frost do to the land what they do to a field.
@@ -182,7 +182,7 @@ public sealed class LandPart : IGamePart
         var step = _land.Send(Ready(run, w), Keyed(w, give, read(w, Who(give), give)));
         if (step.Refusal is { } why) return RunStep.No(run, why);
         var after = Heard(With(run, step.World) with { News = null }, step);
-        if (step.World.Day > w.Day) after = _night(after, Night(w, step));
+        if (step.World.Day > w.Day) after = _table.Night(after, Night(w, step));
         // Somebody went for them on the way: that is a fight now, and no order.
         var set = step.Told.FirstOrDefault(t => t.What is "attacked" or "cornered");
         return (set is null ? RunStep.To(after) : Clash(after, step.World, set.Whom!, set.Who, resting: false)) with { Told = step.Told };
@@ -386,13 +386,17 @@ public sealed class LandPart : IGamePart
     }
 
     /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
-    public RunState Ended(RunState before, FightStory story, RunState after)
+    public RunState Ended(RunState before, FightStory story, RunState after) => story.Fight.From == Name || after.Out is not null ? after : _table.Days(after, NightSpent.Contract);
+
+    public RunState Days(RunState run, string where)
     {
-        if (story.Fight.From == Name || after.Out is not null || Of(after) is not { } w) return after;
+        NightSpent Night(int day) => new(day, where, Water: true, Rested: where == NightSpent.Camp);
+        // Whoever has not seen the land yet lives through the nights all the same.
+        if (Of(run) is not { } w) return Enumerable.Range(1, _world.Tuning.Away).Aggregate(run, (now, day) => _table.Night(now, Night(day)));
         var step = _land.Days(w, _world.Tuning.Away, "away");
-        after = Heard(With(after, step.World), step);
-        for (var day = w.Day; day < step.World.Day; day++) after = _night(after, new(day, NightSpent.Contract, Water: true, Rested: false));
-        return after;
+        run = Heard(With(run, step.World), step);
+        for (var day = w.Day; day < step.World.Day; day++) run = _table.Night(run, Night(day));
+        return run;
     }
 
     /// <summary>What people in the camp tell of the days the band was away: the last three things worth it.</summary>

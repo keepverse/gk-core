@@ -17,12 +17,12 @@ internal sealed class CampPages
 
     public IReadOnlyList<ChangeView> Changes(RunState before, RunState after, string who = RunState.HeroId) => Sheet(before, who).To(Sheet(after, who));
 
-    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
+    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run), s.Run.Over)).ToArray(), true, lost);
 
     public CreationView Creation()
     {
         var c = _content;
-        return new(c.Species.All.Where(c.Begins).Select(s => new SpeciesView(s.Id, s.One, s.Text, new BlowView(s.Blow.Power, s.Blow.Range, s.Blow.Tags), c.Tuning.StartStacks.ToDictionary(k => k, k => c.StartBodies(s.Id, k)), OwnSkills(s))).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text, OwnSkills(c.Species[s]))).ToArray(),
+        return new(c.Species.All.Select(s => new SpeciesView(s.Id, s.One, s.Text, new BlowView(s.Blow.Power, s.Blow.Range, s.Blow.Tags), c.Tuning.StartStacks.ToDictionary(k => k, k => c.StartBodies(s.Id, k)), OwnSkills(s))).ToArray(), c.Tuning.StartStacks.Select(s => new NamedKind(s, c.Species[s].Name, c.Species[s].Text, OwnSkills(c.Species[s]))).ToArray(),
             c.Attributes.All.Select(a => Attribute(a, 1)).ToArray(), c.Tuning.CreationPoints, c.Tuning.CreationMax,
             c.Bases.All.Where(b => b.Slot == GearSlot.Weapon && !b.Made).Select(b => Item(Run.Plain(b.Id, b.Id), null)).ToArray(),
             c.Presets.All.Select(p => new PresetView(p.Id, p.Name, p.Text, new HeroDraft("", p.Species, p.Weapon, p.Scores, p.Stack))).ToArray());
@@ -125,7 +125,7 @@ internal sealed class CampPages
     {
         var item = _content.Bases[i.Base];
         var name = i.Fabled is { } f ? _content.Fabled[f].Name : string.Join(" ", i.Affixes.Select(a => _content.Affixes[a].Name).Take(1).Append(item.Name));
-        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, Gifts(i, scores), i.Fabled);
+        return new(i.Id, i.Base, name, item.Slot.ToString(), i.Rarity.ToString().ToLowerInvariant(), i.Level, Gifts(i, scores), i.Fabled) { Once = i.Once };
     }
 
     /// <summary>A fabled item's rule is one sentence. Its separate gifts, and a base gift they cancel, would only blur it.</summary>

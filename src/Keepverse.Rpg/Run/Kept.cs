@@ -32,6 +32,8 @@ public sealed class Kept
 
     public Kept With(string part, object what) => new(new Dictionary<string, object>(_by, StringComparer.Ordinal) { [part] = what });
 
+    public Kept Without(string part) => _by.ContainsKey(part) ? new(_by.Where(x => x.Key != part).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal)) : this;
+
     sealed class AsObject : JsonConverter<Kept>
     {
         public override Kept Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options) =>
