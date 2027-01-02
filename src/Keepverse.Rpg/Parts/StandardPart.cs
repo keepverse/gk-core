@@ -3,13 +3,14 @@ using Keepverse.Actor;
 namespace Keepverse.Rpg;
 
 /// <summary>What a standard is cut for: always something better and something worse.</summary>
-public sealed record PatternEntry(string Id, string Name, string Text, IReadOnlyDictionary<string, int> Asks, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+/// <param name="Colour">Of the cloth, as #rrggbb.</param>
+public sealed record PatternEntry(string Id, string Name, string Text, string Colour, IReadOnlyDictionary<string, int> Asks, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 /// <summary>A ribbon tells of one kind of deed, and can be sewn on once there are enough of them.</summary>
 /// <param name="Deed">One of <see cref="Feats.All"/>.</param>
 /// <param name="Every">The first rank takes so many deeds, the second twice as many more, and so on.</param>
 /// <param name="Asks">Goods for the first rank; the second asks for twice as much.</param>
-public sealed record RibbonEntry(string Id, string Name, string Text, string Deed, int Every, int Ranks, IReadOnlyDictionary<string, int> Asks, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text)
+public sealed record RibbonEntry(string Id, string Name, string Text, string Colour, string Deed, int Every, int Ranks, IReadOnlyDictionary<string, int> Asks, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text)
 {
     /// <summary>Deeds until this rank, all together.</summary>
     public int For(int rank) => Every * rank * (rank + 1) / 2;
@@ -40,10 +41,10 @@ public sealed record Standard(string Pattern, string Name, string Bearer, IReadO
 /// <summary>What flies over somebody in a fight.</summary>
 public sealed record Flying(string Pattern, string Name, IReadOnlyDictionary<string, int> Sewn, bool Bears);
 
-public sealed record PatternView(string Id, string Name, string Text, IReadOnlyList<GiftView> Gifts, IReadOnlyList<RecipeNeed> Needs, bool On);
+public sealed record PatternView(string Id, string Name, string Text, string Colour, IReadOnlyList<GiftView> Gifts, IReadOnlyList<RecipeNeed> Needs, bool On);
 /// <param name="Done">Deeds so far, out of <paramref name="For"/> the next rank takes; none at the last.</param>
 /// <param name="Gifts">What it gives now, and <paramref name="Next"/> with one rank more.</param>
-public sealed record RibbonView(string Id, string Name, string Text, int Rank, int Ranks, int Done, int? For, IReadOnlyList<GiftView> Gifts, IReadOnlyList<GiftView> Next, IReadOnlyList<RecipeNeed> Needs, bool Ready);
+public sealed record RibbonView(string Id, string Name, string Text, string Colour, int Rank, int Ranks, int Done, int? For, IReadOnlyList<GiftView> Gifts, IReadOnlyList<GiftView> Next, IReadOnlyList<RecipeNeed> Needs, bool Ready);
 /// <param name="Name">None while the legion has no standard.</param>
 /// <param name="Flies">Its bearer marches.</param>
 public sealed record StandardView(string? Name, string? Bearer, bool Flies, string? Taken, IReadOnlyList<PatternView> Patterns, IReadOnlyList<RibbonView> Ribbons);
@@ -75,16 +76,17 @@ public sealed class StandardPart : IActorPart, IGamePart
     public void Read(string file, Node n, RpgContent content)
     {
         IReadOnlyDictionary<string, int> Asks(Node e) => e.Map("asks", (c, k) => c.Int(k)).ToDictionary(x => content.Goods[x.Key].Id, x => x.Value);
+        static string Colour(Node e) => e.Text("colour") is var c && c.Length == 7 && c[0] == '#' && c.Skip(1).All(Uri.IsHexDigit) ? c : throw e.Wrong("a colour is #rrggbb");
         IReadOnlyList<GiftSpec> Gifts(Node e, string id)
         {
             var gifts = e.Children("gifts").Select((g, i) => GiftSpec.Read(g, $"{id}/{i}", content.Tuning)).ToArray();
             return gifts.Any(g => g.Rule is not null) ? throw e.Wrong("it gives numbers and tags, and no triggers") : gifts;
         }
-        _patterns = new Book<PatternEntry>($"{file}.json", n.Children("patterns").Select(e => { var id = e.Text("id"); var p = new PatternEntry(id, e.Text("name"), e.Text("text"), Asks(e), Gifts(e, id)) { Only = e.Text("only") }; e.End(); return p; }).ToArray());
+        _patterns = new Book<PatternEntry>($"{file}.json", n.Children("patterns").Select(e => { var id = e.Text("id"); var p = new PatternEntry(id, e.Text("name"), e.Text("text"), Colour(e), Asks(e), Gifts(e, id)) { Only = e.Text("only") }; e.End(); return p; }).ToArray());
         _ribbons = new Book<RibbonEntry>($"{file}.json", n.Children("ribbons").Select(e =>
         {
             var id = e.Text("id");
-            var r = new RibbonEntry(id, e.Text("name"), e.Text("text"), e.Text("deed"), e.Int("every"), e.Int("ranks"), Asks(e), Gifts(e, id)) { Only = e.Text("only") };
+            var r = new RibbonEntry(id, e.Text("name"), e.Text("text"), Colour(e), e.Text("deed"), e.Int("every"), e.Int("ranks"), Asks(e), Gifts(e, id)) { Only = e.Text("only") };
             e.End();
             return Feats.All.ContainsKey(r.Deed) ? r : throw e.Wrong($"nobody tells of '{r.Deed}'; there is {string.Join(", ", Feats.All.Keys)}");
         }).ToArray());
@@ -121,12 +123,12 @@ public sealed class StandardPart : IActorPart, IGamePart
     public string? Named(string id) => Patterns.Find(id)?.Name ?? Ribbons.Find(id)?.Name;
 
     StandardView View(RunState run) => Of(run) is var s ? new(s?.Name, s?.Bearer, s is not null && Flies(run, s), s?.Taken,
-        Patterns.All.Select(p => new PatternView(p.Id, p.Name, p.Text, p.Gifts.Select(g => GiftText.Of(C, g.From(p.Id, C.Tuning))).ToArray(), Stock.Needs(C, run, p.Asks), s?.Pattern == p.Id && s.Taken is null)).ToArray(),
+        Patterns.All.Select(p => new PatternView(p.Id, p.Name, p.Text, p.Colour, p.Gifts.Select(g => GiftText.Of(C, g.From(p.Id, C.Tuning))).ToArray(), Stock.Needs(C, run, p.Asks), s?.Pattern == p.Id && s.Taken is null)).ToArray(),
         Ribbons.All.Select(r =>
         {
             var (rank, done) = (s?.Sewn.GetValueOrDefault(r.Id) ?? 0, s?.Done.GetValueOrDefault(r.Deed) ?? 0);
             IReadOnlyList<GiftView> At(int tier) => tier is 0 || tier > r.Ranks ? Array.Empty<GiftView>() : r.Gifts.Select(g => GiftText.Of(C, g.From(r.Id, C.Tuning, tier: tier))).ToArray();
-            return new RibbonView(r.Id, r.Name, r.Text, rank, r.Ranks, done, rank < r.Ranks ? r.For(rank + 1) : null, At(rank), At(rank + 1), rank < r.Ranks ? Stock.Needs(C, run, Price(r, rank)) : Array.Empty<RecipeNeed>(), s is { Taken: null } && Why(run, s, r) is null);
+            return new RibbonView(r.Id, r.Name, r.Text, r.Colour, rank, r.Ranks, done, rank < r.Ranks ? r.For(rank + 1) : null, At(rank), At(rank + 1), rank < r.Ranks ? Stock.Needs(C, run, Price(r, rank)) : Array.Empty<RecipeNeed>(), s is { Taken: null } && Why(run, s, r) is null);
         }).ToArray()) : null!;
 
     static IReadOnlyDictionary<string, int> Price(RibbonEntry r, int rank) => r.Asks.ToDictionary(a => a.Key, a => a.Value * (rank + 1));
