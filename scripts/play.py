@@ -14,7 +14,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   split N BODIES | join N INTO | send N BODIES new|home|L   bodies into a stack of their own, one stack into another, to a legion
   accept BODIES                                             take in those who laid down their arms; "try" before any of these looks first
   burden | goods                                            who carries what and what it costs them; every good, and whose back suits it
-  move N|all GOOD|bag N FROM TO                             by hand; FROM and TO are H, a number from "burden", or ground
+  move N|all GOOD FROM TO | move bag N FROM TO              by hand; FROM and TO are H, a number from "burden", or ground
   pack                                                      forgets what was moved by hand and packs from the start
   market                                                    who comes to barter, what they want, what they have, what yours is worth
   barter N GOOD... bag N... for N... N KIND... [even]       goods and spare gear for pieces of the cart and people; "even" adds
@@ -578,10 +578,10 @@ def act(p, words):
         return {"round": v["round"], "result": v["result"], "hp": {a["id"]: a["hp"]["now"] for a in v["actors"]}, "events": r["events"]}
     elif do == "leave":
         if p.read("battle")["result"] is None and rest != ["now"]: raise Refused("the fight still runs: `leave now` walks off with what has been won, `flee` takes one of yours over the rim")
-        where = p.send("battle.leave")["place"]; land(p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
-        if where != "drop":
-            b = p.read("burden"); brought(b["last"])
-            if where in ("map", "compendium"): backs(b)
+        where = p.send("battle.leave")["place"]; b = p.read("burden")
+        if where != "drop": brought(b["last"])
+        land(p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
+        if where in ("map", "compendium"): backs(b)
     elif do == "pick":
         i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])
         if rest[1:]: p.send("gear.wear", item=i["id"])

@@ -143,8 +143,8 @@ public sealed class Sheet
             var open = s.Actor.Actions.Contains(skill);
             _lines.Add(new("skill/" + skill, _content.Skills[skill].Name, _content.Words.Say(open ? "change.open" : "change.locked"), open ? 1 : 0, 1, false, Array.Empty<Contribution>(), skill));
         }
-        // Of a listed channel, what no number above can show: a gift for some things only.
-        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => new[] { c.Id, Words.TroopPrefix + c.Id }).Where(c => s.Actor.Number(c) == 0);
+        // Of a listed channel, what no number above can show.
+        var listed = _content.Vocabulary.Channels.Where(c => c.Listed).SelectMany(c => (s.Actor.Number(c.Id) == 0 ? new[] { c.Id } : Array.Empty<string>()).Concat(Troop.Actor.Number(c.Id) == 0 ? new[] { Words.TroopPrefix + c.Id } : Array.Empty<string>()));
         foreach (var channel in new[] { "pushed", "spill", "march", "taken", "stacks", "cost" }.Concat(listed))
             foreach (var c in s.Actor.Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && c.Source != _hero.Species))
                 _lines.Add(new($"gift/{channel}/{c.Source}", _content.NameOf(c.Source), GiftText.Of(_content, c).Text, null, 0, false, new[] { c }));
