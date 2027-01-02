@@ -46,6 +46,8 @@ public sealed record RunState
     [JsonIgnore]
     public Person Hero => People[0];
     public Person? Find(string who) => People.FirstOrDefault(p => p.Id == who);
+    /// <summary>Everyone with a name who is dead, as they were at the end.</summary>
+    public IReadOnlyList<Person> Dead { get; init; } = Array.Empty<Person>();
     public RunState With(string who, Func<Person, Person> change) => this with { People = People.Select(p => p.Id == who ? change(p) : p).ToArray() };
     public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
     /// <summary>Everyone without a name, wherever they stand, in the order of their places.</summary>

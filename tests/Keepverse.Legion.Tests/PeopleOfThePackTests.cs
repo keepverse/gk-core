@@ -77,6 +77,8 @@ public class PeopleOfThePackTests
         var run = Camp(new RunState { Seed = 11, Lost = new[] { lost }, People = new[] { new Person(RunState.HeroId, "H", hero.Species) { Xp = XpOf(5), Scores = hero.Scores, Nodes = hero.Nodes, Worn = hero.Gear } } }.WithStack("species.spearman", 9));
         var bold = run.Offers.Single(o => o.Kind == "Bold");
         Assert.Equal(("plate-of-ada", "Ada"), (bold.Promised.Id, bold.Fight.Captain!.Wears!.Once));
+        var mourned = run with { Dead = new[] { new Person("ada", "Ada", "species.korrin") { Scores = hero.Scores, Worn = new[] { lost } } }, Kept = run.Kept.With(WoundPart.Name, new Graves(new[] { new Grave("ada", 1, "a field", null) }, Array.Empty<string>())) };
+        Assert.Equal((LeftView.Captain, bold.Fight.Captain.Title, bold.Id), ((WoundsView)G.Read(mourned, "wounds").Value!).Graves.Single().Left.Select(l => (l.Where, l.By, l.Offer!)).Single());
         // Beaten, they give it back; otherwise they go on wearing it.
         run = Do(Do(run, "contract.take", new { contract = bold.Id }), "battle.leave", new { });
         Assert.Equal("plate-of-ada", run.Offers.Single(o => o.Kind == "Bold").Promised.Id);

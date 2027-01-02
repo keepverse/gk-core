@@ -13,7 +13,9 @@ public sealed record PactState(int Bought);
 /// <param name="Price">Souls for a ritual in their honour, and what it brings.</param>
 public sealed record PactView(string Who, string Name, bool Bound, int Loyalty, int Most, string? Rank, IReadOnlyList<GiftView> Gifts, string? Next, int? NextAt, Word Temper, bool Refuses, int Price, int Brings);
 /// <param name="Price">Souls for one place more.</param>
-public sealed record PactsView(Meter Places, int Price, int Won, int Lost, IReadOnlyList<PactView> People);
+/// <param name="Ranks">Every rank and the loyalty it begins at, the lowest first.</param>
+public sealed record PactsView(Meter Places, int Price, int Won, int Lost, IReadOnlyList<RankView> Ranks, IReadOnlyList<PactView> People);
+public sealed record RankView(string Name, int From);
 
 /// <summary>What somebody with a name feels for whom they serve. A pact takes a place, grows with every fight they march in, and
 /// whoever lost too many of them will not march any more.</summary>
@@ -83,7 +85,7 @@ public sealed class PactPart : IActorPart, IGamePart
 
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
 
-    PactsView View(RunState run) => new(new(Kept(run), Places(run)), Pacts.PriceOfPlace(R, Of(run).Bought), R.Won, R.Lost, run.People.Where(p => p.Id != RunState.HeroId).Select(p =>
+    PactsView View(RunState run) => new(new(Kept(run), Places(run)), Pacts.PriceOfPlace(R, Of(run).Bought), R.Won, R.Lost, R.Ranks.Select(r => new RankView(r.Name, r.From)).ToArray(), run.People.Where(p => p.Id != RunState.HeroId).Select(p =>
     {
         var (pact, temper) = (Of(p) ?? new Pact(R.Begins, false), TemperOf(run, p.Id));
         var (rank, next) = (Pacts.RankOf(R, pact), Pacts.Next(R, pact));

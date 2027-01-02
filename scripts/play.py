@@ -324,7 +324,7 @@ def page(p, name):
         for x in v: print(f"  {person(x)}{'' if x['marches'] else ', rests'}{', %d points to spend' % x['points'] if x['points'] else ''}{', %d nodes to open' % x['nodes'] if x['nodes'] else ''}")
     elif name == "wounds":
         for w in v["hurt"]: print(f"  {w['name']}: {w['word']['name']} ({w['tier']} of {w['tiers']}), {w['health']}% less health. Well after {w['until']} rests, worse after {w['left']} more fights on the march{'. ONE MORE FALL KILLS' if w['deadly'] else ''}. {w['price']} souls make it a step better")
-        for g in v["graves"]: print(f"  + {g['name']}, {g['kind'].split('.')[-1]} {g['level']}, died at {g['where']}{', by ' + g['by'] if g['by'] else ', of a wound'}")
+        for g in v["graves"]: print(f"  + {g['name']}, {g['kind'].split('.')[-1]} {g['level']}, died at {g['where']}{', by ' + g['by'] if g['by'] else ', of a wound'}. " + '; '.join(x['item']['name'] + {'home': ' came home', 'field': ' lies on that field', 'captain': ' is worn by ' + (x['by'] or 'a captain')}[x['where']] for x in g['left']))
         if not v["hurt"]: print("  nobody is hurt")
     elif name == "pacts":
         print(f"  {v['places']['now']} of {v['places']['max']} pacts kept; one place more costs {v['price']} souls. A win brings {v['won']}, a defeat costs {v['lost']}")
@@ -398,7 +398,7 @@ def legion(v):
     if a := v["after"]:
         for what, text in (("fell", "dead for good"), ("left", "walked away")):
             if a[what]: print(f"{text}: " + ", ".join(f"{c['bodies']} {c['name']}" for c in a[what]))
-        if a["down"]: print("fell, and will be back: " + ", ".join(a["down"]))
+        if a["down"]: print("fell, and will be back: " + ", ".join(d["name"] for d in a["down"]))
         if a["yielded"]: print(f"{a['yielded']['bodies']} {a['yielded']['name']} lay down their arms and would march with you (accept)")
 
 

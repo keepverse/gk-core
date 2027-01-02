@@ -55,6 +55,12 @@ public class WoundTests
         var grave = Assert.Single(View(run).Graves);
         Assert.Equal(("ada", (string?)null, 1), (grave.Name, grave.By, run.People.Count));
         Assert.Equal(("club-ada", "ada"), run.Lost.Select(i => (i.Id, i.Once!)).Single());
+        // The page knows who is newly dead, and where their things are.
+        Assert.Equal((LeftView.Field, "club-ada"), grave.Left.Select(l => (l.Where, l.Item.Id)).Single());
+        Assert.Equal(new[] { "ada" }, View(run).New);
+        run = Do(run, "camp.rest", new { });
+        Assert.Empty(View(run).New);
+        Assert.Single(View(run).Graves);
     }
 
     /// <summary>A day on the land heals who stayed in camp and wears down who walks with a wound.</summary>
