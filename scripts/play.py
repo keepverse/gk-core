@@ -559,7 +559,7 @@ def haul(h, now):
 def brought(last):
     """What the last fight did to what is carried."""
     if not last: return
-    parts = [(last["taken"], "off their backs"), (last["parts"], "off their bodies"), (last["lost"], "carried off" if last["won"] else "lost on the field"), (last["gone"], "gone with those who left")]
+    parts = [(last["taken"], "off their backs"), (last["parts"], "off their bodies"), (last["stolen"], "CARRIED OFF by an enemy"), (last["lost"], "left behind on the lost field"), (last["gone"], "gone with those who left")]
     print("the fight: " + ("; ".join(f"{things(t)} {text}" for t, text in parts if t) or "brought nothing to carry"))
 
 

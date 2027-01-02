@@ -220,16 +220,18 @@ internal sealed class Burdens
         var last = state.Last ?? Brought.Nothing;
         var parts = after.Goods.Plus(Packs.Of(last.Gone.Where(h => h.Item is null).Select(h => (h.Id, h.N)))).Minus(before.Goods);
         Pack Left(Lain p) => story.Won && p.Is == Whereabouts.Lying && p.Known.Of<Burden>(BandPart.Name) is { } burden ? burden.Pack : Packs.Empty;
-        var (backs, missing) = (new Dictionary<string, Burden>(state.Backs, StringComparer.Ordinal), Packs.Empty);
+        var (backs, stolen, missing) = (new Dictionary<string, Burden>(state.Backs, StringComparer.Ordinal), Packs.Empty, Packs.Empty);
         foreach (var p in story.Piles)
             if (p.Who is { } who && backs.TryGetValue(who, out var burden))
             {
-                missing = missing.Plus(burden.Pack.Minus(Left(p)));
+                var off = burden.Pack.Minus(Left(p));
+                if (p.Is == Whereabouts.Lying) missing = missing.Plus(off); else stolen = stolen.Plus(off);
                 backs[who] = burden with { Pack = Left(p) };
             }
         var taken = story.Piles.Where(p => p.Side == Side.Enemy).Select(Left).Aggregate(Packs.Empty, Packs.Plus);
         (after, var lost) = Give(after, missing);
-        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + (story.Fallen.Count > 0 ? 1 : 0), Fresh = after.Spoils?.Items.Select(i => i.Id).ToArray() }).In(Take(after, taken, Array.Empty<Item>()));
+        (after, var carriedOff) = Give(after, stolen);
+        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost, Stolen = carriedOff }, Fights = state.Fights + (story.Fallen.Count > 0 ? 1 : 0), Fresh = after.Spoils?.Items.Select(i => i.Id).ToArray() }).In(Take(after, taken, Array.Empty<Item>()));
     }
 
     /// <summary>Whoever goes for good takes along what it bears. What the player put on a back goes with the bodies.</summary>

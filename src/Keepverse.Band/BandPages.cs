@@ -33,9 +33,10 @@ public sealed record ThingView(string Id, string Name, int N, ItemView? Item = n
 public sealed record LyingView(string Id, string Name, int N, string From, bool ByHand, bool Gear, ItemView? Item = null);
 /// <param name="Taken">From the backs of the beaten.</param>
 /// <param name="Parts">From their bodies.</param>
-/// <param name="Lost">On the field: spoiled, or left there.</param>
+/// <param name="Stolen">Carried off by an enemy, whoever won.</param>
+/// <param name="Lost">Left behind on a field that was lost.</param>
 /// <param name="Gone">With those who left.</param>
-public sealed record BroughtView(bool Won, IReadOnlyList<ThingView> Taken, IReadOnlyList<ThingView> Parts, IReadOnlyList<ThingView> Lost, IReadOnlyList<ThingView> Gone);
+public sealed record BroughtView(bool Won, IReadOnlyList<ThingView> Taken, IReadOnlyList<ThingView> Parts, IReadOnlyList<ThingView> Stolen, IReadOnlyList<ThingView> Lost, IReadOnlyList<ThingView> Gone);
 
 /// <param name="Fights">That must end before they come; 0 while they are here.</param>
 /// <param name="Craves">Goods they give most for.</param>
@@ -193,7 +194,7 @@ internal sealed class BandPages
     {
         IReadOnlyList<ThingView> Goods(Pack pack) => pack.Select(x => new ThingView(x.Key, C.Goods[x.Key].Called(x.Value), x.Value)).ToArray();
         IReadOnlyList<ThingView> Heaps(IReadOnlyList<Heap> all) => all.Select(h => new ThingView(h.Id, h.Item is { } i ? NameOf(run, i) : C.Goods[h.Id].Called(h.N), h.N, LookOf(run, h))).ToArray();
-        return new(b.Won, Goods(b.Taken), Goods(b.Parts), Heaps(b.Lost), Heaps(b.Gone));
+        return new(b.Won, Goods(b.Taken), Goods(b.Parts), Heaps(b.Stolen ?? Array.Empty<Heap>()), Heaps(b.Lost), Heaps(b.Gone));
     }
 
     PeddlerView Peddler(BandState state)
