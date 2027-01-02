@@ -415,14 +415,14 @@ def arrange(p, words):
     if do == "split": return "legion.split", {"stack": stack(rest[0]), "bodies": int(rest[1])}
     if do == "join": return "legion.join", {"stack": stack(rest[0]), "into": stack(rest[1])}
     if do == "send": return "legion.send", {"stack": stack(rest[0]), "bodies": int(rest[1]), "legion": {"new": "new", "home": None}[rest[2]] if rest[2] in ("new", "home") else v["others"][int(rest[2]) - 1]["id"]}
-    if do in ("march", "rest"): return "legion.station", {"who": whom(p, rest[0]), "marches": do == "march"}
-    if do == "lead": return "legion.lead", {"stack": stack(rest[0]), "who": whom(p, rest[1])}
+    if do in ("march", "rest"): return "legion.station", {"who": someone(p, rest[0]), "marches": do == "march"}
+    if do == "lead": return "legion.lead", {"stack": stack(rest[0]), "who": someone(p, rest[1])}
     if do == "promote": return "altar.promote", {"stack": stack(rest[0])}
     if do == "muster": return "altar.bodies", {"species": find(p.read("altar")["bodies"], rest[0], "kind", "name")["kind"], "bodies": int(rest[1])}
     return "legion.accept", {"bodies": int(rest[0])}
 
 
-def whom(p, text):
+def someone(p, text):
     return "hero" if text == "hero" else find(p.read("people"), text, "name")["id"]
 
 
@@ -453,25 +453,25 @@ def act(p, words):
         page(p, "camp")
     elif do in ("camp", "hero", "tree", "legion", "altar", "people", "wounds", "pacts", "renown", "captures"): page(p, do)
     elif do == "fusion": page(p, do)
-    elif do == "star": p.send("fusion.star", who=whom(p, rest[0]), given=[whom(p, w) for w in rest[1:]]); page(p, "fusion")
-    elif do == "rise": p.send("fusion.rise", who=whom(p, rest[0])); page(p, "fusion")
+    elif do == "star": p.send("fusion.star", who=someone(p, rest[0]), given=[someone(p, w) for w in rest[1:]]); page(p, "fusion")
+    elif do == "rise": p.send("fusion.rise", who=someone(p, rest[0])); page(p, "fusion")
     elif do == "fuse" or do == "try" and rest and rest[0] == "fuse":
         a, b, *keep = rest[1:] if do == "try" else rest
-        give = {"first": whom(p, a), "second": whom(p, b)}; seen = p.preview("fusion.make", **give)
+        give = {"first": someone(p, a), "second": someone(p, b)}; seen = p.preview("fusion.make", **give)
         give["keep"] = [find([x | x["word"] for x in seen["picks"]], k, "trait", "name")["trait"] for k in keep]; seen = p.preview("fusion.make", **give)
         print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, {seen['traits']} traits, {seen['price']} souls. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({x['price']})" for x in seen["picks"]))
         if do == "fuse": p.send("fusion.make", **give); page(p, "people")
-    elif do == "tend": p.send("wound.tend", who=whom(p, rest[0])); page(p, "wounds")
+    elif do == "tend": p.send("wound.tend", who=someone(p, rest[0])); page(p, "wounds")
     elif do == "stay":
         for _ in range(int(rest[0]) if rest else 1): p.send("camp.rest")
         page(p, "wounds")
-    elif do in ("bind", "release", "honour"): p.send({"bind": "pact.bind", "release": "pact.release", "honour": "pact.ritual"}[do], who=whom(p, rest[0])); page(p, "pacts")
+    elif do in ("bind", "release", "honour"): p.send({"bind": "pact.bind", "release": "pact.release", "honour": "pact.ritual"}[do], who=someone(p, rest[0])); page(p, "pacts")
     elif do == "room": p.send("pact.place"); page(p, "pacts")
     elif do == "patron":
-        if rest: p.send("patron.name", who=whom(p, rest[0]))
+        if rest: p.send("patron.name", who=someone(p, rest[0]))
         v = p.read("patron"); print(f"  patron: {v['who'] or 'nobody'}; naming one costs {v['price']} souls. " + "; ".join(f"{l['name']} lends {l['power']:g}% {l['element']['name']}, {l['guard']:g}% guard" for l in v["lends"]))
     elif do == "of":
-        p.who = whom(p, rest[0])
+        p.who = someone(p, rest[0])
         try: return act(p, rest[1:])
         finally: p.who = None
     elif do == "call":
@@ -481,8 +481,8 @@ def act(p, words):
     elif do == "muster": command, give = arrange(p, words); altar(p.send(command, **give))
     elif do == "try" and rest and rest[0] == "muster": command, give = arrange(p, rest); altar(p.preview(command, **give))
     elif do == "promote": command, give = arrange(p, words); print("  " + person(p.send(command, **give)))
-    elif do == "rename": p.send("person.name", who=whom(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")
-    elif do == "lock": p.send("person.lock", who=whom(p, rest[0])); page(p, "people")
+    elif do == "rename": p.send("person.name", who=someone(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")
+    elif do == "lock": p.send("person.lock", who=someone(p, rest[0])); page(p, "people")
     elif do in STACKS: command, give = arrange(p, words); legion(p.send(command, **give))
     elif do == "try" and rest and rest[0] in STACKS: command, give = arrange(p, rest); legion(p.preview(command, **give))
     elif do == "board": page(p, "contracts")
