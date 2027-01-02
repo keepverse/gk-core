@@ -9,15 +9,16 @@ internal sealed class HeroPart : IGamePart
     readonly Run _run;
     readonly CampPages _pages;
     readonly Func<ulong> _newSeed;
+    readonly GameTable _table;
 
-    public HeroPart(RpgContent content, Run run, CampPages pages, Func<ulong> newSeed) => (_content, _run, _pages, _newSeed) = (content, run, pages, newSeed);
+    public HeroPart(RpgContent content, Run run, CampPages pages, Func<ulong> newSeed, GameTable table) => (_content, _run, _pages, _newSeed, _table) = (content, run, pages, newSeed, table);
 
     public string Id => "hero";
 
     public IEnumerable<Page> Pages => new Page[]
     {
         new("creation", _ => new(_pages.Creation()), Begins: true),
-        new("camp", run => new(_pages.Camp(run))),
+        new("camp", run => new(_pages.Camp(run, _table.Warnings(run)))),
         new("hero", run => new(_pages.Hero(run))) { Of = (run, who) => Somebody(run, who, () => _pages.Hero(run, who)) },
         new("tree", run => new(_pages.Tree(run))) { Of = (run, who) => Somebody(run, who, () => _pages.Tree(run, who)) },
     };

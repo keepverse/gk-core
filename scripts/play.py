@@ -35,7 +35,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   standard | fly PATTERN WHO [NAME] | bear WHO | sew RIBBON  what flies over the legion, who carries it, and what is told on it
   rename WHO NAME | lock WHO                                a name of your own; held fast
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
-  take safe|even|bold                                       take a contract
+  take safe|even|bold                                       take a contract; "try" first says how long it takes
   sets | feed NAME                                          what belongs together when it is worn, and what makes it grow
   creatures | make NAME | chronicle                         the book of wild creatures; what their parts make; what has happened
   lands | out [LAND] | map | home                           the lands one can go to; leave camp for one; what is known of it; come back in, at the camp
@@ -370,9 +370,10 @@ def outside(p, v):
 
 def quests(v):
     if v["nothing"]: print(v["nothing"])
+    if v["quests"]: print(f"A contract takes {days(v['takes'])}.")
     for n, q in enumerate(v["quests"], 1):
         what = {"fell": f"fell {q['need']} {q['of']}", "bring": f"bring {q['need']} {q['of']}", "ward": f"keep off the {q['of']}"}[q["asks"]]
-        print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {'you would have %d days' % q['left'] if q['state'] == 'offered' else '%d days left' % q['left']}. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." +  (f" `promise {n}`" + ("" if v["here"] else " in the camp") if q["state"] == "offered" else f" `deliver {n}`" if q["state"] == "ready" else f" It cannot be done any more: `deliver {n}` crosses it off, and that breaks your word" if q["state"] == "over" else ""))
+        print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {'you would have %d days' % q['left'] if q['state'] == 'offered' else '%d days left' % q['left']}. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." +  (f" `promise {n}`" + ("" if v["here"] else " in the camp") if q["state"] == "offered" else f" `deliver {n}`" if q["state"] == "ready" else f" It cannot be done any more: `deliver {n}` crosses it off, and that breaks your word: nobody asks you for anything for {days(v['shuns'])}" if q["state"] == "over" else ""))
 
 
 def fighting(p):
@@ -471,6 +472,7 @@ def page(p, name):
     if name == "camp":
         print(brief(v["hero"]) + ". " + ("" if v["troops"] else "nobody marches with you. ") + " ".join(v["notes"]))
         backs(p.read("burden"))
+        for w in v["warnings"]: print(f"  ! {w}")
         if v["news"]: print("  learned: " + ", ".join(f"{x['who']} {x['xp']}{' each' if x['bodies'] > 1 else ''}" for x in v["news"]["lessons"]))
     elif name == "builds":
         for b in v: print(f"  {b['name']} ({b['who']}){' <- now' if b['worn'] else ''}: " + ", ".join(f"{k} {n}" for k, n in b["scores"].items() if n > 1) + "; " + ", ".join(x["name"] for x in b["nodes"] + b["skills"]) + (f"; {b['price']} souls" if b["price"] else "") + (f"; not now: {b['why']}" if b["why"] else ""))
@@ -512,6 +514,7 @@ def page(p, name):
         if v["likelier"]: print(f"  {v['likelier']}% likelier than at first, for those who got away")
     elif name == "contracts":
         b = p.read("hauls"); hauls = {h["contract"]: h for h in b["contracts"]}
+        if v: print(f"Every contract takes {days(v[0]['days'])}.")
         if v: print(f"The next to barter, after {b['peddler']['fights']} fight{'' if b['peddler']['fights'] == 1 else 's'}: {wants(b['peddler'])}")
         for c in v:
             foes = ", ".join(f"{f['bodies']} {f['name']}{' (captain, %s)' % f['kind'].split('.')[-1] if f['elite'] else ''}{' in round %d' % f['late'] if f['late'] else ''}{''.join(' [%s: %s]' % (x['name'], x['value']) for x in f['facts'] if not good(x))}{bears(f['facts'])}" for f in c["foes"])
@@ -626,6 +629,17 @@ def why(g):
     return f" ({', '.join(said[w] for w in g['why'])})" if g["why"] else ""
 
 
+def days(n):
+    return f"{n} day{'' if n == 1 else 's'}"
+
+
+def owed(g):
+    """What somebody in the camp waits for."""
+    if not (o := g.get("promise")): return ""
+    left = f"{o['short']} still needed" if o["short"] else "you have them"
+    return f" [PROMISED: {o['n']}, {left}, {'they wait ' + days(o['days']) if o['days'] else 'due today'}]"
+
+
 def bar(share):
     """How much of the best there is, as a picture. Nobody knows an amount."""
     return "[" + "#" * max(1 if share else 0, round(share / 10)) + "." * (10 - max(1 if share else 0, round(share / 10))) + "]"
@@ -674,7 +688,7 @@ def nights(now, then):
 
 def haul(h, now):
     """What there is to win on their backs, and what it would make of the band."""
-    print("   they carry " + (", ".join(f"{g['n']} {g['name']}{why(g)}" for g in h["goods"]) or "nothing") + f". It brings {bar(h['share'])}{' the most of the three' if h['share'] == 100 else ''}")
+    print("   they carry " + (", ".join(f"{g['n']} {g['name']}{why(g)}{owed(g)}" for g in h["goods"]) or "nothing") + f". It brings {bar(h['share'])}{' the most of the three' if h['share'] == 100 else ''}")
     print(f"   the backs: {now['share']}% -> {h['band']['share']}% {h['band']['level']['name']}. " + "; ".join(f"{who(b)} {b['share']}% {level(b['level'])}" for b in h["line"]) + (f". Would stay behind: {things(h['left'])}" if h["left"] else ""))
     print(f"   home with it: {stores(h['home'])[8:]}")
 
@@ -708,6 +722,8 @@ def burden(v):
         pack = ", ".join(f"{c['n']} {c['name']}{' (%s by hand)' % ('all' if c['byHand'] == c['n'] else c['byHand']) if c['byHand'] else ''}" for c in b["pack"])
         print(f"  {'H' if b['id'] == 'hero' else n}. {who(b, short=False)}: {b['share']}% {level(b['level'])}; {pools(b)}; load {b['load']['used']:g}/{b['load']['has']:g}, slots {b['slots']['used']:g}/{b['slots']['has']:g}: {pack or 'nothing'}"
               + (f". Past {b['level']['upTo']}%: {level(b['next'])}" if b["next"] else ""))
+    for g in v["goods"]:
+        if g["promise"]: print(f"  {g['name']}, {g['n']} on your backs{owed(g)}")
     for l in v["ground"]: print(f"  on the ground: {l['n']} {l['name']} ({'spoils' if l['from'] == 'spoils' else 'yours'}, {'put down' if l['byHand'] else 'no room'})")
     if v["ground"]: print("  what lies on the ground is gone when the next fight begins")
     s = v["stores"]
@@ -727,7 +743,7 @@ def market(v):
     for n, g in enumerate(v["gear"], 1): print(f"  cart {n}: {item(g['item'])}\n     for it {ways(g['ways'])}\n     worn: {changes(g['changes'])}")
     for h in v["people"]: print(f"  {h['bodies']} {h['name']} would march along. {h['text']}\n     for one {ways(h['ways'])}")
     for f in v["food"]: print(f"  {f['n']} {f['name']}, for you {f['days']:g} days. {f['text']}\n     for one {ways(f['ways'])}")
-    for y in v["yours"]: print(f"  yours: {bar(y['share'])} {y['have']} {y['name']}{why(y)}, less after {y['until']}")
+    for y in v["yours"]: print(f"  yours: {bar(y['share'])} {y['have']} {y['name']}{why(y)}, less after {y['until']}{owed(y)}")
     for n, s in enumerate(v["spare"], 1): print(f"  yours: {bar(s['share'])} bag {n} {s['item']['name']}")
 
 
@@ -739,6 +755,8 @@ def scale(v):
     s = v["scale"]
     for side, text in (("give", "give"), ("take", "take")):
         for l in s[side]: print(f"  {text} {l['n']} {l['name']}{why(l)}")
+    for l in s["give"]:
+        if o := l["promise"]: print(f"  YOUR WORD: {l['name']} is promised, {o['n']} of it; with this {o['n'] - o['short']} would be left")
     left = round((s["tips"] + 100) / 10)
     print(f"  the scale: yours {'-' * (20 - left)}^{'-' * left} theirs, {STAND[s['stand']]}")
     if e := s["even"]: print("  even: " + "; ".join(x for x in (f"add {things(e['add'])}" if e["add"] else "", f"take back {things(e['back'])}" if e["back"] else "") if x))
@@ -866,13 +884,20 @@ def act(p, words):
     elif do in STACKS:
         command, give = arrange(p, words); legion(p.send(command, **give))
         if do == "march": risks(p)
+    elif do == "try" and rest and rest[0] in ("take", "night", "stay"):
+        give = None
+        if rest[0] == "take":
+            taken = find(p.read("contracts"), rest[1], "offer", "title"); give = {"contract": taken["id"]}
+            print(f"{taken['title']} takes {days(taken['days'])}.")
+            for w in p.read("camp")["warnings"]: print(f"  ! {w}")
+        nights(p.read("burden"), p.call("preview", command={"take": "contract.take", "night": "land.end", "stay": "camp.rest"}[rest[0]], give=give, page="burden"))
     elif do == "try" and rest and rest[0] in STACKS: command, give = arrange(p, rest); legion(p.preview(command, **give))
     elif do == "board": page(p, "contracts"); risks(p)
-    elif do == "try" and rest and rest[0] in ("take", "night", "stay"):
-        give = {"contract": find(p.read("contracts"), rest[1], "offer", "title")["id"]} if rest[0] == "take" else None
-        nights(p.read("burden"), p.call("preview", command={"take": "contract.take", "night": "land.end", "stay": "camp.rest"}[rest[0]], give=give, page="burden"))
     elif do == "take":
-        p.send("contract.take", contract=find(p.read("contracts"), rest[0], "offer", "title")["id"])
+        taken, warnings = find(p.read("contracts"), rest[0], "offer", "title"), p.read("camp")["warnings"]
+        p.send("contract.take", contract=taken["id"])
+        print(f"It takes {days(taken['days'])}.")
+        for w in warnings: print(f"  ! {w}")
         v = p.read("battle")
         if v["before"]: told(v, v["before"]["events"])
         field(v)

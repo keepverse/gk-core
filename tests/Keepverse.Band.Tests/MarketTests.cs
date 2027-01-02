@@ -193,7 +193,7 @@ public sealed class MarketTests
                 if ((Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType) is var of && (of == typeof(int) || of == typeof(long) || of == typeof(decimal) || of == typeof(double))) numbers.Add(p.Name); else Walk(p.PropertyType);
         }
         foreach (var page in new[] { typeof(BurdenView), typeof(MarketView), typeof(HaulsView), typeof(BarterView) }) Walk(page);
-        Assert.Equal(new[] { "Bodies", "ByHand", "Days", "Drinks", "Each", "Eats", "Fed", "Fights", "Food", "Fresh", "Given", "Has", "Have", "Lent", "N", "Nights", "PerSlot", "Share", "Step", "Tips", "Until", "UpTo", "Used", "Water", "Weight" }, numbers);
+        Assert.Equal(new[] { "Bodies", "ByHand", "Days", "Drinks", "Each", "Eats", "Fed", "Fights", "Food", "Fresh", "Given", "Has", "Have", "Lent", "N", "Nights", "PerSlot", "Share", "Short", "Step", "Tips", "Until", "UpTo", "Used", "Water", "Weight" }, numbers);
     }
 
     [Fact]
@@ -243,6 +243,54 @@ public sealed class MarketTests
         Assert.All(seen, x => Assert.Empty(x.Seen.Scale.Ground));
         var two = Try(run, Deal(items: Array.Empty<string>(), buys: seen.Where(x => x.Item.Slot == "Armour").Select(x => x.Item.Id).ToArray()));
         Assert.Equal(("lead", 1, "yours"), two.Scale.Ground.Single() is var g ? (g.Name, g.N, g.From) : default);
+    }
+
+    /// <summary>Of the fixture's recipes the second goes on with the first, so its piece holds both steps.</summary>
+    [Fact]
+    public void A_made_piece_is_worth_what_went_into_it_and_selling_it_never_beats_its_parts()
+    {
+        var peddlers = new Peddlers(Camp.Part, Camp.Table);
+        var recipes = Camp.Content.Recipes.All;
+        Assert.NotEmpty(recipes);
+        foreach (var recipe in recipes)
+            for (var seed = 1; seed <= 1000; seed++)
+            {
+                var p = peddlers.Tidied(new RunState { Seed = (ulong)seed }, BandState.New).Peddler!;
+                var piece = new Item("made", recipe.Makes, Rarity.Wrought, 1 + seed % 20, Array.Empty<string>());
+                var parts = peddlers.Parts(piece)!;
+                // So many of its parts lie on the scale already.
+                var beside = Packs.Of(parts.Select(g => (g.Key, seed % 30)));
+                var run = new RunState { Bag = new[] { piece } };
+                Amount Gives(IReadOnlyDictionary<string, int> goods, params string[] items) => peddlers.Gives(run, p, new(goods, items, Array.Empty<string>(), Packs.Empty));
+                Assert.True(Gives(beside, piece.Id) <= Gives(beside.Plus(parts)), $"{recipe.Id}, seed {seed}");
+                Assert.True(Gives(Packs.Empty, piece.Id) > default(Amount));
+                // Worth to keep is at least what was asked, however low its level.
+                Assert.True(peddlers.WorthOf(piece) >= parts.Sum(g => Amount.Of(Camp.Content.Goods[g.Key].Worth) * g.Value));
+            }
+    }
+
+    sealed class Waiting : IGamePart
+    {
+        public string Id => "waiting";
+        public IEnumerable<Pledged> Awaits(RunState run) => new[] { new Pledged("good.pole", 3, 4), new Pledged("good.pole", 2, 2) };
+    }
+
+    [Fact]
+    public void What_is_promised_is_marked_and_goes_onto_the_scale_only_by_hand()
+    {
+        var camp = new Camp(land: _ => new Waiting());
+        var run = camp.Later(camp.With(camp.Start(2, ("foe.post", 30)), ("good.pole", 7)), 3);
+        var market = camp.Market(run);
+        Assert.Equal(new PromiseView(5, 0, 2), market.Yours.Single().Promise);
+        Assert.Equal(new PromiseView(5, 0, 2), camp.Burden(run).Goods.Single(g => g.Id == "good.pole").Promise);
+        Assert.Equal(new PromiseView(5, 5, 2), camp.Burden(camp.Start(2, ("foe.post", 30))).Goods.Single(g => g.Id == "good.pole").Promise);
+        var buys = new[] { market.Gear[0].Item.Id };
+        BarterView Give(int n) => (BarterView)camp.Game.Preview(run, "market.barter", Camp.Give(Deal(Of("good.pole", n), buys: buys))).Value!;
+        // Two are to spare, and no more of them are laid on by themselves.
+        Assert.All(Enumerable.Range(0, 3), n => Assert.True((Give(n).Scale.Even?.Add.Sum(a => a.N) ?? 0) <= 2 - n));
+        Assert.Null(Give(2).Scale.Give.Single().Promise);
+        Assert.Equal(new PromiseView(5, 1, 2), Give(3).Scale.Give.Single().Promise);
+        Assert.All(market.Gear.SelectMany(g => g.Ways).Concat(market.People.SelectMany(h => h.Ways)).SelectMany(w => w), x => Assert.True(x.N <= 2));
     }
 
     /// <summary>All there is, by kind: units of goods, pieces of gear that are alike, bodies.</summary>

@@ -16,7 +16,7 @@
   "foes": { "fills": [25, 50], "twoKinds": 50, "worthPerPoint": 1000, "goods": { "good.lead": 1, "good.pole": 1, "good.wine": 1, "good.bead": 1 }, "rations": { "days": [0, 0] } },
   "found": ["good.charm", "good.flask"],
   "peddler": {
-    "every": 3, "kinds": 2, "craved": 180, "enough": 50, "step": [4, 8], "tires": 90, "least": 20, "asks": 125, "takes": 25,
+    "every": 3, "kinds": 2, "craved": 180, "enough": 50, "step": [4, 8], "tires": 90, "least": 20, "asks": 125, "takes": 25, "takesMade": 60,
     "gear": 3, "peoples": 2, "belowTier": 5, "bodies": [2, 4], "names": ["Ann", "Bob", "Cid"]
   }
 }

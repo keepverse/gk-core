@@ -38,9 +38,10 @@ public sealed record NeedTuning(string Pool, int Without, IReadOnlyDictionary<st
 /// <param name="Least">And never less than this percent of the first.</param>
 /// <param name="Asks">Percent of its worth for anything on the cart.</param>
 /// <param name="Takes">Percent of its worth they give for a piece of spare gear: goods are what they came for.</param>
+/// <param name="TakesMade">The same for a piece that was made of parts, and never more than they would give for the parts.</param>
 /// <param name="Sells">Food, and what water comes in, by how many days of it the band could buy.</param>
 /// <param name="BelowTier">Nobody of this tier or above comes along with a peddler.</param>
-public sealed record PeddlerTuning(int Every, int Kinds, int Craved, int Enough, (int Least, int Most) Step, int Tires, int Least, int Asks, int Takes, int Gear, int Peoples, int BelowTier, (int Least, int Most) Bodies, IReadOnlyList<string> Names, IReadOnlyDictionary<string, (int Least, int Most)> Sells);
+public sealed record PeddlerTuning(int Every, int Kinds, int Craved, int Enough, (int Least, int Most) Step, int Tires, int Least, int Asks, int Takes, int TakesMade, int Gear, int Peoples, int BelowTier, (int Least, int Most) Bodies, IReadOnlyList<string> Names, IReadOnlyDictionary<string, (int Least, int Most)> Sells);
 
 /// <summary>What the pack says about carrying and bartering, in band.json.</summary>
 /// <param name="GearWorth">Of a piece of level 1; <paramref name="GearPerLevel"/> percent more for each level above.</param>
@@ -64,7 +65,7 @@ public sealed record BandTuning(Book<BurdenLevel> Levels, IReadOnlyDictionary<Ge
         spare.End();
         var t = new BandTuning(levels, slots, gear, perLevel, Least(n, "bodyWorth"), End(n.Child("food"), x => ReadNeed(x, c, g => g.Feeds)), End(n.Child("water"), x => ReadNeed(x, c, g => g.Waters)),
             Least(n, "rested"), End(n.Child("foes"), f => ReadFoes(f, c, levels.All[0])), End(n.Child("peddler"), p => new PeddlerTuning(
-            Least(p, "every"), p.Int("kinds"), p.Int("craved"), p.Int("enough"), Pair(p, "step"), p.Int("tires"), p.Int("least"), p.Int("asks"), Least(p, "takes"), p.Int("gear"), p.Int("peoples"), p.Int("belowTier"), Pair(p, "bodies"), p.Texts("names"), p.Map("sells", Pair).ToDictionary(x => c.Goods[x.Key] is { Common: true, Waters: 0 } good ? good.Id : throw p.Wrong($"sells: '{x.Key}' is neither food nor empty"), x => x.Value, StringComparer.Ordinal))));
+            Least(p, "every"), p.Int("kinds"), p.Int("craved"), p.Int("enough"), Pair(p, "step"), p.Int("tires"), p.Int("least"), p.Int("asks"), Least(p, "takes"), Least(p, "takesMade"), p.Int("gear"), p.Int("peoples"), p.Int("belowTier"), Pair(p, "bodies"), p.Texts("names"), p.Map("sells", Pair).ToDictionary(x => c.Goods[x.Key] is { Common: true, Waters: 0 } good ? good.Id : throw p.Wrong($"sells: '{x.Key}' is neither food nor empty"), x => x.Value, StringComparer.Ordinal))));
         // What only the land gives. Nobody has it on a back who has not been there.
         var found = n.Texts("found");
         foreach (var id in found) if (c.Goods.Find(id) is null || t.Foes.Goods.ContainsKey(id)) throw n.Wrong($"found: '{id}' is no good, or somebody carries it");

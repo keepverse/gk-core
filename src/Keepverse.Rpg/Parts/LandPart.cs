@@ -407,6 +407,8 @@ public sealed class LandPart : IGamePart
     }
 
     /// <summary>A contract takes days, and the land does not wait for anybody.</summary>
+    public int? Takes => _world.Tuning.Away;
+
     public RunState Days(RunState run, string where)
     {
         var nights = Nights(run, where);
