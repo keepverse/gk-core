@@ -31,7 +31,7 @@ internal static class Minds
     /// land in its next turn. Only who waits for its opening, has struck already or can reach nobody stands still.</summary>
     static Option? Stir(BattleState s, Fighter f, IReadOnlyList<Option> options)
     {
-        if (s.Waiting || s.Mains <= 0) return null;
+        if (s.Waits(f) || s.Mains <= 0) return null;
         var blows = options.Where(o => o.Skill is not null && s.All[o.Target].Side != f.Side).ToArray();
         if (blows.Length > 0) return Best(blows);
         // One that is at a pack has found what it wants.
@@ -70,7 +70,7 @@ internal static class Minds
     static IReadOnlyList<Step> WithQuick(BattleState s, Fighter f, IReadOnlyList<Step> plan, bool alone)
     {
         var quicks = f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a) is { Slot: Slot.Quick } q && f.CooldownOf(a) == 0
-            && !(s.Waiting && (q.Skill.Swaps || q.Skill.Shape is Shape.Walk or Shape.Leap or Shape.Dash))).ToArray();
+            && !(s.Waits(f) && (q.Skill.Swaps || q.Skill.Shape is Shape.Walk or Shape.Leap or Shape.Dash))).ToArray();
         if (quicks.Length == 0 || Unmet(s, f)) return plan;
         var best = plan;
         var most = Prospect(s, f.Id, plan, alone);
@@ -163,13 +163,13 @@ internal static class Minds
         && o.Stats.Ability(m.Skill).Skill is { Shape: Shape.Charge } or { Blind: true } && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
 
     /// <summary>It has had enough.</summary>
-    static bool Runs(BattleState s, Fighter f) => !s.Waiting && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
+    static bool Runs(BattleState s, Fighter f) => !s.Waits(f) && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
 
     static IEnumerable<Option> Options(BattleState s, Fighter f, Paths paths, bool alone)
     {
         // Whoever holds its ground fights from there: it neither walks nor charges.
-        var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a).Slot == Slot.Main && (!s.Waiting || f.Stats.Ability(a).Skill.Shape is not (Shape.Dash or Shape.Charge))).ToArray();
-        foreach (var hex in s.Waiting || s.Moved ? new[] { f.At } : Unmet(s, f) ? Unreached(s, f, paths) : paths.Reachable.Prepend(f.At))
+        var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a).Slot == Slot.Main && (!s.Waits(f) || f.Stats.Ability(a).Skill.Shape is not (Shape.Dash or Shape.Charge))).ToArray();
+        foreach (var hex in s.Waits(f) || s.Moved ? new[] { f.At } : Unmet(s, f) ? Unreached(s, f, paths) : paths.Reachable.Prepend(f.At))
         {
             var moved = new Resolver(s.Copy());
             var me = moved.S.All[f.Id];

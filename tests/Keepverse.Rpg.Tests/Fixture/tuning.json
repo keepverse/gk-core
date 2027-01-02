@@ -1,6 +1,7 @@
 {
   "curves": { "level": [1, 0, 0], "double": [1, 1, 0] },
   "base": { "taken": 1, "mains": 1, "pincer": 50, "control": 100, "crowd": 100, "sweep": 1 },
+  "skillPlaces": 99, "againPrice": 50,
   "learn": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard",
     "skill.set", "skill.pin", "skill.off", "skill.cover", "skill.step", "skill.flood", "skill.throw", "skill.swap", "skill.name"],
   "start": { "armour": "item.rags", "stacks": ["foe.post"], "worth": 4 },

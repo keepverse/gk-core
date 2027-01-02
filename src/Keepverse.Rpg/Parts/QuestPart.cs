@@ -178,7 +178,7 @@ public sealed class QuestPart : IGamePart
         var after = With(run, new(kept.Taken.Where(q => q != quest).ToArray(), kept.Done.Append(id).ToArray(), have is null ? w.Day + Week : kept.Shunned));
         if (have is not null)
         {
-            if (asks == Errands.Bring) after = after with { Goods = after.Goods.Select(g => (g.Key, Value: g.Key == quest.Of ? g.Value - quest.Need : g.Value)).Where(g => g.Value > 0).ToDictionary(g => g.Key, g => g.Value) };
+            if (asks == Errands.Bring) after = Stock.Pays(after, new Dictionary<string, int> { [quest.Of] = quest.Need });
             if (quest.Pay.Good is { } good) after = after.Carrying(new Dictionary<string, int> { [good] = quest.Pay.Count });
             else if (_table.Welcome(after, quest.Pay.Joins!, quest.Pay.Count) is var step && step.Refusal is { } why) return RunStep.No(run, why);
             else after = step.Run;

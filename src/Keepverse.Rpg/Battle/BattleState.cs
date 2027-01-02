@@ -52,6 +52,9 @@ public sealed class BattleState
     /// <summary>The enemy still holds its ground.</summary>
     public bool Waiting { get; internal set; }
 
+    /// <summary>The enemy waits for its opening; the player's own never do.</summary>
+    internal bool Waits(Fighter f) => Waiting && f.Side == Side.Enemy;
+
     internal readonly List<Fighter> All = new();
     internal readonly GroundEntry[] Grounds;
     /// <summary>Round ends until a ground goes out; 0 means it never does.</summary>

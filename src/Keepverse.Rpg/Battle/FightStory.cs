@@ -13,7 +13,11 @@ public sealed record Fallen(string Actor, string Species, Side Side, IReadOnlyLi
 public sealed record Remains(string Actor, string Called, string Species, Side Side, bool Unique, int Started, int Bodies, bool Left);
 
 /// <summary>Bodies of the enemy who went down and did not die.</summary>
-public sealed record Alive(string Species, int Bodies);
+public sealed record Alive(string Species, int Bodies)
+{
+    /// <summary>Who it was, when it was somebody; what ailed them, as with the fallen.</summary>
+    public Fallen? Somebody { get; init; }
+}
 
 /// <summary>Where a pack is when the fight is over: on the ground, on the back of an enemy who still stands, or over the rim.</summary>
 public enum Whereabouts { Lying, Borne, Gone }
@@ -39,7 +43,7 @@ public sealed record FightStory(Fight Fight, Outcome Outcome, int Rounds, int Sp
     {
         var fallen = Fallen.ToList();
         foreach (var a in alive)
-            for (var n = 0; n < a.Bodies && fallen.FindLastIndex(f => f.Side == Side.Enemy && f.Species == a.Species) is >= 0 and var at; n++) fallen.RemoveAt(at);
+            for (var n = 0; n < a.Bodies && fallen.FindLastIndex(f => f.Side == Side.Enemy && (a.Somebody is { } who ? f.Actor == who.Actor : f.Species == a.Species)) is >= 0 and var at; n++) fallen.RemoveAt(at);
         return this with { Fallen = fallen, Alive = Alive.Concat(alive).ToArray() };
     }
 
