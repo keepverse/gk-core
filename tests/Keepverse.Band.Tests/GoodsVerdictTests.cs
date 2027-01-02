@@ -17,7 +17,7 @@ public sealed class GoodsVerdictTests
     public void No_good_is_the_best_load_for_more_than_a_third_of_the_peddlers()
     {
         const int many = 1000;
-        var (c, peddlers) = (Pack.Content, new Peddlers(Pack.Band, new(Pack.Rules, null!, null!, null!)));
+        var (c, peddlers) = (Pack.Content, new Peddlers(Pack.Band, new(Pack.Rules, null!, null!)));
         var camp = new Burdens(Pack.Band, Pack.Rules, peddlers);
         var backs = c.Species.All.Where(s => s.Wild is null && s.Tier < Pack.Band.Tuning.Peddler.BelowTier).Select(s => camp.BackOf(s.Id, Build.Stack(c, s.Id, 1, 1, Side.Warband), c.Goods.All.Select(Burdens.WareOf))).ToArray();
         var best = new Dictionary<string, int>();
