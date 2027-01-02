@@ -62,7 +62,7 @@ public class WoundTests
     public void Days_heal_in_camp_and_hurt_on_the_way()
     {
         var run = Start(new Wound(2, 0), new Wound(2, 0)).With("ada", p => p with { Legion = Person.Resting });
-        var part = new WoundPart(Parts.Wounds, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), (r, _) => r, (r, _, _) => new RunStep(r, Array.Empty<BattleEvent>()), (_, _) => null, (r, _) => r, (r, _) => r));
+        var part = new WoundPart(Parts.Wounds, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
         for (var day = 0; day < 3; day++) run = part.Passed(run, camped: false);
         Assert.Equal((RunState.HeroId, 3), View(run).Hurt.Select(w => (w.Who, w.Tier)).Single());
         for (var day = 0; day < 3; day++) run = part.Passed(run, camped: false);

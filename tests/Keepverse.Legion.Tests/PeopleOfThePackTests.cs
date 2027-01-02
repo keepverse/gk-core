@@ -88,7 +88,7 @@ public class PeopleOfThePackTests
     {
         var loaded = new CapturePart();
         var rules = new RpgRules(RpgContent.Load(Pack.Folder, loaded));
-        var part = new CapturePart(loaded, new GameTable(rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), (r, _) => r, (r, _, _) => new RunStep(r, Array.Empty<BattleEvent>()), (_, _) => null, (r, _) => r, (r, _) => r));
+        var part = new CapturePart(loaded, new GameTable(rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
         var hero = GrownHero.Of("Ram", 6);
         var run = Camp(new RunState { People = new[] { new Person(RunState.HeroId, "H", hero.Species) { Xp = XpOf(6), Scores = hero.Scores, Nodes = hero.Nodes, Worn = hero.Gear } } }.WithStack("species.spearman", 9));
         run = Do(run, "contract.take", new { contract = run.Offers.Single(o => o.Kind == "Bold").Id });
