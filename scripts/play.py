@@ -262,9 +262,11 @@ def lettered(v):
 
 
 def land(v):
-    hot = {spot(h) for h in v["threatened"]}
+    hot = {spot(h) for h in v["threatened"]} | {spot(o["at"]) for o in v["omens"]}
     on = {spot(p["at"]): k for k, p in lettered(v).items()} | {spot(v["camp"]): "^"} | {spot(l["at"]): "@" for l in v["legions"]}
-    print(f"{v['name']}, day {v['day']}. {v['text']}")
+    sky = v["sky"]
+    print(f"{v['name']}, day {v['day']}, {sky['now']} for {sky['since']} day{'s' if sky['since'] > 1 else ''}{', changing in %d' % sky['changes'] if sky['changes'] else ''}. {v['text']}")
+    for o in v["omens"]: print(f"  FORETOLD: {o['name']} at {spot(o['at'])} in {o['in']} days, unless that hex is changed before. {o['text']}")
     if n := v["news"]: print(f"  The fight: {'won' if n['won'] else 'lost'}, {n['xp']} experience{', a new level' if n['levelled'] else ''}; parts: " + (", ".join(f"{g['have']} {g['name']}" for g in n["parts"]) or "none"))
     print("   " + "".join(f"{c % 10} " if c % 5 else f"{c:<2}" for c in range(v["wide"])))
     for r, row in enumerate(v["rows"]):
@@ -297,6 +299,8 @@ def happened(v, told):
         if t["what"] == "sighted": print(f"  SEEN: {names.get(t['whom'], t['whom'])} at {spot(t['at'])}")
         elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {names.get(g, g)}' for g, n in t['numbers'].items())}" if t["numbers"] else "  looked around from the top")
         elif t["what"] == "changed": print(f"  {spot(t['at'])} is {v['words'][ground(v, t['at'])]['name']} now")
+        elif t["what"] == "foretold": print(f"  FORETOLD: something will begin at {spot(t['at'])}")
+        elif t["what"] in ("came", "averted"): print(f"  {spot(t['at'])}: {'it has begun' if t['what'] == 'came' else 'what was foretold does not come'}")
         elif t["what"] == "watched": print(f"  {names.get(t['who'], t['who'])} watch you, and let you be")
         elif t["what"] == "fled": print(f"  {names.get(t['who'], t['who'])} have noticed you and RUN")
         elif t["what"] in ("attacked", "cornered"): print(f"  {names.get(t['who'], t['who'])} {'cannot get away and turn on you' if t['what'] == 'cornered' else 'COME AT YOU'}")

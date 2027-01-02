@@ -5,11 +5,11 @@ namespace Keepverse.World.Tests;
 /// <summary>A land for tests: few records, easy numbers, and pages drawn by hand.</summary>
 static class Small
 {
-    public static readonly WorldContent Content = WorldContent.Parse(new Dictionary<string, string>
+    public static WorldContent With(string rules) => WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "signDays": 2, "ridge": "stone", "stream": "water", "thicket": "brush", "gate": "thorn",
-              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 40 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
+            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "signDays": 2, "harmGap": 4, "ridge": "stone", "stream": "water", "thicket": "brush", "gate": "thorn",
+              "words": { "dry": { "least": 5, "most": 5 }, "wet": { "least": 2, "most": 2 }, "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 40 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,
         ["deeds"] = """
             [ { "id": "burn", "name": "Burn", "text": "-", "only": "-", "effort": 1, "from": ["fire"] }, { "id": "freeze", "name": "Freeze", "text": "-", "only": "-", "effort": 1, "from": ["frost"] },
@@ -28,6 +28,7 @@ static class Small
               { "id": "tree", "name": "Tree", "text": "-", "only": "-", "start": "tall", "states": { "tall": { "name": "Tall", "text": "-", "on": [{ "with": "hand", "to": "tall", "effort": 1, "sees": 8 }] } } },
               { "id": "dam", "name": "Dam", "text": "-", "only": "-", "start": "whole", "states": { "whole": { "name": "Whole", "text": "-", "on": [{ "with": "cut", "to": "gone", "lays": { "over": ["water"], "to": "open", "within": 2 } }] }, "gone": { "name": "Gone", "text": "-" } } } ]
             """,
+        ["rules"] = rules,
         ["lands"] = """
             [ { "id": "heath", "name": "Heath", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "safe", "even", "bold", "bold"], "spare": "some", "ridges": "mixed", "gates": "some",
                 "brush": "some", "water": "some", "stone": "some", "wild": [{ "what": "boar", "zone": 1 }, { "what": "boar", "zone": 2 }],
@@ -35,6 +36,7 @@ static class Small
             """,
     });
 
+    public static readonly WorldContent Content = With("[]");
     public static readonly Land Land = new(Content);
     public static readonly Forge Forge = new(Content, (_, _, draw) => new Dictionary<string, int> { [Marching.Bodies] = draw.Between((3, 9)) });
 

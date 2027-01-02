@@ -12,6 +12,7 @@ public abstract record Change
     public sealed record Move(string Id, int To) : Change;
     public sealed record Count(string Id, string Number, int To) : Change;
     public sealed record Turn(string Id, string State) : Change;
+    public sealed record Note(string Name, int Value) : Change;
 }
 
 /// <summary>The one way into the land. Nothing changes a <see cref="World"/> but what comes through here, and each change
@@ -59,7 +60,7 @@ public sealed class Door
         int Open(int hex) => hex < 0 || hex >= World.Page.Grid.Count ? throw Wrong("that is off the page") : Land.GroundAt(_content, World, hex).Cost is null ? throw Wrong("nobody can stand there") : hex;
         World Change(Piece with) => World with { Pieces = World.Pieces.Select(p => p.Id == with.Id ? with : p).ToArray() };
 
-        var of = change switch { Change.Put p => p.Piece.Kind, Change.Take t => Known(t.Id).Kind, Change.Move m => Known(m.Id).Kind, Change.Count c => Known(c.Id).Kind, Change.Turn t => Known(t.Id).Kind, _ => "ground" };
+        var of = change switch { Change.Put p => p.Piece.Kind, Change.Take t => Known(t.Id).Kind, Change.Move m => Known(m.Id).Kind, Change.Count c => Known(c.Id).Kind, Change.Turn t => Known(t.Id).Kind, Change.Note _ => "note", _ => "ground" };
         if (!May(hand, of)) throw Wrong($"{of} is not for this hand");
         switch (change)
         {
@@ -80,6 +81,8 @@ public sealed class Door
                 return Change(Known(m.Id) with { At = Open(m.To) });
             case Change.Count c:
                 return Change(Known(c.Id).With(c.Number, c.To));
+            case Change.Note n:
+                return World with { Notes = new SortedDictionary<string, int>(World.Notes.ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal) { [n.Name] = n.Value } };
             case Change.Turn t:
                 var thing = Known(t.Id);
                 if (!_content.Things[thing.What].States.ContainsKey(t.State)) throw Wrong("it is never like that");
@@ -122,6 +125,9 @@ public sealed class Door
     {
         Memory = World.Memory with { Pieces = World.Memory.Pieces.Where(s => s.Piece.Id != told.Piece.Id).Append(told with { Hearsay = true }).OrderBy(s => s.Piece.Id, StringComparer.Ordinal).ToArray() },
     };
+
+    /// <summary>What is over is not looked for any more.</summary>
+    internal void Forget(string id) => World = World with { Memory = World.Memory with { Pieces = World.Memory.Pieces.Where(s => s.Piece.Id != id).ToArray() } };
 
     internal void Remember(Done order) => World = World with { Orders = World.Orders.Where(o => o.Day >= World.Day - 1).Append(order).ToArray() };
 

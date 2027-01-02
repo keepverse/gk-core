@@ -20,6 +20,9 @@ public static class Kinds
 {
     /// <summary>A <see cref="Sign"/> is what somebody left on the ground; it is in nobody's way.</summary>
     public const string Legion = "legion", Wild = "wild", Thing = "thing", Sign = "sign";
+
+    /// <summary>A place where something is going to begin, and the rule it comes by.</summary>
+    public const string Omen = "omen";
 }
 
 /// <summary>The numbers every legion on the land has.</summary>
@@ -59,6 +62,9 @@ public sealed record Laid(string Ground, int Since);
 /// a new one.</summary>
 public sealed record World(Page Page, int Day, IReadOnlyDictionary<int, Laid> Grounds, IReadOnlyList<Piece> Pieces, Memory Memory, IReadOnlyList<Done> Orders)
 {
+    /// <summary>What systems remember between one night and another, each under names of its own.</summary>
+    public IReadOnlyDictionary<string, int> Notes { get; init; } = new Dictionary<string, int>();
+
     public Piece? Find(string id) => Pieces.FirstOrDefault(p => p.Id == id);
     public IEnumerable<Piece> Of(string kind) => Pieces.Where(p => p.Kind == kind);
 }

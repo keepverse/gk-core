@@ -23,6 +23,8 @@ public sealed class WorldTuning
     public int Landmarks { get; }
     /// <summary>So many days a track can be read.</summary>
     public int SignDays { get; }
+    /// <summary>So many days at least lie between one harm and the next.</summary>
+    public int HarmGap { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
     public string Ridge { get; }
     public string Stream { get; }
@@ -35,7 +37,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks, SignDays) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"));
+        (FallBack, Landmarks, SignDays, HarmGap) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
@@ -51,12 +53,13 @@ public sealed class WorldTuning
 /// <summary>Everything the land is made of, read strictly from a folder.</summary>
 public sealed class WorldContent
 {
-    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "lands" };
+    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "rules", "lands" };
 
     public WorldTuning Tuning { get; }
     public IReadOnlyList<LandGround> Grounds { get; }
     public Book<DeedEntry> Deeds { get; }
     public Book<ThingEntry> Things { get; }
+    public Book<RuleEntry> Rules { get; }
     public Book<LandEntry> Lands { get; }
 
     readonly IReadOnlyDictionary<string, LandGround> _byId;
@@ -79,6 +82,7 @@ public sealed class WorldContent
         Grounds = Root("grounds").EnumerateArray().Select((e, i) => Ground(new Node(e, $"grounds.json, {i + 1}"))).ToArray();
         (_byId, _bySign) = (Grounds.ToDictionary(g => g.Id, StringComparer.Ordinal), Grounds.ToDictionary(g => g.Sign));
         Things = Book<ThingEntry>.Read("things.json", Root("things"), Thing, only: true);
+        Rules = Book<RuleEntry>.Read("rules.json", Root("rules"), Rule, only: true);
         Lands = Book<LandEntry>.Read("lands.json", Root("lands"), Land, only: true);
         foreach (var g in new[] { Tuning.Ridge, Tuning.Stream, Tuning.Thicket, Tuning.Gate }) _ = this[g];
         foreach (var g in Grounds)
@@ -118,7 +122,7 @@ public sealed class WorldContent
 
     static Spread Spreads(Node n)
     {
-        var s = new Spread(n.Texts("over"), n.Text("to"), n.Int("chance"));
+        var s = new Spread(n.Texts("over"), n.Text("to"), n.Int("chance"), n.Int("wet", n.Int("chance")));
         n.End();
         return s;
     }
@@ -144,6 +148,17 @@ public sealed class WorldContent
         }).ToArray(), n.Has("after") ? After(n.Child("after")) : null);
         n.End();
         return s;
+    }
+
+    RuleEntry Rule(Node n)
+    {
+        var w = n.Child("when");
+        var (weather, days) = (w.Text("weather"), w.Int("days"));
+        w.End();
+        if (weather is not (Weather.Dry or Weather.Wet)) throw n.Wrong($"there is no '{weather}' weather");
+        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), this[n.Text("lays")].Id);
+        if (r.Beside is { } beside) _ = this[beside];
+        return r.Harms && r.Warns < 2 ? throw n.Wrong("harm is announced two days before, or more") : r;
     }
 
     static Lays LaysOf(Node n)

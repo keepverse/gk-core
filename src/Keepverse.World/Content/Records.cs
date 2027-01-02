@@ -12,7 +12,17 @@ public sealed record LandGround(string Id, int? Cost, bool Hides, char Sign, boo
 
 /// <param name="Over">The grounds that catch.</param>
 /// <param name="Chance">In a hundred, for each night and each hex it touches.</param>
-public sealed record Spread(IReadOnlyList<string> Over, string To, int Chance);
+/// <param name="Wet">The same while it rains.</param>
+public sealed record Spread(IReadOnlyList<string> Over, string To, int Chance, int Wet);
+
+/// <summary>Something that comes about when the weather has held for so long.</summary>
+/// <param name="Chance">In a hundred, for each night it could.</param>
+/// <param name="Rest">So many days it does not come again.</param>
+/// <param name="Warns">So many days before, everybody knows.</param>
+/// <param name="Harms">Two of these never follow each other closely.</param>
+/// <param name="Ground">What it begins in, and <paramref name="Beside"/> which.</param>
+/// <param name="Lays">What it makes of that hex; the rest is for the laws of that ground.</param>
+public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string Lays) : Entry(Id, Name, Text);
 
 /// <summary>Something a legion can do to the land beside it.</summary>
 /// <param name="From">What gives the power to do it, in words of the game: one of them is enough. None: anyone can.</param>

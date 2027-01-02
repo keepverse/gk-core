@@ -6,10 +6,20 @@ namespace Keepverse.Rpg;
 /// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
 /// <param name="Ages">How many days ago each hex was last seen: 0 for today, -1 for never.</param>
 public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
-    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyList<TrackView> Tracks, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, SkyView Sky, IReadOnlyList<OmenView> Omens, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyList<TrackView> Tracks, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
+
+/// <param name="Now">"dry" or "wet".</param>
+/// <param name="Since">How many days it has been so.</param>
+/// <param name="Changes">In how many days it changes; null while nobody can tell yet.</param>
+public sealed record SkyView(string Now, int Since, int? Changes);
+
+/// <summary>Something that is going to begin, and can still be stopped: whoever changes the ground there has stopped it.</summary>
+/// <param name="In">In how many days.</param>
+/// <param name="Lays">What it will make of that ground.</param>
+public sealed record OmenView(string Rule, string Name, string Text, Hex At, int In, string Lays);
 
 /// <summary>Something a legion can do to a hex beside it.</summary>
 /// <param name="Can">This legion can. If not, <paramref name="From"/> names skills that would let it.</param>

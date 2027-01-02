@@ -26,7 +26,7 @@ public sealed class Deeds : IWorldPart
         if (who[Marching.Effort] < price) return "They are too tired for that today. End the day first.";
         door.Through(Hand.Player, order.Key, new Change.Ground(order.To, to), new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - price));
         door.Tell("changed", order.To, who.Id, deed.Id, Hand.Player, order.Key, ("effort", price));
-        foreach (var p in door.See(Sight.Of(_content, door.World)).Where(p => p.Kind != Kinds.Sign)) door.Tell("sighted", p.At, who.Id, p.Id, Hand.Player, order.Key);
+        foreach (var p in door.See(Sight.Of(_content, door.World)).Where(p => p.Kind is Kinds.Wild or Kinds.Thing)) door.Tell("sighted", p.At, who.Id, p.Id, Hand.Player, order.Key);
         return null;
     }
 
@@ -34,12 +34,13 @@ public sealed class Deeds : IWorldPart
     {
         var (w, grid) = (door.World, door.World.Page.Grid);
         LandGround At(int h) => Land.GroundAt(_content, w, h);
+        var wet = Weather.On(_content, w.Page, w.Day).Word == Weather.Wet;
         // All of it is read before any of it changes, so that nothing runs on through what it has just taken.
         var taken = new SortedDictionary<int, string>();
         foreach (var (hex, _) in w.Grounds)
             if (At(hex).Spreads is { } spread)
                 foreach (var n in Enumerable.Range(0, 6).Select(d => grid.Neighbour(hex, d)).Where(n => n >= 0 && spread.Over.Contains(At(n).Id)))
-                    if (draw.Chance(spread.Chance) && w.Pieces.All(p => p.At != n || !p.Stands)) taken.TryAdd(n, spread.To);
+                    if (draw.Chance(wet ? spread.Wet : spread.Chance) && w.Pieces.All(p => p.At != n || !p.Stands)) taken.TryAdd(n, spread.To);
         foreach (var (hex, laid) in w.Grounds)
             if (_content[laid.Ground].After is { } after && w.Day + 1 - laid.Since >= after.Days) taken.TryAdd(hex, after.To);
         foreach (var (hex, to) in taken)

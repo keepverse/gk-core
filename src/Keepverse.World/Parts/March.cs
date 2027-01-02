@@ -96,7 +96,7 @@ internal sealed class March : IWorldPart
 
     static Piece? News(Door door, string id, string because, IReadOnlyList<Piece> fresh)
     {
-        var news = fresh.Where(p => p.Kind != Kinds.Sign).ToArray();
+        var news = fresh.Where(p => p.Kind is Kinds.Wild or Kinds.Thing).ToArray();
         foreach (var p in news) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
         // Nobody where somebody was: worth a word, for it may be why one came.
         foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Player, because, ("bodies", s.Piece[Marching.Bodies]));

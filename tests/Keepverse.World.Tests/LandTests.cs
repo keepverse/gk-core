@@ -115,6 +115,57 @@ public class LandTests
     }
 
     [Fact]
+    public void A_fire_is_foretold_burns_when_ignored_stops_at_a_strip_and_does_not_come_to_a_cleared_place()
+    {
+        var content = Small.With("""
+            [ { "id": "fire", "name": "Fire", "text": "-", "only": "-", "when": { "weather": "dry", "days": 1 }, "chance": 100, "rest": 90, "warns": 2, "harms": true, "ground": "brush", "lays": "ember" } ]
+            """);
+        var land = new Land(content);
+        World Until(World w, Func<WorldStep, bool> happens)
+        {
+            for (var i = 0; i < 20; i++)
+            {
+                var step = land.Days(w, 1);
+                w = step.World;
+                if (happens(step)) return w;
+            }
+            throw new InvalidOperationException("it did not come");
+        }
+        int Burnt(World w) => w.Grounds.Values.Count(g => g.Ground is "ember" or "ash");
+        var w = Until(Small.Draw("C.......bbbbbbb"), s => s.Told.Any(t => t.What == "foretold"));
+        var omen = Assert.Single(w.Memory.Pieces, s => s.Piece.Kind == Kinds.Omen);
+        // Two days before, and known to all at once, though nobody has been there.
+        Assert.Equal((true, w.Day + 2, 0), (omen.Hearsay, omen.Piece["due"], w.Memory.Days[omen.Piece.At]));
+
+        // Nobody cares: it burns, and goes on.
+        var ignored = Until(w, s => s.Told.Any(t => t.What == "came"));
+        Assert.Equal(1, Burnt(ignored));
+        Assert.True(Burnt(land.Days(ignored, 2).World) >= 3);
+
+        World Cleared(World x, params int[] hexes)
+        {
+            var door = new Door(content, x);
+            foreach (var h in hexes) door.Through(Hand.Player, "clear", new Change.Ground(h, "open"));
+            return door.World;
+        }
+        // A strip on both sides: only that hex burns.
+        Assert.Equal(1, Burnt(land.Days(Until(Cleared(w, omen.Piece.At - 1, omen.Piece.At + 1), s => s.Told.Any(t => t.What == "came")), 2).World));
+        // The place itself cleared: it does not come at all.
+        Assert.Equal(0, Burnt(land.Days(Until(Cleared(w, omen.Piece.At), s => s.Told.Any(t => t.What == "averted")), 4).World));
+    }
+
+    [Fact]
+    public void Weather_is_the_same_for_everybody_and_its_forecast_is_true()
+    {
+        var page = Small.Forge.Make("heath", 3).World.Page;
+        for (var day = 1; day < 60; day++)
+        {
+            var (today, tomorrow) = (Weather.On(Small.Content, page, day), Weather.On(Small.Content, page, day + 1));
+            Assert.Equal(today.Left > 0 ? (today.Word, today.Since + 1, today.Left - 1) : (today.Word == "dry" ? "wet" : "dry", 1, tomorrow.Left), (tomorrow.Word, tomorrow.Since, tomorrow.Left));
+        }
+    }
+
+    [Fact]
     public void What_is_frozen_melts_and_who_cannot_do_it_is_told_so()
     {
         var w = Small.Draw("C~.");
