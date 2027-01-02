@@ -59,6 +59,8 @@ internal sealed partial class Resolver
             f.Plan(Math.Max(T.Clock.Least, (S.Moved && S.StanceOf(f) is null ? T.Clock.Move : 0) + S.Spent), Thaws(f) ?? S.Now - S.Lag(f));
         }
         (f.Begun, f.Held, f.Acted) = (false, false, true);
+        // Its side has had its answer: what is suffered from here on is counted anew.
+        foreach (var o in S.All.Where(o => o.Side == f.Side)) o.Suffered = 0;
         S.Done.Add(f.Id);
         S.Acting = -1;
     }

@@ -78,15 +78,28 @@ public interface IBlowStep
 /// <param name="Word">What the player reads when it is named.</param>
 public sealed record BlowEntry(string Id, IBlowStep Step, IReadOnlyList<Way> On, Word? Word = null);
 
+/// <summary>Stacks that take a blow for whoever leads them. How much they stop is decided by what one body can bear of it, twice over, so that
+/// numbers do not stand in for strength.</summary>
+/// <param name="Above">Percent of the leader's health: when a blow would bring what they lost since their side last acted above it, it is taken.</param>
+/// <param name="Uses">In a fight, before anything adds to it, and never more than <paramref name="Most"/>.</param>
+/// <param name="Pause">Rounds between two.</param>
+/// <param name="Bodies">So many find room in the way.</param>
+/// <param name="Least">Percent of the blow: for less nobody steps in, and the use is kept.</param>
+/// <param name="Past">Blows with this tag go past it.</param>
+public sealed record GuardRule(string Id, Word Word, decimal Above, int Uses, int Most, decimal Pause, int Bodies, decimal Least, string? Past);
+
 /// <summary>The steps every blow goes through, in order.</summary>
 public sealed class BlowRules
 {
     readonly IReadOnlyList<BlowEntry> _steps;
-    BlowRules(IReadOnlyList<BlowEntry> steps) => _steps = steps;
+    BlowRules(IReadOnlyList<BlowEntry> steps, IReadOnlyList<GuardRule> guards) => (_steps, Guards) = (steps, guards);
+
+    /// <summary>The ways somebody takes a blow for another, in the order they are tried.</summary>
+    public IReadOnlyList<GuardRule> Guards { get; }
 
     /// <summary>The steps that have a name of their own.</summary>
-    public IEnumerable<string> Named => _steps.Where(s => s.Word is not null).Select(s => s.Id);
-    public Word? WordOf(string id) => _steps.FirstOrDefault(s => s.Id == id)?.Word;
+    public IEnumerable<string> Named => _steps.Where(s => s.Word is not null).Select(s => s.Id).Concat(Guards.Select(g => g.Id));
+    public Word? WordOf(string id) => _steps.FirstOrDefault(s => s.Id == id)?.Word ?? Guards.FirstOrDefault(g => g.Id == id)?.Word;
 
     public void Take(Harming blow)
     {
@@ -106,8 +119,14 @@ public sealed class BlowRules
             s.End();
             return new BlowEntry(id, step, on, word);
         }).ToArray();
+        var guards = (n.Has("guards") ? n.Children("guards") : Array.Empty<Node>()).Select(g =>
+        {
+            var rule = new GuardRule(g.Text("id"), new Word(g.Text("name"), g.Text("text")), g.Number("above"), g.Int("uses"), g.Int("most"), g.Number("pause"), g.Int("bodies"), g.Number("least"), g.TextOrNull("past"));
+            g.End();
+            return rule;
+        }).ToArray();
         n.End();
-        return new(steps);
+        return new(steps, guards);
     }
 }
 

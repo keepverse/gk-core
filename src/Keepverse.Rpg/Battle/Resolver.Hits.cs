@@ -69,7 +69,7 @@ internal sealed partial class Resolver
 
     /// <summary>Damage and statuses of one hit.</summary>
     /// <param name="carried">It came through the ground, so it is nobody's hit: no Hit or HitTaken.</param>
-    /// <returns>False when it missed.</returns>
+    /// <returns>False when nothing of it reached this one.</returns>
     bool Land(Fighter by, Ability a, Fighter target, decimal scale, string source, List<Happened> then, bool carried = false)
     {
         var had = target.Statuses;
@@ -83,7 +83,10 @@ internal sealed partial class Resolver
         }
         Feels(target, by);
         var health = target.Hp;
-        var dealt = Harm(target, Stop(target, by, a.Tags, Whole(blow.Amount)), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
+        var landed = Stop(target, by, a.Tags, Whole(blow.Amount));
+        if (!carried) landed = StepIn(target, by, a, landed, then);
+        if (landed == 0) return false;
+        var dealt = Harm(target, landed, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
 
         // It is no blow of its own: no step changes it, and nothing of it comes back again.
         if (by.Alive && blow.BackWhy is { } why && Rounding.HalfUp((health - target.Hp) * blow.Back / 100) is > 0 and var back)
@@ -120,6 +123,7 @@ internal sealed partial class Resolver
         var bodies = target.Bodies;
         var lost = Math.Min(target.Hp, amount - absorbed);
         target.Hp -= lost;
+        target.Suffered += lost;
         Emit(source, tell(target.Hp, target.Ward, amount));
 
         if (target.Bodies < bodies)

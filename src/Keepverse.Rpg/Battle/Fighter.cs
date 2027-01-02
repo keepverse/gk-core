@@ -30,7 +30,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, _fills, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f._fills, f.Veiled);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, _fills, _guards, Suffered, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f._fills, f._guards, f.Suffered, f.Veiled);
     }
 
     internal Fighter Copy() => new(this);
@@ -92,6 +92,13 @@ public sealed class Fighter
     public bool Astray => StrayAfter(0);
     /// <summary>The same, so many turns later, if nothing changes.</summary>
     public bool StrayAfter(int turns) => Stats.Slack is var slack and > 0 && (Tug + slack * turns) % 100 + slack >= 100;
+
+    /// <summary>Health it lost since somebody of its side last acted.</summary>
+    internal int Suffered { get; set; }
+    IReadOnlyList<(string Rule, int Used, int Ready)> _guards = Array.Empty<(string, int, int)>();
+    /// <summary>How often others stepped in for it in this fight, and from when on they may again.</summary>
+    internal (int Used, int Ready) Guarded(string rule) => _guards.Where(g => g.Rule == rule).Select(g => (g.Used, g.Ready)).FirstOrDefault();
+    internal void Guard(string rule, int used, int ready) => _guards = _guards.Where(g => g.Rule != rule).Append((rule, used, ready)).ToArray();
 
     /// <summary>What chance owes it, for each thing that failed or fills.</summary>
     IReadOnlyList<Owed> _owed = Array.Empty<Owed>();

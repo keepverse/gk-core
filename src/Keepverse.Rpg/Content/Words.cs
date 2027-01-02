@@ -28,13 +28,14 @@ public static class Words
             new("dodge", Listed: true), new("accuracy", Listed: true),            // not being where a blow lands, and landing it all the same
             new("block", Listed: true), new("blockBreak", Listed: true),       // stopping part of a blow, and not letting it
             new("reflect", Listed: true), new("reflectResist", Listed: true), // making a blow cost its striker, and not paying
+            new("guards", Listed: true),              // how much oftener others step in for it in a fight
             new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
             new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
             new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill
             new("penetration", Listed: true),                       // makes armour thinner
             new("control"),   // % of the player's will it carries out: how hard it strikes, and how often it does as it likes
         },
-        tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water" },
+        tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water", "Precise" },
         actorTags: new[]
         {
             "Flying", "Rooted",
