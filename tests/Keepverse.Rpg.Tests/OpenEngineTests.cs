@@ -35,17 +35,7 @@ public sealed class OpenEngineTests
         }
     }
 
-    /// <summary>The tiny game with these words in place of those.</summary>
-    static RpgRules With(params (string File, string Old, string New)[] changes)
-    {
-        var files = RpgContent.Files.ToDictionary(f => f, f => File.ReadAllText(Path.Combine(Small.Folder, f + ".json")));
-        foreach (var (file, old, now) in changes)
-        {
-            Assert.Contains(old, files[file]);
-            files[file] = files[file].Replace(old, now);
-        }
-        return new(RpgContent.Parse(files, new Hide()));
-    }
+    static RpgRules With(params (string File, string Old, string New)[] changes) => Small.With(new IActorPart[] { new Hide() }, changes);
 
     static BattleStep Struck(RpgRules rules, string nodes = "")
     {

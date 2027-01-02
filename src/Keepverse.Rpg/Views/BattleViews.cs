@@ -112,7 +112,7 @@ public static class BattlePages
         var (shown, events) = (after, step.Events);
         if (command.Skill is { } used && before.Content.Skills[used].Prepared && after.Current == after.Fighters[before.Current!.Id]) (shown, events) = Forecast.Landed(after, before.Current.Id);
         var warded = command.Skill is { } guard && before.Content.Skills[guard].Ward > 0 ? before.At(before.Field.IndexOf(command.At!.Value)) : null;
-        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
+        var outcomes = shown.Fighters.Where(f => f.StartBodies > 0).Select(f => Compare(before, shown, before.Fighters.ElementAtOrDefault(f.Id) ?? f, f, events, before.Content, f.Id == warded?.Id)).Where(o => o is not null)
             .Select(o => shown == after ? o! : o! with { Notes = o!.Notes.Prepend(before.Content.Words.Say("note.later")).ToArray() }).ToArray();
         return new(path, area, outcomes, Tiles(after, i => after.GroundAt(i) != before.GroundAt(i)), Forecast.Intents(after),
             step.Events.TakeWhile(e => e is not Turn t || after.Fighters.First(f => f.Name == t.Actor).Side == Side.Warband).ToArray()) { Piles = Piles(after) };
@@ -121,9 +121,9 @@ public static class BattlePages
     static string? ResultOf(BattleState s) => s.Outcome switch { Outcome.Won => "won", Outcome.Lost => "lost", _ => null };
 
     /// <param name="warded">It was given Ward.</param>
-    static ActorOutcome? Compare(Fighter was, Fighter now, IReadOnlyList<BattleEvent> events, RpgContent c, bool warded)
+    static ActorOutcome? Compare(BattleState from, BattleState to, Fighter was, Fighter now, IReadOnlyList<BattleEvent> events, RpgContent c, bool warded)
     {
-        var (before, after) = (Statuses(c, was), Statuses(c, now));
+        var (before, after) = (Statuses(from, was), Statuses(to, now));
         var notes = Notes(now, events, c);
         var moved = now.At != was.At;
         IEnumerable<Status> Wards(Fighter f) => f.Statuses.Where(s => c.Statuses[s.Id].Absorbs);
@@ -157,13 +157,13 @@ public static class BattlePages
     {
         // A page draws someone with a name unlike a crowd; no rule asks.
         var rank = !f.Build.Unique ? "troop" : f.Side == Side.Enemy ? "elite" : f.Build.Id is null or RunState.HeroId ? "hero" : "commander";
-        return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s.Content, f), Facts(s, f),
+        return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s, f), Facts(s, f),
             s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null)
         { Carries = f.Carries, Down = f.Down, Control = f.Stats.Control, Tug = f.Tug, Place = 1 + s.Fighters.TakeWhile(o => o != f).Count(o => o.Side == f.Side && o.Build.Unique == f.Build.Unique) };
     }
 
-    static IReadOnlyList<StatusView> Statuses(RpgContent c, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
-        : f.Statuses.Where(s => !c.Statuses[s.Id].Absorbs && !s.Immune).Select(s => s.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(f.Statuses, id)).ToArray();
+    static IReadOnlyList<StatusView> Statuses(BattleState s, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
+        : f.Statuses.Where(x => !s.Content.Statuses[x.Id].Absorbs && !x.Immune).Select(x => x.Id).Distinct().OrderBy(id => id, StringComparer.Ordinal).Select(id => Resolver.View(s, f.Statuses, id)).ToArray();
 
     public static IReadOnlyList<Fact> Numbers(RpgContent c, Stats stats, int bodies)
     {
@@ -206,12 +206,17 @@ public static class BattlePages
         if (b.Nodes.Count > 0) yield return Names("nodes", b.Nodes);
     }
 
+    /// <summary>The turns of this round and of the next, as far as they can be told. Who is quick is in it more than once, who is
+    /// slow perhaps not at all.</summary>
     static IReadOnlyList<TurnView> Order(BattleState s)
     {
         if (ResultOf(s) is not null) return Array.Empty<TurnView>();
-        return s.Order.Select((id, i) => (Fighter: s.Fighters[id], i)).Where(x => x.Fighter.Alive)
-            .Select(x => new TurnView(x.Fighter.Name, "now", x.i < s.Turn ? "done" : x.i == s.Turn && x.Fighter.Begun ? "active" : "waiting", !x.Fighter.Begun && x.Fighter.Astray))
-            .Concat(s.NextOrder().Select(id => s.Fighters[id]).Select(f => new TurnView(f.Name, "next", "waiting", f.StrayAfter(f.Begun ? 0 : 1)))).ToArray();
+        TurnView Had(int id) => new(s.Fighters[id].Name, "now", "done");
+        // Whoever has begun has had its pull for this turn.
+        TurnView Will((Fighter Who, int At, int After) x) => new(x.Who.Name, x.At <= s.RoundEnds ? "now" : "next", "waiting",
+            x.Who.Held && x.Who != s.Current ? x.After > 0 && x.Who.StrayAfter(x.After - 1) : x.Who.StrayAfter(x.After));
+        var active = s.Current is { } f ? new[] { new TurnView(f.Name, "now", f.Begun ? "active" : "waiting", !f.Begun && f.Astray) } : Array.Empty<TurnView>();
+        return s.Done.Where(id => s.Fighters[id].Alive).Select(Had).Concat(active).Concat(s.Coming(s.RoundEnds + s.Content.Tuning.Clock.Round).Select(Will)).ToArray();
     }
 
     static Choices? ChoicesOf(BattleState s)
@@ -224,7 +229,7 @@ public static class BattlePages
     {
         var blocked = Battle.Blocked(s, f, skill.Id);
         return new(skill.Id, skill.Name, skill.Slot.ToString(), CampPages.SkillTags(f.Stats, skill), skill.Text,
-            f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, f.CooldownOf(skill.Id),
+            f.Stats.Actor.Actions.Contains(skill.Id), blocked is null, blocked, s.CooldownOf(f, skill.Id),
             blocked is null ? Battle.Targets(s, skill.Id) : Array.Empty<Hex>(),
             // What one is born with needs nothing.
             !f.Build.Learns.Contains(skill.Id) ? Array.Empty<NeedView>() : GiftText.Needs(s.Content, skill.Need, f.Build.Scores), f.Stats.Ability(skill.Id).Range);

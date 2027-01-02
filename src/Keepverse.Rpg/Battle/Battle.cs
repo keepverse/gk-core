@@ -16,6 +16,7 @@ public static class Battle
             (s.Grounds[i], s.GroundLeft[i]) = (rules.Content.Grounds[id], rules.Content.Grounds[id].Lasts);
         }
         foreach (var p in setup.Warband.Concat(setup.Enemies)) s.All.Add(new Fighter(rules, s.Field, s.All.Count, p.Name, p.Build, s.Field.IndexOf(p.At), setup.Twists));
+        foreach (var f in s.All) f.Plan(rules.Content.Tuning.Clock.First, 0);
         var r = new Resolver(s);
         foreach (var f in s.All.Where(f => setup.Down?.Contains(f.Name) == true && f.Carries)) r.PutDown(f);
         r.StartRound();
@@ -38,7 +39,7 @@ public static class Battle
             case "skill": r.Use(f, f.Stats.Ability(command.Skill!), r.S.Field.IndexOf(command.At!.Value)); break;
             case "leave": r.Leave(f); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
-            case "down": r.PutDown(f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
+            case "down": r.PutDown(f); r.S.Spent = r.S.Content.Tuning.Clock.Main; r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
         }
@@ -66,7 +67,7 @@ public static class Battle
         switch (c.Do)
         {
             case "end" or "auto": return null;
-            case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
+            case "hold": return CanHold(s) ? null : f.Held ? "It has already held this turn." : Untouched(s, f) ? "Nobody acts before it would again." : "It has already acted.";
             case "down": return CanPutDown(s) ? null : f.Carries ? "It takes the whole turn, and it has already acted." : f.Down ? "Its pack is down already." : "It bears nothing.";
             case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
             case "back": return CanTakeBack(s) ? null : s.Moved ? "Too late: something came of that move, or has been done since." : "It has not moved.";
@@ -91,7 +92,7 @@ public static class Battle
         if (!f.Stats.Actor.Actions.Contains(skill))
             return "Needs " + NeedText.Of(s.Content, s.Content.Skills[skill].Need) + ".";
         var a = f.Stats.Ability(skill);
-        if (f.CooldownOf(skill) is var left and > 0) return f.Stats.Is("Stilled") ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready next turn." : $"Ready in {left} turns.";
+        if (s.CooldownOf(f, skill) is var left and > 0) return f.Cooldowns.First(c => c.Skill == skill).Falls > 0 ? $"Ready after {left} more bodies fall." : left == 1 ? "Ready within a round." : $"Ready in {left} rounds.";
         if ((a.Slot == Slot.Main ? s.Mains : s.Quicks) <= 0) return $"No {a.Slot} action left.";
         return a.Skill.Follows && !s.Followed ? "Only after a Main skill." : null;
     }
@@ -124,7 +125,7 @@ public static class Battle
 
     public static bool CanTakeBack(BattleState s) => s.Unmoved is not null;
 
-    public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Strip.Skip(s.Turn + 1).Any(id => s.All[id].Alive);
+    public static bool CanHold(BattleState s) => s.Current is { Held: false } f && Untouched(s, f) && s.Living.Any(o => o != f && s.When(o) <= s.Now + f.Takes(s.Content.Tuning.Clock.Hold));
 
     /// <summary>It may have walked first, but has done nothing else.</summary>
     public static bool CanPutDown(BattleState s) => s.Current is { Carries: true } f && Unspent(s, f);

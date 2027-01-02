@@ -23,10 +23,10 @@ internal sealed class EntryReader
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
         n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.Flag("prepared"), n.TextOrNull("status"),
-        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n), n.Flag("blind"));
+        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n), n.Flag("blind"), n.Int("time", 0));
 
-    public StatusEntry Status(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), OneTag(n), n.Flag("bad"), n.Int("turns", 0), n.Int("rounds", 0), n.Int("max"), n.Word<Stacking>("stacking"),
-        n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), n.Flag("untilTurn"), n.Flag("redirects"), Gifts(n));
+    public StatusEntry Status(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), OneTag(n), n.Flag("bad"), n.Number("rounds", 0), n.Int("max"), n.Word<Stacking>("stacking"),
+        n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), n.Flag("oneTurn"), n.Flag("untilTurn"), n.Flag("redirects"), Gifts(n));
 
     public static ElementEntry Element(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("status"),
         n.Map("changes", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("conducts"), n.Number("conductShare", 0));

@@ -8,19 +8,23 @@ internal sealed partial class Resolver
     static decimal StrengthOf(StatusEntry e, Fighter by, Fighter on, decimal factor) =>
         e.HitMore > 0 ? Math.Min(e.HitMoreMax, e.HitMore * factor) : (e.StartTick + e.HexTick) * by.Stats.Power * factor * by.Blows(on);
 
+    int Lasts(StatusEntry e) => (int)(e.Rounds * T.Clock.Round);
+
     void Gain(Fighter f, StatusEntry e, int stacks, decimal amount, int by, string source)
     {
-        // Whoever is losing a turn already loses that one, and not a later one instead.
+        // Who is held fast already is not held any longer by more of it.
         if (!f.Alive || f.Statuses.Any(s => s.Id == e.Id && (s.Immune || e.FreezeAt > 0 && s.Stacks >= e.FreezeAt))) return;
         var most = f.Stats.MostStacks(e);
-        var gained = new Status(e.Id, 1, amount, e.Turns, e.Rounds > 0 ? S.Round + e.Rounds : 0, f == S.Current, by);
+        var gained = new Status(e.Id, 1, amount, e.Rounds > 0 ? S.Now + Lasts(e) : 0, by);
         var all = f.Statuses.ToList();
         var mine = all.Where(s => s.Id == e.Id).ToArray();
         switch (e.Stacking)
         {
             case Stacking.Count:
                 all.RemoveAll(s => s.Id == e.Id);
-                all.Add(gained with { Stacks = Math.Min(most, stacks + mine.Sum(s => s.Stacks)), Fresh = gained.Fresh || mine.Any(s => s.Fresh) });
+                var many = Math.Min(most, stacks + mine.Sum(s => s.Stacks));
+                // More of it does not keep what was there any longer, until there is so much that it holds.
+                all.Add(gained with { Stacks = many, Ends = mine.Length == 0 || e.FreezeAt > 0 && many >= e.FreezeAt ? gained.Ends : mine[0].Ends });
                 break;
             case Stacking.Stronger:
                 if (mine.Any(s => s.Amount > amount)) return;
@@ -31,13 +35,14 @@ internal sealed partial class Resolver
                 for (var i = 0; i < stacks; i++)
                 {
                     mine = all.Where(s => s.Id == e.Id).ToArray();
-                    if (mine.Length >= most) all.Remove(mine.OrderBy(s => s.Amount * s.Turns).First());
+                    if (mine.Length >= most) all.Remove(mine.OrderBy(s => s.Amount * S.Ticks(s)).ThenBy(s => s.Ends).First());
                     all.Add(gained);
                 }
                 break;
         }
-        f.SetStatuses(all);
+        f.SetStatuses(all, S.Now);
         Tell(f, e, source);
+        if (Thaws(f) is { } until) Freeze(f, until);
     }
 
     /// <summary>Ward is a status, but everyone receives it the same way: a whole number, and the troops' part.</summary>
@@ -52,9 +57,9 @@ internal sealed partial class Resolver
     {
         if (!f.Statuses.Any(s => s.Id == status && !s.Immune)) return;
         var was = f.Statuses;
-        f.SetStatuses(was.Where(s => s.Id != status || s.Immune).ToArray());
+        f.SetStatuses(was.Where(s => s.Id != status || s.Immune).ToArray(), S.Now);
         if (C.Statuses[status].Absorbs) Emit(source, new WardChanged(f.Name, 0));
-        else Emit(source, new StatusChanged(f.Name, View(was, status), true));
+        else Emit(source, new StatusChanged(f.Name, View(S, was, status), true));
     }
 
     void Absorb(Fighter f, int amount)
@@ -67,17 +72,17 @@ internal sealed partial class Resolver
             amount -= used;
             if (s.Amount > used) left.Add(s with { Amount = s.Amount - used });
         }
-        f.SetStatuses(left);
+        f.SetStatuses(left, S.Now);
     }
 
     void Tell(Fighter f, StatusEntry e, string source) =>
-        Emit(source, e.Absorbs ? new WardChanged(f.Name, f.Ward) : new StatusChanged(f.Name, View(f.Statuses, e.Id), false));
+        Emit(source, e.Absorbs ? new WardChanged(f.Name, f.Ward) : new StatusChanged(f.Name, View(S, f.Statuses, e.Id), false));
 
     /// <summary>One status as a screen shows it: separate burns are one icon with a count.</summary>
-    internal static StatusView View(IReadOnlyList<Status> all, string id)
+    internal static StatusView View(BattleState s, IReadOnlyList<Status> all, string id)
     {
-        var mine = all.Where(s => s.Id == id && !s.Immune).ToArray();
-        return new StatusView(id, mine.Sum(s => s.Stacks), mine.Select(s => s.Turns).DefaultIfEmpty(0).Max() is var turns and > 0 ? turns : null);
+        var mine = all.Where(x => x.Id == id && !x.Immune).ToArray();
+        return new StatusView(id, mine.Sum(x => x.Stacks), mine.Select(x => s.RoundsTo(x.Ends)).DefaultIfEmpty(0).Max() is var rounds and > 0 ? rounds : null);
     }
 
     /// <summary>Lands a tick. A bearer that turns this damage around is healed by it.</summary>
@@ -103,29 +108,44 @@ internal sealed partial class Resolver
         foreach (var h in then) Fire(h);
     }
 
-    public bool Frozen(Fighter f) => f.Statuses.Any(s => C.Statuses[s.Id].FreezeAt is var at and > 0 && s.Stacks >= at && !s.Fresh);
+    /// <summary>It cannot do anything yet.</summary>
+    public bool Frozen(Fighter f) => Thaws(f) is not null;
 
-    /// <summary>The end of its activation: one turn less of everything it did not gain just now.</summary>
-    void AgeStatuses(Fighter f)
+    /// <summary>When it can move again, or null when nothing holds it.</summary>
+    int? Thaws(Fighter f) => f.Statuses.Where(s => C.Statuses[s.Id].FreezeAt is var at and > 0 && s.Stacks >= at).Select(s => (int?)s.Ends).Max();
+
+    /// <summary>Time stands still for it, and what it had prepared comes to nothing.</summary>
+    void Freeze(Fighter f, int until)
     {
-        var left = new List<Status>();
-        foreach (var s in f.Statuses)
+        f.Halt(S.Now, until);
+        var lost = S.Marks.Where(m => m.Owner == f.Id && m.From >= 0).ToArray();
+        S.Marks = S.Marks.Except(lost).ToArray();
+        foreach (var _ in lost) Emit(RuleSource.Thwarted, new Triggered(f.Name, C.NameOf(RuleSource.Thwarted)));
+    }
+
+    /// <summary>Takes away whatever has lasted long enough by now.</summary>
+    void EndStatuses()
+    {
+        Beat();
+        foreach (var f in S.Living.Where(f => f.Statuses.Any(s => s.Ends > 0 && s.Ends <= S.Now)).ToArray())
         {
-            var e = C.Statuses[s.Id];
-            if (s.Until > 0) left.Add(s);
-            else if (e.UntilTurn) left.Add(s with { Fresh = false });
-            else if (s.Fresh) left.Add(s with { Fresh = false });
-            else if (e.FreezeAt > 0 && s.Stacks >= e.FreezeAt) left.Add(s with { Stacks = 0, Turns = 1, Immune = true });
-            else if (e.Stacking == Stacking.Count && !s.Immune) { if (s.Stacks > 1) left.Add(s with { Stacks = s.Stacks - 1 }); }
-            else if (s.Turns > 1) left.Add(s with { Turns = s.Turns - 1 });
-        }
-        var was = f.Statuses;
-        f.SetStatuses(left);
-        foreach (var id in was.Where(s => s.Until == 0 && !s.Immune).Select(s => s.Id).Distinct())
-        {
-            var (before, now) = (View(was, id), View(left, id));
-            if (now.Stacks == 0) Emit(id, new StatusChanged(f.Name, before, true));
-            else if (now != before) Emit(id, new StatusChanged(f.Name, now, false));
+            var (was, left) = (f.Statuses, new List<Status>());
+            foreach (var s in was)
+            {
+                var e = C.Statuses[s.Id];
+                if (s.Ends == 0 || s.Ends > S.Now) left.Add(s);
+                else if (s.Immune) continue;
+                // Who was held fast cannot be held again at once.
+                else if (e.FreezeAt > 0 && s.Stacks >= e.FreezeAt) left.Add(s with { Stacks = 0, Ends = S.Now + T.Clock.Round, Immune = true });
+                else if (e.Stacking == Stacking.Count && s.Stacks > 1) left.Add(s with { Stacks = s.Stacks - 1, Ends = s.Ends + Lasts(e) });
+            }
+            f.SetStatuses(left, S.Now);
+            foreach (var id in was.Where(s => s.Ends > 0 && s.Ends <= S.Now && !s.Immune).Select(s => s.Id).Distinct())
+            {
+                if (C.Statuses[id].Absorbs) { Emit(id, new WardChanged(f.Name, f.Ward)); continue; }
+                var now = View(S, left, id);
+                Emit(id, new StatusChanged(f.Name, now.Stacks == 0 ? View(S, was, id) : now, now.Stacks == 0));
+            }
         }
     }
 
@@ -134,11 +154,5 @@ internal sealed partial class Resolver
     {
         foreach (var f in S.Living.ToArray())
             foreach (var s in f.Statuses.Where(s => s.By == giver.Id && C.Statuses[s.Id].UntilTurn).ToArray()) Lose(f, s.Id, s.Id);
-    }
-
-    void EndRoundStatuses()
-    {
-        foreach (var f in S.Living)
-            foreach (var s in f.Statuses.Where(s => s.Until > 0 && s.Until <= S.Round).ToArray()) Lose(f, s.Id, s.Id);
     }
 }

@@ -4,7 +4,8 @@ namespace Keepverse.Rpg;
 /// each has acted once. Until the player has another turn it is certain; after that it is a guess.</summary>
 public static class Forecast
 {
-    /// <remarks>Stacks of the player that are about to go their own way are told too: they ask for no order.</remarks>
+    /// <remarks>Stacks of the player that are about to go their own way are told too: they ask for no order. Who is quick enough to
+    /// act twice before the player can answer is told twice.</remarks>
     public static IReadOnlyList<IntentView> Intents(BattleState state)
     {
         static bool Unasked(Fighter f) => f.Side == Side.Enemy || f.Astray;
@@ -25,15 +26,12 @@ public static class Forecast
                 r.Finish(passing);
                 continue;
             }
-            if (!waiting.Remove(next.Id))
-            {
-                if (next.Side == Side.Enemy) break;
-                r.Advance(f => f != next);
-                continue;
-            }
+            var told = waiting.Remove(next.Id) || sure;
             var from = r.Events.Count;
             var played = false;
             r.Advance(_ => played || !(played = true));
+            waiting.RemoveWhere(id => !r.S.All[id].Alive);
+            if (!told) continue;
             // Once it has one, it is counted from there how long it still takes.
             intents.Add(Read(state.Content, next, r.Events.Skip(from).ToArray(), sure) with { Off = !r.S.BorneBy(next).Any() ? null : next.Left ? 1 : 1 + Resolver.TurnsToLeave(r.S, next) });
         }

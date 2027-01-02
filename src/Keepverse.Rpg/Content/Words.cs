@@ -54,9 +54,9 @@ public static class Words
 public static class Moment
 {
     public const string Hit = "Hit", HitTaken = "HitTaken", Impact = "Impact", Pushed = "Pushed", BodyFell = "BodyFell", EnemyAdjacent = "EnemyAdjacent", HexLeft = "HexLeft",
-        ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd";
+        ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd", RoundEnd = "RoundEnd";
 
-    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd };
+    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd, RoundEnd };
 }
 
 public enum Limit { Activation, Round, None }

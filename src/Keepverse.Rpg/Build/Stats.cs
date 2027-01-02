@@ -36,6 +36,7 @@ public sealed class Stats
         Armour = Exact("armour");
         Move = Whole("move");
         Speed = Whole("speed");
+        Pace = Exact("speed");
         Mains = Whole("mains");
         (Crowd, Sweep) = (Whole("crowd"), Whole("sweep"));
         Strike = actor.Actions.FirstOrDefault(a => content.Skills[a].Tags.Contains("Strike"));
@@ -67,6 +68,8 @@ public sealed class Stats
     public decimal Armour { get; }
     public int Move { get; }
     public int Speed { get; }
+    /// <summary>The same, not rounded: how fast the clock of a battle runs for it.</summary>
+    internal decimal Pace { get; }
     public int Mains { get; }
 
     /// <summary>The skill it hits with when something gives it a free blow.</summary>

@@ -6,8 +6,11 @@ internal sealed partial class Resolver
     {
         if (a.Slot == Slot.Main) (S.Mains, S.Followed) = (S.Mains - 1, true);
         else S.Quicks--;
+        S.Spent = Math.Max(S.Spent, a.Skill.Time > 0 ? a.Skill.Time : a.Slot == Slot.Main ? T.Clock.Main : 0);
         if (a.Skill.Stands) S.Moved = true;
-        if (a.Cooldown > 0) f.Cooldowns = f.Cooldowns.Where(c => c.Skill != a.Id).Append(new Cooldown(a.Id, a.Cooldown, true)).ToArray();
+        if (a.Cooldown > 0) f.Cooldowns = f.Cooldowns.Where(c => c.Skill != a.Id && (c.Falls > 0 || c.Ready > S.Now))
+                // So many turns of somebody of middling speed go by without it.
+                .Append(f.Stats.Is("Stilled") ? new Cooldown(a.Id, 0, a.Cooldown) : new Cooldown(a.Id, S.Now + a.Cooldown * T.Clock.Round + T.Clock.Round / 2, 0)).ToArray();
 
         var area = Aim.Area(S, f.At, at, a);
         var target = S.At(at);

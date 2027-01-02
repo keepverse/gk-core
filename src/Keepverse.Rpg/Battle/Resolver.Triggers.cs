@@ -96,11 +96,11 @@ internal sealed partial class Resolver
 
     void Burst(Fighter f, string status, decimal percentBeside, Fighter owner, string source)
     {
-        var total = f.Statuses.Where(s => s.Id == status && !s.Immune).Sum(s => s.Amount * s.Turns);
+        var total = f.Statuses.Where(s => s.Id == status && !s.Immune).Sum(s => s.Amount * S.Ticks(s));
         var near = S.Living.Where(o => Hostile(owner, o) && o != f && S.Adjacent(o, f)).ToArray();
         Lose(f, status, source);
         var then = new List<Happened>();
-        var burst = new Status(status, 1, total, 1, 0, false, owner.Id);
+        var burst = new Status(status, 1, total, 0, owner.Id);
         TakeTick(f, burst, total, then);
         foreach (var o in near) TakeTick(o, burst, total * percentBeside / 100, then);
         foreach (var h in then) Fire(h);

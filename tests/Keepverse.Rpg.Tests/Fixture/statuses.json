@@ -1,14 +1,14 @@
 [
-  { "id": "status.burn", "only": "-", "name": "Burn", "text": "-", "tag": "Fire", "bad": true, "turns": 2, "max": 3, "stacking": "separate", "startTick": 0.5 },
-  { "id": "status.bleed", "only": "-", "name": "Bleed", "text": "-", "tag": "Iron", "bad": true, "turns": 3, "max": 1, "stacking": "stronger", "hexTick": 0.2 },
-  { "id": "status.chill", "only": "-", "name": "Chill", "text": "-", "tag": "Frost", "bad": true, "turns": 1, "max": 3, "stacking": "count", "freezeAt": 3, "gifts": [{ "number": "move", "op": "flat", "amount": -1 }] },
-  { "id": "status.spark", "only": "-", "name": "Spark", "text": "-", "tag": "Storm", "bad": true, "turns": 2, "max": 1, "stacking": "stronger", "hitMore": 50, "hitMoreMax": 100 },
-  { "id": "status.stun", "only": "-", "name": "Stun", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "stronger", "gifts": [{ "number": "armour", "op": "more", "amount": -100 }, { "tag": "Reeling" }] },
-  { "id": "status.shell", "only": "-", "name": "Shell", "text": "-", "bad": false, "rounds": 1, "max": 1, "stacking": "stronger", "absorbs": true },
+  { "id": "status.burn", "only": "-", "name": "Burn", "text": "-", "tag": "Fire", "bad": true, "rounds": 2, "max": 3, "stacking": "separate", "startTick": 0.5 },
+  { "id": "status.bleed", "only": "-", "name": "Bleed", "text": "-", "tag": "Iron", "bad": true, "rounds": 3, "max": 1, "stacking": "stronger", "hexTick": 0.2 },
+  { "id": "status.chill", "only": "-", "name": "Chill", "text": "-", "tag": "Frost", "bad": true, "rounds": 1, "max": 3, "stacking": "count", "freezeAt": 3, "gifts": [{ "number": "move", "op": "flat", "amount": -1 }] },
+  { "id": "status.spark", "only": "-", "name": "Spark", "text": "-", "tag": "Storm", "bad": true, "rounds": 2, "max": 1, "stacking": "stronger", "hitMore": 50, "hitMoreMax": 100 },
+  { "id": "status.stun", "only": "-", "name": "Stun", "text": "-", "bad": true, "rounds": 1, "max": 1, "stacking": "stronger", "gifts": [{ "number": "armour", "op": "more", "amount": -100 }, { "tag": "Reeling" }] },
+  { "id": "status.shell", "only": "-", "name": "Shell", "text": "-", "bad": false, "rounds": 2, "max": 1, "stacking": "stronger", "absorbs": true },
   { "id": "status.lost", "only": "-", "name": "Lost", "text": "-", "bad": true, "rounds": 99, "max": 1, "stacking": "stronger", "gifts": [{ "number": "control", "op": "more", "amount": -25 }] },
-  { "id": "status.sack", "only": "-", "name": "Sack", "text": "-", "bad": false, "rounds": 99, "max": 1, "stacking": "stronger", "gifts": [{ "number": "move", "op": "flat", "amount": -1 }, { "number": "speed", "op": "flat", "amount": -4 }] },
+  { "id": "status.sack", "only": "-", "name": "Sack", "text": "-", "bad": false, "rounds": 99, "max": 1, "stacking": "stronger", "gifts": [{ "number": "move", "op": "flat", "amount": -1 }, { "number": "speed", "op": "flat", "amount": -1 }] },
   {"id": "status.set", "only": "-", "name": "Set", "text": "-", "bad": false, "max": 1, "stacking": "stronger", "untilTurn": true, "gifts": [{"trigger": "EnemyAdjacent", "effect": "Strike", "amount": 50, "at": "other"}]},
-  {"id": "status.pin", "only": "-", "name": "Pin", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "stronger", "gifts": [{"number": "move", "op": "flat", "amount": -2}]},
+  {"id": "status.pin", "only": "-", "name": "Pin", "text": "-", "bad": true, "oneTurn": true, "max": 1, "stacking": "stronger", "gifts": [{"number": "move", "op": "flat", "amount": -2}]},
   {"id": "status.cover", "only": "-", "name": "Cover", "text": "-", "bad": false, "max": 1, "stacking": "stronger", "untilTurn": true, "redirects": true},
-  { "id": "status.stuck", "only": "-", "name": "Stuck", "text": "-", "bad": true, "turns": 1, "max": 1, "stacking": "count", "freezeAt": 1 }
+  { "id": "status.stuck", "only": "-", "name": "Stuck", "text": "-", "bad": true, "rounds": 1, "max": 1, "stacking": "count", "freezeAt": 1 }
 ]

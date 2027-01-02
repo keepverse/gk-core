@@ -2,7 +2,9 @@ using System.Collections.Concurrent;
 
 namespace Keepverse.Rpg;
 
-public readonly record struct Cooldown(string Skill, int Left, bool Fresh);
+/// <param name="Ready">The time when it can be used again.</param>
+/// <param name="Falls">Or: how many bodies have to fall first.</param>
+public readonly record struct Cooldown(string Skill, int Ready, int Falls);
 
 /// <summary>One actor on the board: its build, and what the battle has done to it. Readable by all, changed
 /// only by the resolver on its own copy.</summary>
@@ -26,7 +28,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Tug) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Tug);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug);
     }
 
     internal Fighter Copy() => new(this);
@@ -49,9 +51,37 @@ public sealed class Fighter
     public IReadOnlyList<Status> Statuses { get; private set; } = Array.Empty<Status>();
     public IReadOnlyList<Cooldown> Cooldowns { get; internal set; } = Array.Empty<Cooldown>();
 
-    /// <summary>Its activation this round has started; holding must not start it twice.</summary>
+    /// <summary>Its turn has started; holding must not start it twice.</summary>
     internal bool Begun { get; set; }
     public bool Held { get; internal set; }
+    /// <summary>It has had a turn in this battle.</summary>
+    internal bool Acted { get; set; }
+
+    /// <summary>What is left to do before its next turn, as it was at <see cref="Since"/>. The faster it is, the sooner that is done.</summary>
+    internal decimal Work { get; private set; }
+    /// <summary>From when on it works towards its next turn. That may still lie ahead, for one that is frozen.</summary>
+    internal int Since { get; private set; }
+
+    /// <summary>How much it gets done while one unit of time goes by.</summary>
+    decimal Pace => _rules.Content.Tuning.Clock is var t ? Math.Max(t.Slowest, Stats.Pace) / t.Speed : 1;
+    /// <summary>How long so much takes it.</summary>
+    internal int Takes(decimal work) => (int)Math.Ceiling(work / Pace);
+    /// <summary>When it has its next turn, if nothing changes.</summary>
+    internal int Next => Since + Takes(Work);
+    internal void Plan(decimal work, int since) => (Work, Since) = (work, since);
+    /// <summary>Nothing gets done until then.</summary>
+    internal void Halt(int now, int until)
+    {
+        Settle(now);
+        Since = Math.Max(Since, until);
+    }
+
+    /// <summary>What was done until now was done at the speed it had; from here on another may hold.</summary>
+    void Settle(int now)
+    {
+        if (now <= Since) return;
+        (Work, Since) = (Math.Max(0, Work - (now - Since) * Pace), now);
+    }
 
     /// <summary>Each turn adds what its control lacks; when it reaches a full turn, that turn is its own. No dice, so the
     /// player sees it coming.</summary>
@@ -70,7 +100,11 @@ public sealed class Fighter
     public bool Carries => Stats.Share("pack") > 0;
     /// <summary>What it bore lies somewhere now and weighs on it no longer.</summary>
     public bool Down { get; private set; }
-    internal void Unload() => (Down, _stats) = (true, null);
+    internal void Unload(int now)
+    {
+        Settle(now);
+        (Down, _stats) = (true, null);
+    }
     /// <summary>It goes over everything. What holds it to the ground is stronger than its wings.</summary>
     public bool Flies => Stats.Is("Flying") && !Stats.Is("Grounded");
     /// <summary>It stands on the field.</summary>
@@ -94,16 +128,10 @@ public sealed class Fighter
     /// <summary>The statuses that change what the fighter is, not only what happens to it.</summary>
     IEnumerable<(string, int)> Giving(IReadOnlyList<Status> statuses) => statuses.Where(s => s.Stacks > 0 && _rules.Content.Statuses[s.Id].Gifts.Count > 0).Select(s => (s.Id, s.Stacks));
 
-    public int CooldownOf(string skill)
-    {
-        foreach (var c in Cooldowns)
-            if (c.Skill == skill) return c.Left;
-        return 0;
-    }
-
-    internal void SetStatuses(IReadOnlyList<Status> statuses)
+    internal void SetStatuses(IReadOnlyList<Status> statuses, int now)
     {
         var changed = !Giving(statuses).SequenceEqual(Giving(Statuses));
+        if (changed) Settle(now);
         Statuses = statuses;
         if (changed) _stats = null;
     }

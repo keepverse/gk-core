@@ -69,7 +69,7 @@ internal static class Minds
     /// Quick makes it impossible or opens something better. It never takes the place of walking or striking.</summary>
     static IReadOnlyList<Step> WithQuick(BattleState s, Fighter f, IReadOnlyList<Step> plan, bool alone)
     {
-        var quicks = f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a) is { Slot: Slot.Quick } q && f.CooldownOf(a) == 0
+        var quicks = f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a) is { Slot: Slot.Quick } q && s.CooldownOf(f, a) == 0
             && !(s.Waits(f) && (q.Skill.Swaps || q.Skill.Shape is Shape.Walk or Shape.Leap or Shape.Dash))).ToArray();
         if (quicks.Length == 0 || Unmet(s, f)) return plan;
         var best = plan;
@@ -130,7 +130,7 @@ internal static class Minds
     {
         var s = r.S;
         decimal sum = 0;
-        decimal Smoulders(Fighter f) => 100m * Math.Min(f.Hp, f.Statuses.Where(x => s.Content.Statuses[x.Id].StartTick > 0).Sum(x => x.Amount * x.Turns)) / f.MaxHp;
+        decimal Smoulders(Fighter f) => 100m * Math.Min(f.Hp, f.Statuses.Where(x => s.Content.Statuses[x.Id].StartTick > 0).Sum(x => x.Amount * s.Ticks(x))) / f.MaxHp;
         foreach (var o in s.Living)
         {
             if (o.Side == me.Side) { sum -= Smoulders(o); continue; }
@@ -198,7 +198,7 @@ internal static class Minds
 
     /// <summary>Nobody of the other side has acted yet. A mind takes its place first and sees who comes, so no fight is decided
     /// before the first order.</summary>
-    static bool Unmet(BattleState s, Fighter f) => s.Round == 1 && !s.Order.Take(s.Turn).Concat(s.Order.Where(id => s.All[id].Held)).Any(id => s.All[id].Side != f.Side);
+    static bool Unmet(BattleState s, Fighter f) => s.Round == 1 && !s.All.Any(o => o.Side != f.Side && (o.Acted || o.Held));
 
     /// <summary>Where nobody of the other side could strike it in their next turn. Coming closer without striking would only be a
     /// gift.</summary>

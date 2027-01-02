@@ -48,7 +48,7 @@ static class Greedy
             foreach (var x in f.Statuses.Where(x => x.Stacks > 0))
             {
                 var e = s.Content.Statuses[x.Id];
-                var harm = e.StartTick > 0 ? Math.Min(f.Hp, x.Amount * x.Turns) : e.FreezeAt > 0 ? (x.Stacks >= e.FreezeAt ? strength * 2 : x.Stacks) : e.HitMore > 0 ? strength * x.Amount / 400 : e.Bad ? 3 : 0;
+                var harm = e.StartTick > 0 ? Math.Min(f.Hp, x.Amount * s.Ticks(x)) : e.FreezeAt > 0 ? (x.Stacks >= e.FreezeAt ? strength * 2 : x.Stacks) : e.HitMore > 0 ? strength * x.Amount / 400 : e.Bad ? 3 : 0;
                 worth -= f.Side == Side.Enemy ? harm : harm * 100 / f.MaxHp * 2;
             }
             value += f.Side == Side.Enemy ? -worth : worth;

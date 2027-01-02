@@ -12,18 +12,19 @@ public sealed record AttributeEntry(string Id, string Name, string Text, string 
 /// <param name="Swaps">Its owner and the one it is aimed at change places.</param>
 /// <param name="Stands">Nobody moves in this turn once they have used it.</param>
 /// <param name="Follows">It can only follow the Main of the same turn.</param>
+/// <param name="Time">What it takes on the clock, when that is not what its slot takes.</param>
 /// <param name="Blind">It strikes whoever stands there, friend or not.</param>
 /// <param name="Prepared">It is shown where it will land, and lands there when its owner acts again, whoever stands there then.</param>
 public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, IReadOnlyList<string> Tags, Shape Shape, int Range, int Radius,
     decimal Coef, int Cooldown, int Push, int Pull, int Chains, int Stacks, decimal Ward, decimal Heal, decimal Order, bool Cleanses, bool Prepared,
-    string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need, bool Blind = false) : Entry(Id, Name, Text);
+    string? Status, string? Makes, string? Marks, bool Swaps, bool Stands, bool Follows, Need Need, bool Blind = false, int Time = 0) : Entry(Id, Name, Text);
 
-/// <param name="Turns">Activations of the bearer it lasts; for a counted status, one is lost each.</param>
-/// <param name="Rounds">Or: round ends it outlives.</param>
+/// <param name="Rounds">How long it lasts, from the moment it is given; a counted status loses one stack each time.</param>
+/// <param name="OneTurn">Or: it is for one turn of the bearer, and gone when that is over.</param>
 /// <param name="UntilTurn">Or: it lasts until whoever gave it acts again.</param>
 /// <param name="Redirects">Hits on the bearer land on whoever gave it, while they stand side by side.</param>
-public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, int Turns, int Rounds, int Max, Stacking Stacking,
-    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
+public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, decimal Rounds, int Max, Stacking Stacking,
+    decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, bool OneTurn, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 public sealed record ElementEntry(string Id, string Name, string Text, string? Status, IReadOnlyDictionary<string, string> Changes,
     string? Conducts, decimal ConductShare) : Entry(Id, Name, Text);
