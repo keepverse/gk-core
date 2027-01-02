@@ -7,7 +7,7 @@ namespace Keepverse.Rpg.Tests;
 /// <summary>The land joined to the hero, the bags and the fight.</summary>
 public class LandPartTests
 {
-    static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
+    internal static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
             { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "away": 3, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
