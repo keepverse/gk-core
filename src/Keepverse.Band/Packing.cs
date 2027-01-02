@@ -3,7 +3,8 @@ using Keepverse.Actor;
 namespace Keepverse.Band;
 
 /// <summary>Anything that has to be on a back: one unit of a good, or one piece of spare gear.</summary>
-public sealed record Ware(string Id, int Weight, int PerSlot, int Worth, TagSet Tags);
+/// <param name="Worth">What is worth least for the room it takes stays behind first.</param>
+public sealed record Ware(string Id, int Weight, int PerSlot, decimal Worth, TagSet Tags);
 
 /// <summary>Whole numbers for what a back holds: weight in hundredths, and slots in parts.</summary>
 public readonly record struct Bulk(long Weight, long Room)

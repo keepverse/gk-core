@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Keepverse.Rpg;
 using Xunit;
 
@@ -30,11 +31,16 @@ public sealed class MarketTests
         var market = Camp.Market(run);
         Assert.Equal((true, 0, known.Name, 3, 2), (market.Here, market.Peddler.Fights, market.Peddler.Name, market.Gear.Count, market.People.Count));
         Assert.Equal(known.Craves.Concat(known.Enough), market.Peddler.Craves.Concat(market.Peddler.Enough));
+        // Who comes after them is known from now on.
+        Assert.Null(Camp.Market(Camp.Start(2, ("foe.post", 9))).After);
+        var next = market.After!;
+        Assert.Equal((3, next.Name, next.Name), (next.Fights, Camp.Burden(run).After!.Name, Camp.Hauls(run).Peddler.Name));
         Assert.Equal(Camp.Game.Save(run), Camp.Game.Save(Camp.Tidied(run)));
         // They stay until the next fight begins. Then somebody else is on the way.
         run = Camp.Send(run, "contract.take", new { contract = run.Offers[0].Id });
         Assert.Equal((false, 3), (Camp.Market(run).Here, Camp.Market(run).Peddler.Fights));
-        Assert.NotEqual(known.Name, Camp.Market(run).Peddler.Name);
+        Assert.NotEqual(known.Name, next.Name);
+        Assert.Equal(JsonSerializer.Serialize(next), JsonSerializer.Serialize(Camp.Market(run).Peddler));
         Assert.Empty(Camp.Market(run).Gear);
     }
 
@@ -76,6 +82,50 @@ public sealed class MarketTests
             Assert.Equal(Try(run, Deal(With(0), buys: buys)).Burden.Line.Select(b => b.Share), Camp.Burden(done).Line.Select(b => b.Share));
             Assert.Equal(buys.Length, done.Bag.Count(i => buys.Contains(i.Id)));
         }
+    }
+
+    /// <summary>Lead is craved here and wine is not wanted much; whoever comes next craves wine and tusks.</summary>
+    [Fact]
+    public void To_make_it_even_goes_what_loses_least()
+    {
+        var peddlers = new Peddlers(Camp.Part, Camp.Table);
+        Item Mail(string id) => new(id, "item.mail", Rarity.Plain, 1, Array.Empty<string>());
+        var next = new Peddler(8, "Q", new[] { "good.wine", "good.tusk" }, Array.Empty<string>(), 4, Packs.Empty);
+        string Even(int asks, (string, int)[] goods, string[]? bag = null, string[]? fresh = null, (string, int)[]? given = null)
+        {
+            // The cart holds one thing. What it asks is a quarter more than it is worth, and a mail is worth 20.
+            var run = Camp.Start(1, ("foe.post", 9));
+            var state = Camp.State(run) with { Fights = 3, Fresh = fresh, Peddler = new Peddler(7, "P", new[] { "good.lead" }, new[] { "good.wine" }, 4, Packs.Empty, Array.Empty<Item>(), new[] { new Hire("foe.post", 9) }) };
+            run = run with { Goods = Packs.Of(goods), Bag = (bag ?? Array.Empty<string>()).Select(Mail).ToArray() };
+            var even = peddlers.Even(run, state, next, new(Packs.Of(given ?? Array.Empty<(string, int)>()), Array.Empty<string>(), Array.Empty<string>(), Packs.Of(new[] { ("foe.post", asks) })));
+            return even is null ? "nothing would do" : string.Join(", ", even.Value.Add.Select(x => $"{x.Value} {x.Key}").Concat(even.Value.Back.Select(x => $"-{x.Value} {x.Key}"))).Replace("good.", "");
+        }
+        // A post is asked 25 for: two lead at 18 are 36, and would be worth 20 elsewhere.
+        Assert.Equal("2 lead", Even(1, new[] { ("good.lead", 9), ("good.pole", 9), ("good.wine", 9) }));
+        // One lead and two poles at 6 are 30: they lose 22 and not 20, but there is no second lead.
+        Assert.Equal("1 lead, 2 pole", Even(1, new[] { ("good.lead", 1), ("good.pole", 9), ("good.wine", 9) }));
+        // Wine is had enough of here and craved next: it goes only when nothing else will do.
+        Assert.Equal("5 pole", Even(1, new[] { ("good.pole", 5), ("good.wine", 9) }));
+        Assert.Equal("6 wine", Even(1, new[] { ("good.wine", 9) }));
+        // Tusks are worth 8 here and craved next, poles are worth 6 anywhere.
+        Assert.Equal("5 pole", Even(1, new[] { ("good.pole", 9), ("good.tusk", 9) }));
+        // An old mail fetches 5 anywhere, one that was just won would be 20 thrown away for 5.
+        Assert.Equal("4 pole, 1 old", Even(1, new[] { ("good.pole", 4) }, new[] { "new", "old" }, new[] { "new" }));
+        Assert.Equal("nothing would do", Even(1, new[] { ("good.pole", 2) }));
+        // Level already: what loses most comes back first, and as much as can.
+        Assert.Equal("-2 wine", Even(1, new[] { ("good.lead", 9), ("good.wine", 9) }, given: new[] { ("good.lead", 1), ("good.pole", 2), ("good.wine", 2) }));
+    }
+
+    [Fact]
+    public void Who_gives_far_too_much_is_told_by_how_much()
+    {
+        var run = Camp.Later(Camp.With(Camp.Start(4, ("foe.post", 30)), ("good.bead", 60)), 3);
+        var buys = new[] { Camp.Market(run).Gear[0].Item.Id };
+        ScaleView Scale(int n) => Try(run, Deal(Of("good.bead", n), buys: buys)).Scale;
+        var level = Enumerable.Range(1, 60).First(n => Scale(n).Level);
+        Assert.Equal((0m, 0m, null), (Scale(level - 1).Over, Scale(level).Over, Scale(level).Even));
+        var much = Scale(level + 3);
+        Assert.Equal((much.Gives - much.Asks, 3), (much.Over, much.Even!.Back.Single().N));
     }
 
     [Fact]
@@ -162,7 +212,7 @@ public sealed class MarketTests
                     var deal = new Deal(Packs.Of(run.Goods.Where(_ => draw.Next(2) == 0).Select(g => (g.Key, draw.Next(1, g.Value + 1)))), run.Bag.Where(_ => draw.Next(2) == 0).Select(x => x.Id).ToArray(),
                         p.Gear!.Where(_ => draw.Next(3) == 0).Select(x => x.Id).ToArray(), Packs.Of(p.People!.Where(_ => draw.Next(3) == 0).Select(h => (h.Species, draw.Next(1, h.Bodies + 1)))));
                     // Most players let the scale be made level.
-                    if (draw.Next(4) > 0 && peddlers.Even(run, p, deal) is { } even)
+                    if (draw.Next(4) > 0 && peddlers.Even(run, Camp.State(run), peddlers.Left(run, Camp.State(run)).Peddler!, deal) is { } even)
                         deal = deal with
                         {
                             Goods = deal.Goods.Plus(even.Add).Minus(even.Back) is var all ? Packs.Of(all.Where(x => run.Goods.ContainsKey(x.Key)).Select(x => (x.Key, x.Value))) : Packs.Empty,

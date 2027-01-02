@@ -33,8 +33,9 @@ internal sealed class Burdens
     }
 
     public static Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
-    /// <summary>What to leave behind is chosen by all it is worth, not by what a peddler gives for it: it is not so easily had again.</summary>
-    public Ware WareOf(Item i) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.WorthOf(i), spare.Tags) : null!;
+    /// <summary>What was won or bought last counts with all it is worth, or it would be left for a lump of ore before anybody has looked at
+    /// it. Older gear counts as what a peddler gives for it.</summary>
+    public Ware WareOf(Item i, BandState state) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.Keep(i, state) / (decimal)Peddlers.Whole, spare.Tags) : null!;
 
     /// <summary>A back's numbers, read from the actor without its burden. Its bodies are the hub's too: whoever is sent home carries
     /// nothing.</summary>
@@ -66,8 +67,8 @@ internal sealed class Burdens
     /// <summary>All that has to be on somebody's back.</summary>
     static Pack Held(RunState run) => Packs.Of(run.Goods.Select(g => (g.Key, g.Value))).Plus(Spare(run.Bag));
 
-    IReadOnlyDictionary<string, Ware> Wares(IEnumerable<string> goods, IEnumerable<Item> items) =>
-        goods.Select(id => WareOf(C.Goods[id])).Concat(items.DistinctBy(i => i.Id).Select(WareOf)).ToDictionary(w => w.Id, StringComparer.Ordinal);
+    IReadOnlyDictionary<string, Ware> Wares(BandState state, IEnumerable<string> goods, IEnumerable<Item> items) =>
+        goods.Select(id => WareOf(C.Goods[id])).Concat(items.DistinctBy(i => i.Id).Select(i => WareOf(i, state))).ToDictionary(w => w.Id, StringComparer.Ordinal);
 
     // ---- coming and going
 
@@ -133,7 +134,7 @@ internal sealed class Burdens
         var state = was ?? BandState.New;
         // What lies there only because nobody could carry it may find a back now.
         var waits = state.Ground.Where(h => !h.ByHand).ToArray();
-        var (lying, wares) = (Packs.Of(waits.Select(h => (h.Id, h.N))), Wares(run.Goods.Keys.Union(waits.Where(h => h.Item is null).Select(h => h.Id)), run.Bag.Concat(waits.Select(h => h.Item).OfType<Item>())));
+        var (lying, wares) = (Packs.Of(waits.Select(h => (h.Id, h.N))), Wares(state, run.Goods.Keys.Union(waits.Where(h => h.Item is null).Select(h => h.Id)), run.Bag.Concat(waits.Select(h => h.Item).OfType<Item>())));
         var backs = Marching(_rules, run).Select(b => BackOf(b.Id!, b, wares.Values)).ToArray();
         var packed = Packing.Of(backs, wares, Held(run).Plus(lying), state.ByHand, T.Levels.All.Select(l => l.UpTo).ToArray());
         foreach (var (id, n) in lying.Minus(packed.Left)) (run, state) = PickUp(run, state, id, n, h => !h.ByHand);
@@ -152,8 +153,14 @@ internal sealed class Burdens
         return ReferenceEquals(state, was) ? run : state.In(run);
     }
 
-    BandState SetOut(RunState run, BandState state) => state.Ground.Count == 0 && state.Last is null && !_peddlers.Here(state) ? state
-        : _peddlers.Left(run, state) with { Ground = Array.Empty<Heap>(), Last = null };
+    /// <summary>A fight begins: what lies on the ground is left behind, and so is the peddler.</summary>
+    public BandState SetOut(RunState run, BandState state) => state is { Ground.Count: 0, Last: null, Fresh: null } && !_peddlers.Here(state) ? state
+        : _peddlers.Left(run, state) with { Ground = Array.Empty<Heap>(), Last = null, Fresh = null };
+
+    /// <summary>The run after a fight that cost nothing and brought these goods: whoever marches now carries them too, as the game packs
+    /// them.</summary>
+    public RunState Bringing(RunState run, BandState state, Pack goods) =>
+        Tidied((SetOut(run, state) with { Last = Brought.Nothing with { Won = true, Taken = goods } }).In(Take(run, goods, Array.Empty<Item>())));
 
     static bool Same<T>(IReadOnlyDictionary<string, T> a, IReadOnlyDictionary<string, T> b, Func<T, T, bool> same) => a.Count == b.Count && a.All(x => b.TryGetValue(x.Key, out var other) && same(x.Value, other));
 
@@ -198,6 +205,9 @@ internal sealed class Burdens
         return fight with { Foes = loaded.Take(fight.Foes.Count).ToArray(), Late = fight.Late is { } comes ? comes with { Foe = loaded[^1] } : null };
     }
 
+    /// <summary>All that the enemies of a fight have on their backs, whoever comes late too.</summary>
+    public static Pack Carried(Fight fight) => (fight.Late is { } late ? fight.Foes.Append(late.Foe) : fight.Foes).Select(f => f.Kept?.Of<Burden>(BandPart.Name)?.Pack ?? Packs.Empty).Aggregate(Packs.Empty, Packs.Plus);
+
     // ---- a fight is over
 
     /// <summary>What is left of a pack when somebody has been at it: a part of every good, and all of the gear.</summary>
@@ -222,7 +232,7 @@ internal sealed class Burdens
             }
         var taken = story.Piles.Where(p => p.Side == Side.Enemy).Select(Left).Aggregate(Packs.Empty, Packs.Plus);
         (after, var lost) = Give(after, missing);
-        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + (story.Fallen.Count > 0 ? 1 : 0) }).In(Take(after, taken, Array.Empty<Item>()));
+        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + (story.Fallen.Count > 0 ? 1 : 0), Fresh = after.Spoils?.Items.Select(i => i.Id).ToArray() }).In(Take(after, taken, Array.Empty<Item>()));
     }
 
     /// <summary>Whoever goes for good takes along what it bears. What the player put on a back goes with the bodies.</summary>
@@ -272,7 +282,7 @@ internal sealed class Burdens
         {
             now[to] += n;
             // Only what was put there by hand is in the way; the rest makes room.
-            var wares = Wares(run.Goods.Keys, run.Bag);
+            var wares = Wares(state, run.Goods.Keys, run.Bag);
             var back = BackOf(to, Marching(_rules, run).First(b => b.Id == to), wares.Values);
             var fits = back.Fits(what, back.Used((state.ByHand.GetValueOrDefault(to) ?? Packs.Empty).Minus(Packs.Of(new[] { (what, int.MaxValue) }))), 100) - (now[to] - n);
             if (fits < n) return No(run, fits <= 0 ? "No more of it fits there." : $"Only {fits} more of it {(fits == 1 ? "fits" : "fit")} there.");

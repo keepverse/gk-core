@@ -144,7 +144,81 @@ public sealed class BurdenTests
         var run = camp.With(camp.Start(1, ("foe.post", 5)), ("good.pole", 6));
         var coin = run with { Bag = new[] { new Item("coin", "item.coin", Rarity.Plain, 1, Array.Empty<string>()) } };
         run = camp.Send(camp.Tidied(coin), "gear.wear", new { item = "coin" });
-        Assert.Equal((0, 4, 2), (camp.Burden(run).Line[1].Bodies, Camp.On(run, "hero", "good.pole"), Camp.Lying(run, "good.pole")));
+        Assert.Equal((5, -5, 4, 2), (camp.Burden(run).Line[1].Bodies, camp.Burden(run).Line[1].Lent, Camp.On(run, "hero", "good.pole"), Camp.Lying(run, "good.pole")));
+    }
+
+    /// <summary>Two pages tell of the same stack, so they say the same of it.</summary>
+    [Fact]
+    public void Who_is_lent_for_a_fight_carries_and_is_told_apart()
+    {
+        var camp = new Camp((file, json) => { if (file == "bases") Camp.Of(json, "item.coin")["gifts"] = JsonNode.Parse("""[{ "number": "troop:bodies", "op": "more", "amount": 20 }]"""); });
+        var run = camp.Start(1, ("foe.post", 10)) with { Bag = new[] { new Item("coin", "item.coin", Rarity.Plain, 1, Array.Empty<string>()) } };
+        run = camp.Send(camp.Tidied(run), "gear.wear", new { item = "coin" });
+        var (back, stack) = (camp.Burden(run).Line[1], ((Legion.LegionView)camp.Game.Read(run, "legion").Value!).Stacks[0]);
+        Assert.Equal((10, 2, 120m), (back.Bodies, back.Lent, back.Load.Has));
+        Assert.Equal((stack.Bodies, stack.Lent), (back.Bodies, back.Lent));
+    }
+
+    [Fact]
+    public void What_was_won_last_stays_on_a_back_until_the_next_fight_and_then_it_gives_way_to_goods()
+    {
+        for (var seed = 1UL; ; seed++)
+        {
+            Assert.True(seed < 40, "nothing was won");
+            var run = Camp.Fight(Camp.Start(seed, ("foe.post", 9)));
+            if (run.Spoils?.Items.FirstOrDefault(i => i.Base == "item.mail") is not { } mail) continue;
+            var (won, old) = (mail.Id, new Item("old", "item.mail", Rarity.Plain, 1, Array.Empty<string>()));
+            run = Camp.Send(run, "drop.take", new { item = won });
+            // More lead than they can bear. A mail weighs as much as one and is worth twice that, but nobody gives more than half for it.
+            run = Camp.With(run with { Bag = run.Bag.Append(old).ToArray() }, ("good.lead", 100));
+            Assert.Equal(new[] { won }, run.Bag.Select(i => i.Id));
+            Assert.Equal("old", Camp.State(run).Ground.Single(h => h.Item is not null).Id);
+            // After the next fight it is old gear as well.
+            run = Camp.Fight(run, enough: _ => true);
+            Assert.Equal(won, Camp.With(run, ("good.lead", 100)) is var full ? Camp.State(full).Ground.Single(h => h.Item is not null).Id : "");
+            return;
+        }
+    }
+
+    [Fact]
+    public void One_of_a_good_is_called_by_its_own_name()
+    {
+        var camp = new Camp((file, json) => { if (file == "goods") (Camp.Of(json, "good.pole")["name"], Camp.Of(json, "good.pole")["one"]) = ("poles", "pole"); });
+        Assert.Equal(("pole", "poles"), (camp.Burden(camp.With(camp.Start(1), ("good.pole", 1))).Line[0].Pack[0].Name, camp.Burden(camp.With(camp.Start(1), ("good.pole", 2))).Line[0].Pack[0].Name));
+    }
+
+    /// <summary>What the board says of a contract is what is on the backs when it was won, when nobody fell and nothing was spoiled.</summary>
+    [Fact]
+    public void The_board_tells_what_a_contract_would_fetch_and_how_full_it_makes_everyone()
+    {
+        var met = 0;
+        for (var seed = 1UL; seed <= 30; seed++)
+        {
+            var run = Camp.With(Camp.Start(seed, ("foe.post", 6), ("foe.archer", 3)), ("good.pole", 9), ("good.lead", 3));
+            // Something lies on the ground, and it will not be there any more.
+            run = Camp.Send(run, "band.move", new { good = "good.lead", n = 1, from = Camp.State(run).Backs.First(b => b.Value.Pack.ContainsKey("good.lead")).Key, to = "ground" });
+            if (seed % 2 == 0) run = Camp.Later(run, 3);
+            var before = Camp.Game.Save(run);
+            var board = Camp.Hauls(run);
+            Assert.Equal(before, Camp.Game.Save(run));
+            Assert.Equal(run.Offers.Select(o => o.Id), board.Contracts.Select(c => c.Contract));
+            var (offer, haul) = (run.Offers[0], board.Contracts[0]);
+            Assert.Equal(Burdens.Carried(offer.Fight), haul.Goods.ToDictionary(g => g.Id, g => g.N));
+            // On top of what they carry: the same peddler gives as much more for both together as for the old alone.
+            var (peddlers, p) = (new Peddlers(Camp.Part, Camp.Table), BandState.Of(new Burdens(Camp.Part, Camp.Rules, new(Camp.Part, Camp.Table)).Bringing(run, Camp.State(run), Packs.Empty))!.Peddler!);
+            long All(IReadOnlyDictionary<string, int> goods) => goods.Sum(g => peddlers.Worth(p, g.Key, g.Value));
+            Assert.Equal(Peddlers.Told(All(Packs.Of(run.Goods.Select(g => (g.Key, g.Value))).Plus(Burdens.Carried(offer.Fight))) - All(run.Goods)), haul.Worth);
+
+            var taken = Camp.Send(run, "contract.take", new { contract = offer.Id });
+            Assert.Equal((board.Peddler.Name, board.Peddler.Fights), (Camp.Burden(taken).Peddler.Name, Camp.Burden(taken).Peddler.Fights));
+            var won = Camp.Fight(run);
+            if (won.Spoils is null || won.Stacks.Sum(s => s.Bodies) < 9) continue;
+            met++;
+            Assert.Equal(Camp.Burden(won).Line.Select(b => (b.Id, b.Share, b.Level.Id)), haul.Line.Select(b => (b.Id, b.Share, b.Level.Id)));
+            Assert.Equal(Camp.Burden(won).Ground.Select(g => (g.Id, g.N)), haul.Left.Select(g => (g.Id, g.N)));
+            Assert.InRange(haul.Band.Share, haul.Line.Min(b => b.Share), haul.Line.Max(b => b.Share));
+        }
+        Assert.True(met > 2, $"only {met} fights cost nobody");
     }
 
     [Fact]

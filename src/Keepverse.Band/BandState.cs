@@ -41,7 +41,8 @@ public sealed record Peddler(int Number, string Name, IReadOnlyList<string> Crav
 /// <param name="ByHand">What the player put on a back, by the same ids.</param>
 /// <param name="Ground">What does not fit, or was put down. Of no use to anyone until it is picked up, and gone when the next fight begins.</param>
 /// <param name="Fights">How many have ended since the last peddler went.</param>
-public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler)
+/// <param name="Fresh">Ids of gear won in the last fight or bought since. Until the next one it is not taken for old gear.</param>
+public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler, IReadOnlyList<string>? Fresh = null)
 {
     public static readonly BandState New = new(new Dictionary<string, Burden>(), new Dictionary<string, Pack>(), Array.Empty<Heap>(), null, 0, null);
     public static BandState? Of(RunState run) => run.Kept.Of<BandState>(BandPart.Name);
