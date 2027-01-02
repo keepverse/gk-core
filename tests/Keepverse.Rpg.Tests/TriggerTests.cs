@@ -17,13 +17,13 @@ public sealed class TriggerTests
     [Fact]
     public void Pushing_gives_ward() => Assert.Equal(10, Hero("bulwark").Foe("post", 1, 0).Use("shove", 1, 0).Hero.Ward);
 
-    /// <summary>Five bodies strike as three, but only two of them get at someone who stands in a narrow place; and who sweeps
+    /// <summary>Five bodies strike as five, but only two of them get at someone who stands in a narrow place; and who sweeps
     /// strikes three of five at once, and never more than there are.</summary>
     [Theory]
-    [InlineData("gated", 5, 70, 490)]
-    [InlineData("narrow", 5, 85, 490)]
-    [InlineData("sweep", 5, 70, 470)]
-    [InlineData("sweep", 2, 85, 180)]
+    [InlineData("gated", 5, 50, 490)]
+    [InlineData("narrow", 5, 80, 490)]
+    [InlineData("sweep", 5, 50, 470)]
+    [InlineData("sweep", 2, 80, 180)]
     public void Only_so_many_get_at_one_and_a_large_one_strikes_several(string node, int bodies, int hero, int foe)
     {
         var s = Hero(node).Foe("walker", 1, 0, bodies).Use("hit", 1, 0);
@@ -72,17 +72,17 @@ public sealed class TriggerTests
     [Fact]
     public void Troops_join_a_main_when_the_target_is_in_their_reach()
     {
-        // Both stand in a pincer: 15, and 15 from three bodies at half.
-        Assert.Equal(100 - 15 - 15, Hero("will").Troops(2, 0).Foe("post", 1, 0).Use("hit", 1, 0)[1].Hp);
+        // Both stand in a pincer: 15, and 23 from three bodies at half.
+        Assert.Equal(100 - 15 - 23, Hero("will").Troops(2, 0).Foe("post", 1, 0).Use("hit", 1, 0)[1].Hp);
         Assert.Equal(90, Hero("will").Troops(4, 0).Foe("post", 1, 0).Use("hit", 1, 0)[1].Hp);
     }
 
     [Fact]
     public void An_order_strikes_now_marches_first_and_can_be_your_own()
     {
-        Assert.Equal(90, new Scene().Troops(2, 0).Foe("post", 3, 0).Use("order", 3, 0)[1].Hp);
+        Assert.Equal(85, new Scene().Troops(2, 0).Foe("post", 3, 0).Use("order", 3, 0)[1].Hp);
         var march = Hero("march").Troops(0, 1).Foe("post", 3, 0).Use("order", 3, 0);
-        Assert.Equal((90, 1), (march[1].Hp, march.Troop.Hex.DistanceTo(new(3, 0))));
+        Assert.Equal((85, 1), (march[1].Hp, march.Troop.Hex.DistanceTo(new(3, 0))));
         Assert.Equal(95, Hero("self").Foe("post", 1, 0).Use("order", 1, 0)[1].Hp);
         Assert.NotNull(Battle.Refuse(new Scene().Foe("post", 1, 0).Start().State, BattleCommand.Use("skill.order", new(1, 0))));
     }

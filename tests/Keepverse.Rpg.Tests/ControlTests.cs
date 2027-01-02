@@ -18,15 +18,15 @@ public class ControlTests
     static BattleStep End(BattleState s) => Battle.Apply(s, BattleCommand.End);
 
     [Theory]
-    [InlineData("slack", 15)]
-    [InlineData("half", 10)]
-    [InlineData("unruly", 5)]
+    [InlineData("slack", 23)]
+    [InlineData("half", 15)]
+    [InlineData("unruly", 8)]
     public void It_strikes_by_as_much_less_as_it_lacks_and_never_by_less_than_a_quarter(string trait, int harm)
     {
         var s = End(Field(trait, (0, 0), (1, 0))).State;
-        // Three bodies strike as two, so 20 when they obey. An unruly one may be gone its own way already.
+        // Three bodies strike for 30 when they obey. An unruly one may be gone its own way already.
         var hit = s.Current!.Name == "troops" ? Battle.Apply(s, BattleCommand.Use("skill.hit", new(1, 0))).Events.OfType<Hit>().First() : null;
-        Assert.Equal(harm, hit?.Amount ?? Rounding.HalfUp(s.Fighters[1].Stats.Ability("skill.hit").Damage * 2));
+        Assert.Equal(harm, hit?.Amount ?? Rounding.HalfUp(s.Fighters[1].Stats.Ability("skill.hit").Damage * 3));
     }
 
     [Theory]
