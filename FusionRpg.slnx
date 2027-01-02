@@ -97,6 +97,7 @@
     <Project Path="tests/Keepverse.Band.Tests/Keepverse.Band.Tests.csproj" />
     <Project Path="tests/Keepverse.Kernel.Tests/Keepverse.Kernel.Tests.csproj" />
     <Project Path="tests/Keepverse.Legion.Tests/Keepverse.Legion.Tests.csproj" />
+    <Project Path="tests/Keepverse.Server.Tests/Keepverse.Server.Tests.csproj" />
     <Project Path="tests/Keepverse.Roster.Tests/Keepverse.Roster.Tests.csproj" />
     <Project Path="tests/Keepverse.World.Tests/Keepverse.World.Tests.csproj" />
     <Project Path="tests/Keepverse.Rpg.Tests/Keepverse.Rpg.Tests.csproj" />
