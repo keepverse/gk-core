@@ -10,7 +10,8 @@ public sealed record Burden(string Level, int Share, Pack Pack);
 /// <summary>Something that lies somewhere.</summary>
 /// <param name="From">Where it came from, for what lies on the ground.</param>
 /// <param name="Item">The piece itself, when it is gear.</param>
-public sealed record Heap(string Id, int N, string? From = null, Item? Item = null)
+/// <param name="ByHand">The player put it on the ground, so it stays there; anything else is picked up as soon as there is room.</param>
+public sealed record Heap(string Id, int N, string? From = null, Item? Item = null, bool ByHand = false)
 {
     public const string Spoils = "spoils";
     public const string Yours = "yours";
@@ -38,7 +39,7 @@ public sealed record Peddler(int Number, string Name, IReadOnlyList<string> Crav
 /// <summary>What the band keeps in a save. How much of everything there is stays the run's own: a pack only says who has it.</summary>
 /// <param name="Backs">As last packed, by the id of the stack.</param>
 /// <param name="ByHand">What the player put on a back, by the same ids.</param>
-/// <param name="Ground">Of no use to anyone until it is picked up, and gone when the next fight begins.</param>
+/// <param name="Ground">What does not fit, or was put down. Of no use to anyone until it is picked up, and gone when the next fight begins.</param>
 /// <param name="Fights">How many have ended since the last peddler went.</param>
 public sealed record BandState(IReadOnlyDictionary<string, Burden> Backs, IReadOnlyDictionary<string, Pack> ByHand, IReadOnlyList<Heap> Ground, Brought? Last, int Fights, Peddler? Peddler)
 {

@@ -411,7 +411,7 @@ def burden(v):
         pack = ", ".join(f"{c['n']} {c['name']}{' (%s by hand)' % ('all' if c['byHand'] == c['n'] else c['byHand']) if c['byHand'] else ''}" for c in b["pack"])
         print(f"  {'H' if b['id'] == 'hero' else n}. {b['bodies']} {b['name']}: {b['share']}% {level(b['level'])}; load {b['load']['used']:g}/{b['load']['has']:g}, slots {b['slots']['used']:g}/{b['slots']['has']:g}: {pack or 'nothing'}"
               + (f". Past {b['level']['upTo']}%: {level(b['next'])}" if b["next"] else ""))
-    for l in v["ground"]: print(f"  on the ground: {l['n']} {l['name']} ({'spoils' if l['from'] == 'spoils' else 'yours'})")
+    for l in v["ground"]: print(f"  on the ground: {l['n']} {l['name']} ({'spoils' if l['from'] == 'spoils' else 'yours'}, {'put down' if l['byHand'] else 'no room'})")
     if v["ground"]: print("  what lies on the ground is gone when the next fight begins")
     p = v["peddler"]
     print(("here now: " if p["fights"] == 0 else f"after {p['fights']} more fight{'' if p['fights'] == 1 else 's'}: ") + wants(p))
@@ -579,7 +579,9 @@ def act(p, words):
     elif do == "leave":
         if p.read("battle")["result"] is None and rest != ["now"]: raise Refused("the fight still runs: `leave now` walks off with what has been won, `flee` takes one of yours over the rim")
         where = p.send("battle.leave")["place"]; land(p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
-        if where != "drop": b = p.read("burden"); brought(b["last"]); backs(b)
+        if where != "drop":
+            b = p.read("burden"); brought(b["last"])
+            if where in ("map", "compendium"): backs(b)
     elif do == "pick":
         i = p.read("drop")["items"][int(rest[0]) - 1]["item"]; p.send("drop.take", item=i["id"])
         if rest[1:]: p.send("gear.wear", item=i["id"])

@@ -54,7 +54,8 @@ internal sealed class Peddlers
 
     // ---- worth
 
-    public int WorthOf(Item i) => _part.Tuning is var t ? t.GearWorth[i.Rarity] * (100 + t.GearPerLevel * (i.Level - 1)) / 100 : 0;
+    public int WorthOf(Item i) => At(i.Level, _part.Tuning.GearWorth[i.Rarity]);
+    int At(int level, decimal worth) => (int)(worth * (100 + _part.Tuning.PerLevel * (level - 1)) / 100);
 
     public int Want(Peddler p, string good) => p.Craves.Contains(good) ? T.Craved : p.Enough.Contains(good) ? T.Enough : 100;
 
@@ -69,17 +70,18 @@ internal sealed class Peddlers
     public long Worth(Peddler p, string good, int n) => Enumerable.Range(p.Given.GetValueOrDefault(good), n).Sum(had => Next(p, good, had));
     public long Worth(Item i) => (long)WorthOf(i) * Whole;
     public long Asks(Item i) => Asks(WorthOf(i));
-    public long Asks(string species) => Asks(C.Species[species].Cost * _part.Tuning.BodyWorth);
-    long Asks(decimal worth) => (long)Math.Ceiling(worth * Whole * T.Asks / 100);
+    /// <summary>For one body, which is of the hero's level like all who march.</summary>
+    public long Asks(RunState run, string species) => Asks(At(run.Level(C), C.Species[species].Cost * _part.Tuning.BodyWorth));
+    long Asks(int worth) => (long)worth * Whole * T.Asks / 100;
 
     public long Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value)) + d.Items.Sum(id => Worth(run.Bag.First(i => i.Id == id)));
-    public long Asks(Peddler p, Deal d) => d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => b.Value * Asks(b.Key));
+    public long Asks(RunState run, Peddler p, Deal d) => d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => b.Value * Asks(run, b.Key));
 
     /// <summary>The least to add from what is carried, or to take back, for the scale to stand level. Goods go before gear, for
     /// gear is not so easily had again. None when it is level as it is, or cannot be.</summary>
     public (Pack Add, Pack Back)? Even(RunState run, Peddler p, Deal d)
     {
-        var missing = Asks(p, d) - Gives(run, p, d);
+        var missing = Asks(run, p, d) - Gives(run, p, d);
         // What the next unit onto the scale is worth, or what the last one on it was.
         long Put(string good, int on) => Next(p, good, p.Given.GetValueOrDefault(good) + on);
         var (on, items) = (d.Goods.ToDictionary(g => g.Key, g => g.Value), d.Items.ToList());
@@ -144,7 +146,7 @@ internal sealed class Peddlers
     {
         var state = BandState.Of(run) ?? BandState.New;
         if (Refuse(run, state, d) is { } why) return Burdens.No(run, why);
-        var (p, asks, gives) = (state.Peddler!, Asks(state.Peddler!, d), Gives(run, state.Peddler!, d));
+        var (p, asks, gives) = (state.Peddler!, Asks(run, state.Peddler!, d), Gives(run, state.Peddler!, d));
         return gives < asks ? Burdens.No(run, FormattableString.Invariant($"{p.Name} asks for {Told(asks, up: true)}, and what you give is worth {Told(gives)}.")) : Burdens.Done(Bartered(run, state, d));
     }
 

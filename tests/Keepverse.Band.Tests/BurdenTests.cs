@@ -74,7 +74,7 @@ public sealed class BurdenTests
 
         run = Camp.Send(run, "band.move", new { good = "good.wine", n = 1, from = "hero", to = "ground" });
         Assert.Equal((1, 4, 0), (Camp.Lying(run, "good.wine"), run.Goods["good.wine"], Camp.On(run, "hero", "good.wine")));
-        Assert.Equal(new LyingView("good.wine", "wine", 1, "yours", false), Camp.Burden(run).Ground.Single());
+        Assert.Equal(new LyingView("good.wine", "wine", 1, "yours", true, false), Camp.Burden(run).Ground.Single());
         Assert.Equal("There is none of it there.", Camp.No(run, "band.move", new { good = "good.lead", n = 1, from = "ground", to = "hero" }));
         Assert.Equal("Only 1 more of it fits there.", Camp.No(Camp.With(run, ("good.lead", 4)), "band.move", new { good = "good.lead", n = 2, from = "stack-1", to = "hero" }));
         Assert.Equal("There is nobody of that name in the line.", Camp.No(run, "band.move", new { good = "good.wine", n = 1, from = "hero", to = "nobody" }));
@@ -83,6 +83,22 @@ public sealed class BurdenTests
 
         run = Camp.Send(run, "contract.take", new { contract = run.Offers[0].Id });
         Assert.Equal((0, 4), (Camp.Lying(run, "good.wine"), run.Goods["good.wine"]));
+    }
+
+    [Fact]
+    public void What_did_not_fit_is_picked_up_when_there_is_room_and_what_was_put_down_is_not()
+    {
+        // 20 is all they hold: three poles too many, and nothing else can be worth less.
+        var run = Camp.With(Camp.Start(1, ("foe.post", 2)), ("good.pole", 15));
+        Assert.Equal((12, 3), (run.Goods["good.pole"], Camp.Lying(run, "good.pole")));
+        // Two of them are put down, so all the poles that lie there lie there for a reason.
+        var down = Camp.Send(run, "band.move", new { good = "good.pole", n = 2, from = "hero", to = "ground" });
+        Assert.Equal((10, 5, true), (down.Goods["good.pole"], Camp.Lying(down, "good.pole"), Camp.Burden(down).Ground.Single().ByHand));
+        // Somebody else comes along, and with them room for four.
+        var more = Camp.Tidied(run.WithStack("foe.post", 1));
+        Assert.Equal((15, 0), (more.Goods["good.pole"], Camp.Lying(more, "good.pole")));
+        Assert.Equal(5, Camp.Lying(Camp.Tidied(down.WithStack("foe.post", 1)), "good.pole"));
+        Whole(more);
     }
 
     [Fact]

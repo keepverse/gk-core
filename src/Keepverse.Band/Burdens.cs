@@ -90,7 +90,7 @@ internal sealed class Burdens
         var ground = state.Ground.ToList();
         void Add(Heap h)
         {
-            var at = h.Item is null ? ground.FindIndex(g => g.Id == h.Id && g.From == h.From) : -1;
+            var at = h.Item is null ? ground.FindIndex(g => (g.Id, g.From, g.ByHand) == (h.Id, h.From, h.ByHand)) : -1;
             if (h.N > 0 && at >= 0) ground[at] = ground[at] with { N = ground[at].N + h.N };
             else if (h.N > 0) ground.Add(h);
         }
@@ -104,22 +104,39 @@ internal sealed class Burdens
         return ground;
     }
 
+    /// <summary>Takes so many of one thing off the ground, the band's own first.</summary>
+    static (RunState Run, BandState State) PickUp(RunState run, BandState state, string what, int n, Func<Heap, bool> which)
+    {
+        var ground = state.Ground.ToList();
+        foreach (var h in state.Ground.Where(h => h.Id == what && which(h)).OrderByDescending(h => h.From, StringComparer.Ordinal))
+            if (Math.Min(n, h.N) is var k and > 0)
+            {
+                n -= k;
+                if (k == h.N) ground.Remove(h); else ground[ground.IndexOf(h)] = h with { N = h.N - k };
+                run = h.Item is { } item ? Take(run, Packs.Empty, new[] { item }) : Take(run, Packs.Of(new[] { (what, k) }), Array.Empty<Item>());
+            }
+        return (run, state with { Ground = ground });
+    }
+
     // ---- put right
 
-    /// <summary>Packs everybody again, lays down what nobody can carry, gives the enemies on the board their packs and lets the
-    /// peddler come. On the field only this: what lay on the ground is left behind, and so is the peddler.</summary>
+    /// <summary>Packs everybody again with all there is, lays down what nobody can carry, gives the enemies on the board their packs
+    /// and lets the peddler come. On the field only this: what lay on the ground is left behind, and so is the peddler.</summary>
     public RunState Tidied(RunState run)
     {
         var was = BandState.Of(run);
         if (run.Battle is not null) return SetOut(run, was ?? _peddlers.Tidied(run, BandState.New)) is var now && ReferenceEquals(now, was) ? run : now.In(run);
 
         var state = was ?? BandState.New;
-        var (held, wares) = (Held(run), Wares(run.Goods.Keys, run.Bag));
+        // What lies there only because nobody could carry it may find a back now.
+        var waits = state.Ground.Where(h => !h.ByHand).ToArray();
+        var (lying, wares) = (Packs.Of(waits.Select(h => (h.Id, h.N))), Wares(run.Goods.Keys.Union(waits.Where(h => h.Item is null).Select(h => h.Id)), run.Bag.Concat(waits.Select(h => h.Item).OfType<Item>())));
         var backs = Marching(C, run).Select(b => BackOf(b.Id!, b, wares.Values)).ToArray();
-        var packed = Packing.Of(backs, wares, held, state.ByHand, T.Levels.All.Select(l => l.UpTo).ToArray());
-        if (packed.Left.Count > 0)
+        var packed = Packing.Of(backs, wares, Held(run).Plus(lying), state.ByHand, T.Levels.All.Select(l => l.UpTo).ToArray());
+        foreach (var (id, n) in lying.Minus(packed.Left)) (run, state) = PickUp(run, state, id, n, h => !h.ByHand);
+        if (packed.Left.Minus(lying) is { Count: > 0 } falls)
         {
-            (run, var down) = Give(run, packed.Left);
+            (run, var down) = Give(run, falls);
             state = state with { Ground = Lay(state, down) };
         }
         var burdens = backs.ToDictionary(b => b.Id, b => packed.Backs[b.Id] is var pack && b.Share(b.Used(pack)) is var share ? new Burden(T.At(share).Id, share, pack) : null!);
@@ -224,26 +241,12 @@ internal sealed class Burdens
         foreach (var place in new[] { from, to })
             if (place != Ground && !state.Backs.ContainsKey(place)) return No(run, "There is nobody of that name in the line.");
         if (from == to) return No(run, "It is there already.");
-        var lying = state.Ground.Where(h => h.Id == what).OrderBy(h => h.From, StringComparer.Ordinal).ToArray();
-        var there = from == Ground ? lying.Sum(h => h.N) : state.Backs[from].Pack.GetValueOrDefault(what);
+        var there = from == Ground ? state.Ground.Where(h => h.Id == what).Sum(h => h.N) : state.Backs[from].Pack.GetValueOrDefault(what);
         if (there == 0) return No(run, "There is none of it there.");
         if (n < 1 || n > there) return No(run, there == 1 ? "There is only one." : $"Move from 1 to {there}.");
 
         var now = state.Backs.ToDictionary(b => b.Key, b => b.Value.Pack.GetValueOrDefault(what));
-        if (from == Ground)
-        {
-            var left = n;
-            var ground = state.Ground.ToList();
-            foreach (var h in lying)
-                if (Math.Min(left, h.N) is var k and > 0)
-                {
-                    left -= k;
-                    if (k == h.N) ground.Remove(h); else ground[ground.IndexOf(h)] = h with { N = h.N - k };
-                    run = h.Item is { } item ? Take(run, Packs.Empty, new[] { item }) : Take(run, Packs.Of(new[] { (what, k) }), Array.Empty<Item>());
-                }
-            state = state with { Ground = ground };
-        }
-        else now[from] -= n;
+        if (from == Ground) (run, state) = PickUp(run, state, what, n, _ => true); else now[from] -= n;
         if (to == Ground)
         {
             (run, var down) = Give(run, Packs.Of(new[] { (what, n) }));
@@ -258,6 +261,7 @@ internal sealed class Burdens
             var fits = back.Fits(what, back.Used((state.ByHand.GetValueOrDefault(to) ?? Packs.Empty).Minus(Packs.Of(new[] { (what, int.MaxValue) }))), 100) - (now[to] - n);
             if (fits < n) return No(run, fits <= 0 ? "No more of it fits there." : $"Only {fits} more of it {(fits == 1 ? "fits" : "fit")} there.");
         }
+        state = state with { Ground = Lay(state with { Ground = state.Ground.Where(h => h.Id != what).ToArray() }, state.Ground.Where(h => h.Id == what).Select(h => h with { ByHand = true })) };
         var hand = state.Backs.Keys.ToDictionary(id => id, id => (state.ByHand.GetValueOrDefault(id) ?? Packs.Empty).Minus(Packs.Of(new[] { (what, int.MaxValue) })).Plus(Packs.Of(new[] { (what, now[id]) })));
         return Done((state with { ByHand = hand }).In(run));
     }

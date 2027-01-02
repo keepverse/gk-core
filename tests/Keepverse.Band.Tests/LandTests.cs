@@ -39,7 +39,7 @@ public sealed class LandTests
         run = camp.Send(run, "land.use", new { thing = heap.Id, with = "hand" });
         // A tusk weighs as much as two beads and is worth more, so four beads make room.
         Assert.Equal((2, 16, 4), (run.Goods["good.tusk"], run.Goods["good.bead"], Camp.Lying(run, "good.bead")));
-        Assert.Equal(new LyingView("good.bead", "bead", 4, "yours", false), camp.Burden(run).Ground.Single());
+        Assert.Equal(new LyingView("good.bead", "bead", 4, "yours", false, false), camp.Burden(run).Ground.Single());
         Assert.All(camp.Burden(run).Line, b => Assert.Equal(100, b.Share));
         // Whoever barters waits at the camp.
         run = camp.Later(run, 3);
