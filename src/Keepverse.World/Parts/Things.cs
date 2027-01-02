@@ -20,9 +20,12 @@ internal sealed class Things : IWorldPart
         var thing = door.World.Find(id)!;
         if (_content.Things[thing.What].States[thing.State!].Uses.FirstOrDefault(u => u.With == with) is not { } use) return "Nothing comes of that.";
         if (who[Marching.Effort] < use.Effort) return "They are too tired for that today. End the day first.";
-        door.Through(Hand.Player, order.Key, new Change.Turn(id, use.To), new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - use.Effort));
+        if (use.To != thing.State) door.Through(Hand.Player, order.Key, new Change.Turn(id, use.To));
+        door.Through(Hand.Player, order.Key, new Change.Count(who.Id, Marching.Effort, who[Marching.Effort] - use.Effort));
         door.Tell("used", thing.At, who.Id, id, Hand.Player, order.Key, use.Gives.Select(g => (g.Key, g.Value)).ToArray());
-        door.See(Sight.Of(_content, door.World));
+        var sight = Sight.Of(_content, door.World).ToHashSet();
+        if (use.Sees > 0) sight.UnionWith(Enumerable.Range(0, door.World.Page.Grid.Count).Where(h => door.World.Page.Grid.Distance(thing.At, h) <= use.Sees));
+        foreach (var p in door.See(sight)) door.Tell("sighted", p.At, who.Id, p.Id, Hand.Player, order.Key);
         return null;
     }
 

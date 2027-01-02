@@ -216,7 +216,7 @@ public sealed class LandPart : IGamePart
             return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p["level"], null, Array.Empty<UseView>());
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
-        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, state.Name, state.Uses.Select(u => new UseView(u.With, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray())).ToArray());
+        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, state.Name, state.Uses.Select(u => new UseView(u.With, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray());
     }
 }
 

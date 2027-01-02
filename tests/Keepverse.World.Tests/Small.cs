@@ -18,7 +18,8 @@ static class Small
         ["things"] = """
             [ { "id": "bush", "name": "Bush", "text": "-", "only": "-", "start": "full", "states": {
                 "full": { "name": "Full", "text": "-", "on": [{ "with": "hand", "to": "bare", "effort": 1, "gives": { "berry": 3 } }] },
-                "bare": { "name": "Bare", "text": "-", "after": { "days": 2, "to": "full" } } } } ]
+                "bare": { "name": "Bare", "text": "-", "after": { "days": 2, "to": "full" } } } },
+              { "id": "tree", "name": "Tree", "text": "-", "only": "-", "start": "tall", "states": { "tall": { "name": "Tall", "text": "-", "on": [{ "with": "hand", "to": "tall", "effort": 1, "sees": 8 }] } } } ]
             """,
         ["lands"] = """
             [ { "id": "heath", "name": "Heath", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "safe", "even", "bold", "bold"], "spare": "some", "ridges": "mixed",
@@ -30,7 +31,7 @@ static class Small
     public static readonly Land Land = new(Content);
     public static readonly Forge Forge = new(Content, (_, _, draw) => new Dictionary<string, int> { [Marching.Bodies] = draw.Between((3, 9)) });
 
-    /// <summary>A page out of its rows. 'C' is the camp, where the legion enters; 'W' a wild legion of four; 'T' a bush. All three stand on open ground.</summary>
+    /// <summary>A page out of its rows. 'C' is the camp, where the legion enters; 'W' a wild legion of four; 'T' a bush, 'L' a tree to climb. All of them stand on open ground.</summary>
     public static World Draw(params string[] rows)
     {
         var (wide, all) = (rows[0].Length, string.Concat(rows));
@@ -38,9 +39,10 @@ static class Small
         {
             'W' => new Piece($"wild-{h}", Kinds.Wild, "boar", h, new Dictionary<string, int> { [Marching.Bodies] = 4 }),
             'T' => new Piece($"bush-{h}", Kinds.Thing, "bush", h, new Dictionary<string, int>(), "full", 1),
+            'L' => new Piece($"tree-{h}", Kinds.Thing, "tree", h, new Dictionary<string, int>(), "tall", 1),
             _ => null,
         }).OfType<Piece>().ToArray();
-        var page = new Page("heath", 0, 7, rows.Select(r => new string(r.Select(c => "CWT".Contains(c) ? '.' : c).ToArray())).ToArray(), rows.Select(_ => new string('a', wide)).ToArray(),
+        var page = new Page("heath", 0, 7, rows.Select(r => new string(r.Select(c => "CWTL".Contains(c) ? '.' : c).ToArray())).ToArray(), rows.Select(_ => new string('a', wide)).ToArray(),
             new[] { new Zone("A", 0, "camp", all.IndexOf('C')) }, all.IndexOf('C'));
         return Enter(new(page, 1, new Dictionary<int, string>(), pieces, new Memory(new int[all.Length], new Dictionary<int, string>(), Array.Empty<Sighting>(), Array.Empty<int>()), Array.Empty<Done>()));
     }

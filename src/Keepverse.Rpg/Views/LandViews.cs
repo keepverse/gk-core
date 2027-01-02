@@ -22,7 +22,8 @@ public sealed record MarchingStack(string Kind, string Name, int Bodies);
 /// <param name="Hearsay">Nobody has seen it; somebody told.</param>
 /// <param name="State">How a thing is now.</param>
 public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? State, IReadOnlyList<UseView> Uses);
-public sealed record UseView(string With, int Effort, IReadOnlyList<GoodView> Gives);
+/// <param name="Sees">How far one sees from it, or 0.</param>
+public sealed record UseView(string With, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
 
 /// <summary>What happened after an order, in order. <paramref name="At"/> is where.</summary>
 public sealed record ToldView(string What, int Day, Hex At, string Who, string? Whom, IReadOnlyDictionary<string, int> Numbers);

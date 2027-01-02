@@ -61,6 +61,16 @@ public class LandTests
     }
 
     [Fact]
+    public void From_a_tree_one_sees_over_what_hides()
+    {
+        var w = Small.Draw("CLb....W.b");
+        Assert.Equal(0, w.Memory.Days[3]);
+        var step = Send(w, "use", with: "tree-1/hand");
+        Assert.Equal((1, 1, "wild-7"), (step.World.Memory.Days[3], step.World.Memory.Days[9], step.Told[^1].Whom));
+        Assert.Equal("tall", step.World.Find("tree-1")!.State);
+    }
+
+    [Fact]
     public void A_fight_costs_effort_and_who_is_beaten_falls_back()
     {
         var w = Small.Draw("C......", "..W....", ".......");

@@ -91,7 +91,7 @@ public sealed class WorldContent
 
     static ThingEntry Thing(Node n)
     {
-        var states = n.Map("states", (all, name) => State(all.Child(name))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
+        var states = n.Map("states", (all, name) => State(name, all.Child(name))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         var t = new ThingEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("start"), states);
         foreach (var to in states.Values.SelectMany(s => s.Uses.Select(u => u.To).Concat(s.After is { } a ? new[] { a.To } : Array.Empty<string>())).Append(t.Start))
             if (!states.ContainsKey(to)) throw n.Wrong($"there is no state '{to}'");
@@ -99,11 +99,12 @@ public sealed class WorldContent
         return t;
     }
 
-    static ThingState State(Node n)
+    static ThingState State(string name, Node n)
     {
         var s = new ThingState(n.Text("name"), n.Text("text"), n.Children("on").Select(u =>
         {
-            var use = new Use(u.Text("with"), u.Text("to"), u.Int("effort", 0), u.Map("gives", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+            var use = new Use(u.Text("with"), u.Text("to"), u.Int("effort", 0), u.Map("gives", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), u.Int("sees", 0));
+            if (use.Gives.Count == 0 && use.Sees == 0 && use.To == name) throw u.Wrong("nothing comes of it");
             u.End();
             return use;
         }).ToArray(), n.Has("after") ? After(n.Child("after")) : null);
@@ -120,7 +121,7 @@ public sealed class WorldContent
 
     LandEntry Land(Node n)
     {
-        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone")); s.End(); return x; }).ToArray();
+        IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near")); s.End(); return x; }).ToArray();
         var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("brush"), n.Text("water"), n.Text("stone"),
             Stands("wild"), Stands("things"), n.Texts("names"));
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");

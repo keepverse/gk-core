@@ -15,7 +15,8 @@ public sealed record ThingState(string Name, string Text, IReadOnlyList<Use> Use
 
 /// <param name="With">What it takes: the name of something a legion can do.</param>
 /// <param name="Gives">What can be carried away, by id.</param>
-public sealed record Use(string With, string To, int Effort, IReadOnlyDictionary<string, int> Gives);
+/// <param name="Sees">How far one sees from it, over everything that hides.</param>
+public sealed record Use(string With, string To, int Effort, IReadOnlyDictionary<string, int> Gives, int Sees);
 
 public sealed record Later(int Days, string To);
 
@@ -26,5 +27,6 @@ public sealed record Later(int Days, string To);
 public sealed record LandEntry(string Id, string Name, string Text, int Wide, int High, IReadOnlyList<string> Zones, string Spare, string Ridges, string Brush, string Water,
     string Stone, IReadOnlyList<Stand> Wild, IReadOnlyList<Stand> Things, IReadOnlyList<string> Names) : Entry(Id, Name, Text);
 
-/// <param name="Zone">How deep in the land, 1 next to the camp's own.</param>
-public sealed record Stand(string What, int Zone);
+/// <param name="Zone">How deep in the land: 0 is the camp's own part.</param>
+/// <param name="Near">It stands where one comes by, not where one has to look for it.</param>
+public sealed record Stand(string What, int Zone, bool Near);
