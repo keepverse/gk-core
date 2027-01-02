@@ -116,8 +116,12 @@ public sealed class Run
         return RunStep.To(Board(run with { Spoils = null, Bag = run.Bag.Append(taken).ToArray(), Contract = run.Contract + 1 }));
     }
 
-    /// <summary>Everyone who fought learns from it alike.</summary>
-    internal static RunState Earned(RunState run, BattleState field, int xp) => field.Fighters.Select(f => f.Build.Id).OfType<string>().Aggregate(run, (now, who) => now.With(who, p => p with { Xp = p.Xp + xp }));
+    /// <summary>Everyone who fought learns from it, and whoever is behind the hero learns faster.</summary>
+    internal static RunState Earned(RunState run, BattleState field, int xp)
+    {
+        var (c, level) = (field.Content, run.Hero.Level(field.Content));
+        return field.Fighters.Select(f => f.Build.Id).OfType<string>().Aggregate(run, (now, who) => now.With(who, p => p with { Xp = p.Xp + xp * (100 + c.Tuning.Behind * Math.Max(0, level - p.Level(c))) / 100 }));
+    }
 
     /// <param name="who">Whom it is for; the same for all that follow.</param>
     public RunStep Wear(RunState run, string item, string who = RunState.HeroId) => For(run, who, p =>
