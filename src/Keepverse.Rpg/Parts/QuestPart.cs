@@ -89,6 +89,8 @@ public sealed class QuestPart : IGamePart
 
     public IEnumerable<Command> Commands => new Command[] { new("quest.take", Take) { Gives = s => View(s.Run) }, new("quest.close", Close) { Gives = s => View(s.Run) } };
 
+    public string? Named(string id) => _quests.Find(id)?.Name;
+
     static Quests Of(RunState run) => run.Kept.Of<Quests>(Name) ?? Quests.None;
     static RunState With(RunState run, Quests quests) => run with { Kept = run.Kept.With(Name, quests) };
     static World.World? Land(RunState run) => run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World;

@@ -67,6 +67,10 @@ public sealed class Tuning
     /// <summary>Percent of its points an elite spends on something its kind may not care for.</summary>
     public int Leaning { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
+    /// <summary>On so many days a kind of creature has to be seen before anybody can say how it lives.</summary>
+    public int Watch { get; private set; }
+    /// <summary>So many levels behind what it would be if it came today, a wild legion moves on.</summary>
+    public int Outgrown { get; private set; }
     /// <summary>What people call a creature that is not like its kind.</summary>
     public IReadOnlyList<string> WildNames { get; private set; } = null!;
     public decimal LeastShare { get; private set; }
@@ -137,8 +141,11 @@ public sealed class Tuning
         (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();
         var elite = n.Child("elite");
-        (EliteCost, EliteLevels, EliteNames, WildNames, Leaning) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"), elite.Texts("wild"), elite.Int("leaning"));
+        (EliteCost, EliteLevels, EliteNames, Leaning) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"), elite.Int("leaning"));
         elite.End();
+        var wild = n.Child("wild");
+        (WildNames, Watch, Outgrown) = (wild.Texts("names"), wild.Int("watch"), wild.Int("outgrown"));
+        wild.End();
     }
 
     void ReadBattle(Node n)

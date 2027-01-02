@@ -25,14 +25,19 @@ public sealed class Herds : IWorldPart
         return new Dictionary<string, int> { [Marching.Bodies] = bodies, [Full] = bodies, [Level] = level, [Stacks] = rule.Wild.Stacks, [Round] = draw.Below(species.Wild!.Rounds.Count) };
     }
 
+    /// <summary>The hero's level when somebody was last on the land.</summary>
+    const string Known = "hero";
+
     public void Night(Door door, RandomStream draw)
     {
+        if (door.World.Of(Kinds.Legion).Select(l => l[Level]).DefaultIfEmpty(0).Max() is var level and > 0 && door.World.Notes.GetValueOrDefault(Known) != level) door.Through(Hand.Sim, Id, new World.Change.Note(Known, level));
         foreach (var p in door.World.Of(Kinds.Wild).ToArray())
         {
             if (p[Home] == 0) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Home, p.At + 1));
             Roam(door, door.World.Find(p.Id)!, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{Id}/{p.Id}/{door.World.Day}")));
             if ((door.World.Day + 1) % 7 == 0 && p[Marching.Bodies] < p[Full]) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Marching.Bodies, Math.Min(p[Full], p[Marching.Bodies] + Math.Max(1, p[Marching.Bodies] / 10))));
         }
+        MoveOn(door);
         Arrive(door);
     }
 
@@ -93,11 +98,20 @@ public sealed class Herds : IWorldPart
             door.Tell(Signs.Trod, from, p.Id, null, Hand.Sim, because, (Marching.Way, grid.Hexes[from].DirectionTo(grid.Hexes[on])), (Marching.Bodies, p[Marching.Bodies]));
     }
 
+    /// <summary>A legion the hero has outgrown is worth nobody's while. Some night it goes, if nobody looks, and another comes.</summary>
+    void MoveOn(Door door)
+    {
+        var (w, hero, sight) = (door.World, Math.Max(1, door.World.Notes.GetValueOrDefault(Known)), Sight.Of(_world, door.World));
+        foreach (var p in w.Of(Kinds.Wild).Where(p => p.State is null && !sight.Contains(p.At)).ToArray())
+            if (p[Level] + _content.Tuning.Outgrown <= Math.Max(1, hero + LandPart.Rule(_content, w.Page.ZoneAt(p[Home] > 0 ? p[Home] - 1 : p.At).Strength).Levels)
+                && RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/on/{p.Id}/{w.Day}")).Chance(20)) door.Through(Hand.Sim, Id, new World.Change.Take(p.Id));
+    }
+
     /// <summary>Where the land has room for a legion and there is none, one comes in some night, from where nobody looks.</summary>
     void Arrive(Door door)
     {
         var (w, land) = (door.World, _world.Lands[door.World.Page.Land]);
-        var hero = w.Of(Kinds.Legion).Select(l => l[Level]).DefaultIfEmpty(1).Max();
+        var hero = Math.Max(1, w.Notes.GetValueOrDefault(Known));
         for (var i = 0; i < land.Wild.Count; i++)
         {
             var place = FormattableString.Invariant($"wild-{i + 1}");

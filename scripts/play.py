@@ -19,7 +19,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   rename WHO NAME | lock WHO                                a name of your own; held fast
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
   take safe|even|bold                                       take a contract
-  creatures | meet safe|even|bold | make NAME               wild creatures: their book, a fight with them, what their parts make
+  creatures | make NAME | chronicle                         the book of wild creatures; what their parts make; what has happened
   out | map | home                                          leave camp for the land; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
   burn|freeze|smash|clear C,R | try burn C,R ...            change a hex beside the legion; `deeds` lists them, and who can
@@ -370,15 +370,18 @@ def page(p, name):
             print(f"  {n['state']:6} {n['name']}{' (needs ' + n['needs'] + ')' if n['needs'] else ''}: {n['text']} ~ {', '.join(near)}")
     elif name == "compendium":
         for c in v["creatures"]:
-            print(f"{c['name']}: {c['text']} {c['habit']} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
+            print(f"{c['name']}: {c['text']} {c['habit'] or 'How they live nobody can say yet: seen on %d days of the %d it takes.' % (c['watched']['days'], c['watched']['of'])} " + ", ".join(f"{f['name']} {f['value']}" for f in c["facts"]))
             for s in c["skills"]: print(f"  {s['name']}: {s['text']}")
             for g in c["parts"]: print(f"  {g['have']} {g['name']}, for the {' and the '.join(g['uses'])}. {g['text']}")
-            for h in c["herds"]:
-                print(f"  {h['strength']} {h['level']}: {h['bodies']} of {h['full']} bodies{', met before' if h['met'] else ''}. {h['opening']['name']}: {h['opening']['text']} Ground {', '.join(h['words'][g]['name'] for g in h['grounds'])}")
+            for h in c["where"]: print(f"  {h['bodies']} of level {h['level']} at {h['place']}, {spot(h['at'])}, {'they say' if h['hearsay'] else 'seen today' if h['ago'] == 0 else 'seen %d days ago' % h['ago']}")
             for r in c["recipes"]:
                 print(f"  make {item(r['makes'])}\n     needs " + ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in r["needs"]) + f"; {'ready' if r['ready'] else 'not yet'}{'' if r['owned'] is None else ', yours is of level %d' % r['owned']}{', your %s goes into it' % r['from'] if r['from'] else ''}; worn: {changes(r['changes'])}")
-        if last := v["last"]:
-            print(f"last time: {'won' if last['won'] else 'lost'}; {last['fell']} fell, {last['escaped']} got away, you lost {last['lost']} bodies; {last['dodged']} charges hit nobody, {last['walled']} ended at stone; {', '.join(notable(n) for n in last['notable']) or 'nothing out of the ordinary'}; parts " + ", ".join(f"{n} {g.split('.')[-1]}" for g, n in last["parts"].items()))
+        if v["unknown"]: print(f"{v['unknown']} more kinds live out there that nobody has seen.")
+    elif name == "chronicle":
+        called = lambda x: v["names"].get(x, x.split(".")[-1])
+        for f in v["facts"]:
+            n = ", ".join(f"{k} {x}" for k, x in f["numbers"].items() if x); w = ", ".join(f"{k} {called(x)}" for k, x in f["words"].items() if x != f["kind"])
+            print(f"  day {f['day']}, {f['place']}: {f['kind']} ({', '.join(called(x) for x in f['who'])}) {w}{'; ' + n if n else ''}{' [' + ', '.join(notable(m) for m in f['notable']) + ']' if f['notable'] else ''}")
     elif name == "drop":
         if v["cost"]: print(v["cost"])
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
@@ -485,11 +488,7 @@ def act(p, words):
         if v["before"]: told(v, v["before"]["events"])
         field(v)
     elif do == "creatures": page(p, "compendium")
-    elif do == "meet":
-        p.send("wild.meet", herd=find([h for c in p.read("compendium")["creatures"] for h in c["herds"]], rest[0], "strength")["id"])
-        v = p.read("battle")
-        if v["before"]: told(v, v["before"]["events"])
-        field(v)
+    elif do == "chronicle": page(p, "chronicle")
     elif do == "make":
         r = find([r for c in p.read("compendium")["creatures"] for r in c["recipes"]], " ".join(rest), "id"); p.send("good.make", recipe=r["id"])
         page(p, "hero"); return {"made": r["makes"]["name"]}

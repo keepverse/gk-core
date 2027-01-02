@@ -12,7 +12,8 @@ public sealed class LandPart : IGamePart
     /// <summary>The one legion there is until the player can split it.</summary>
     const string Ours = "legion-1";
 
-    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Joined = new("joined", new[] { "bodies" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
+    internal static readonly FactKind Saw = new("saw", new[] { "bodies" }, new[] { "what" });
+    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Joined = new("joined", new[] { "bodies" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
 
     /// <summary>What a save keeps of it.</summary>
     /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
@@ -75,6 +76,8 @@ public sealed class LandPart : IGamePart
         new Command("land.welcome", Welcome) { Gives = step => new MapReport(Array.Empty<ToldView>(), View(step.Run, Of(step.Run)!), step.Run.Place) },
         new Command("land.meet", Meet) { Foresees = (run, give) => Of(run) is { } w && _land.Foresee(w, Meeting(w, give)).Refusal is { } why ? new(null, why) : new(new NowAt("battle")) },
     };
+
+    public string? Named(string id) => _world.Things.Find(id)?.Name ?? _world.Deeds.Find(id)?.Name ?? _world.Rules.Find(id)?.Name ?? _world.Lands.Find(id)?.Name;
 
     sealed record On(bool Creeps);
 
@@ -261,7 +264,7 @@ public sealed class LandPart : IGamePart
         var (us, wild) = (w.Find(legion)!, w.Find(wildId)!);
         var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"meet/{wild.Id}/{w.Day}"));
         var opening = _content.Openings.All.FirstOrDefault(o => o.Hold is not null == resting) ?? _content.Openings.All[0];
-        var herd = new Herd(wild.Id, wild.What, "", wild[Herds.Level], wild[Marching.Bodies], 0, wild[Herds.Full], wild.State);
+        var herd = new Herd(wild.Id, wild.What, wild[Herds.Level], wild[Marching.Bodies], wild.State);
         var place = w.Page.ZoneAt(wild.At).Name;
         var fight = WildMaker.Make(_content, draw, herd, wild[Herds.Stacks], opening, foes => LandField.Around(_content, _world, w, wild.At, us.At, opening, foes)) with
         { From = Name, Title = FormattableString.Invariant($"{_content.Species[wild.What].Name} at {place}"), Day = w.Day, Where = place };

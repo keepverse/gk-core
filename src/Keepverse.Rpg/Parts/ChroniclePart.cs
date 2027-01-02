@@ -2,6 +2,10 @@ using Keepverse.World;
 
 namespace Keepverse.Rpg;
 
+/// <param name="Facts">In the order they happened.</param>
+/// <param name="Names">What the ids in them are called.</param>
+public sealed record ChronicleView(IReadOnlyList<World.Fact> Facts, IReadOnlyDictionary<string, string> Names);
+
 /// <summary>Writes down every fight, whoever made it.</summary>
 internal sealed class ChroniclePart : IGamePart
 {
@@ -13,6 +17,20 @@ internal sealed class ChroniclePart : IGamePart
 
     public const string Name = "chronicle";
     public string Id => Name;
+
+    readonly Func<string, string?> _named;
+
+    public ChroniclePart(Func<string, string?> named) => _named = named;
+
+    /// <summary>What the player could know, and nothing else. It tells no story: whoever shows it finds the words.</summary>
+    public IEnumerable<Page> Pages => new Page[]
+    {
+        new(Name, run =>
+        {
+            var facts = Of(run).Read(knownTo: Chronicle.Everyone).ToArray();
+            return new(new ChronicleView(facts, facts.SelectMany(f => f.Who.Concat(f.Words.Values)).Distinct().Select(id => (Id: id, Name: _named(id))).Where(x => x.Name is not null).ToDictionary(x => x.Id, x => x.Name!)));
+        }),
+    };
 
     public static Chronicle Of(RunState run) => run.Kept.Of<Chronicle>(Name) ?? new Chronicle();
 

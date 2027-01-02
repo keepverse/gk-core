@@ -35,11 +35,13 @@ public sealed class Game
         _pages = new CampPages(Rules, run);
         var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)),
             (at, species, bodies) => _parts!.Select(p => p.Welcome(at, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(at.WithStack(species, bodies))) { Pages = _pages };
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, _pages), new ChroniclePart(Named) }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
     }
+
+    string? Named(string id) => _parts.Select(p => p.Named(id)).FirstOrDefault(n => n is not null);
 
     /// <summary>A name has one owner; two parts that bring the same one are a mistake of whoever joined them.</summary>
     static Dictionary<string, T> Once<T>(string what, IEnumerable<T> all, Func<T, string> id, Func<T, string> owner)

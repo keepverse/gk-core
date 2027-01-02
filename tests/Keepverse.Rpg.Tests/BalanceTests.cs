@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Collections.Concurrent;
 using System.Globalization;
+using Keepverse.World;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -92,14 +93,20 @@ public sealed class BalanceTests
     [Fact]
     public void A_fight_with_wild_creatures_pays_about_what_a_contract_pays_and_never_takes()
     {
-        var game = new Game(Pack.Content, () => 1);
+        var land = WorldContent.Load(Path.Combine(Path.GetDirectoryName(Pack.Folder)!, "world"));
+        var (game, herds) = (new Game(Pack.Content, () => 1, LandPart.With(land)), new Herds(Pack.Rules, land));
         foreach (var (path, level) in new[] { ("Kiln", 1), ("Captain", 3), ("Ram", 6), ("Kiln", 9) })
-            foreach (var strength in Pack.Content.Tuning.Offers.Select(o => o.Name))
+            foreach (var (strength, n) in Pack.Content.Tuning.Offers.Select((o, i) => (o.Id, i)))
             {
-                var run = GrownHero.Of(path, level).Run(977);
-                var herd = ((CompendiumView)game.Read(run, "compendium").Value!).Creatures.SelectMany(c => c.Herds).Single(h => h.Strength == strength);
+                var run = game.Send(GrownHero.Of(path, level).Run(977), "land.enter", default).Run!;
+                var door = new Door(land, run.Kept.Of<LandPart.Kept>("map")!.World);
+                var what = Pack.Content.Species.All.Where(s => s.Wild is not null).ElementAt(n).Id;
+                var grid = door.World.Page.Grid;
+                var at = Enumerable.Range(0, 6).Select(d => grid.Neighbour(door.World.Find("legion-1")!.At, d)).First(h => h >= 0 && Land.GroundAt(land, door.World, h).Cost is not null);
+                door.Through(Hand.Sim, "test", new World.Change.Put(new Piece("wild-99", Kinds.Wild, what, at, herds.Census(what, strength, level, new RandomStream(5)))));
+                door.See(Sight.Of(land, door.World));
                 var before = run.Hero.Xp;
-                run = game.Send(run, "wild.meet", JsonSerializer.SerializeToElement(new { herd = herd.Id })).Run!;
+                run = game.Send(run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) }, "land.meet", JsonSerializer.SerializeToElement(new { whom = "wild-99" })).Run!;
                 while (run.Live!.Outcome == Outcome.None) run = new Run(Pack.Rules).Act(run, Greedy.Choose(run.Live)).Run;
                 run = game.Send(run, "battle.leave", default).Run!;
                 var contract = Pack.Content.Tuning.Contract is var t ? t.Xp + t.XpPerLevel * level : 0;
