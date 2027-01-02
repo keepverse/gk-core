@@ -59,6 +59,38 @@ public sealed class CostTests
         Assert.Equal(100, Breath(Do(Field(Costly("\"breath\": -40"), breath: 90), First)));
     }
 
+    /// <summary>Every blow of the hero costs much, and there is a skill that everybody knows, which gives it back and leaves one open.</summary>
+    static readonly RpgRules Breathing = Small.With(Array.Empty<IActorPart>(), ("skills", Shove, Shove + ", \"costs\": {\"breath\": 60}"),
+        ("skills", "\"range\": 0, \"coef\": 1, \"cooldown\": 0 }", "\"range\": 0, \"coef\": 1, \"cooldown\": 0, \"costs\": {\"breath\": 60} },\n  {\"id\": \"skill.rest\", \"only\": \"-\", \"name\": \"Rest\", \"text\": \"-\", \"slot\": \"Main\", \"tags\": [], \"shape\": \"friend\", \"range\": 0, \"cooldown\": 0, \"status\": \"status.stun\", \"everybody\": true, \"costs\": {\"breath\": -70}}"));
+
+    static readonly BattleCommand Hit = BattleCommand.Use("skill.hit", new(1, 0));
+
+    [Fact]
+    public void Everybody_knows_what_is_for_everybody_and_a_refusal_names_what_gives_it_back()
+    {
+        var s = Field(Breathing, breath: 45);
+        Assert.All(s.Fighters, f => Assert.Contains("skill.rest", f.Stats.Actor.Actions));
+        Assert.Equal("Needs 60 Breath, and there is 45. Rest gives it back.", Battle.Refuse(s, Hit));
+        var rest = BattleCommand.Use("skill.rest", default);
+        var left = BattlePages.Preview(s, Battle.Imagine(s, rest), rest).Outcomes.Single(o => o.Actor == "hero").Pools.Single();
+        Assert.Equal((new Change(45, 100), 100), (left.Left, left.Most));
+    }
+
+    [Fact]
+    public void A_mind_strikes_while_it_can_pay_and_gets_its_breath_back_when_it_cannot()
+    {
+        var s = Field(Breathing);
+        var done = new List<string>();
+        for (var turn = 0; turn < 2; turn++)
+        {
+            var step = Battle.Apply(s, BattleCommand.End);
+            s = step.State;
+            done.AddRange(step.Events.OfType<Acted>().Where(a => a.Actor == "foe-1").Select(a => a.Skill));
+        }
+        // The post knows its blow and what everybody knows; the blow costs more than half of what it has.
+        Assert.Equal(new[] { "skill.hit", "skill.rest" }, done.Take(2));
+    }
+
     [Fact]
     public void What_somebody_comes_with_is_what_they_have_and_thrift_makes_it_last()
     {

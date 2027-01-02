@@ -14,6 +14,27 @@ public sealed class PileTests
         foreach (var thief in new[] { "foe.walker", "foe.coward" }) (Camp.Of(json, thief)["mind"]!["packs"], Camp.Of(json, thief)["hp"]) = (1000, 30);
     });
 
+    /// <summary>These care little for a pack.</summary>
+    static readonly Camp Careless = new((file, json) =>
+    {
+        if (file == "species") Camp.Of(json, "foe.walker")["mind"]!["packs"] = 1;
+    });
+
+    [Fact]
+    public void A_thief_fights_on_with_what_is_not_worth_leaving_for()
+    {
+        Build Mine(string species, Side side, params (string, int)[] pack) =>
+            Build.Stack(Careless.Content, species, 1, 1, side) with { Known = pack.Length == 0 ? Kept.Nothing : Kept.Nothing.With("band", new Burden("burden.heavy", 100, Packs.Of(pack))) };
+        var s = Field(Careless, Mine("kin.plain", Side.Warband, ("good.lead", 1)), new(-1, 0), new[] { (Mine("foe.walker", Side.Enemy), new Hex(4, 0)), (Mine("foe.post", Side.Enemy), new Hex(0, 4)) }, "");
+        s = Battle.Apply(s, BattleCommand.Down).State;
+        s = Battle.Apply(s, BattleCommand.Move(new(-4, 0))).State;
+        for (var turn = 0; turn < 3 && s.Piles.All(p => p.By is null); turn++) s = Battle.Apply(s, BattleCommand.End).State;
+        var pile = See(s).Piles.Single();
+        Assert.Equal(("foe-1", true, (int?)null), (pile.By, pile.Stays, pile.Off));
+        for (var turn = 0; turn < 3; turn++) s = Battle.Apply(s, BattleCommand.End).State;
+        Assert.False(s.Fighters[1].Left);
+    }
+
     static Build Of(string species, Side side, string level = "burden.heavy", params (string, int)[] pack) =>
         Build.Stack(Camp.Content, species, 1, 1, side) with { Known = pack.Length == 0 ? Kept.Nothing : Kept.Nothing.With("band", new Burden(level, 100, Packs.Of(pack))) };
 
