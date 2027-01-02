@@ -176,7 +176,14 @@ def field(view):
 
 
 def piles(view):
-    for x in view["piles"]: print(f"% at {at(x['at'])}: the pack of {letter(x['owner'])}, {x['left']}% left: " + (", ".join(f"{f['value']} {f['name']}" for f in x["holds"]) or "nothing of use"))
+    for x in view["piles"]:
+        where = f"% at {at(x['at'])}: the pack of {letter(x['owner'])}" if not x["by"] else f"% {letter(x['by'])} at {at(x['at'])} has the pack of {letter(x['owner'])} on its back, {over(x['off'])}"
+        print(where + ": " + (", ".join(f"{f['value']} {f['name']}" for f in x["holds"]) or "nothing of use"))
+
+
+def over(turn):
+    """When a thief is over the rim, counted in its own turns from the next one."""
+    return "and finds no way out" if not turn else f"over the rim in its {'next' if turn == 1 else '%d%s' % (turn, {2: 'nd', 3: 'rd'}.get(turn, 'th'))} turn"
 
 
 def good(fact):
@@ -202,8 +209,10 @@ def plan(view, i):
     # Said once when it is only what the blow itself says.
     told = [(i["target"], i["amount"])] if i["skill"] else []
     hurt = ", ".join(f"{letter(h['actor'])} {h['amount']}{' FALLS' if h['falls'] else ''}" for h in i["harms"] if h["falls"] or (h["actor"], h["amount"]) not in told)
-    spoils = "".join(f"; spoils the pack of {letter(x['owner'])} ({x['left']}% left)" for x in i["spoils"])
-    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{spoils}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
+    owners = [letter(x["owner"]) for x in i["takes"]] or [letter(x["owner"]) for x in view["piles"] if x["by"] == i["actor"]]
+    gone = f"gone with it {'this turn' if i['off'] == 1 else 'in %d turns, this one counted' % i['off']}" if i["off"] else "no way out"
+    packs = f"; {'TAKES' if i['takes'] else 'makes for the rim with'} the pack of {', '.join(owners)}, {gone}" if owners else ""
+    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{packs}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
 
 
 def walks(view, intent):
@@ -242,7 +251,9 @@ def told(view, events):
         elif kind == "ActorFell": line.append(f"{who(e['actor'])} FALLS")
         elif kind == "PutDown": line.append(f"{who(e['actor'])} puts its pack down at {at(e['at'])}")
         elif kind == "LeftBehind": line.append(f"its pack lies at {at(e['at'])}")
-        elif kind == "Spoiled": line.append(f"{who(e['actor'])} SPOILS the pack of {who(e['owner'])}: {e['left']}% left")
+        elif kind == "TakenUp": line.append(f"{who(e['actor'])} TAKES the pack of {who(e['owner'])}")
+        elif kind == "Dropped": line.append(f"the pack of {who(e['owner'])} lies at {at(e['at'])} again")
+        elif kind == "CarriedOff": line.append(f"{who(e['actor'])} CARRIES OFF the pack of {who(e['owner'])}")
         elif kind == "Ended": line.append(e["result"].upper())
     if line: print("  " + "; ".join(line))
 
@@ -570,7 +581,7 @@ def backs(v):
 def brought(last):
     """What the last fight did to what is carried."""
     if not last: return
-    parts = [(last["taken"], "off their backs"), (last["parts"], "off their bodies"), (last["lost"], "lost on the field"), (last["gone"], "gone with those who left")]
+    parts = [(last["taken"], "off their backs"), (last["parts"], "off their bodies"), (last["lost"], "carried off" if last["won"] else "lost on the field"), (last["gone"], "gone with those who left")]
     print("the fight: " + ("; ".join(f"{things(t)} {text}" for t, text in parts if t) or "brought nothing to carry"))
 
 

@@ -37,7 +37,8 @@ public sealed class Herds : IWorldPart
         {
             if (p[Home] == 0) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Home, p.At + 1));
             Roam(door, door.World.Find(p.Id)!, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{Id}/{p.Id}/{door.World.Day}")));
-            if ((door.World.Day + 1) % 7 == 0 && p[Marching.Bodies] < p[Full]) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Marching.Bodies, Math.Min(p[Full], p[Marching.Bodies] + Math.Max(1, p[Marching.Bodies] / 10))));
+            // Whoever has gone on in the meantime grows no more here.
+            if ((door.World.Day + 1) % 7 == 0 && door.World.Find(p.Id) is { } still && still[Marching.Bodies] < still[Full]) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Marching.Bodies, Math.Min(still[Full], still[Marching.Bodies] + Math.Max(1, still[Marching.Bodies] / 10))));
         }
         MoveOn(door);
         Arrive(door);

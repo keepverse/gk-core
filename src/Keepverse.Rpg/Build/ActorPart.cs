@@ -34,8 +34,7 @@ public interface IActorPart
     IEnumerable<Fact> Tells(RpgContent content, Kept known) => Array.Empty<Fact>();
 
     /// <summary>What lies there when they put down or left behind what they bore.</summary>
-    /// <param name="times">How often an enemy has been at it.</param>
-    IEnumerable<Fact> Lies(RpgContent content, Kept known, int times) => Array.Empty<Fact>();
+    IEnumerable<Fact> Lies(RpgContent content, Kept known) => Array.Empty<Fact>();
 }
 
 /// <summary>The parts every game has.</summary>

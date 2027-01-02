@@ -32,15 +32,9 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 public sealed record ControlTuning(int Least, int Late, int Wild, string Leaderless);
 
 /// <summary>Packs on the ground.</summary>
-/// <param name="Spoils">Percent of what is left that an enemy spoils by ending its turn there.</param>
-/// <param name="Near">What it is worth to a mind to be one hex away, as a part of being there; further off it is that much less.</param>
-public sealed record PileTuning(int Spoils, decimal Near)
-{
-    /// <summary>Percent that is left when somebody has been at it so many times.</summary>
-    public decimal Left(int times) => Enumerable.Repeat(100 - Spoils, times).Aggregate(100m, (left, keeps) => left * keeps / 100);
-    /// <summary>The same of whole units: what is not whole any more is gone.</summary>
-    public int Left(int units, int times) => Enumerable.Repeat(100 - Spoils, times).Aggregate(units, (left, keeps) => left * keeps / 100);
-}
+/// <param name="Status">Of an enemy that has taken one.</param>
+/// <param name="Near">What it is worth to a mind to be a turn away, as a part of being there; every turn more is that part again.</param>
+public sealed record PileTuning(string Status, decimal Near);
 
 /// <summary>Where the warband stands at first.</summary>
 public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Commanders, IReadOnlyList<Hex> Stacks)
@@ -183,7 +177,7 @@ public sealed class Tuning
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();
         var piles = n.Child("piles");
-        Piles = End(piles, new PileTuning(piles.Int("spoils"), piles.Number("near")));
+        Piles = End(piles, new PileTuning(piles.Text("status"), piles.Number("near")));
         var control = n.Child("control");
         Control = End(control, new ControlTuning(control.Int("least"), control.Int("late"), control.Int("wild"), control.Text("leaderless")));
         var s = n.Child("starts");
