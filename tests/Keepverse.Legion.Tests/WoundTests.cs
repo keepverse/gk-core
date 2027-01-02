@@ -80,6 +80,8 @@ public class WoundTests
     {
         var run = Start(new Wound(2, 0), new Wound(2, 0)).With("ada", p => p with { Legion = Person.Resting });
         var part = new WoundPart(Parts.Wounds, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
+        // Whoever would not live through the nights of a contract is told so before it is taken.
+        Assert.Equal(new[] { true, false }, new[] { 6, 5 }.Select(since => View(Start(new Wound(3, since) { Marching = true }, null)).Hurt.Single().Doomed));
         RunState Nights(int from) => Enumerable.Range(from, 9).Aggregate(run, (now, day) => part.Night(now, new(day, NightSpent.Land, Water: true, Rested: false)));
         run = Nights(1);
         Assert.Equal((RunState.HeroId, 3), View(run).Hurt.Select(w => (w.Who, w.Tier)).Single());

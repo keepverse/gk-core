@@ -4,7 +4,8 @@ namespace Keepverse.World;
 /// This system hears who trod where and knows nothing else about them.</summary>
 public sealed class Signs : IWorldPart
 {
-    /// <summary>What a system tells for every hex somebody of its own has crossed: <see cref="Way"/> is where they went on to.</summary>
+    /// <summary>What a system tells for every hex somebody of its own has crossed, and of what kind they are, for by morning they may
+    /// be gone: <see cref="Way"/> is where they went on to.</summary>
     public const string Trod = "trod";
 
     readonly WorldContent _content;
@@ -20,10 +21,9 @@ public sealed class Signs : IWorldPart
         // The newest lie on top; nothing stays on stone or water, where nobody can read it.
         foreach (var t in door.Told.Where(t => t.What == Trod && t.Day == w.Day - 1).ToArray())
         {
-            if (!Land.GroundAt(_content, door.World, t.At).Tracks) continue;
+            if ((t.Whom ?? door.World.Find(t.Who)?.What) is not { } what || !Land.GroundAt(_content, door.World, t.At).Tracks) continue;
             var id = FormattableString.Invariant($"sign-{t.At}");
             if (door.World.Find(id) is not null) door.Through(Hand.Sim, Id, new Change.Take(id));
-            var what = door.World.Find(t.Who)?.What ?? t.Who;
             door.Through(Hand.Sim, Id, new Change.Put(new(id, Kinds.Sign, what, t.At, new Dictionary<string, int>(t.Numbers), null, w.Day)));
         }
     }
