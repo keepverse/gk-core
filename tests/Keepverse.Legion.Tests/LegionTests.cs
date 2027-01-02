@@ -135,6 +135,7 @@ public class LegionTests
         run = run with { People = run.People.Append(Someone("ada", 12)).Append(Someone("bo", 1) with { Legion = Person.Resting }).ToArray() };
         // 80 are free and the hero leads 10 of the 70 others.
         Assert.Equal(60, View(run).Stacks.Sum(s => s.Short));
+        Assert.Equal(("red", 0m, 20m), View(run).Stacks.First(s => s.Short > 0).Lacks.Select(l => (l.Id, l.Left, l.Asks)).Single());
         run = Do(run, "legion.lead", new { stack = "stack-3", who = "ada" });
         Assert.Equal(new[] { "stack-3" }, View(run).Leaders.Single(l => l.Id == "ada").Leads);
         // Ada's 1200 lead 60: nobody is left over.

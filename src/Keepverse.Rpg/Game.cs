@@ -81,8 +81,11 @@ public sealed class Game
     }
 
     /// <summary>What the command would change. It runs the command itself and throws the new run away.</summary>
-    public GameAnswer Preview(RunState? run, string command, JsonElement give) => Given(run, command, (c, now) =>
+    /// <param name="page">Any page as it would be then, in place of what the command itself has to show: what one part does may
+    /// matter most to another.</param>
+    public GameAnswer Preview(RunState? run, string command, JsonElement give, string? page = null) => Given(run, command, (c, now) =>
     {
+        if (page is not null) return c.Do(now, give) is { Refusal: null } then ? Read(then.Run, page) : new(null, c.Do(now, give).Refusal);
         if (c.Foresees?.Invoke(now, give) is { } seen) return seen;
         var step = c.Do(now, give);
         return step.Refusal is not null ? new(null, step.Refusal) : new(c.Shows?.Invoke(now, step, give));

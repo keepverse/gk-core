@@ -42,11 +42,15 @@ public class AltarTests
         var bodies = fallen.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies));
         run = Do(run, "battle.leave", new { });
         Assert.Equal(20 * bodies, View(run).Souls);
+        Assert.Equal((bodies, 20 * bodies), (View(run).Last.Sum(x => x.Bodies), View(run).Last.Sum(x => x.Souls)));
 
         // One costs twice its own souls.
         var offer = View(run).Bodies[0];
         Assert.Equal(40, offer.Price);
         var had = run.Stacks.Sum(s => s.Bodies);
+        // What one more would do to the legion can be seen before it is paid.
+        var then = (LegionView)G.Preview(run, "altar.bodies", Give(new { species = offer.Kind, bodies = 1 }), "legion").Value!;
+        Assert.Equal(had + 1, then.Stacks.Sum(s => s.Bodies));
         run = Do(run, "altar.bodies", new { species = offer.Kind, bodies = 1 });
         Assert.Equal((had + 1, 20 * bodies - 40), (run.Stacks.Sum(s => s.Bodies), View(run).Souls));
         Assert.Contains("you have", No(run, "altar.bodies", new { species = offer.Kind, bodies = 50 }));

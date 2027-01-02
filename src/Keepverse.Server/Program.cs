@@ -58,7 +58,7 @@ play.MapPost("/preview", (Ask ask) =>
 {
     lock (turn)
     {
-        var answer = game.Preview(Run(ask.Save), ask.Command!, ask.Give);
+        var answer = game.Preview(Run(ask.Save), ask.Command!, ask.Give, ask.Page);
         return Answer(answer.Value, answer.Refusal, ask.Save);
     }
 });

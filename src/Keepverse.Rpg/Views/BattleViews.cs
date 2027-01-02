@@ -8,6 +8,8 @@ public sealed record ActorView(string Id, string Kind, string Name, string Side,
 {
     /// <summary>Percent of the player's will it carries out; 100 when it obeys.</summary>
     public decimal Control { get; init; } = 100;
+    /// <summary>Which of its side's stacks it is, or which of its leaders, from 1: two stacks of one kind share a name.</summary>
+    public int Place { get; init; } = 1;
     /// <summary>How near the next turn of its own is, out of 100.</summary>
     public decimal Tug { get; init; }
 }
@@ -123,7 +125,7 @@ public static class BattlePages
         var rank = !f.Build.Unique ? "troop" : f.Side == Side.Enemy ? "elite" : f.Build.Id is null or RunState.HeroId ? "hero" : "commander";
         return new(f.Name, f.Build.Species, f.Build.Name, f.Side == Side.Warband ? "warband" : "enemy", rank, f.Hex, new(f.Hp, f.MaxHp), new(f.Bodies, f.StartBodies), f.Ward, Statuses(s.Content, f), Facts(s, f),
             s.Content.WeaponOf(f.Build.Gear), f.Build.Gear.Count > 0 ? CampPages.Outfit(s.Content, f.Build.Gear) : null)
-        { Control = f.Stats.Control, Tug = f.Tug };
+        { Control = f.Stats.Control, Tug = f.Tug, Place = 1 + s.Fighters.TakeWhile(o => o != f).Count(o => o.Side == f.Side && o.Build.Unique == f.Build.Unique) };
     }
 
     static IReadOnlyList<StatusView> Statuses(RpgContent c, Fighter f) => !f.Alive ? Array.Empty<StatusView>()
