@@ -18,6 +18,13 @@ public sealed class OneActorTests
     {
         var run = new Run(Pack.Rules);
         var step = run.Create(5, "Wren", species, null, C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+        // Nobody begins as a kind dearer than a whole warband, but one of them leads as well as anybody.
+        if (!C.Begins(C.Species[species]))
+        {
+            Assert.Contains("Nobody begins as", step.Refusal);
+            step = run.Create(5, "Wren", C.Species.All.First(C.Begins).Id, null, C.Tuning.StartStacks[0], Pack.Scores(4, 1, 1, 3, 1));
+            step = step with { Run = step.Run.With(RunState.HeroId, p => p with { Species = species }) };
+        }
         Assert.Null(step.Refusal);
         step = run.Take(step.Run, step.Run.Offers[0].Id);
         var (hero, blow) = (step.Run.Live!.Fighters[0], C.Species[species].Blow);
@@ -71,6 +78,32 @@ public sealed class OneActorTests
     }
 
     /// <summary>An elite is as strong as its level, its points and its gear make anyone; nothing else is added.</summary>
+    /// <summary>A captain's name is somebody: the same kind, trait and love wherever it turns up, as long as names last.</summary>
+    [Fact]
+    public void A_captain_is_the_same_person_on_every_board()
+    {
+        var run = GrownHero.Of("Ram", 7).Run(11);
+        var met = new List<Foe>();
+        for (var board = 0; board < 12; board++)
+        {
+            met.AddRange(run.Offers.SelectMany(o => o.Fight.Foes).Where(f => f.Elite));
+            run = new Run(Pack.Rules).TakeDrop(run with { Spoils = new Spoils(new[] { Pack.Item("base.coat", 1) }) }, "base.coat1").Run;
+        }
+        Assert.All(run.Offers, o => Assert.Equal(o.Fight.Foes.Count(f => f.Elite), o.Fight.Foes.Where(f => f.Elite).Select(f => f.Title).Distinct().Count()));
+        var kinds = met.GroupBy(f => f.Title!).Where(g => g.Count() > 1).Select(g => g.Select(f => f.Species).Distinct().Count()).ToArray();
+        Assert.True(kinds.Length > 5 && kinds.Count(n => n == 1) >= kinds.Length * 3 / 4, string.Join(" ", kinds));
+        Assert.All(met.GroupBy(f => (f.Title, f.Species)), g => Assert.Single(g.Select(f => (f.Trait, f.Leans)).Distinct()));
+    }
+
+    /// <summary>However many captains were met in however many ways, there is another board.</summary>
+    [Fact]
+    public void A_board_is_drawn_even_when_every_way_of_every_captain_was_seen()
+    {
+        var run = GrownHero.Of("Ram", 9).Run(3) with { Spoils = new Spoils(new[] { Pack.Item("base.coat", 1) }) };
+        run = run with { Captains = C.Species.All.SelectMany(s => C.Openings.All.Select(o => new Captain(s.Id, o.Id))).ToArray() };
+        Assert.Equal(C.Tuning.Offers.Count, new Run(Pack.Rules).TakeDrop(run, run.Spoils!.Items[0].Id).Run.Offers.Count);
+    }
+
     /// <summary>However few are left, somebody has work for them.</summary>
     [Fact]
     public void A_hero_alone_still_finds_contracts()
@@ -78,7 +111,10 @@ public sealed class OneActorTests
         foreach (var level in new[] { 1, 2, 4, 7, 10 })
         {
             var alone = GrownHero.Of("Ram", level).Run(3) with { Stacks = Array.Empty<Stack>(), Spoils = new Spoils(new[] { Pack.Item("base.coat", 1) }) };
-            Assert.Equal(C.Tuning.Offers.Count, new Run(Pack.Rules).TakeDrop(alone, alone.Spoils!.Items[0].Id).Run.Offers.Count);
+            var offers = new Run(Pack.Rules).TakeDrop(alone, alone.Spoils!.Items[0].Id).Run.Offers;
+            Assert.Equal(C.Tuning.Offers.Count, offers.Count);
+            // No captain waits for somebody who has nobody, but where one is sure.
+            Assert.All(offers.Where(o => !C.Tuning.Offers.Single(r => r.Name == o.Kind).EliteSure), o => Assert.Null(o.Fight.Captain));
         }
     }
 

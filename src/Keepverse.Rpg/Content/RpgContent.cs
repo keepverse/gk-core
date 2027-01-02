@@ -88,6 +88,10 @@ public sealed class RpgContent
     /// <summary>The base of the weapon among these items.</summary>
     public string? WeaponOf(IEnumerable<Item> worn) => worn.FirstOrDefault(i => Bases[i.Base].Slot == GearSlot.Weapon)?.Base;
 
+    /// <summary>Whether a tale can begin with one of this kind: nobody does who is dearer than a whole warband that sets out. They can
+    /// still be anything later.</summary>
+    public bool Begins(SpeciesEntry s) => s.Cost < Tuning.StartWorth;
+
     /// <summary>How many of this stack march with a new hero of this species.</summary>
     public int StartBodies(string hero, string stack) => Math.Max(1, (int)((Tuning.StartWorth - Species[hero].Cost) / Species[stack].Cost));
 

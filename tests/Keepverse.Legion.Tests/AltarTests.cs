@@ -96,6 +96,19 @@ public class AltarTests
         Assert.InRange(View(run).Rungs.Sum(r => r.Each), 99.9m, 100.1m);
     }
 
+    /// <summary>The very first who answers is somebody to be glad of; after that the chances are what the page says.</summary>
+    [Fact]
+    public void The_first_who_answers_is_never_of_the_commonest()
+    {
+        Assert.Equal("cultivated", View(Start(100)).First);
+        for (ulong seed = 1; seed <= 60; seed++)
+        {
+            var run = Do(Start(100) with { Seed = seed }, "altar.call", new { rite = "open", count = 1 });
+            Assert.True(run.People[^1].Origin!.Rarity >= Rung.Cultivated);
+            Assert.Null(View(run).First);
+        }
+    }
+
     [Fact]
     public void A_body_becomes_somebody()
     {
