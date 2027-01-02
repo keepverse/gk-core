@@ -4,7 +4,8 @@ namespace Keepverse.Rpg;
 
 public sealed record PointGift(string Channel, Op Op, double Amount, TagSet For);
 
-public sealed record AttributeEntry(string Id, string Name, string Text, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
+/// <param name="Posture">The way of fighting it belongs to. It is a word to sort by and no rule reads it: how somebody fights is only where their points lie.</param>
+public sealed record AttributeEntry(string Id, string Name, string Text, string Posture, IReadOnlyList<PointGift> PerPoint) : Entry(Id, Name, Text);
 
 /// <param name="Makes">The ground it leaves on the hex it is aimed at.</param>
 /// <param name="Marks">The skill that lands there when its owner acts again.</param>
@@ -114,7 +115,8 @@ public sealed record AffixEntry(string Id, string Name, string Text, IReadOnlyLi
 public sealed record FabledEntry(string Id, string Name, string Text, string Base, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text);
 
 /// <param name="Arm">The attribute it belongs to; none for a bridge between two arms.</param>
-public sealed record NodeEntry(string Id, string Name, string Text, string? Arm, int X, int Y, IReadOnlyList<string> Links, Need Need, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text)
+/// <param name="Asks">What it costs, in goods from the creatures and places it is about.</param>
+public sealed record NodeEntry(string Id, string Name, string Text, string? Arm, int X, int Y, IReadOnlyList<string> Links, Need Need, IReadOnlyDictionary<string, int> Asks, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text)
 {
     /// <summary>The free middle of the tree, as a link.</summary>
     public const string Centre = "centre";

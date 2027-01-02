@@ -113,17 +113,13 @@ public sealed class Run
     public RunStep Leave(RunState run)
     {
         if (run.Battle is null) return RunStep.No(run, "There is no battle.");
-        var (t, live, contract) = (_content.Tuning.Contract, run.Live!, run.Taken!);
-        var won = live.Outcome == Outcome.Won;
-        var foes = live.Fighters.Where(f => f.Side == Side.Enemy).ToArray();
-        var broken = foes.Sum(f => (decimal)(f.MaxHp - f.Hp)) / foes.Sum(f => (decimal)f.MaxHp);
-        var xp = won ? contract.Xp : Rounding.HalfUp(contract.Xp * t.LossShare / 100m * broken);
-        var fallen = foes.Where(f => f.Build.Unique && f.Fell).Select(f => f.Build.Name);
-        var after = Earned(run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, xp);
-        after = after with { News = new News(won, xp, after.Hero.Level(_content) > run.Hero.Level(_content)) };
+        var (live, contract, story) = (run.Live!, run.Taken!, FightStory.Of(_rules, run));
+        var fallen = live.Fighters.Where(f => f.Side == Side.Enemy && f.Build.Unique && f.Fell).Select(f => f.Build.Name);
+        var (after, lessons) = Learning.Shared(_content, run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, story);
+        after = after with { News = News.Of(_content, run, after, story.Won, lessons) };
         // What one of the player's dead wore comes home by itself; it is no prize to choose.
-        if (won && contract.Promised.Once is not null) after = after with { Lost = after.Lost.Where(i => i.Id != contract.Promised.Id).ToArray(), Bag = after.Bag.Append(contract.Promised).ToArray() };
-        if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
+        if (story.Won && contract.Promised.Once is not null) after = after with { Lost = after.Lost.Where(i => i.Id != contract.Promised.Id).ToArray(), Bag = after.Bag.Append(contract.Promised).ToArray() };
+        if (!story.Won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
         var prizes = new DropMaker(_rules, after);
         var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);
         return RunStep.To(after with { Seen = prizes.Seen, Won = run.Won + 1, Best = Math.Max(run.Best, contract.Fight.Level), Spoils = spoils });
@@ -134,19 +130,6 @@ public sealed class Run
         if (run.Spoils is not { } spoils) return RunStep.No(run, "There is nothing to take.");
         if (spoils.Items.FirstOrDefault(i => i.Id == item) is not { } taken) return RunStep.No(run, "That item is not on offer.");
         return RunStep.To(Board(run with { Spoils = null, Bag = run.Bag.Append(taken).ToArray(), Contract = run.Contract + 1 }));
-    }
-
-    /// <summary>Everyone who fought learns from it, and whoever is behind the hero learns faster.</summary>
-    internal static RunState Earned(RunState run, BattleState field, int xp)
-    {
-        var (c, level) = (field.Content, run.Hero.Level(field.Content));
-        int After(int had) => had + xp * (100 + c.Tuning.Behind * Math.Max(0, level - Levels.Of(c, had))) / 100;
-        var there = field.Fighters.Select(f => f.Build.Id).OfType<string>().ToHashSet();
-        return run with
-        {
-            People = run.People.Select(p => there.Contains(p.Id) ? p with { Xp = After(p.Xp) } : p).ToArray(),
-            Stacks = run.Stacks.Select(s => there.Contains(s.Id) ? s with { Xp = After(s.Xp) } : s).ToArray(),
-        };
     }
 
     /// <param name="who">Whom it is for; the same for all that follow.</param>
@@ -162,12 +145,27 @@ public sealed class Run
         return RunStep.To(run.With(who, x => x with { Worn = p.Worn.Where(i => i != worn).ToArray() }) with { Bag = run.Bag.Append(worn).ToArray() });
     });
 
-    public RunStep Raise(RunState run, string attribute, string who = RunState.HeroId) => For(run, who, p =>
+    /// <param name="by">How many points at once.</param>
+    public RunStep Raise(RunState run, string attribute, string who = RunState.HeroId, int by = 1) => For(run, who, p =>
     {
         if (!_content.Attributes.Has(attribute)) return RunStep.No(run, "There is no such attribute.");
-        if (p.PointsLeft(_content) <= 0) return RunStep.No(run, $"There is no point to spend. Each level gives {_content.Tuning.PointsPerLevel}.");
-        return RunStep.To(run.With(who, x => x with { Scores = new SortedDictionary<string, int>(p.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? 1 : 0)), StringComparer.Ordinal) }));
+        if (by < 1) return RunStep.No(run, "Raise it by one at least.");
+        var (left, price) = (p.PointsLeft(_content), _content.Tuning.PointXp);
+        if (left < by) return RunStep.No(run, $"There is no point to spend. {by - left} more would cost {(by - left) * price - p.Xp % price} experience.");
+        return RunStep.To(run.With(who, x => x with { Scores = new SortedDictionary<string, int>(p.Scores.ToDictionary(s => s.Key, s => s.Value + (s.Key == attribute ? by : 0)), StringComparer.Ordinal) }));
     });
+
+    /// <summary>Spends every point that is left at once.</summary>
+    /// <param name="way"><see cref="Even"/>, <see cref="Kind"/> as their kind does, or a posture.</param>
+    public RunStep Spend(RunState run, string way, string who = RunState.HeroId) => For(run, who, p =>
+    {
+        var share = way == Kind ? _content.Species[p.Species].Share : _content.Attributes.All.Where(a => way == Even || a.Posture == way).ToDictionary(a => a.Id, _ => 1);
+        if (share.Count == 0) return RunStep.No(run, $"There is no such way: {string.Join(", ", _content.Attributes.All.Select(a => a.Posture).Distinct().Prepend(Even).Prepend(Kind))}.");
+        if (p.PointsLeft(_content) is not (> 0 and var points)) return RunStep.No(run, "There is no point to spend.");
+        return RunStep.To(run.With(who, x => x with { Scores = Build.Spread(_content, p.Scores, share, points) }));
+    });
+
+    public const string Even = "even", Kind = "kind";
 
     /// <summary>Takes every attribute point back, those of creation too. What is worn stays on, its gifts waiting; a node
     /// whose need is no longer met closes, and so does one that hung on it.</summary>
@@ -191,9 +189,16 @@ public sealed class Run
         if (p.Nodes.Contains(node)) return RunStep.No(run, "That node is already open.");
         if (!Tree.Linked(_content, p.Nodes, entry)) return RunStep.No(run, "Open a node next to it first.");
         if (!Tree.Earned(p.Scores, entry)) return RunStep.No(run, $"Needs {NeedText.Of(_content, entry.Need)}.");
-        if (p.NodesLeft(_content) <= 0) return RunStep.No(run, "There is no node to open. Each level gives one.");
-        return RunStep.To(run.With(who, x => x with { Nodes = p.Nodes.Append(node).ToArray() }));
+        // What was paid for once is known for good: it only has to be earned again.
+        var price = p.PriceOf(entry);
+        if (Stock.Short(_content, run, price) is { } poor) return RunStep.No(run, poor);
+        return RunStep.To(Stock.Pays(run, price).With(who, x => x with { Nodes = p.Nodes.Append(node).ToArray(), Paid = p.Paid.Union(new[] { node }).ToArray() }));
     });
+
+    /// <summary>Who everybody hands on to what they learn, as a school raises one of its own; nobody, when each learns for themselves.</summary>
+    public RunStep Teach(RunState run, string? who) => who is null
+        ? Busy(run) is { } why ? RunStep.No(run, why) : run.Pupil is null ? RunStep.No(run, "Everyone learns for themselves already.") : RunStep.To(run with { Pupil = null })
+        : For(run, who, p => run.Pupil == who ? RunStep.No(run, $"They teach {p.Name} already.") : RunStep.To(run with { Pupil = who }));
 
     /// <param name="skills">Those learned skills that come along into a fight, in the order of their places.</param>
     public RunStep Carry(RunState run, IReadOnlyList<string> skills, string who = RunState.HeroId) => For(run, who, p =>

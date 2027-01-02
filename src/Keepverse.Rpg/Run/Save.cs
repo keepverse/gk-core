@@ -82,6 +82,7 @@ public static class Save
         // Before version 6 nobody could put a pack down, and nothing has to be changed for it.
         if (Version() == 5) save["version"] = 6;
         WithLevels(save);
+        if (Version() == 6) WithAptitudes(c, save);
         return save;
     }
 
@@ -155,13 +156,39 @@ public static class Save
         foreach (var stack in save["stacks"]?.AsArray().OfType<JsonObject>() ?? Array.Empty<JsonObject>()) stack["xp"] ??= Copy(hero);
     }
 
+    /// <summary>In version 6 levels gave points, and there were other attributes to spend them on. Everybody keeps what they have learned
+    /// and every node they had, and spends their points anew.</summary>
+    static void WithAptitudes(RpgContent c, JsonObject save)
+    {
+        JsonObject Bare() => new(c.Attributes.All.Select(a => KeyValuePair.Create(a.Id, (JsonNode?)1)));
+        void Again(JsonObject person)
+        {
+            if (person["scores"] is JsonObject old && old.Count == c.Attributes.All.Count && old.All(x => c.Attributes.Has(x.Key))) return;
+            person["scores"] = Bare();
+            if (person["nodes"] is { } nodes) (person["paid"], person["nodes"]) = (Copy(nodes), new JsonArray());
+        }
+        foreach (var list in new[] { "people", "dead" })
+            foreach (var person in (save[list] as JsonArray ?? new JsonArray()).OfType<JsonObject>()) Again(person);
+        void Leans(JsonNode? node)
+        {
+            if (node is JsonObject o)
+            {
+                if (o["leans"]?.GetValue<string>() is { } loved && !c.Attributes.Has(loved)) o.Remove("leans");
+                foreach (var x in o.Select(x => x.Value).ToArray()) Leans(x);
+            }
+            else if (node is JsonArray a) foreach (var x in a.ToArray()) Leans(x);
+        }
+        foreach (var where in new[] { "offers", "taken", "battle" }) Leans(save[where]);
+        save["version"] = 7;
+    }
+
     static void Check(RpgContent c, RunState run)
     {
         if (run.People.Count == 0 || run.Hero.Id != RunState.HeroId) throw new ContentException("save: there is no hero in it");
         foreach (var p in run.People)
         {
             _ = c.Species[p.Species];
-            foreach (var n in p.Nodes) _ = c.Nodes[n];
+            foreach (var n in p.Nodes.Concat(p.Paid)) _ = c.Nodes[n];
             foreach (var s in p.Scores.Keys) _ = c.Attributes[s];
             foreach (var t in p.Traits) _ = c.Traits[t];
         }

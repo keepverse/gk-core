@@ -79,7 +79,7 @@ public class ControlTests
     public void When_a_leader_falls_those_it_led_obey_less_until_the_end()
     {
         var c = Small.Rules.Content;
-        var captain = Small.Foe("walker") with { Name = "E", Scores = new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 } };
+        var captain = Small.Foe("walker") with { Name = "E", Unique = true, Scores = new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 } };
         var led = Small.Foe("post", 3) with { Manager = captain };
         var hero = Small.Hero("more more more more more more more");
         var s = Battle.Start(Small.Rules, new BattleSetup(4, new Placed[] { new("hero", hero, new(0, 0)) },

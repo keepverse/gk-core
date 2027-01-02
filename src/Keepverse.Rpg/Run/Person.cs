@@ -16,6 +16,8 @@ public sealed record Person(string Id, string Name, string Species)
     public int Xp { get; init; }
     public IReadOnlyDictionary<string, int> Scores { get; init; } = new Dictionary<string, int>();
     public IReadOnlyList<string> Nodes { get; init; } = Array.Empty<string>();
+    /// <summary>Every node they ever paid for.</summary>
+    public IReadOnlyList<string> Paid { get; init; } = Array.Empty<string>();
     public IReadOnlyList<Item> Worn { get; init; } = Array.Empty<Item>();
     /// <summary>How often they began anew with their points or their nodes.</summary>
     public int Again { get; init; }
@@ -35,9 +37,13 @@ public sealed record Person(string Id, string Name, string Species)
 
     public int Level(RpgContent c) => Levels.Of(c, Xp);
 
-    public int PointsLeft(RpgContent c) => c.Attributes.All.Count + c.Tuning.PointsAt(Level(c)) - Scores.Values.Sum();
+    public int PointsLeft(RpgContent c) => c.Attributes.All.Count + c.Tuning.PointsAt(Xp) - Scores.Values.Sum();
 
-    public int NodesLeft(RpgContent c) => c.Tuning.NodesPerLevel * (Level(c) - 1) - Nodes.Count;
+    /// <summary>What a node still asks of them.</summary>
+    public IReadOnlyDictionary<string, int> PriceOf(NodeEntry node) => Paid.Contains(node.Id) ? new Dictionary<string, int>() : node.Asks;
+
+    /// <summary>The nodes they could open now with what the band has.</summary>
+    public int NodesLeft(RpgContent c, RunState run) => c.Nodes.All.Count(n => !Nodes.Contains(n.Id) && Tree.Linked(c, Nodes, n) && Tree.Earned(Scores, n) && Stock.Short(c, run, PriceOf(n)) is null);
 
     /// <summary>What would be worn with this item in the place of its slot.</summary>
     internal IReadOnlyList<Item> WornWith(RpgContent c, Item item) => Worn.Where(i => c.Bases[i.Base].Slot != c.Bases[item.Base].Slot).Append(item).OrderBy(i => c.Bases[i.Base].Slot).ToArray();

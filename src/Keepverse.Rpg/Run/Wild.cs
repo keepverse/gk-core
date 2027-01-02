@@ -50,14 +50,11 @@ internal static class WildMaker
     /// <summary>What people call the one in a legion that is not like the others. It is always the same one.</summary>
     public static string NameOf(RpgContent c, string legion) => RandomStream.Of(0, $"name/{legion}").Pick(c.Tuning.WildNames);
 
-    /// <summary>What a fight with wild creatures brings the run: parts, and experience by the worth of those who fell.</summary>
+    /// <summary>What a fight with wild creatures brings the run: parts, and what it taught.</summary>
     public static (RunState Run, IReadOnlyDictionary<string, int> Parts) Paid(RpgContent c, RunState run, FightStory story)
     {
-        var (parts, t, level) = (PartsOf(c, story.Fallen), c.Tuning.Contract, story.Fight.Level);
-        var worth = (story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) + story.Remains.Count(Felled) * c.Tuning.EliteCost) / Plain(c, level);
-        var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * level) * worth);
-        var after = Rpg.Run.Earned(run.Carrying(parts), run.Live!, xp) with { Battle = null, Live = null };
-        return (after with { News = new News(story.Won, xp, after.Hero.Level(c) > run.Hero.Level(c)) }, parts);
+        var (parts, (after, lessons)) = (PartsOf(c, story.Fallen), Learning.Shared(c, run, run.Live!, story));
+        return (after.Carrying(parts) with { Battle = null, Live = null, News = News.Of(c, run, after, story.Won, lessons) }, parts);
     }
 
     /// <summary>The one of them with a name did not come back.</summary>

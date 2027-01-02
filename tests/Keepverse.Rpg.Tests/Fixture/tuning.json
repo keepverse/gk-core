@@ -1,7 +1,7 @@
 {
   "curves": { "level": [1, 0, 0], "double": [1, 1, 0] },
   "base": { "taken": 1, "mains": 1, "pincer": 50, "control": 100, "crowd": 100, "sweep": 1 },
-  "skillPlaces": 99, "againPrice": 50,
+  "skillPlaces": 99, "savedBuilds": 32, "againPrice": 50,
   "learn": ["skill.hit", "skill.shove", "skill.hook", "skill.fire", "skill.frost", "skill.storm", "skill.arc", "skill.line", "skill.dash", "skill.leap", "skill.ward", "skill.order", "skill.mend", "skill.hard",
     "skill.set", "skill.pin", "skill.off", "skill.cover", "skill.step", "skill.flood", "skill.throw", "skill.swap", "skill.name"],
   "start": { "armour": "item.rags", "stacks": ["foe.post"], "worth": 4 },
@@ -12,10 +12,11 @@
   "cooldown": { "main": 0, "quick": 1 },
   "rounds": 10, "chainReach": 2,
   "mind": { "ownLoss": 1, "distance": 3, "alone": 60, "outlook": 0.5, "prepared": 0.8 },
-  "level": { "cap": 3, "behind": 25, "xp": 100, "xpStep": 0, "points": 1, "nodes": 1 },
+  "level": { "xp": 100, "xpStep": 0 }, "point": { "xp": 100, "worth": 10 }, "nodesOfOthers": 1,
+  "learning": { "first": 100, "perLevel": 0, "perTwist": 0, "there": 50, "beneath": 50, "passed": 50 },
   "creation": { "points": 2, "max": 3 },
   "contract": {
-    "xp": 100, "xpPerLevel": 0, "xpPerTwist": 0, "lossShare": 50, "budget": 2, "budgetPerLevel": 0, "stackWorth": 5, "dearestShare": 80,
+    "budget": 2, "budgetPerLevel": 0, "stackWorth": 5, "dearestShare": 80,
     "actors": [{ "from": 1, "count": 1 }], "eliteFrom": 9, "eliteChance": 0, "eliteEvery": 2, "championFrom": 9, "championChance": 0, "mirrorFrom": 9, "mirrorCost": 0, "drops": 3, "dropsHeroFell": 2, "fabledWin": 3
   },
   "offers": [{ "id": "only", "name": "Even", "wild": { "stacks": 2, "worth": 100 }, "share": 0, "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
