@@ -137,6 +137,9 @@ public sealed class WoundPart : IActorPart, IGamePart
 
     static RunState Now(RunState run, Person p, Wound? wound) => run.With(p.Id, x => x with { Kept = wound is null ? x.Kept.Without(Name) : x.Kept.With(Name, wound) });
 
+    /// <summary>The press is no cure: whoever is hurt would not live through it.</summary>
+    public string? Keeps(RunState run, string who) => run.Find(who) is { } p && p.Kept.Of<Wound>(Name) is not null ? $"{p.Name} is hurt, and would not live through it. Let them heal first." : null;
+
     // ----- what time does
 
     /// <summary>Who stays in camp heals. Who is on the way with a wound gets worse, and may die of it.</summary>

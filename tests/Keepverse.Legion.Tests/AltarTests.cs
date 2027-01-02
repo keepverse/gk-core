@@ -104,6 +104,9 @@ public class AltarTests
     public void The_first_who_answers_is_never_of_the_commonest()
     {
         Assert.Equal("cultivated", View(Start(100)).First);
+        // It asks for half, and it says so before.
+        var called = Do(Start(100), "altar.call", new { rite = "open", count = 1 });
+        Assert.Equal((View(Start(100)).Rites[0].One, 2 * View(Start(100)).Rites[0].One), (100 - View(called).Souls, View(called).Rites[0].One));
         for (ulong seed = 1; seed <= 60; seed++)
         {
             var run = Do(Start(100) with { Seed = seed }, "altar.call", new { rite = "open", count = 1 });

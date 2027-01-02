@@ -72,6 +72,15 @@ public class OutfitTests
         run = Do(run, "legion.join", new { stack = other, into = "stack-1" });
         var rags = Of(run, "stack-1").Places.Single(p => p.Id == "coats").Offers.Single(o => o.Id == "outfit.rags");
         Assert.Equal((4, 6, false, 6), (rags.Bodies, rags.Of, rags.Works, Coats(run, "stack-1").InStore));
+        // Who joins a stack that has nothing there brings what they have, and who joins one of another path takes up theirs.
+        var bare = Do(Do(Do(Camp(6, xp: 200), "legion.split", new { stack = "stack-1", bodies = 2 }), "outfit.give", new { stack = "stack-1", id = "path.wall" }), "legion.join", new { stack = "stack-1", into = "stack-2" });
+        Assert.Equal((4, 6), Of(bare, "stack-2").Places.Single(p => p.Id == "path").Offers.Where(o => o.Id == "path.wall").Select(o => (o.Bodies, o.Of)).Single());
+        // Newcomers do not spoil what a stack has in common: they stand apart.
+        var raised = Do(Camp(4), "outfit.give", new { stack = "stack-1", id = "outfit.coats" });
+        var table = new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => new IGamePart[] { new OutfitPart(Parts.Outfits, new GameTable(G.Rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>())) });
+        Assert.Equal(new[] { 4, 2 }, Come(raised));
+        Assert.Equal(new[] { 6 }, Come(Camp(4)));
+        int[] Come(RunState r) => new LegionGamePart(Parts.Legion, table).Welcome(r, "foe.walker", 2)!.Run.Stacks.Select(s => s.Bodies).ToArray();
         // Whoever falls takes theirs along.
         Assert.Equal(new Fit("x", 3), new Fit("x", 5).Left(3));
         Assert.Equal((new Fit("x", 2), new Fit("x", 1)), new Fit("x", 3).Part(4, 6));
@@ -111,6 +120,8 @@ public class OutfitTests
         var after = part.Ended(run, Story(Outcome.Won), Left(2));
         var ada = after.People[^1];
         Assert.Equal((2, 1, $"the last 2 of The Old Eight, {run.Battle!.Fight.Title}", 1), (after.People.Count, after.Stacks[0].Bodies, ada.Origin!.From, ada.Level(C)));
+        // They have been in every fight of the stack, and this is how they came through the last.
+        Assert.Equal((1, 1, Memory.Last), (RenownPart.Of(ada).Fights, RenownPart.Of(ada).Won, RenownPart.Of(ada).Memories.Single().Kind));
         Assert.Equal((ada.Id, 2, 8), Companies(after).Stepped.Select(s => (s.Who, s.Left, s.Of)).Single());
         Assert.Equal((1, 1, new Narrow(2, 8, run.Battle.Fight.Title)), Companies(after).Companies.Select(c => (c.Fights, c.Won, c.Narrow)).Single());
         // Not when more came back, and not out of a fight that was lost.
