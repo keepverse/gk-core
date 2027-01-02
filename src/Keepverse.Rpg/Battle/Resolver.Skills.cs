@@ -73,12 +73,12 @@ internal sealed partial class Resolver
     void Touch(Fighter f, Ability a, Fighter target)
     {
         Beat();
-        if (a.Skill.Heal > 0) Heal(target, Rounding.HalfUp(f.MaxHp * a.Skill.Heal / 100), a.Id);
+        if (a.Skill.Heal > 0) Heal(target, Rounding.HalfUp(f.MaxHp * a.Skill.Heal * f.Stats.Heart / 100), a.Id);
         if (a.Skill.Cleanses)
             foreach (var s in target.Statuses.Where(s => C.Statuses[s.Id].Bad).Select(s => s.Id).Distinct().ToArray()) Lose(target, s, a.Id);
         if (a.Skill.Status is { } id && C.Statuses[id] is var status)
         {
-            if (status.Absorbs) GiveWard(target, status, Rounding.HalfUp(f.MaxHp * a.Skill.Ward / 100), f.Id, a.Id);
+            if (status.Absorbs) GiveWard(target, status, Rounding.HalfUp(f.MaxHp * a.Skill.Ward * f.Stats.Heart / 100), f.Id, a.Id);
             else Gain(target, status, 1, StrengthOf(status, f, a.StatusFactor), f.Id, a.Id);
         }
         if (a.Skill.Makes is { } ground) SetGround(target.At, C.Grounds[ground], a.Id);

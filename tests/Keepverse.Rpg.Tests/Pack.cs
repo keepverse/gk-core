@@ -14,7 +14,7 @@ static class Pack
     public static IReadOnlyList<Stack> StacksOf(string species)
     {
         var stack = Content.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? Content.Tuning.StartStacks[0];
-        return new[] { new Stack(stack, Content.StartBodies(species, stack)) };
+        return new[] { new Stack("stack-1", stack, Content.StartBodies(species, stack)) };
     }
 
     public static Item Item(string id, int level, params string[] affixes) => new(id + level, id, Rarity.Plain, level, affixes);

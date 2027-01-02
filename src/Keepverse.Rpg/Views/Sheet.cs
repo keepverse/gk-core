@@ -43,8 +43,9 @@ public sealed class Sheet
 
     public static Sheet Of(RpgRules rules, RunState run)
     {
-        var hero = run.Hero(rules.Content);
-        return new(rules, hero, run.March(rules.Content, hero)[0]);
+        var hero = run.Hero(rules);
+        // The hero's gifts reach every stack alike, so the first shows them; without any there are no troops to show.
+        return new(rules, hero, run.March(rules, hero).FirstOrDefault() ?? Build.Stack(rules.Content, rules.Content.Tuning.StartStacks[0], hero.Level, 0, Side.Warband));
     }
 
     public Stats Hero { get; }
@@ -108,8 +109,8 @@ public sealed class Sheet
             Of("push", a.Pull > 0 ? 0 : a.Push, 1, false, "push");
             Of("chains", a.Chains, 1, false, "chains");
             Of("cooldown", a.Cooldown, -1, false, "cooldown");
-            Of("ward", a.Skill.Ward * s.MaxHp / 100, 1, false, "hp");
-            Of("heal", a.Skill.Heal * s.MaxHp / 100, 1, false, "hp");
+            Of("ward", a.Skill.Ward * s.MaxHp * s.Heart / 100, 1, false, "hp");
+            Of("heal", a.Skill.Heal * s.MaxHp * s.Heart / 100, 1, false, "hp");
             if (a.Push > 0 && a.Pull == 0) Of("impact", a.ImpactStep * crowd, 1, false, "power", "damage");
             if (a.Skill.Status is { } own && !_content.Statuses[own].Absorbs || _content.Elements.All.Any(e => e.Status is not null && a.Tags.Has(e.Id)))
                 Of("status", a.StatusFactor * 100, 1, false, "status");

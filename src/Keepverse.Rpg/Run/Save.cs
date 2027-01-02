@@ -25,7 +25,7 @@ public static class Save
         if (run.Version != RunState.CurrentVersion) throw new ContentException($"save: version {run.Version} cannot be read, only {RunState.CurrentVersion}");
         Check(rules.Content, run);
         if (run.Battle is not { } log) return run;
-        var step = Battle.Start(rules, run.Meet(rules.Content, log.Fight));
+        var step = Battle.Start(rules, run.Meet(rules, log.Fight));
         var first = step.State;
         foreach (var c in log.Commands)
         {
@@ -42,6 +42,7 @@ public static class Save
         int Version() => save["version"]?.GetValue<int>() ?? 0;
         if (Version() == 1) save = WithStacks(c, save);
         if (Version() == 2) WithFights(c, save);
+        if (Version() == 3) WithIds(save);
         return save;
     }
 
@@ -51,7 +52,7 @@ public static class Save
         var save = (JsonObject)JsonNode.Parse(old.ToJsonString().Replace("\"unit.", "\"species.", StringComparison.Ordinal).Replace("\"unit\":", "\"species\":", StringComparison.Ordinal))!;
         var species = save["species"]?.GetValue<string>();
         var stack = c.Presets.All.FirstOrDefault(p => p.Species == species)?.Stack ?? c.Tuning.StartStacks[0];
-        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new Stack(stack, 3) }, Options); // everyone had three
+        save["stacks"] = JsonSerializer.SerializeToNode(new[] { new { species = stack, bodies = 3 } }, Options); // everyone had three
         save["version"] = 2;
         return save;
     }
@@ -82,6 +83,15 @@ public static class Save
             battle["fight"] = Copy(taken["fight"]!);
             save["taken"] = taken;
         }
+        save["version"] = 3;
+    }
+
+    /// <summary>In version 3 nobody could tell one stack from another of its kind.</summary>
+    static void WithIds(JsonObject save)
+    {
+        var stacks = save["stacks"]!.AsArray();
+        for (var i = 0; i < stacks.Count; i++) stacks[i]!["id"] = RunState.StackId(i + 1);
+        save["born"] = stacks.Count;
         save["version"] = RunState.CurrentVersion;
     }
 

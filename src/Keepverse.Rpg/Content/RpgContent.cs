@@ -41,7 +41,7 @@ public sealed class RpgContent
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
     /// <param name="more">Systems beside those every game has.</param>
-    public static RpgContent Load(string folder, params IActorPart[] more) => Parse(Files.ToDictionary(f => f,
+    public static RpgContent Load(string folder, params IActorPart[] more) => Parse(Files.Concat(more.SelectMany(p => p.Files)).ToDictionary(f => f,
         f => Path.Combine(folder, f + ".json") is var path && File.Exists(path) ? File.ReadAllText(path) : throw new ContentException($"{path}: the file is missing")), more);
 
     public static RpgContent Parse(IReadOnlyDictionary<string, string> files, params IActorPart[] more) => new(files, more);
@@ -52,6 +52,7 @@ public sealed class RpgContent
         Parts = ActorParts.Core.Concat(more).ToArray();
         Vocabulary = Vocabulary.Join(Parts);
         Attributes = Read("attributes", n => EntryReader.Attribute(n, Vocabulary));
+        Vocabulary = Vocabulary.With(Attributes.All);
         Tuning = Tuning.Read(new Node(Root("tuning"), "tuning.json"), Attributes.All.Select(a => a.Id).ToArray(), Vocabulary);
         var read = new EntryReader(Tuning);
         Species = Read("species", read.Species, only: true);
@@ -73,6 +74,8 @@ public sealed class RpgContent
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
         Words = new Lexicon(new Node(Root("words"), "words.json"), Vocabulary);
         ContentCheck.Links(this);
+        foreach (var part in Parts)
+            foreach (var file in part.Files) part.Read(file, new Node(Root(file), $"{file}.json"), this);
     }
 
     /// <summary>The name a player sees for any source of a gift or event.</summary>

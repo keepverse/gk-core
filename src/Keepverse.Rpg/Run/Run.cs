@@ -42,12 +42,11 @@ public sealed class Run
 
     int Spent(IReadOnlyDictionary<string, int> scores) => scores.Values.Sum() - _content.Attributes.All.Count;
 
-    internal RunState Draft(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores) => new()
+    internal RunState Draft(ulong seed, string name, string species, string? weapon, string stack, IReadOnlyDictionary<string, int> scores) => new RunState
     {
         Seed = seed, Name = name, Species = species, Scores = new SortedDictionary<string, int>(scores.ToDictionary(s => s.Key, s => s.Value), StringComparer.Ordinal),
         Worn = (weapon is null ? Array.Empty<Item>() : new[] { Plain("start-weapon", weapon) }).Append(Plain("start-armour", _content.Tuning.StartArmour)).ToArray(),
-        Stacks = new[] { new Stack(stack, _content.StartBodies(species, stack)) },
-    };
+    }.WithStack(stack, _content.StartBodies(species, stack));
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
 
@@ -68,7 +67,7 @@ public sealed class Run
     /// <summary>Where every fight starts, whoever made it.</summary>
     internal RunStep Begin(RunState run, Fight fight)
     {
-        var start = Battle.Start(_rules, run.Meet(_content, fight));
+        var start = Battle.Start(_rules, run.Meet(_rules, fight));
         return new RunStep(run with { Battle = new BattleLog(fight, Array.Empty<BattleCommand>()), Live = start.State }, start.Events);
     }
 

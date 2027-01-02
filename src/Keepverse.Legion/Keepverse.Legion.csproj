@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Who marches, who leads them, and what comes of leading too many. It plugs into the game and names no attribute, no
+       species and no skill. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Keepverse.Actor\Keepverse.Actor.csproj" />
+    <ProjectReference Include="..\Keepverse.Kernel\Keepverse.Kernel.csproj" />
+    <ProjectReference Include="..\Keepverse.Rpg\Keepverse.Rpg.csproj" />
+    <Using Include="Keepverse.Kernel" />
+    <InternalsVisibleTo Include="Keepverse.Legion.Tests" />
+  </ItemGroup>
+</Project>

@@ -98,7 +98,7 @@ public sealed class ContentTests
             var label = $"battle {seed}: {run.Species[8..]} against {offer.Kind} C{offer.Fight.Level}, {offer.Fight.Title}";
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
-            var step = Battle.Start(Pack.Rules, run.Meet(c, offer.Fight));
+            var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight));
             foreach (var g in offer.Fight.Ground) Use(g.Ground);
             Use("ground.open");
             foreach (var t in offer.Fight.Twists.Append(offer.Fight.Opening)) Use(t);
@@ -175,7 +175,7 @@ public sealed class ContentTests
         Assert.Contains(Skills(hero), s => s.Slot == Slot.Quick);
 
         // What the species is born with does not count.
-        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.Hero(c)).Actor.Actions.Except(c.Species[run.Species].Skills).Select(id => c.Skills[id]);
+        IEnumerable<SkillEntry> Skills(RunState run) => Pack.Rules.Stats(run.Hero(Pack.Rules)).Actor.Actions.Except(c.Species[run.Species].Skills).Select(id => c.Skills[id]);
     }
 
     [Fact]
@@ -203,7 +203,7 @@ public sealed class ContentTests
         var rules = new Run(Pack.Rules);
         var run = new RunState
         {
-            Seed = seed, Name = "R", Species = c.Species.All[random.Next(c.Species.All.Count)].Id, Stacks = new[] { new Stack(c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Scores = scores, Worn = gear, Xp = 3600, Best = random.Next(3, 11), Won = 5,
+            Seed = seed, Name = "R", Species = c.Species.All[random.Next(c.Species.All.Count)].Id, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Scores = scores, Worn = gear, Xp = 3600, Best = random.Next(3, 11), Won = 5,
         };
         for (var tries = 0; tries < 200 && run.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(20)].Id).Run;
         return rules.TakeDrop(run with { Spoils = new Spoils(new[] { gear[0] with { Id = "spare" } }) }, "spare").Run;

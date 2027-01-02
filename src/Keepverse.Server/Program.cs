@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Keepverse.Legion;
 using Keepverse.Rpg;
 using Keepverse.Server;
 using Microsoft.Extensions.FileProviders;
@@ -14,7 +15,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(Setting("KEEPVERSE_URL", "http://127.0.0.1:5090"));
 var app = builder.Build();
 
-var game = new Game(RpgContent.Load(Beside("content")), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)));
+var legion = new LegionPart();
+var game = new Game(RpgContent.Load(Beside("content"), legion), () => BitConverter.ToUInt64(RandomNumberGenerator.GetBytes(8)), table => new LegionGamePart(legion, table));
 var saves = new SaveFolder(Setting("KEEPVERSE_SAVES", Beside("saves")));
 var turn = new object(); // one player, one machine: commands are taken one at a time
 // The run being played, kept so that a long battle is not replayed for every glance at it.

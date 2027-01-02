@@ -4,6 +4,9 @@ namespace Keepverse.Rpg;
 
 internal sealed partial class Resolver
 {
+    /// <summary>A blow that answers one is landing. Nobody answers an answer, or two who do would not stop before one is dead.</summary>
+    bool _answering;
+
     void Fire(Happened h)
     {
         if (!h.Owner.Alive) return;
@@ -48,10 +51,14 @@ internal sealed partial class Resolver
             case Effect.Strike:
                 var doers = r.ByManaged ? S.Living.Where(f => f.Side == owner.Side && f.IsManagedBy(owner)).ToArray() : new[] { owner };
                 var answers = r.When is Moment.HitTaken or Moment.EnemyAdjacent;
+                if (_answering && r.When == Moment.HitTaken) break;
                 foreach (var (doer, target) in doers.SelectMany(d => on.Select(t => (d, t))).Where(x => Hostile(x.d, x.t) && CanStrike(x.d, x.t, r.AnyRange, answers)).ToArray())
                 {
                     if (!doer.Alive || !target.Alive || !Once()) continue;
+                    var before = _answering;
+                    _answering |= r.When == Moment.HitTaken;
                     FreeStrike(doer, target, ready.Amount, ready.Source, r.NoPush);
+                    _answering = before;
                 }
                 break;
             case Effect.Heal:

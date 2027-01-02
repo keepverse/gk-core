@@ -18,7 +18,7 @@ public sealed class StirTests
             var run = hero.Run((ulong)x.seed * 104729);
             foreach (var offer in run.Offers)
             {
-                var s = Battle.Start(Pack.Rules, run.Meet(Pack.Content, offer.Fight)).State;
+                var s = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight)).State;
                 while (s.Outcome == Outcome.None)
                 {
                     var legal = Battle.Legal(s);

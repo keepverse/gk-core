@@ -96,5 +96,5 @@ public sealed class BattleState
         meant.Statuses.FirstOrDefault(s => Content.Statuses[s.Id].Redirects) is { } given && All[given.By] is { Alive: true } stands && Adjacent(stands, meant) ? (stands, given.Id) : (meant, null);
 
     /// <summary>The order a round starting now would have.</summary>
-    public IReadOnlyList<int> NextOrder() => Living.OrderByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();
+    public IReadOnlyList<int> NextOrder() => Living.OrderBy(f => f.Stats.Control < Content.Tuning.Control.Late).ThenByDescending(f => f.Stats.Speed).ThenBy(f => f.Side).ThenBy(f => f.Id).Select(f => f.Id).ToArray();
 }

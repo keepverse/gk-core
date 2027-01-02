@@ -30,7 +30,10 @@ internal sealed partial class Resolver
     /// <param name="Had">What the other one carried just before.</param>
     readonly record struct Happened(Moment When, Fighter Owner, Fighter? Other, TagSet Tags, int Hex, int Distance, int Damage, IReadOnlyList<Status> Had);
 
-    bool Hostile(Fighter a, Fighter b) => a.Side != b.Side;
+    bool Hostile(Fighter a, Fighter b) => a.Side != b.Side || a == _wild && a != b;
+
+    /// <summary>Who strikes friend and foe alike right now.</summary>
+    Fighter? _wild;
 
     bool FirstUse(Fighter who, string what, Limit limit)
     {

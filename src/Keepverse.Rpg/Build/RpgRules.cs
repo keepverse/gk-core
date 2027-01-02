@@ -24,4 +24,7 @@ public sealed class RpgRules
     public Stats Stats(Subject subject) => new(Content, _hub.Resolve(subject, Math.Max(1, subject.Build.Bodies)));
 
     public Stats Stats(Build build) => Stats(Subject.AtCamp(build));
+
+    /// <summary>The numbers as they would be if these systems gave nothing.</summary>
+    public Stats StatsWithout(Build build, params string[] systems) => new(Content, _hub.Resolve(Subject.AtCamp(build), Math.Max(1, build.Bodies), systems));
 }

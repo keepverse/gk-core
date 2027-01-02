@@ -46,10 +46,11 @@ public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Gro
 
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>
+/// <param name="Tier">How much of a threat one of them is, from 1, a nuisance, to 10, a calamity.</param>
 /// <param name="Share">How one of them spends its points: each attribute's part of <see cref="WholeShare"/>.</param>
 /// <param name="Skills">What it can do without learning.</param>
 /// <param name="Traits">Those one of them may have for itself.</param>
-public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow Blow, IReadOnlyDictionary<string, int> Share, decimal Cost,
+public sealed record SpeciesEntry(string Id, string Name, string One, string Text, decimal Hp, decimal Armour, int Move, int Speed, Blow Blow, IReadOnlyDictionary<string, int> Share, decimal Cost, int Tier,
     FoeRule? Foe, WildRule? Wild, IReadOnlyList<string> Skills, IReadOnlyList<string> Traits, IReadOnlyList<GiftSpec> Gifts, Mind Mind) : Entry(Id, Name, Text)
 {
     public const int WholeShare = 1000;
