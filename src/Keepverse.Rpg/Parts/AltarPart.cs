@@ -204,9 +204,10 @@ public sealed class AltarPart : IActorPart, IGamePart
         if (Purse.Short(run, price) is { } poor) return No(run, poor);
         run = run with { Stacks = run.Stacks.Select(x => x == from ? x with { Bodies = x.Bodies - 1 } : x).Where(x => x.Bodies > 0).ToArray() };
         run = _table!.Tell(run, new StackChange(StackChange.Left, from.Id, null, 1, from.Bodies));
-        var draw = RandomStream.Of(run.Seed, FormattableString.Invariant($"promote/{run.Named}"));
-        return Done(Purse.Pays(Born(run, s, s.Rarity, draw, $"one of your {s.Name}"), price));
+        return Done(Purse.Pays(Names(run, s.Id, $"one of your {s.Name}"), price));
     }
+
+    public RunState Names(RunState run, string species, string from) => Born(run, C.Species[species], C.Species[species].Rarity, RandomStream.Of(run.Seed, FormattableString.Invariant($"promote/{run.Named}")), from);
 
     RunStep Rename(RunState run, string who, string name)
     {

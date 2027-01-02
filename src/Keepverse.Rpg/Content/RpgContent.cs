@@ -92,7 +92,7 @@ public sealed class RpgContent
     public int StartBodies(string hero, string stack) => Math.Max(1, (int)((Tuning.StartWorth - Species[hero].Cost) / Species[stack].Cost));
 
     /// <summary>What an actor may ever do: what it was born with, what it can learn, and what its gear teaches.</summary>
-    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).Union(b.Gear.SelectMany(i => Bases[i.Base].Gifts).Select(g => g.Teaches).OfType<string>(), StringComparer.Ordinal).ToArray();
+    public IReadOnlyList<string> SkillsOf(Build b) => Species[b.Species].Skills.Union(b.Learns, StringComparer.Ordinal).Union(b.Gear.SelectMany(i => Bases[i.Base].Gifts).Select(g => g.Teaches).OfType<string>(), StringComparer.Ordinal).Union(Parts.SelectMany(p => p.Teaches(b)), StringComparer.Ordinal).ToArray();
 
     Entry? Find(string id) => new Entry?[]
     {
