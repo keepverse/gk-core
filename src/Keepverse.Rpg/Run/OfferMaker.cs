@@ -47,7 +47,9 @@ internal static class OfferMaker
         // Whoever marches with less than a beginner has lost enough: only a contract that is known for it has a captain then.
         var elite = level >= t.EliteFrom && (rule.EliteSure || run.Worth(c) >= c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
-        var foes = Roster(c, run, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), captains, draw);
+        // Whoever comes late needs a place as well.
+        var places = MostStacks(c) - (twists.Any(id => c.Twists[id].Late is not null) ? 1 : 0);
+        var foes = Roster(c, run, rule, level, elite, twists.Any(id => c.Twists[id].Mirror), places, captains, draw);
         LateFoe? late = null;
         if (twists.Select(id => c.Twists[id].Late).FirstOrDefault(l => l is not null) is { } bell)
         {
@@ -164,7 +166,7 @@ internal static class OfferMaker
     public static decimal Budget(RpgContent c, OfferRule rule, int level, decimal? worth = null) => c.Tuning.Contract is var t
         ? t.Budget + t.BudgetPerLevel * (level - 1) + (worth ?? c.Tuning.StartWorth) * rule.Share / 100 + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
 
-    static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, IReadOnlyList<string> captains, RandomStream draw)
+    static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, int places, IReadOnlyList<string> captains, RandomStream draw)
     {
         var t = c.Tuning.Contract;
         var last = run.Captains.Select(x => x.Species).ToHashSet();
@@ -174,7 +176,7 @@ internal static class OfferMaker
         // A large enemy comes as many stacks, not as a few huge ones, as far as the field has places.
         // The more commanders come, the more captains wait for them.
         var elites = elite ? 1 + run.People.Count(p => p.Legion is null && p.Id != RunState.HeroId) / t.EliteEvery : 0;
-        var count = Math.Min(MostStacks(c), Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)) + Math.Max(0, elites - 1));
+        var count = Math.Min(places, Math.Max(t.Actors.Last(a => level >= a.From).Count, (int)Math.Ceiling(budget / t.StackWorth)) + Math.Max(0, elites - 1));
         IReadOnlyList<SpeciesEntry> kinds;
         do kinds = draw.Pick(open, count);
         while (kinds.All(u => !u.Melee) || kinds.Count(u => u.Foe!.Support) > 1);
