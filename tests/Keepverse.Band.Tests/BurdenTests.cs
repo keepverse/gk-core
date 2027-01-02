@@ -59,6 +59,26 @@ public sealed class BurdenTests
         Assert.DoesNotContain("no momentum", line["foe.post"].Level.Takes);
     }
 
+    /// <summary>Loaded to the top, wings and a run-up are no use.</summary>
+    [Fact]
+    public void Heavy_keeps_a_flier_on_the_ground_and_takes_the_run_up()
+    {
+        static Hex Rock(int n) => Hex.Directions[n];
+        BattleState Field(string level, string species) => Battle.Start(Camp.Rules, new BattleSetup(4, new Placed[] { new("hero", Build.Stack(Camp.Content, species, 1, 1, Side.Warband) with { Known = Kept.Nothing.With("band", new Burden(level, 100, Packs.Empty)) }, default) },
+            new Placed[] { new("foe-1", Build.Stack(Camp.Content, "foe.post", 1, 1, Side.Enemy), new(3, 0)) }, Enumerable.Range(1, 5).ToDictionary(Rock, _ => "ground.rock"), Array.Empty<string>(), Array.Empty<Arrival>())).State;
+        // Rock on five sides: over it for one who flies, out by the sixth for one who walks.
+        Assert.Equal((true, 36 - 5 - 1), (Field("burden.laden", "foe.bird").Current!.Flies, Battle.Moves(Field("burden.laden", "foe.bird")).Count));
+        var heavy = Field("burden.heavy", "foe.bird");
+        Assert.Equal((false, true), (heavy.Current!.Flies, Battle.Moves(heavy).Count < 20));
+        int Hits(string level) => Battle.Apply(Battle.Apply(Field(level, "foe.walker"), BattleCommand.Move(new(2, 0))).State, BattleCommand.Use("skill.hit", new(3, 0))).Events.OfType<Hit>().First().Amount;
+        // 15% for each of two hexes, or a fifth less and no run-up.
+        Assert.Equal((13, 8), (Hits("burden.light"), Hits("burden.heavy")));
+
+        // Eighty in a hundred each, so Heavy comes next, and only one of them has wings to lose.
+        var line = Camp.Burden(Camp.With(Camp.Start(1, ("foe.bird", 1)), ("good.bead", 16))).Line;
+        Assert.Equal(new[] { false, true }, line.Select(b => b.Next!.Takes.Contains("cannot fly")));
+    }
+
     [Fact]
     public void What_is_moved_by_hand_stays_and_what_lies_on_the_ground_waits_for_the_next_fight()
     {

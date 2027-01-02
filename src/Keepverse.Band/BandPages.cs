@@ -118,12 +118,12 @@ internal sealed class BandPages
     /// <param name="bare">Whom it would weigh on; none for what the level does to anyone.</param>
     LevelView Level(BurdenLevel level, Stats? bare) => new(level.Id, level.Name, level.UpTo, level.Gifts.Select(g => Says(g, bare)).OfType<string>().ToArray());
 
-    /// <summary>What a gift of a level takes, or nothing when this one never had it. That it grounds a flier is not said before the
-    /// fight heeds it.</summary>
+    /// <summary>What a gift of a level takes, or nothing when this one never had it.</summary>
     string? Says(Contribution gift, Stats? bare) => gift.Gives switch
     {
         Gift.Number { Op: Op.More, Amount: <= -100 } n => bare is null || Burdens.Robs(gift, bare) ? $"no {C.NameOf(n.Channel).ToLowerInvariant()}" : null,
         Gift.Number n => GiftText.NumberText(C, n.Channel, n.Op, n.Amount, n.For),
+        Gift.Tag { Value: "Grounded" } => bare is null || Burdens.Robs(gift, bare) ? "cannot fly" : null,
         _ => null,
     };
 

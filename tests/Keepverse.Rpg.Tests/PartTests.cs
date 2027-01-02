@@ -16,14 +16,14 @@ public class PartTests
         public Warmth(GameTable? table = null) => _table = table;
 
         public string Id => "warmth";
-        public Vocabulary Words => new(new[] { new ChannelWord("heat", 0, "heat") }, tags: new[] { "Liquid" }, actorTags: new[] { "Grounded" });
+        public Vocabulary Words => new(new[] { new ChannelWord("heat", 0, "heat") }, tags: new[] { "Liquid" }, actorTags: new[] { "Warm" });
         public IEnumerable<PerPoint> PerPoint(RpgContent content) => new[] { new PerPoint("red", "heat", Op.Flat, 2, TagSet.Any) };
         public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Giver();
 
         sealed class Giver : IContributor<Subject>
         {
             public string Id => "warmth";
-            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Grounded"), Need.None) }
+            public Contributed From(Subject s) => Contributed.Of(new[] { new Contribution("coals", new Gift.Number("heat", Op.Flat, 5, TagSet.Of("Liquid")), Need.None), new Contribution("coals", new Gift.Tag("Warm"), Need.None) }
                 .Concat(s.Build.Known.Of<Coals>("warmth") is { } c ? new[] { new Contribution("blanket", new Gift.Number("heat", Op.Flat, c.Left * 100, TagSet.Any), Need.None) } : Array.Empty<Contribution>()), "-");
         }
 
@@ -53,7 +53,7 @@ public class PartTests
     {
         var actor = new RpgRules(Content).Stats(Small.Hero(red: 3)).Actor;
         Assert.Equal((6, 11), (actor.Number("heat"), actor.Number("heat", TagSet.Of("Liquid"))));
-        Assert.True(actor.Tags.Has("Grounded"));
+        Assert.True(actor.Tags.Has("Warm"));
         Assert.Equal("heat", Content.Words.Channel("heat"));
     }
 

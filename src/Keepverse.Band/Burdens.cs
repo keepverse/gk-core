@@ -55,7 +55,7 @@ internal sealed class Burdens
     /// <summary>It takes all of something this one has: what it gains by every hex it runs, or its wings.</summary>
     public static bool Robs(Contribution gift, Stats bare) => gift.Gives switch
     {
-        Gift.Tag { Value: BandPart.Grounded } => bare.Is("Flying"),
+        Gift.Tag { Value: "Grounded" } => bare.Is("Flying"),
         Gift.Number { Op: Op.More, Amount: <= -100 } n => bare.Actor.Number(n.Channel, n.For) > 0,
         _ => false,
     };

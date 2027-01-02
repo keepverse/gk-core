@@ -30,6 +30,7 @@ public static class Words
         actorTags: new[]
         {
             "Flying", "Rooted",
+            "Grounded",  // does not fly, whatever else it is
             "Crossfire", // pincer works for its ranged hits
             "Evasive",   // provokes no parting blows
             "Reeling",   // cannot answer: no parting blow, brace or riposte

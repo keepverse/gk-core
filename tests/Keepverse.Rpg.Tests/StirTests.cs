@@ -66,7 +66,7 @@ public sealed class StirTests
     /// <summary>It can Strike someone now, or after one turn's walk, if nobody else moves and it does not bleed to death on the way.</summary>
     static bool Reaches(BattleState s, Fighter f, IReadOnlyDictionary<string, Hex> at)
     {
-        var (field, strike, flies) = (s.Field, f.Stats.Ability(f.Stats.Strike!), f.Stats.Is("Flying"));
+        var (field, strike, flies) = (s.Field, f.Stats.Ability(f.Stats.Strike!), f.Flies);
         var taken = at.Where(o => o.Key != f.Name).Select(o => field.IndexOf(o.Value)).ToHashSet();
         var targets = s.Living.Where(o => o.Side == Side.Warband && at.ContainsKey(o.Name)).Select(o => field.IndexOf(at[o.Name])).ToArray();
         bool Open(int h) => !taken.Contains(h) && !s.GroundAt(h).BlocksMove;

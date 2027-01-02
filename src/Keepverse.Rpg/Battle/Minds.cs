@@ -202,7 +202,7 @@ internal static class Minds
     /// gift.</summary>
     static IEnumerable<int> Unreached(BattleState s, Fighter f, Paths paths)
     {
-        var foes = s.Living.Where(o => o.Side != f.Side && o.Stats.Strike is not null).Select(o => (Steps: Paths.Steps(s, o.At, o.Stats.Is("Flying")), Far: o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range)).ToArray();
+        var foes = s.Living.Where(o => o.Side != f.Side && o.Stats.Strike is not null).Select(o => (Steps: Paths.Steps(s, o.At, o.Flies), Far: o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range)).ToArray();
         return paths.Reachable.Where(h => foes.All(o => o.Steps[h] < 0 || o.Steps[h] > o.Far)).Prepend(f.At);
     }
 
@@ -269,7 +269,7 @@ internal static class Minds
 
     static int Nearest(BattleState s, Fighter me)
     {
-        var steps = Paths.Steps(s, me.At, me.Stats.Is("Flying"));
+        var steps = Paths.Steps(s, me.At, me.Flies);
         var near = s.Living.Where(o => o.Side != me.Side).Select(o => steps[o.At]).Where(d => d > 0).DefaultIfEmpty(0).Min();
         return near;
     }

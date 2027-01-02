@@ -13,13 +13,11 @@ public sealed class BandPart : IActorPart
     public const string Load = "load", Slots = "slots";
     /// <summary>What a good weighs on this back and how many of it go into a slot, scoped by the good's tags and started from its own number.</summary>
     public const string Heft = "heft", Fits = "fits";
-    /// <summary>What it is that cannot leave the ground. The fight does not heed it yet.</summary>
-    public const string Grounded = "Grounded";
 
     public string Id => Name;
     public IReadOnlyList<string> Files => new[] { Name };
     public Vocabulary Words { get; } = new(new ChannelWord[] { new(Load, 0, "load", true), new(Slots, 0, "slots", true), new(Heft, 0, "goods weight", true), new(Fits, 0, "goods in a slot", true) },
-        tags: new[] { "Liquid", "Dense", "Long", "Fresh", "Fine" }, actorTags: new[] { Grounded });
+        tags: new[] { "Liquid", "Dense", "Long", "Fresh", "Fine" });
 
     BandTuning? _tuning;
     public BandTuning Tuning => _tuning ?? throw new InvalidOperationException("band.json was not read");

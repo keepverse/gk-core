@@ -66,6 +66,8 @@ public sealed class Fighter
     public bool Fell => Hp <= 0;
     /// <summary>It went over the rim alive.</summary>
     public bool Left { get; internal set; }
+    /// <summary>It goes over everything. What holds it to the ground is stronger than its wings.</summary>
+    public bool Flies => Stats.Is("Flying") && !Stats.Is("Grounded");
     /// <summary>It stands on the field.</summary>
     public bool Alive => !Fell && !Left;
     public int MaxHp => Stats.BodyHp * StartBodies;
