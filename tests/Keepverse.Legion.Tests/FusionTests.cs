@@ -67,7 +67,7 @@ public class FusionTests
         Assert.Equal(("good.hide", 4, 0), View(run).People.Single().Rises!.Select(n => (n.Good, n.Needs, n.Have)).Single());
         Assert.Equal("Needs 4 more hide.", No(run, "fusion.rise", new { who = "p0" }));
         run = Do(run.Carrying(new Dictionary<string, int> { ["good.hide"] = 5 }), "fusion.rise", new { who = "p0" });
-        Assert.Equal((Rung.Fused, 0, 1), (run.Find("p0")!.Origin!.Rarity, View(run).People.Single().Stars, run.Goods["good.hide"]));
+        Assert.Equal((Rung.Fused, 2, 1), (run.Find("p0")!.Origin!.Rarity, View(run).People.Single().Stars, run.Goods["good.hide"]));
         Assert.Null(View(run).People.Single().Rises);
     }
 

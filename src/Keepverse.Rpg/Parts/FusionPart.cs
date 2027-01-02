@@ -169,9 +169,11 @@ public sealed class FusionPart : IActorPart, IGamePart
         if (Stock.Short(C, run, R.Rise[rung]) is { } poor) return No(run, poor);
         var (next, draw) = (Fusing.Above(rung), RandomStream.Of(run.Seed, "rise/" + who));
         var traits = p.Traits.ToList();
-        foreach (var t in draw.Pick(C.Species[p.Species].Traits.Except(traits).ToArray(), Math.Max(0, Math.Min(C.Species[p.Species].Traits.Except(traits).Count(), R.Traits[next] - traits.Count)))) traits.Add(t);
+        // One trait more, or as many as the rung has; and every star stays.
+        var others = C.Species[p.Species].Traits.Except(traits).ToArray();
+        traits.AddRange(draw.Pick(others, Math.Min(others.Length, Math.Max(1, R.Traits[next] - traits.Count))));
         run = Stock.Pays(run, R.Rise[rung]).With(who, x => x with { Origin = origin with { Rarity = next }, Traits = traits });
-        return RunStep.To(Now(run, who, f with { Stars = 0, Risen = true }));
+        return RunStep.To(Now(run, who, f with { Risen = true }));
     }
 
     /// <summary>Who they would become, or why they would not.</summary>
