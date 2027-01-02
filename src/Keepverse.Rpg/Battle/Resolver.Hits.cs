@@ -82,7 +82,12 @@ internal sealed partial class Resolver
             return false;
         }
         Feels(target, by);
+        var health = target.Hp;
         var dealt = Harm(target, Whole(blow.Amount), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why) { Odds = blow.Odds });
+
+        // It is no blow of its own: no step changes it, and nothing of it comes back again.
+        if (by.Alive && blow.BackWhy is { } why && Rounding.HalfUp((health - target.Hp) * blow.Back / 100) is > 0 and var back)
+            Harm(by, back, target, a.Tags, why, then, (hp, ward, amount) => new Hit(by.Name, target.Name, amount, hp, ward, a.Tags.Tags, Array.Empty<string>()));
 
         if (target.Alive)
         {

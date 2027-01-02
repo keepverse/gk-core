@@ -32,6 +32,17 @@ public sealed class Harming
 
     /// <summary>Nothing of it lands.</summary>
     public bool Missed { get; set; }
+    /// <summary>Percent of the health it takes that its striker suffers in turn.</summary>
+    public decimal Back { get; set; }
+    /// <summary>What names that.</summary>
+    public string? BackWhy { get; set; }
+
+    readonly Dictionary<string, decimal> _settled = new(StringComparer.Ordinal);
+    /// <summary>A blow has one outcome: what was dodged is not blocked as well, and what was blocked does not strike home.</summary>
+    /// <returns>The part of it for which this is still open.</returns>
+    internal decimal Unsettled(string? of) => of is null ? 1 : 1 - _settled.GetValueOrDefault(of);
+    internal void Settle(string? of, decimal part) { if (of is not null) _settled[of] = Math.Min(1, _settled.GetValueOrDefault(of) + part); }
+
     /// <summary>Somebody may answer what became of it.</summary>
     internal IReadOnlyList<(Fighter Who, string Moment)> Answers => _answers;
     internal void Answer(Fighter who, string moment) => _answers.Add((who, moment));
@@ -113,7 +124,8 @@ internal static class BlowSteps
         ["cover"] = (_, _) => new Cover(),
         ["armour"] = (n, id) => new Armour(id, n.Number("hardness"), n.TextOrNull("against"), n.Number("half", 1)),
         ["chance"] = (n, id) => new Happens(id, n.Word<Whose>("whose"), n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.Word<Deciding>("decided"),
-            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment")),
+            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment"), n.TextOrNull("outcome")),
+        ["reflect"] = (n, id) => new Reflects(id, n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half")),
         ["bodies"] = (_, id) => new Bodies(id),
     };
 
@@ -200,6 +212,17 @@ internal static class BlowSteps
         }
     }
 
+    /// <summary>Part of what it costs the struck one costs the striker too. It is measured by health lost: what a Ward took does not come back.</summary>
+    sealed record Reflects(string Id, string Number, string? Against, decimal Most, decimal Half) : IBlowStep
+    {
+        public void Take(Harming b)
+        {
+            if (b.By is not { } by) return;
+            var over = b.On.Stats.Share(Number, b.Tags) - (Against is { } against ? by.Stats.Share(against, b.Tags) : 0);
+            if (over > 0) (b.Back, b.BackWhy) = (Most * over / (over + Half), Id);
+        }
+    }
+
     enum Whose { Striker, Struck }
 
     /// <summary>Something that comes off now and then: a dodge, a blow that strikes home.</summary>
@@ -210,7 +233,8 @@ internal static class BlowSteps
     /// <param name="Leaves">What is left of the blow then, in percent; with nothing left it has missed.</param>
     /// <param name="More">A number of the same one that makes that more, and <paramref name="Less"/> of the other against it.</param>
     /// <param name="Moment">When it comes off, they may answer that.</param>
-    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment) : IBlowStep
+    /// <param name="Outcome">Of all steps that decide this together only one comes off for a blow.</param>
+    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment, string? Outcome) : IBlowStep
     {
         public bool Anywhere => true;
         public void Take(Harming b)
@@ -219,8 +243,10 @@ internal static class BlowSteps
             var (own, other) = Whose == Whose.Striker ? (by, b.On) : (b.On, by);
             decimal Over(string? of, string? against) => of is null ? 0 : Math.Max(0, own.Stats.Share(of, b.Tags) - (against is null ? 0 : other.Stats.Share(against, b.Tags)));
             if (Over(Number, Against) is not (> 0 and var over)) return;
-            var part = b.Chance(own, Id, Most / 100 * over / (over + Half), Decided);
+            if (b.Unsettled(Outcome) is not (> 0 and var open)) return;
+            var part = open * b.Chance(own, Id, Most / 100 * over / (over + Half), Decided);
             if (part <= 0) return;
+            b.Settle(Outcome, part);
             b.May(Id, part);
             b.Amount *= 1 - part + part * (Leaves + Over(More, Less)) / 100;
             if (part == 1 && Leaves == 0 && More is null) b.Missed = true;
