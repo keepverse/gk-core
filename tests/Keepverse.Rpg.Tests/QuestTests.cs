@@ -11,7 +11,8 @@ public class QuestTests
         [ { "id": "quest.fell", "name": "fell", "text": "-", "only": "-", "asks": "fell", "share": 50, "days": 5, "pays": [{ "good": "good.charm", "count": 2 }] },
           { "id": "quest.bring", "name": "bring", "text": "-", "only": "-", "asks": "bring", "share": 50, "days": 5, "pays": [{ "joins": "foe.post", "count": 4 }] } ]
         """).RootElement;
-    static readonly Game G = new(Small.Rules.Content, () => 1, LandPart.With(LandPartTests.World), QuestPart.With(LandPartTests.World, Records));
+    static GameTable _table = null!;
+    static readonly Game G = new(Small.Rules.Content, () => 1, LandPart.With(LandPartTests.World), t => QuestPart.With(LandPartTests.World, Records)(_table = t));
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Do(RunState run, string command, object? give = null) { var r = G.Send(run, command, Give(give ?? new { })); Assert.Null(r.Refusal); return r.Run!; }
     static QuestsView Quests(RunState run) => (QuestsView)G.Read(run, "quests").Value!;
@@ -53,8 +54,11 @@ public class QuestTests
     {
         var run = Do(Do(Start(), "land.enter"), "land.leave");
         var bring = Quests(run).Quests.Single(q => q.Asks == "bring");
-        run = Do(run, "quest.take", new { quest = bring.Id });
         var of = Small.Rules.Content.Goods.All.Single(g => g.Name == bring.Of).Id;
+        // Nobody waits for it before a word is given.
+        Assert.Empty(_table.Awaited(run));
+        run = Do(run, "quest.take", new { quest = bring.Id });
+        Assert.Equal(new Pledged(of, bring.Need, 5), Assert.Single(_table.Awaited(run)));
         run = Do(run with { Goods = new Dictionary<string, int> { [of] = bring.Need + 1 } }, "quest.close", new { quest = bring.Id });
         Assert.Equal((1, 4), (run.Goods[of], run.Stacks.Single(s => s.Species == "foe.post").Bodies));
     }

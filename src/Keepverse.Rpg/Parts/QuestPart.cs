@@ -135,6 +135,10 @@ public sealed class QuestPart : IGamePart
         }
     }
 
+    /// <summary>What was promised to be brought and can still be.</summary>
+    public IEnumerable<Pledged> Awaits(RunState run) => Land(run) is not { } w ? Array.Empty<Pledged>()
+        : Of(run).Taken.Where(q => _quests[q.Record].Asks == Errands.Bring && Have(run, q, w.Day) is not null).Select(q => new Pledged(q.Of, q.Need, q.Until - w.Day));
+
     static int Part(int of, int share) => Math.Max(1, (of * share + 99) / 100);
 
     /// <summary>How much of it is done, or null when it cannot be done any more.</summary>

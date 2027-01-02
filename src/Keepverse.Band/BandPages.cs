@@ -20,11 +20,17 @@ public sealed record BackView(string Id, string Kind, string Name, bool Named, i
 
 /// <param name="Each">How many of it one of its bodies holds when full.</param>
 public sealed record HolderView(string Back, string Name, decimal Each);
+/// <summary>Somebody in the camp waits for this good.</summary>
+/// <param name="N">So many of it are promised.</param>
+/// <param name="Short">So many of those are still needed.</param>
+/// <param name="Days">Days until the first of those who wait stops.</param>
+public sealed record PromiseView(int N, int Short, int Days);
+
 /// <summary>Something that can be carried: a good, had or not, or a piece of spare gear.</summary>
 /// <param name="N">On backs now.</param>
 /// <param name="Best">Everyone in the line, whoever holds most of it first.</param>
 /// <param name="Item">None for a good.</param>
-public sealed record WareView(string Id, string Name, string Text, int N, int Weight, int PerSlot, IReadOnlyList<string> Tags, IReadOnlyList<HolderView> Best, ItemView? Item);
+public sealed record WareView(string Id, string Name, string Text, int N, int Weight, int PerSlot, IReadOnlyList<string> Tags, IReadOnlyList<HolderView> Best, ItemView? Item, PromiseView? Promise = null);
 
 /// <param name="Item">The piece itself, when it is gear, also when it is the band's no longer.</param>
 public sealed record ThingView(string Id, string Name, int N, ItemView? Item = null);
@@ -61,7 +67,7 @@ public sealed record PeopleView(string Kind, string Name, string Text, int Bodie
 /// <param name="Share">How much they give for the next unit, as percent of the best thing that is carried.</param>
 /// <param name="Given">Units they took already.</param>
 /// <param name="Until">Units left before they give less.</param>
-public sealed record YoursView(string Id, string Name, int Have, IReadOnlyList<string> Why, int Share, int Given, int Until);
+public sealed record YoursView(string Id, string Name, int Have, IReadOnlyList<string> Why, int Share, int Given, int Until, PromiseView? Promise = null);
 /// <param name="Share">As of a good.</param>
 public sealed record SpareView(ItemView Item, int Share);
 /// <param name="After">Who comes after the one who is here; none while nobody is.</param>
@@ -69,7 +75,8 @@ public sealed record SpareView(ItemView Item, int Share);
 public sealed record MarketView(PeddlerView Peddler, PeddlerView? After, bool Here, IReadOnlyList<ForSaleView> Gear, IReadOnlyList<PeopleView> People, IReadOnlyList<YoursView> Yours, IReadOnlyList<SpareView> Spare);
 
 /// <param name="Why">Of "craved", "enough" and "tiring": the last when they give less for some of them than for the first.</param>
-public sealed record LineView(string Id, string Name, int N, IReadOnlyList<string> Why);
+/// <param name="Promise">It is promised to somebody. Of what is given, only when fewer than that would be left.</param>
+public sealed record LineView(string Id, string Name, int N, IReadOnlyList<string> Why, PromiseView? Promise = null);
 /// <param name="Add">The least to add from what you carry.</param>
 /// <param name="Back">The most to take back while the scale still holds.</param>
 public sealed record EvenView(IReadOnlyList<ThingView> Add, IReadOnlyList<ThingView> Back);
@@ -125,9 +132,9 @@ internal sealed class BandPages
         var (goods, gear) = (C.Goods.All.Select(g => (Ware: Burdens.WareOf(g), g.Text, Item: (ItemView?)null)).ToArray(), items.Select(i => (Ware: _burdens.WareOf(i.Item, state), Text: C.Bases[i.Item.Base].Text, Item: (ItemView?)i.View)).ToArray());
         var wares = goods.Concat(gear).Select(x => x.Ware).ToArray();
         string Name(string id) => names.GetValueOrDefault(id) ?? C.Goods[id].Name;
-        var line = Backs(run, wares);
+        var (line, promised) = (Backs(run, wares), _peddlers.Promised(run));
         WareView Ware(Ware w, string text, ItemView? item) => new(w.Id, Name(w.Id), text, state.Backs.Values.Sum(b => b.Pack.GetValueOrDefault(w.Id)), w.Weight, w.PerSlot, w.Tags.Tags,
-            line.OrderByDescending(x => x.Back.Each(w.Id)).Select(x => new HolderView(x.Back.Id, x.Build.Name, Math.Round(x.Back.Each(w.Id) / 1000m, 1))).ToArray(), item);
+            line.OrderByDescending(x => x.Back.Each(w.Id)).Select(x => new HolderView(x.Back.Id, x.Build.Name, Math.Round(x.Back.Each(w.Id) / 1000m, 1))).ToArray(), item, Promise(promised, w.Id, run.Goods.GetValueOrDefault(w.Id)));
 
         return new(Line(run, state, line, names), goods.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(), gear.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(),
             Lying(run, state), Levels(), state.Last is { } last ? Brought(run, last) : null, Peddler(state), After(run, state));
@@ -155,7 +162,7 @@ internal sealed class BandPages
     {
         var (run, state) = Of(given);
         var (names, away) = (run.Bag.DistinctBy(i => i.Id).ToDictionary(i => i.Id, i => NameOf(run, i), StringComparer.Ordinal), _burdens.SetOut(run, state));
-        var p = away.Peddler!;
+        var (p, promised) = (away.Peddler!, _peddlers.Promised(run));
         (Build Build, Back Back)[] Laden(RunState at, BandState s) => Backs(at, at.Goods.Keys.Select(g => Burdens.WareOf(C.Goods[g])).Concat(at.Bag.DistinctBy(i => i.Id).Select(i => _burdens.WareOf(i, s))).ToArray());
         int Had(string good) => run.Goods.GetValueOrDefault(good);
         var brings = run.Offers.ToDictionary(o => o.Id, o => Burdens.Carried(o.Fight).Sum(g => _peddlers.Worth(p, g.Key, g.Value, Had(g.Key))));
@@ -165,7 +172,7 @@ internal sealed class BandPages
             var after = _burdens.Bringing(run, state, goods);
             var then = BandState.Of(after)!;
             var line = Laden(after, then);
-            return new(o.Id, goods.Select(g => Good(p, g.Key, g.Value, Had(g.Key))).ToArray(), brings[o.Id].Share(brings.Values.Max()), Line(after, then, line, names), Whole(then, line),
+            return new(o.Id, goods.Select(g => Good(p, g.Key, g.Value, Had(g.Key)) with { Promise = Promise(promised, g.Key, Had(g.Key)) }).ToArray(), brings[o.Id].Share(brings.Values.Max()), Line(after, then, line, names), Whole(then, line),
                 then.Ground.Select(h => new ThingView(h.Id, NameOf(run, h.Id, h.N), h.N)).ToArray());
         }
         return new(Peddler(away), Whole(state, Laden(run, state)), Levels(), run.Offers.Select(Haul).ToArray());
@@ -173,6 +180,10 @@ internal sealed class BandPages
 
     /// <param name="after">So many others of it that they take first.</param>
     LineView Good(Peddler p, string id, int n, int after = 0) => new(id, C.Goods[id].Called(n), n, _peddlers.Why(p, id, n, after));
+
+    /// <param name="have">How many of it are, or would be, the band's.</param>
+    static PromiseView? Promise(IReadOnlyDictionary<string, (int N, int Days)> promised, string good, int have) =>
+        promised.TryGetValue(good, out var p) ? new(p.N, Math.Max(0, p.N - have), p.Days) : null;
 
     IReadOnlyList<LevelView> Levels() => T.Levels.All.Select(l => Level(l, null)).ToArray();
 
@@ -209,7 +220,7 @@ internal sealed class BandPages
     public MarketView Market(RunState given)
     {
         var (run, state) = Of(given);
-        var p = state.Peddler!;
+        var (p, promised) = (state.Peddler!, _peddlers.Promised(run));
         // Against the best thing that is carried, a good or a piece of gear, everything else has its place.
         var best = run.Goods.Keys.Select(g => _peddlers.Next(p, g, Given(g))).Concat(run.Bag.Select(_peddlers.Worth)).DefaultIfEmpty().Max();
         return new(Peddler(state), After(run, state), _peddlers.Here(state), (p.Gear ?? Array.Empty<Item>()).Select(i => new ForSaleView(_table.Look(run, i), Ways(_peddlers.Asks(i)), _table.Wearing(run, i))).ToArray(),
@@ -217,7 +228,7 @@ internal sealed class BandPages
             run.Goods.Select(g => Yours(g.Key, g.Value)).ToArray(), run.Bag.Select(i => new SpareView(_table.Look(run, i), _peddlers.Worth(i).Share(best))).ToArray());
 
         int Given(string good) => p.Given.GetValueOrDefault(good);
-        YoursView Yours(string good, int have) => new(good, C.Goods[good].Called(have), have, _peddlers.Why(p, good, 1), _peddlers.Next(p, good, Given(good)).Share(best), Given(good), p.Step - Given(good) % p.Step);
+        YoursView Yours(string good, int have) => new(good, C.Goods[good].Called(have), have, _peddlers.Why(p, good, 1), _peddlers.Next(p, good, Given(good)).Share(best), Given(good), p.Step - Given(good) % p.Step, Promise(promised, good, have));
         IReadOnlyList<IReadOnlyList<PayView>> Ways(Amount asks) => _peddlers.Ways(run, state, asks)
             .Select(way => (IReadOnlyList<PayView>)way.Select(x => new PayView(x.Key, NameOf(run, x.Key, x.Value), x.Value, run.Goods.GetValueOrDefault(x.Key) == x.Value)).ToArray()).ToArray();
     }
@@ -232,7 +243,9 @@ internal sealed class BandPages
         if (_peddlers.Refuse(run, state, d) is not null) return null;
         var p = state.Peddler!;
         var none = Array.Empty<string>();
-        var give = d.Goods.Select(g => Good(p, g.Key, g.Value)).Concat(d.Items.Select(id => run.Bag.First(i => i.Id == id)).Select(i => new LineView(i.Id, NameOf(run, i), 1, none))).ToArray();
+        var promised = _peddlers.Promised(run);
+        // Laid on by hand: whoever would break their word by it is told before the handshake.
+        var give = d.Goods.Select(g => Good(p, g.Key, g.Value) with { Promise = Promise(promised, g.Key, run.Goods.GetValueOrDefault(g.Key) - g.Value) is { Short: > 0 } owed ? owed : null }).Concat(d.Items.Select(id => run.Bag.First(i => i.Id == id)).Select(i => new LineView(i.Id, NameOf(run, i), 1, none))).ToArray();
         var take = d.Buys.Select(id => p.Gear!.First(i => i.Id == id)).Select(i => new LineView(i.Id, NameOf(run, i), 1, none))
             .Concat(d.Bodies.Select(b => new LineView(b.Key, b.Value == 1 ? C.Species[b.Key].One : C.Species[b.Key].Name, b.Value, none))).ToArray();
         var (gives, asks) = (_peddlers.Gives(run, p, d), _peddlers.Asks(p, d));

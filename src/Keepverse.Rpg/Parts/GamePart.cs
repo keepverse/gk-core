@@ -84,12 +84,19 @@ public interface IGamePart
     /// <summary>Bodies want to march with the hero. Null from a part that has nothing to say about it.</summary>
     RunStep? Welcome(RunState run, string species, int bodies) => null;
 
+    /// <summary>Goods that somebody waits for from the player, as far as this part knows of it.</summary>
+    IEnumerable<Pledged> Awaits(RunState run) => Array.Empty<Pledged>();
+
     /// <summary>What an id of this part's records is called, or null when it is none of them.</summary>
     string? Named(string id) => null;
 
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
 }
+
+/// <summary>So many of a good that somebody waits for.</summary>
+/// <param name="Days">Days until they stop waiting.</param>
+public sealed record Pledged(string Good, int N, int Days);
 
 /// <summary>Something happened to a stack of the player. The run is already changed.</summary>
 /// <param name="Stack">Whose it was; for <see cref="Came"/>, where they are now.</param>
@@ -158,6 +165,9 @@ public sealed class GameTable
 
     /// <summary>Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</summary>
     public string? Keeps(RunState run, string who) => _parts().Select(p => p.Keeps(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>All the goods somebody waits for, whoever knows of it.</summary>
+    public IReadOnlyList<Pledged> Awaited(RunState run) => _parts().SelectMany(p => p.Awaits(run)).ToArray();
 
     /// <summary>Takes bodies in beside the hero, whoever sends them, or says why there is no room.</summary>
     public RunStep Welcome(RunState run, string species, int bodies) => _parts().Select(p => p.Welcome(run, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(run.WithStack(species, bodies));
