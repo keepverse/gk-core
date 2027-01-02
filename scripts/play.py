@@ -312,6 +312,11 @@ def quests(v):
         print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {q['left']} days left. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." + (f" `promise {n}`" if q["state"] == "offered" else f" `deliver {n}`" if q["state"] in ("ready", "over") else ""))
 
 
+def fighting(p):
+    try: return bool(p.read("battle"))
+    except Refused: return False
+
+
 def ground(v, h):
     return v["legend"][v["rows"][h["r"]][h["q"] + h["r"] // 2]]
 
@@ -519,7 +524,7 @@ def act(p, words):
     elif do in ("burn", "freeze", "smash", "clear"):
         r = p.send("land.do", deed=deed(p.read("map"), do), to=hexed(rest[0])); happened(r["map"], r["told"]); land(r["map"])
         return {"day": r["map"]["day"], "told": r["told"]}
-    elif do in ("walk", "creep", "rise", "halt", "night", "use") and (do != "use" or p.read("hero")["hero"]["place"] == "map"):
+    elif do in ("walk", "creep", "rise", "halt", "night", "use") and (do != "use" or not fighting(p)):
         give = {"to": hexed(rest[0])} if do == "walk" else {"creeps": do == "creep"} if do in ("creep", "rise") else {}
         if do == "use":
             thing = lettered(p.read("map")).get(rest[0])
