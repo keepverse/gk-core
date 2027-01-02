@@ -120,6 +120,8 @@ public class OutfitTests
         var after = part.Ended(run, Story(Outcome.Won), Left(2));
         var ada = after.People[^1];
         Assert.Equal((2, 1, $"the last 2 of The Old Eight, {run.Battle!.Fight.Title}", 1), (after.People.Count, after.Stacks[0].Bodies, ada.Origin!.From, ada.Level(C)));
+        // They have been in every fight of the stack, and this is how they came through the last.
+        Assert.Equal((1, 1, Memory.Last), (RenownPart.Of(ada).Fights, RenownPart.Of(ada).Won, RenownPart.Of(ada).Memories.Single().Kind));
         Assert.Equal((ada.Id, 2, 8), Companies(after).Stepped.Select(s => (s.Who, s.Left, s.Of)).Single());
         Assert.Equal((1, 1, new Narrow(2, 8, run.Battle.Fight.Title)), Companies(after).Companies.Select(c => (c.Fights, c.Won, c.Narrow)).Single());
         // Not when more came back, and not out of a fight that was lost.
