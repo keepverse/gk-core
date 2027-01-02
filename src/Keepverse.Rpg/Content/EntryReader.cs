@@ -67,7 +67,10 @@ internal sealed class EntryReader
 
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 
-    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"));
+    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
+        n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"));
+
+    static int AtLeastOne(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");
 
     public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), n.Map("needs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("after"));
 

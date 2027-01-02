@@ -2,7 +2,7 @@ namespace Keepverse.Rpg;
 
 /// <summary>Makes what one hero is offered, on a board or after a win. The seed chooses; but nothing is offered that would
 /// give this hero nothing, and a fabled item comes back only when every other has been seen.</summary>
-internal sealed class DropMaker
+public sealed class DropMaker
 {
     /// <summary>How often the seed may choose again before a better kind of item is made.</summary>
     const int Tries = 24;

@@ -40,6 +40,10 @@ public interface IGamePart
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
+    /// <summary>Puts right what this part answers for, whoever changed the run. It is asked after every command that was not refused,
+    /// in a preview too, and when a save is opened. Where nothing is wrong it gives back the very same run.</summary>
+    RunState Tidied(RunState run) => run;
+
     /// <summary>A save was opened. Throws <see cref="ContentException"/> when what this part keeps in it can no longer be.</summary>
     RunState Opened(RunState run) => run;
 }
@@ -62,7 +66,9 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell);
+/// <param name="Look">An item as a page shows it to this hero.</param>
+/// <param name="Wearing">What wearing it would change.</param>
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, Item, ItemView> Look, Func<RunState, Item, IReadOnlyList<ChangeView>> Wearing);
 
 /// <summary>Reads what a command was given.</summary>
 public static class Given

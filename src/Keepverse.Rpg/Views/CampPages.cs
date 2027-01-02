@@ -60,7 +60,7 @@ internal sealed class CampPages
     {
         var f = o.Fight;
         FoeView Foe(Foe x, int? late) => new(x.Species, x.Title ?? _content.Species[x.Species].Name, x.Bodies, x.Elite, late,
-            x.Elite ? Captain(f.Elite(_content, x, run.Hero(_rules))) : Array.Empty<Fact>());
+            (x.Elite ? Captain(f.Elite(_content, x, run.Hero(_rules))) : Array.Empty<Fact>()).Concat(_content.Parts.SelectMany(p => p.Tells(_content, x.Kept ?? Kept.Nothing))).ToArray());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select(x => Foe(x, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, l.Round) } : Array.Empty<FoeView>()).ToArray(), grounds,
             f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Scores), o.Xp,
@@ -73,7 +73,7 @@ internal sealed class CampPages
 
     public static OpeningView OpeningOf(OpeningEntry o) => new(o.Id, o.Name, o.Text);
 
-    IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
+    public IReadOnlyList<ChangeView> Wearing(RunState run, Sheet now, Item item) => now.To(Sheet(run with { Worn = _run.WornWith(run, item) }));
 
     public DropView Drop(RunState run)
     {

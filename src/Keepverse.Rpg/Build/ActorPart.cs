@@ -26,6 +26,12 @@ public interface IActorPart
     /// contributor reads the answer from <see cref="Build.Known"/>, so a fight goes on with what was true at its start.</summary>
     /// <param name="who"><see cref="RunState.HeroId"/> or the id of a stack.</param>
     object? Knows(RpgRules rules, RunState run, string who) => null;
+
+    /// <summary>The name and text of something only this system has, where it names it as a source.</summary>
+    Word? WordOf(string id) => null;
+
+    /// <summary>What a page says of someone because of what this system knows of them, on either side.</summary>
+    IEnumerable<Fact> Tells(RpgContent content, Kept known) => Array.Empty<Fact>();
 }
 
 /// <summary>The parts every game has.</summary>

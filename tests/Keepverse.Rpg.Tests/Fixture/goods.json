@@ -1,5 +1,5 @@
 [
-  { "id": "good.tusk", "only": "-", "name": "tusk", "text": "-", "from": "foe.boar", "spoils": ["Impact"] },
-  { "id": "good.shard", "only": "-", "name": "shard", "text": "-", "from": "foe.boar", "asks": ["Impact"] },
-  { "id": "good.hide", "only": "-", "name": "hide", "text": "-", "from": "foe.boar", "spoils": ["Fire"] }
+  { "id": "good.tusk", "only": "-", "name": "tusk", "text": "-", "from": "foe.boar", "weight": 1, "perSlot": 1, "worth": 1, "tags": [], "spoils": ["Impact"] },
+  { "id": "good.shard", "only": "-", "name": "shard", "text": "-", "from": "foe.boar", "weight": 1, "perSlot": 1, "worth": 1, "tags": [], "asks": ["Impact"] },
+  { "id": "good.hide", "only": "-", "name": "hide", "text": "-", "from": "foe.boar", "weight": 1, "perSlot": 1, "worth": 1, "tags": [], "spoils": ["Fire"] }
 ]

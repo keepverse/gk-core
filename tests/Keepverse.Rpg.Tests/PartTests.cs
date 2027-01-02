@@ -100,6 +100,31 @@ public class PartTests
         Assert.Equal(("camp", 99), (run.Place, run.Kept.Of<Warmth.Coals>("warmth")!.Left));
     }
 
+    /// <summary>Experience is even here, whoever changed it.</summary>
+    sealed class Even : IGamePart
+    {
+        public string Id => "even";
+        public IEnumerable<Command> Commands => new[]
+        {
+            new Command("even.add", (run, _) => new(run with { Xp = run.Xp + 1 }, Array.Empty<BattleEvent>(), run.Xp > 3 ? "That is enough." : null)) { Shows = (_, step, _) => step.Run.Xp, Gives = step => step.Run.Xp },
+        };
+        public RunState Tidied(RunState run) => run.Xp % 2 == 0 ? run : run with { Xp = run.Xp + 1 };
+    }
+
+    [Fact]
+    public void A_part_puts_the_run_right_after_every_command_and_when_a_save_is_opened()
+    {
+        var game = new Game(Small.Rules.Content, () => 1, _ => new Even());
+        var run = SomeRun(game);
+        Assert.Equal(2, game.Preview(run, "even.add", Nothing).Value);
+        var reply = game.Send(run, "even.add", Nothing);
+        Assert.Equal((2, 2), (reply.Run!.Xp, reply.Result));
+        run = game.Load(game.Save(run with { Xp = 5 }));
+        Assert.Equal(6, run.Xp);
+        // Nothing was done, so nothing is put right.
+        Assert.Same(run, game.Send(run, "even.add", Nothing).Run);
+    }
+
     [Fact]
     public void A_name_has_one_owner_and_a_pack_gets_what_it_needs()
     {

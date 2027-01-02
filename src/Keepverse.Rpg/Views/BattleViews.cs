@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg;
 
 public sealed record Meter(int Now, int Max);
-/// <param name="Kind">What a fact is about, for a page that shows some apart: trait, scores, carries, skills or nodes.</param>
+/// <param name="Kind">What a fact is about, for a page that shows some apart: trait, scores, carries, skills or nodes, or the id of a record.</param>
 public sealed record Fact(string Name, string Value, string? Kind = null);
 public sealed record ActorView(string Id, string Kind, string Name, string Side, string Rank, Hex At, Meter Hp, Meter Bodies, int Ward,
     IReadOnlyList<StatusView> Statuses, IReadOnlyList<Fact> Facts, string? Weapon, OutfitView? Worn)
@@ -148,6 +148,7 @@ public static class BattlePages
         facts.AddRange(c.Species[f.Build.Species].Skills.Select(x => c.Skills[x]).Where(x => x.Slot == Slot.Quick).Select(x => new Fact(x.Name, x.Text)));
         if (f.Side == Side.Enemy) facts.Add(new(say.Say("fact.about"), c.Species[f.Build.Species].Mind.About));
         if (f.Side == Side.Enemy) facts.AddRange(Known(c, f.Build, f.Stats));
+        facts.AddRange(c.Parts.SelectMany(p => p.Tells(c, f.Build.Known)));
         return facts;
     }
 

@@ -33,7 +33,7 @@ public sealed class Game
         Rules = new RpgRules(content);
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
-        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)));
+        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)), (run, item) => _pages.Item(item, run.Scores), (run, item) => _pages.Wearing(run, _pages.Sheet(run), item));
         _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
@@ -63,7 +63,12 @@ public sealed class Game
 
     public string Save(RunState run) => Rpg.Save.Write(run);
 
-    public RunState Load(string save) => _parts.Aggregate(Rpg.Save.Read(Rules, save), (run, part) => part.Opened(run));
+    public RunState Load(string save) => Tidied(_parts.Aggregate(Rpg.Save.Read(Rules, save), (run, part) => part.Opened(run)));
+
+    RunState Tidied(RunState run) => _parts.Aggregate(run, (at, part) => part.Tidied(at));
+
+    /// <summary>The command itself, and the run put right after it.</summary>
+    RunStep Done(Command c, RunState run, JsonElement give) => c.Do(run, give) is var step && step.Refusal is null ? step with { Run = Tidied(step.Run) } : step;
 
     /// <summary>The title page lists every save, so the host that keeps them names them.</summary>
     public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost = 0) => _pages.Title(saves, lost);
@@ -78,13 +83,13 @@ public sealed class Game
     public GameAnswer Preview(RunState? run, string command, JsonElement give) => Given(run, command, (c, now) =>
     {
         if (c.Foresees?.Invoke(now, give) is { } seen) return seen;
-        var step = c.Do(now, give);
+        var step = Done(c, now, give);
         return step.Refusal is not null ? new(null, step.Refusal) : new(c.Shows?.Invoke(now, step, give));
     }, why => new(null, why));
 
     public GameReply Send(RunState? run, string command, JsonElement give) => Given<GameReply>(run, command, (c, now) =>
     {
-        var step = c.Do(now, give);
+        var step = Done(c, now, give);
         return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Gives(step));
     }, why => new(run, null, why));
 
