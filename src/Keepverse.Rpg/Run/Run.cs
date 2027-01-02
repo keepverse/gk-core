@@ -35,8 +35,7 @@ public sealed class Run
     {
         var t = _content.Tuning;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
-        if (_content.Species.Find(species) is not { } kind) return "There is no such species.";
-        if (!_content.Begins(kind)) return $"Nobody begins as a {kind.One}.";
+        if (!_content.Species.Has(species)) return "There is no such species.";
         if (weapon is not null && _content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
         if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
@@ -67,6 +66,11 @@ public sealed class Run
         var offers = OfferMaker.Draw(_rules, run, prizes);
         return run with { Offers = offers, Seen = prizes.Seen, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
+
+    /// <summary>Stays in camp for as long as a fight takes. Somebody else takes the best contract of the board meanwhile; the last one
+    /// nobody wants, so that there is always a way on.</summary>
+    public RunStep Rest(RunState run) => (run.Place == "camp" ? null : Busy(run) ?? "Come back to camp first.") is { } why ? RunStep.No(run, why)
+        : RunStep.To(run with { Offers = run.Offers.Take(Math.Max(1, run.Offers.Count - 1)).ToArray(), News = null });
 
     public RunStep Take(RunState run, string offer)
     {
@@ -117,6 +121,8 @@ public sealed class Run
         var fallen = foes.Where(f => f.Build.Unique && f.Fell).Select(f => f.Build.Name);
         var after = Earned(run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, xp);
         after = after with { News = new News(won, xp, after.Hero.Level(_content) > run.Hero.Level(_content)) };
+        // What one of the player's dead wore comes home by itself; it is no prize to choose.
+        if (won && contract.Promised.Once is not null) after = after with { Lost = after.Lost.Where(i => i.Id != contract.Promised.Id).ToArray(), Bag = after.Bag.Append(contract.Promised).ToArray() };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
         var prizes = new DropMaker(_rules, after);
         var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);

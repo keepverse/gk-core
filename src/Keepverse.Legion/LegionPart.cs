@@ -34,7 +34,7 @@ public sealed class LegionPart : IActorPart
         var stacks = run.Stacks.Where(s => s.Legion == legion).ToArray();
         // The hero leads whoever nobody else does, and helps out the others; a legion that was split off has only its free bodies.
         var leaders = legion is null ? run.People.Where(p => p.Legion is null)
-            .Select(p => new Leader(p.Id, LeadershipOf(rules, run, p), stacks.Where(s => (s.Leader ?? RunState.HeroId) == p.Id).Select(s => s.Id).ToArray(), Helps: p.Id == RunState.HeroId))
+            .Select(p => new Leader(p.Id, LeadershipOf(rules, run, p), stacks.Where(s => run.LeaderOf(s) == p.Id).Select(s => s.Id).ToArray(), Helps: p.Id == RunState.HeroId))
             .OrderBy(l => l.Helps).ToArray() : Array.Empty<Leader>();
         return Leading.Of(stacks.Select(s => Tuning.Led(rules.Content, s)).ToArray(), leaders, Tuning.Free, Tuning.Unrest);
     }

@@ -1,0 +1,124 @@
+{
+ "most": 1000,
+ "begins": 300,
+ "refuses": 200,
+ "won": 15,
+ "lost": 10,
+ "ritual": 100,
+ "hungry": 25,
+ "places": 2,
+ "placePrice": 300,
+ "ranks": [
+  {
+   "id": "bound",
+   "name": "b",
+   "from": 200,
+   "gifts": []
+  },
+  {
+   "id": "sworn",
+   "name": "s",
+   "from": 400,
+   "gifts": [
+    {
+     "number": "damage",
+     "op": "increased",
+     "amount": 5
+    },
+    {
+     "number": "hp",
+     "op": "increased",
+     "amount": 5
+    }
+   ]
+  },
+  {
+   "id": "trusted",
+   "name": "t",
+   "from": 600,
+   "gifts": [
+    {
+     "number": "damage",
+     "op": "increased",
+     "amount": 10
+    },
+    {
+     "number": "hp",
+     "op": "increased",
+     "amount": 10
+    }
+   ]
+  },
+  {
+   "id": "devoted",
+   "name": "d",
+   "from": 800,
+   "gifts": [
+    {
+     "number": "damage",
+     "op": "increased",
+     "amount": 15
+    },
+    {
+     "number": "hp",
+     "op": "increased",
+     "amount": 20
+    }
+   ]
+  }
+ ],
+ "tempers": [
+  {
+   "id": "loyal",
+   "name": "Loyal",
+   "text": "Takes wins to heart and forgives hunger.",
+   "gain": 120,
+   "decay": 80,
+   "upkeep": 100
+  },
+  {
+   "id": "stoic",
+   "name": "Stoic",
+   "text": "Slow to warm, and slower to turn away.",
+   "gain": 90,
+   "decay": 60,
+   "upkeep": 100
+  },
+  {
+   "id": "proud",
+   "name": "Proud",
+   "text": "Wants the best of everything.",
+   "gain": 100,
+   "decay": 100,
+   "upkeep": 130
+  },
+  {
+   "id": "calculating",
+   "name": "Calculating",
+   "text": "Keeps count, and asks a little more.",
+   "gain": 100,
+   "decay": 90,
+   "upkeep": 110
+  },
+  {
+   "id": "feral",
+   "name": "Feral",
+   "text": "Asks for little, trusts slowly, forgets quickly.",
+   "gain": 80,
+   "decay": 150,
+   "upkeep": 70
+  }
+ ],
+ "rituals": {
+  "chaff": 50,
+  "sprout": 65,
+  "grafted": 80,
+  "cultivated": 100,
+  "fused": 130,
+  "chimeric": 160,
+  "heirloom": 200,
+  "firstseed": 260,
+  "sunwoven": 400,
+  "almanac": 500
+ }
+}

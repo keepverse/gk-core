@@ -47,6 +47,8 @@ public sealed record RunState
     [JsonIgnore]
     public Person Hero => People[0];
     public Person? Find(string who) => People.FirstOrDefault(p => p.Id == who);
+    /// <summary>Everyone with a name who is dead, as they were at the end.</summary>
+    public IReadOnlyList<Person> Dead { get; init; } = Array.Empty<Person>();
     public RunState With(string who, Func<Person, Person> change) => this with { People = People.Select(p => p.Id == who ? change(p) : p).ToArray() };
     public IReadOnlyList<Item> Bag { get; init; } = Array.Empty<Item>();
     /// <summary>Everyone without a name, wherever they stand, in the order of their places.</summary>
@@ -57,6 +59,9 @@ public sealed record RunState
     public int Born { get; init; }
 
     public const string HeroId = "hero";
+
+    /// <summary>Who the player is among these people. Heroes may be many, the player is one: only their death stops a tale.</summary>
+    public string Player { get; init; } = HeroId;
     public static string StackId(int born) => FormattableString.Invariant($"stack-{born}");
 
     /// <summary>With one more stack beside those there are.</summary>
@@ -81,6 +86,12 @@ public sealed record RunState
     public BattleLog? Battle { get; init; }
     public Spoils? Spoils { get; init; }
     public News? News { get; init; }
+
+    /// <summary>What the dead wore and nobody brought home. Enemies carry it, until one of them is beaten.</summary>
+    public IReadOnlyList<Item> Lost { get; init; } = Array.Empty<Item>();
+
+    /// <summary>Why this tale is at its end: it can be read, and nothing more can be done in it.</summary>
+    public string? Over { get; init; }
 
     /// <summary>What parts of the game keep in a save, each under its own id.</summary>
     public Kept Kept { get; init; } = Kept.Nothing;
@@ -119,6 +130,9 @@ public sealed record RunState
         return Stacks.Where(s => s.Legion is null).Sum(s => s.Bodies * c.Species[s.Species].Cost * Grown(s.Level(c)))
             + People.Where(p => p.Legion is null && p.Id != HeroId).Sum(p => (c.Tuning.EliteCost + c.Species[p.Species].Cost) * Grown(p.Level(c)));
     }
+
+    /// <summary>Who leads a stack now: whoever was named for it, as long as they march, and otherwise the hero.</summary>
+    public string LeaderOf(Stack s) => s.Leader is { } who && People.Any(p => p.Id == who && p.Legion is null) ? who : HeroId;
 
     /// <summary>Those with a name who march, the hero first.</summary>
     public IReadOnlyList<Build> Leaders(RpgRules rules) => People.Where(p => p.Legion is null).Select(p => BuildOf(rules, p)).ToArray();

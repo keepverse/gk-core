@@ -12,13 +12,18 @@ public sealed record OutfitView(
 /// <param name="Save">The id the host keeps this hero under.</param>
 /// <param name="Place">The page one is on when nothing else is open: the camp, or the land.</param>
 public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save, string Place);
-public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
+public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled)
+{
+    /// <summary>The name of whoever wore it and is dead.</summary>
+    public string? Once { get; init; }
+}
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
 public sealed record NamedKind(string Kind, string Name, string Text, IReadOnlyList<OwnSkill> Skills);
 /// <summary>A skill a species is born with, beside its Strike.</summary>
 public sealed record OwnSkill(string Id, string Name, string Slot, string Text);
 
-public sealed record SaveView(string Id, HeroBrief Hero, string Note);
+/// <param name="Over">Why nothing can happen in it any more; null while it goes on.</param>
+public sealed record SaveView(string Id, HeroBrief Hero, string Note, string? Over);
 /// <param name="Lost">Saves that are there but cannot be read any more.</param>
 public sealed record TitleView(IReadOnlyList<SaveView> Saves, bool CanStartNew, int Lost);
 

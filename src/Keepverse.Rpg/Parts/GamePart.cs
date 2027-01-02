@@ -15,6 +15,9 @@ public sealed record Page(string Id, Func<RunState, GameAnswer> Read, bool Begin
 /// <param name="Begins">It can be given before there is a hero.</param>
 public sealed record Command(string Id, Func<RunState, JsonElement, RunStep> Do, bool Begins = false)
 {
+    /// <summary>It changes nothing, and can be given also when the tale has stopped.</summary>
+    public bool Ever { get; init; }
+
     /// <summary>What a preview tells: the run before, the step, and what was given. Without it a preview only says whether the
     /// command is refused.</summary>
     public Func<RunState, RunStep, JsonElement, object?>? Shows { get; init; }
@@ -39,6 +42,9 @@ public interface IGamePart
     /// <summary>What comes of a fight this part has made, once the player walks off its field.</summary>
     RunStep Settle(RunState run) => throw new InvalidOperationException($"'{Id}' makes no fights");
 
+    /// <summary>Who of the beaten is not dead after all. It is asked before anybody counts the dead.</summary>
+    IReadOnlyList<Alive> Spares(RunState before, FightStory story) => Array.Empty<Alive>();
+
     /// <summary>Any fight is over and settled. Every part hears of it and may add its own to the run.</summary>
     /// <param name="before">The run as it stood on the field.</param>
     RunState Ended(RunState before, FightStory story, RunState after) => after;
@@ -47,9 +53,22 @@ public interface IGamePart
     /// changes what is its own, and never lets a day pass from in here.</summary>
     RunState Night(RunState run, NightSpent night) => run;
 
+    /// <summary>As many days go by as a contract takes. Whoever keeps the world lets it go on, tells of each night, and gives the run
+    /// back; null from everybody else.</summary>
+    RunState? Days(RunState run, string where) => null;
+
     /// <summary>A stack of the player split, joined, fell, went away or came. Whoever keeps something by the id of a stack moves
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
+
+    /// <summary>Somebody with a name has joined the player's people.</summary>
+    RunState Joined(RunState run, string who) => run;
+
+    /// <summary>Somebody with a name went a day without food.</summary>
+    RunState Starved(RunState run, string who) => run;
+
+    /// <summary>Somebody with a name is about to march beside the hero. Why they will not, or null.</summary>
+    string? Objects(RunState run, string who) => null;
 
     /// <summary>Puts right what this part answers for, whoever changed the run. It is asked after every command that was not refused,
     /// in a preview too, and when a save is opened. Where nothing is wrong it gives back the very same run.</summary>
@@ -90,17 +109,45 @@ public sealed record NightSpent(int Day, string Where, bool Water, bool Rested)
     public const string Land = "land", Camp = "camp", Contract = "contract";
 }
 
-/// <summary>What a part may use of the game it is in.</summary>
-/// <param name="Begin">Starts any fight for the player.</param>
-/// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
-/// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome)
+/// <summary>What a part may use of the game it is in. Whatever it asks here it asks of every part, and learns from none who answered.</summary>
+public sealed class GameTable
 {
-    /// <summary>Lets every part hear that a night is over; for whoever lets a day pass.</summary>
-    public Func<RunState, NightSpent, RunState> Night { get; init; } = (run, _) => run;
+    readonly Func<RunState, Fight, RunStep> _begin;
+    readonly Func<IReadOnlyList<IGamePart>> _parts;
+
+    /// <param name="parts">Everybody at the table, once they have all sat down.</param>
+    public GameTable(RpgRules rules, Func<RunState, Fight, RunStep> begin, Func<IReadOnlyList<IGamePart>> parts) => (Rules, _begin, _parts) = (rules, begin, parts);
+
+    public RpgRules Rules { get; }
 
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;
+
+    /// <summary>Starts any fight for the player.</summary>
+    public RunStep Begin(RunState run, Fight fight) => _begin(run, fight);
+
+    /// <summary>Lets every part hear of a change to a stack; gives back the run they made of it.</summary>
+    public RunState Tell(RunState run, StackChange change) => _parts().Aggregate(run, (now, part) => part.Heard(now, change));
+
+    /// <summary>Lets every part know of somebody with a name who is new among the player's people.</summary>
+    public RunState Joined(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Joined(now, who));
+
+    /// <summary>Lets every part know of somebody with a name who had nothing to eat; for whoever feeds them.</summary>
+    public RunState Starved(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Starved(now, who));
+
+    /// <summary>Lets every part hear that a night is over; for whoever lets a day pass.</summary>
+    public RunState Night(RunState run, NightSpent night) => _parts().Aggregate(run, (now, part) => now.Over is null ? part.Night(now, night) : now);
+
+    /// <summary>Lets as many days go by as a contract takes, and the world goes on meanwhile.</summary>
+    /// <param name="where">How they are spent: a word of <see cref="NightSpent"/>.</param>
+    public RunState Days(RunState run, string where) => _parts().Select(p => p.Days(run, where)).FirstOrDefault(r => r is not null)
+        ?? Enumerable.Range(1, 3).Aggregate(run, (now, day) => Night(now, new(day, where, Water: true, Rested: where == NightSpent.Camp)));
+
+    /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
+    public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>Takes bodies in beside the hero, whoever sends them, or says why there is no room.</summary>
+    public RunStep Welcome(RunState run, string species, int bodies) => _parts().Select(p => p.Welcome(run, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(run.WithStack(species, bodies));
 
     /// <summary>An item as a page shows it to this hero.</summary>
     public ItemView Look(RunState run, Item item) => Pages.Item(item, run.Hero.Scores);
