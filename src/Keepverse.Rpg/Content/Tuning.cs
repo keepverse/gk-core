@@ -133,6 +133,10 @@ public sealed class Tuning
     public decimal MindPrepared { get; private set; }
     /// <summary>What the other side could do next counts for this much of what is done now, when a Quick is weighed.</summary>
     public decimal MindOutlook { get; private set; }
+    /// <summary>So many of its next turns a mind looks into for what it can still pay.</summary>
+    public int MindTurns { get; private set; }
+    /// <summary>What a turn later brings counts for this much of what the turn before brings.</summary>
+    public decimal MindAhead { get; private set; }
     public int LevelXp { get; private set; }
     public int LevelXpStep { get; private set; }
     /// <summary>Experience one point of an attribute costs: the same for the first and for the thousandth.</summary>
@@ -209,6 +213,7 @@ public sealed class Tuning
         (Rounds, ChainReach, ChainDepth) = (n.Int("rounds"), n.Int("chainReach"), n.Int("chainDepth"));
         var mind = n.Child("mind");
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
+        (MindTurns, MindAhead) = (mind.Int("turns"), mind.Number("ahead"));
         mind.End();
         var piles = n.Child("piles");
         Piles = End(piles, new PileTuning(piles.Text("status"), piles.Number("near")));

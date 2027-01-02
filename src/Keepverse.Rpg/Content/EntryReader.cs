@@ -51,6 +51,7 @@ internal sealed class EntryReader
         Costs = n.Map("costs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value),
         Deadly = n.Flag("deadly"),
         Raises = n.Number("raises", 0),
+        Everybody = n.Flag("everybody"),
     };
 
     IReadOnlyList<string> EndsAt(Node n) => !n.Has("endsAt") ? Array.Empty<string>()

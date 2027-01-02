@@ -53,7 +53,7 @@ internal sealed partial class Resolver
     {
         var blow = new Harming(s, by, on, a, a.Tags, Way.Hit, a.Damage, new Guess());
         s.Content.Blows.Take(blow);
-        return Whole(blow.Amount);
+        return Whole(blow.Amount * (1 - StopsOf(s, on, by, a.Tags)));
     }
 
     /// <summary>Whoever is struck feels it.</summary>

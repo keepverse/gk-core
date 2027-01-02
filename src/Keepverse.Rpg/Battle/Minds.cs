@@ -9,16 +9,17 @@ internal static class Minds
     public static void Act(Resolver real, Fighter who)
     {
         real.Rouse(who);
+        if (Stances.Act(real, who)) return;
         // It thinks with what its side knows, and may run into somebody it does not know of.
         var s = real.S.SeenBy(who.Side);
         var f = s.All[who.Id];
-        if (Runs(s, f) || s.BorneBy(f).Any())
+        if (Runs(s, f) || Leaves(s, f))
         {
             real.Leave(who);
             return;
         }
         var alone = Alone(s, f);
-        var options = Options(s, f, Paths.Of(s, f), alone).ToArray();
+        var options = Options(s, f, Paths.Of(s, f), alone, Means.Of(s, f)).ToArray();
         var best = Best(options);
         if (best.Skill is null && best.Hex == f.At && Stir(s, f, options) is { } stir) best = stir;
         var plan = new List<Step>();
@@ -107,7 +108,7 @@ internal static class Minds
         if (can && plan.Any(x => x.Skill is not null) || s.Mains <= 0) return can ? plan : Array.Empty<Step>();
         var still = s.Copy();
         still.Moved = true;
-        if (Best(Options(still, still.All[id], Paths.Of(still, still.All[id]), alone)) is { Skill: { } skill } o) return new[] { new Step(skill, o.At) };
+        if (Best(Options(still, still.All[id], Paths.Of(still, still.All[id]), alone, Means.Of(still, still.All[id]))) is { Skill: { } skill } o) return new[] { new Step(skill, o.At) };
         return can ? plan : Array.Empty<Step>();
     }
 
@@ -122,7 +123,7 @@ internal static class Minds
     static decimal Prospect(BattleState before, int id, IReadOnlyList<Step> steps, bool alone)
     {
         var r = After(before, id, steps);
-        var now = Score(before, r.S, id, alone);
+        var now = Score(before, r.S, id, alone, Means.Of(before, before.All[id]));
         if (!r.Settled()) r.Finish(r.S.All[id]);
         return now + Outlook(r, r.S.All[id]) * before.Content.Tuning.MindOutlook;
     }
@@ -149,7 +150,7 @@ internal static class Minds
                 var hit = Share(s, o, strike, s.InPlaceOf(f).Who);
                 if (hit <= worst) continue;
                 worst = hit;
-                met = strike.Ranged || s.Adjacent(f, o) || f.Stats.Strike is not { } own ? 0
+                met = strike.Ranged || s.Adjacent(f, o) || f.Stats.Is("Reeling") || f.Stats.Strike is not { } own ? 0
                     : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect.Id == Effects.Strike).Sum(t => t.Amount / 100 * Share(s, f, f.Stats.Ability(own), o));
             }
             sum += met - worst;
@@ -157,8 +158,12 @@ internal static class Minds
         return sum;
     }
 
+    /// <summary>What one blow of everybody of the other side who is near enough to come would take of this one, in percent of its health.</summary>
+    internal static decimal Exposed(BattleState s, Fighter me) => s.Living.Where(o => o.Side != me.Side && o.Stats.Strike is { } id && o.Hex.DistanceTo(me.Hex) <= o.Stats.Move + o.Stats.Ability(id).Range)
+        .Sum(o => Share(s, o, o.Stats.Ability(o.Stats.Strike!), me));
+
     /// <summary>What a blow would take of somebody, in percent of its health.</summary>
-    static decimal Share(BattleState s, Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Weigh(s, by, a, on)) / on.MaxHp;
+    internal static decimal Share(BattleState s, Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Weigh(s, by, a, on)) / on.MaxHp;
 
     /// <summary>What a friend's charge, or a blow that cannot tell them apart, would do to this one where it stands. It can be pushed or called into that line, but never
     /// walks there by itself.</summary>
@@ -168,7 +173,18 @@ internal static class Minds
     /// <summary>It has had enough.</summary>
     static bool Runs(BattleState s, Fighter f) => !s.Waits(f) && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
 
-    static IEnumerable<Option> Options(BattleState s, Fighter f, Paths paths, bool alone)
+    /// <summary>A thief goes when what it bears is worth more to its kind than what it would give up here: the best blow it has, by as much of
+    /// it as is left. One that nobody stands beside any longer goes in any case.</summary>
+    public static bool Leaves(BattleState s, Fighter f)
+    {
+        var borne = s.BorneBy(f).ToArray();
+        if (borne.Length == 0) return false;
+        if (!s.Living.Any(o => o.Side == f.Side && o.Id != f.Id)) return true;
+        var mind = s.Content.Species[f.Build.Species].Mind;
+        return mind.Packs * Math.Min(1, borne.Sum(p => p.Full) / 100m) >= mind.Damage * Means.Of(s, f).Best * f.Hp / f.MaxHp;
+    }
+
+    static IEnumerable<Option> Options(BattleState s, Fighter f, Paths paths, bool alone, Means means)
     {
         // Whoever holds its ground fights from there: it neither walks nor charges.
         var skills = Unmet(s, f) ? Array.Empty<string>() : f.Stats.Actor.Actions.Where(a => f.Stats.Ability(a).Slot == Slot.Main && (!s.Waits(f) || f.Stats.Ability(a).Skill.Shape is not (Shape.Dash or Shape.Charge))).ToArray();
@@ -177,7 +193,7 @@ internal static class Minds
             var moved = new Resolver(s.Copy());
             var me = moved.S.All[f.Id];
             if (hex != f.At) moved.Move(me, paths.To(hex));
-            yield return new Option(Score(s, moved.S, f.Id, alone), skills.Length, 0, hex, null, hex);
+            yield return new Option(Score(s, moved.S, f.Id, alone, means), skills.Length, 0, hex, null, hex);
             if (!me.Alive || moved.Settled()) continue;
             for (var i = 0; i < skills.Length; i++)
             {
@@ -191,9 +207,12 @@ internal static class Minds
                     if (a.Skill.Prepared && !a.Skill.Blind && Aim.Area(moved.S, me.At, at, a).Select(moved.S.At).Any(o => o is not null && o.Id != me.Id && o.Side == me.Side)) continue;
                     var tried = new Resolver(moved.S.Copy());
                     tried.Use(tried.S.All[f.Id], a, at);
-                    // Healing the healthy, and whatever else changes nothing, is no option.
-                    if (tried.Events.All(e => e is Acted)) continue;
-                    yield return new Option(Worth(s, tried, f, a, alone), i, target.Id, hex, a.Id, at);
+                    // Healing the healthy, and whatever else changes nothing or only harms oneself, is no option.
+                    if (tried.Events.All(e => e is Acted || e is StatusChanged { Gone: false } x && x.Actor == me.Name && s.Content.Statuses[x.Status.Id].Bad)) continue;
+                    var worth = Worth(s, tried, f, a, alone, means);
+                    // What one does to oneself may open one to the others, or close them out.
+                    if (at == me.At && tried.S.All[f.Id] is { Alive: true } after) worth -= (Exposed(tried.S, after) - Exposed(moved.S, me)) * s.Content.Tuning.MindOutlook;
+                    yield return new Option(worth, i, target.Id, hex, a.Id, at);
                 }
             }
         }
@@ -212,16 +231,16 @@ internal static class Minds
     }
 
     /// <summary>A prepared blow is worth a part of what it would do if nobody moved. That somebody will is no thought of theirs.</summary>
-    static decimal Worth(BattleState before, Resolver tried, Fighter f, Ability a, bool alone)
+    static decimal Worth(BattleState before, Resolver tried, Fighter f, Ability a, bool alone, Means means)
     {
-        var now = Score(before, tried.S, f.Id, alone);
+        var now = Score(before, tried.S, f.Id, alone, means);
         if (!a.Skill.Prepared) return now;
         var landed = new Resolver(tried.S.Copy());
         landed.LandMarks(landed.S.All[f.Id]);
-        return now + (Score(before, landed.S, f.Id, alone) - now) * before.Content.Tuning.MindPrepared;
+        return now + (Score(before, landed.S, f.Id, alone, means) - now) * before.Content.Tuning.MindPrepared;
     }
 
-    static decimal Score(BattleState before, BattleState after, int id, bool alone)
+    static decimal Score(BattleState before, BattleState after, int id, bool alone, Means means)
     {
         var (me, t) = (after.All[id], after.Content.Tuning);
         var mind = after.Content.Species[me.Build.Species].Mind;
@@ -246,6 +265,7 @@ internal static class Minds
             else score -= mind.Damage * percent + mind.Kill * (was.Bodies - now.Bodies);
         }
         if (!me.Alive) return score;
+        score += mind.Damage * t.MindAhead * (means.Ahead(me) - means.Ahead(before.All[id]));
         score -= t.MindOwnLoss * InTheWay(after, me);
         if (mind.Packs != 0) score += mind.Packs * Lure(after, me);
         if (mind.Friends != 0) score += mind.Friends * after.Beside(me).Count(o => o.Side == me.Side);
@@ -266,6 +286,76 @@ internal static class Minds
             return Enumerable.Repeat(near, far == 0 ? 0 : (far + move - 1) / move).Aggregate(Math.Min(1, there.Sum(p => p.Full) / 100m), (worth, part) => worth * part);
         }
         return s.Piles.Where(p => s.Wants(me, p)).GroupBy(p => p.At).Select(Worth).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>What somebody can still make of what it has: the blows its pools will buy in its next turns, a later one counting for less. It
+    /// knows no pool and no skill by name: what a skill takes and what it gives back stands in its costs. So nobody spends on a poor blow what
+    /// the next good one needs, and getting back is worth as much as the blows it buys.</summary>
+    sealed class Means
+    {
+        /// <param name="Worth">Percent of the health of whoever is nearest that one use takes.</param>
+        /// <param name="Cools">It cannot be used twice running.</param>
+        /// <param name="Cooling">So many of the turns ahead go by before it can be used again: a round for each.</param>
+        /// <param name="Costs">By the pools of <see cref="_pools"/>.</param>
+        readonly record struct Use(decimal Worth, bool Cools, int Cooling, int[] Costs);
+
+        readonly Tuning _t;
+        readonly PoolEntry[] _pools;
+        readonly Use[] _uses;
+        /// <summary>What there is left for it to fell, as its share: no breath is worth more than that.</summary>
+        readonly decimal _there;
+        readonly Dictionary<(int, long, long, long), decimal> _known = new();
+
+        /// <summary>What the best of them takes of the nearest, whether it can be paid or not.</summary>
+        public decimal Best { get; }
+
+        Means(Tuning t, PoolEntry[] pools, Use[] uses, decimal there) => (_t, _pools, _uses, _there, Best) = (t, pools, uses, there, uses.Select(u => u.Worth).DefaultIfEmpty(0).Max());
+
+        public static Means Of(BattleState s, Fighter f)
+        {
+            var mains = f.Stats.Actor.Actions.Select(f.Stats.Ability).Where(a => a.Slot == Slot.Main).ToArray();
+            var pools = mains.SelectMany(a => a.Costs).Select(c => c.Pool).Where(p => p.Is is null && f.Fills.By.ContainsKey(p.Id)).DistinctBy(p => p.Id).ToArray();
+            var foe = s.Living.Where(o => o.Side != f.Side).OrderBy(o => o.Hex.DistanceTo(f.Hex)).ThenBy(o => o.Id).FirstOrDefault();
+            var uses = mains.Select(a => new Use(foe is null || a.Skill.Coef <= 0 ? 0 : Share(s, f, a, foe), a.Cooldown > 0, s.CooldownOf(f, a.Id),
+                    pools.Select(p => a.Costs.Where(c => c.Pool.Id == p.Id).Sum(c => c.Amount)).ToArray()))
+                .Where(u => u.Worth > 0 || u.Costs.Any(c => c < 0)).ToArray();
+            // The health all of the other side have left, in that of the nearest, parted among those who are at it.
+            var there = foe is null ? 0 : 100m * s.Living.Where(o => o.Side != f.Side).Sum(o => (long)o.Hp) / foe.MaxHp / Math.Max(1, s.Living.Count(o => o.Side == f.Side));
+            return new(s.Content.Tuning, pools, uses, there);
+        }
+
+        /// <summary>What its next turns may bring with what it has now. Who acts less often gets less of it into the same time, and gets
+        /// more back between two turns. Where nothing is spent, there is nothing to weigh.</summary>
+        public decimal Ahead(Fighter f)
+        {
+            if (_pools.Length == 0) return 0;
+            var takes = f.Takes(_t.Clock.Main);
+            var left = _pools.Select(p => f.Fills.By[p.Id].Left).ToArray();
+            var most = _pools.Select(p => f.Fills.By[p.Id].Most).ToArray();
+            var back = _pools.Select(p => (int)((long)f.Stats.InFight(p) * takes / _t.Clock.Round)).ToArray();
+            var key = (takes, Of(left), Of(most), Of(back));
+            if (!_known.TryGetValue(key, out var ahead)) _known[key] = ahead = Math.Min(_there, Plan(0, left, -1, most, back, new()) * _t.Clock.Main / takes);
+            return ahead;
+        }
+
+        static long Of(int[] amounts) => amounts.Aggregate(17L, (all, n) => unchecked(all * 1_000_003 + n));
+
+        /// <summary>The most that so many turns can bring, one skill or none in each.</summary>
+        /// <param name="last">Which was used in the turn before.</param>
+        decimal Plan(int turn, int[] left, int last, int[] most, int[] back, Dictionary<(int, int, long), decimal> seen)
+        {
+            if (turn >= _t.MindTurns) return 0;
+            if (seen.TryGetValue((turn, last, Of(left)), out var known)) return known;
+            int[] After(int[]? costs) => left.Select((have, p) => Math.Min(most[p], Math.Min(most[p], have - (costs?[p] ?? 0)) + back[p])).ToArray();
+            var best = _t.MindAhead * Plan(turn + 1, After(null), -1, most, back, seen);
+            for (var i = 0; i < _uses.Length; i++)
+            {
+                var u = _uses[i];
+                if (turn < u.Cooling || i == last && u.Cools || u.Costs.Where((c, p) => c > 0 && c > left[p]).Any()) continue;
+                best = Math.Max(best, u.Worth + _t.MindAhead * Plan(turn + 1, After(u.Costs), i, most, back, seen));
+            }
+            return seen[(turn, last, Of(left))] = best;
+        }
     }
 
     /// <summary>This close, it has begun the fight.</summary>

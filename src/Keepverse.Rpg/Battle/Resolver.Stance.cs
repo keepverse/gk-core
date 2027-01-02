@@ -10,13 +10,20 @@ internal sealed partial class Resolver
     {
         if (S.StanceOf(f) is not { } held || amount <= 0) return amount;
         var (rule, left) = (C.Statuses[held.Id].Stance!, f.Fills.By[C.Statuses[held.Id].Stance!.Pool].Left);
-        var worn = rule.Against is { } against && by is not null ? Math.Max(0, by.Stats.Share(against, tags)) : 0;
-        var stopped = amount * rule.Stops / 100 / (1 + worn / rule.Half);
+        var stopped = amount * StopsOf(S, f, by, tags);
         var takes = rule.Drain * stopped / f.MaxHp;
         if (takes > left) stopped *= left / takes;
         Emit(held.Id, new Triggered(f.Name, C.NameOf(held.Id)));
         Wear(f, held, Math.Min(left, (int)Math.Ceiling(takes)));
         return Math.Max(1, amount - Rounding.HalfUp(stopped));
+    }
+
+    /// <summary>The part of a blow it stops while what pays for it lasts.</summary>
+    static decimal StopsOf(BattleState s, Fighter f, Fighter? by, TagSet tags)
+    {
+        if (s.StanceOf(f) is not { } held) return 0;
+        var rule = s.Content.Statuses[held.Id].Stance!;
+        return rule.Stops / 100 / (1 + (rule.Against is { } against && by is not null ? Math.Max(0, by.Stats.Share(against, tags)) : 0) / rule.Half);
     }
 
     void Wear(Fighter f, Status held, int takes)

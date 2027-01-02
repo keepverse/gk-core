@@ -89,6 +89,10 @@ public static class Save
         if (Version() == 7) save["version"] = 8;
         // Before version 9 fights went by turns and without chance; nothing outside of one has to be changed for it.
         if (Version() == 8) save["version"] = 9;
+        // Before version 10 nothing done in a fight cost anything.
+        if (Version() == 9) save["version"] = 10;
+        // Before version 11 nobody raised a guard, and nobody was helped up.
+        if (Version() == 10) save["version"] = 11;
         // Orders like "auto" and "end" stand under any rules, and would quietly fight another fight than the player had.
         if (older && save["battle"] is JsonObject battle) battle["commands"] = new JsonArray();
         return save;
