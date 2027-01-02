@@ -192,7 +192,8 @@ internal static class BlowSteps
             if (thick > 0 && Against is { } against && b.By?.Stats.Share(against, b.Tags) is > 0 and var through)
             {
                 thick /= 1 + through / Half;
-                b.Because(Id);
+                // A word for every scratch would be a word for nothing.
+                if (through * 3 >= Half) b.Because(Id);
             }
             if (thick > 0 && b.Amount > 0) b.Amount *= Hardness * b.Amount / (Hardness * b.Amount + thick);
             if (b.On.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) b.Because(reeling.Source);

@@ -147,6 +147,9 @@ public static class BattlePages
         return new(now.Name, new(was.Hp, now.Hp), new(was.Bodies, now.Bodies), moved ? now.Hex : null, was.Alive && now.Fell, after, notes);
     }
 
+    /// <summary>What comes more seldom than this, in percent, is not worth a note.</summary>
+    const int Worth = 5;
+
     static IReadOnlyList<string> Notes(Fighter f, IReadOnlyList<BattleEvent> events, RpgContent c)
     {
         var notes = new List<string>();
@@ -156,7 +159,7 @@ public static class BattlePages
                 case Hit h when h.Actor == f.Name:
                     if (c.Words.Rules.TryGetValue(h.Source, out var rule)) notes.Add(rule.Name);
                     notes.AddRange(h.Boosts.Select(c.NameOf));
-                    notes.AddRange(h.Odds.Select(o => $"{c.NameOf(o.Id)} {o.Chance}%"));
+                    notes.AddRange(h.Odds.Where(o => o.Chance >= Worth).Select(o => $"{c.NameOf(o.Id)} {o.Chance}%"));
                     break;
                 case Impact i when i.Actor == f.Name: notes.Add(c.Words.Say("note.impact")); break;
                 case Triggered t when t.Actor == f.Name: notes.Add(t.Name); break;
