@@ -69,7 +69,7 @@ public class LandVerdictTests
                 }
             }
             // Somebody empties the land, and waits.
-            foreach (var p in w.Of(Kinds.Wild).ToArray()) w = Land.Fought(w, "test", "us", p.Id, 4, 0, won: true);
+            foreach (var p in w.Of(Kinds.Wild).ToArray()) w = Land.Fought(w, "test", "us", 4, new[] { (p.Id, 0) }, won: true);
             if (Land.Days(w, 20).World.Of(Kinds.Wild).Any()) came++;
         }
         _out.WriteLine($"{land}: {100 * right / days}% of days where their habit has them; newcomers in {came} of 10 emptied lands within 20 days");

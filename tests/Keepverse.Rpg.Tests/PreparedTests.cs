@@ -51,6 +51,16 @@ public class PreparedTests
     }
 
     [Fact]
+    public void A_blind_blow_is_aimed_through_a_friend_and_strikes_whoever_has_not_stepped_aside()
+    {
+        var s = new Scene().At(0, 0).Foe("cracker", 3, 0).Foe("post", 2, 0).End();
+        Assert.Contains(At(2, 0), Marked(s));
+        // It is paid for when it was announced, and its owner acts again in the next round.
+        s.End();
+        Assert.Equal(new[] { "foe-2", "hero" }, s.Events.OfType<Hit>().Where(h => h.Source == "skill.crack").Select(h => h.Actor));
+    }
+
+    [Fact]
     public void A_charge_takes_a_run_up_and_is_not_made_by_who_holds_its_ground()
     {
         var beside = new Scene().At(0, 0).Foe("boar", 1, 0).End();

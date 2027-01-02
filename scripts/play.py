@@ -387,6 +387,9 @@ def happened(v, told, before=None):
         elif t["what"] == "heard": print(f"  Somebody on the road tells of {names.get(t['who'], t['who'])} around {spot(t['at'])}")
         elif t["what"] == "found": print(f"  {names.get(t['who'], t['who'])} have found something at {spot(t['at'])}: one of them is not like the others any more")
         elif t["what"] == "held": print(f"  {names.get(t['who'], t['who'])} have fallen into a PIT at {spot(t['at'])} and sit there today")
+        elif t["what"] == "shook": print(f"  The ground SHOOK somewhere around {spot(t['at'])}: {names.get(t['who'], 'something')} came up through the rock")
+        elif t["what"] == "broke": print(f"  {names.get(t['who'], 'something')} went THROUGH the stone at {spot(t['at'])}, and the way is open")
+        elif t["what"] == "eaten": print(f"  {names.get(t['whom'], 'something')} ate {t['numbers']['bodies']} of {names.get(t['who'], t['who'])} at {spot(t['at'])}")
         elif t["what"] == "fled": print(f"  {names.get(t['who'], t['who'])} have noticed you and RUN")
         elif t["what"] in ("attacked", "cornered"): print(f"  {names.get(t['who'], t['who'])} {'cannot get away and turn on you' if t['what'] == 'cornered' else 'COME AT YOU'}")
         elif t["what"] == "tracks": print(f"  TRACKS at {spot(t['at'])}")
@@ -817,7 +820,7 @@ def act(p, words):
         v = p.read("map"); d = p.preview("land.do", deed=deed(v, rest[0]), to=hexed(rest[1])); print(f"  {v['words'][d['makes']]['name']}, for {d['effort']} effort" + (f"; leaves {', '.join(str(g['have']) + ' ' + g['name'] for g in d['gives'])}" if d["gives"] else "") + (f"; may burn tonight: {' '.join(spot(h) for h in d['threatened'])}" if d["threatened"] else ""))
     elif do == "try" and rest[0] == "attack":
         v = p.read("map"); whom = lettered(v).get(rest[1]) or {"id": rest[1]}; m = p.preview("land.meet", whom=whom["id"])
-        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if m['resting'] else 'they come at you'}. The field: {', '.join(str(g['count']) + ' ' + g['name'] for g in m['field']) or 'open ground'}")
+        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if m['resting'] else 'they come at you'}. The field: {', '.join(str(g['count']) + ' ' + g['name'] for g in m['field']) or 'open ground'}" + "".join(f". {b['bodies']} {next(p['name'] for p in v['pieces'] if p['id'] == b['id'])} right beside them will be IN IT too" for b in m["beside"]))
     elif do == "try" and rest[0] == "walk":
         way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today") + f"; {way['left']} effort at hand there")
     elif do == "try":

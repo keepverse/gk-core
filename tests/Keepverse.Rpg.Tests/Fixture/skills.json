@@ -24,5 +24,6 @@
   {"id": "skill.flood", "only": "-", "name": "Flood", "text": "-", "slot": "Quick", "tags": ["Ranged"], "shape": "ground", "range": 3, "cooldown": 1, "makes": "ground.lake"},
   {"id": "skill.throw", "only": "-", "name": "Throw", "text": "-", "slot": "Quick", "tags": ["Melee"], "shape": "anyone", "range": 1, "cooldown": 1, "push": 2},
   {"id": "skill.swap", "only": "-", "name": "Swap", "text": "-", "slot": "Quick", "tags": [], "shape": "anyone", "range": 1, "cooldown": 1, "swaps": true},
-  {"id": "skill.name", "only": "-", "name": "Name", "text": "-", "slot": "Quick", "tags": [], "shape": "ground", "range": 4, "cooldown": 1, "marks": "skill.mark"}
+  {"id": "skill.name", "only": "-", "name": "Name", "text": "-", "slot": "Quick", "tags": [], "shape": "ground", "range": 4, "cooldown": 1, "marks": "skill.mark"},
+  { "id": "skill.crack", "only": "-", "name": "Crack", "text": "-", "slot": "Main", "tags": ["Iron", "Area"], "shape": "line", "prepared": true, "blind": true, "range": 4, "coef": 2, "cooldown": 2 }
 ]
