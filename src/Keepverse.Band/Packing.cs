@@ -3,7 +3,8 @@ using Keepverse.Actor;
 namespace Keepverse.Band;
 
 /// <summary>Anything that has to be on a back: one unit of a good, or one piece of spare gear.</summary>
-public sealed record Ware(string Id, int Weight, int PerSlot, int Worth, TagSet Tags);
+/// <param name="Worth">What is worth least for the room it takes stays behind first.</param>
+internal sealed record Ware(string Id, int Weight, int PerSlot, Amount Worth, TagSet Tags);
 
 /// <summary>Whole numbers for what a back holds: weight in hundredths, and slots in parts.</summary>
 public readonly record struct Bulk(long Weight, long Room)
@@ -34,6 +35,13 @@ public sealed record Back(string Id, int Bodies, Bulk Has, IReadOnlyDictionary<s
     /// <summary>How much of it one of its bodies holds, in thousandths.</summary>
     public long Each(string ware) => Bodies > 0 && Takes[ware] is var one ? Math.Min(Has.Weight * 1000 / (one.Weight * Bodies), Has.Room * 1000 / (one.Room * Bodies)) : 0;
 
+    /// <summary>Percent that all of these are full, as if they were one.</summary>
+    public static int Share(IReadOnlyCollection<(Back Back, Pack Pack)> line)
+    {
+        static Bulk Sum(IEnumerable<Bulk> all) => all.Aggregate(new Bulk(), (sum, b) => sum.Plus(b, 1));
+        return line.Count == 0 ? 0 : (line.First().Back with { Has = Sum(line.Select(x => x.Back.Has)) }).Share(Sum(line.Select(x => x.Back.Used(x.Pack))));
+    }
+
     public Bulk Used(Pack pack) => pack.Aggregate(new Bulk(), (sum, x) => sum.Plus(Takes[x.Key], x.Value));
 }
 
@@ -42,7 +50,7 @@ public sealed record Back(string Id, int Bodies, Bulk Has, IReadOnlyDictionary<s
 public sealed record Packed(IReadOnlyDictionary<string, Pack> Backs, IReadOnlyDictionary<string, Pack> ByHand, Pack Left);
 
 /// <summary>Who carries what. The same band with the same things is always packed the same.</summary>
-public static class Packing
+internal static class Packing
 {
     /// <param name="backs">In their order, which settles a tie.</param>
     /// <param name="byHand">What the player put on a back stays there, as far as it fits.</param>
@@ -67,7 +75,7 @@ public static class Packing
         {
             // Not everything fits. What is worth most for the room it takes is chosen first, each as far as all that is chosen still fits.
             var chosen = new int[ids.Length];
-            foreach (var w in Enumerable.Range(0, ids.Length).OrderByDescending(w => wares[ids[w]].Worth * each[w].DefaultIfEmpty(0).Max()))
+            foreach (var w in Enumerable.Range(0, ids.Length).OrderByDescending(w => wares[ids[w]].Worth.PerMille(each[w].DefaultIfEmpty(0).Max())))
             {
                 bool Fit(int n) => Lay(chosen.Select((c, i) => i == w ? n : c).ToArray()).Left.All(x => x == 0);
                 var (most, never) = (0, free[w] + 1);
