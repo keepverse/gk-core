@@ -23,10 +23,11 @@ public sealed record Spread(IReadOnlyList<string> Over, string To, int Chance, i
 /// <param name="Harms">Two of these never follow each other closely.</param>
 /// <param name="Ground">What it begins in, and <paramref name="Beside"/> which.</param>
 /// <param name="Lays">What it makes of that hex; the rest is for the laws of that ground.</param>
+/// <param name="Stays">It is foretold only when that weather will hold until it comes, so rain never makes a warning of fire a lie.</param>
 /// <param name="Within">How far around that hex it makes the same of the same ground.</param>
 /// <param name="Puts">Or the thing it puts there. One rule does one of the two.</param>
 /// <param name="Shows">Everybody sees it come.</param>
-public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string? Lays, int Within, string? Puts, bool Shows) : Entry(Id, Name, Text);
+public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string? Lays, int Within, string? Puts, bool Shows, bool Stays) : Entry(Id, Name, Text);
 
 /// <summary>Something a legion can do to the land beside it.</summary>
 /// <param name="From">What gives the power to do it, in words of the game: one of them is enough. None: anyone can.</param>

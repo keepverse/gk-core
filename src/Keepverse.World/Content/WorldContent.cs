@@ -163,7 +163,7 @@ public sealed class WorldContent
         var (weather, days) = (w.Text("weather"), w.Int("days"));
         w.End();
         if (weather is not (Weather.Dry or Weather.Wet)) throw n.Wrong($"there is no '{weather}' weather");
-        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.Int("within", 0), n.TextOrNull("puts"), n.Flag("shows"));
+        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.Int("within", 0), n.TextOrNull("puts"), n.Flag("shows"), n.Flag("stays"));
         if (r.Beside is { } beside) _ = this[beside];
         if (r.Lays is { } lays) _ = this[lays];
         if (r.Puts is { } puts) _ = Things[puts];

@@ -20,7 +20,7 @@ public sealed class Warden : IWorldPart
         foreach (var rule in _content.Rules.All)
         {
             var said = draw.Below(100);
-            if (weather.Word != rule.Weather || weather.Since < rule.Days || said >= rule.Chance) continue;
+            if (weather.Word != rule.Weather || weather.Since < rule.Days || rule.Stays && weather.Left <= rule.Warns || said >= rule.Chance) continue;
             if (door.World.Day < Last(door, rule.Id) + rule.Rest || rule.Harms && door.World.Day < Last(door, "harm") + _content.Tuning.HarmGap) continue;
             // One thing in the air is enough, and one of a kind on the land.
             if (rule.Warns > 0 ? door.World.Of(Kinds.Omen).Any() : door.World.Of(Kinds.Thing).Any(t => t.What == rule.Puts)) continue;
