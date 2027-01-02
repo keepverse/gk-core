@@ -42,7 +42,7 @@ public sealed class Deeds : IWorldPart
                 foreach (var n in Enumerable.Range(0, 6).Select(d => grid.Neighbour(hex, d)).Where(n => n >= 0 && spread.Over.Contains(At(n).Id)))
                     if (draw.Chance(wet ? spread.Wet : spread.Chance) && w.Pieces.All(p => p.At != n || !p.Stands)) taken.TryAdd(n, spread.To);
         foreach (var (hex, laid) in w.Grounds)
-            if (_content[laid.Ground].After is { } after && w.Day + 1 - laid.Since >= after.Days) taken.TryAdd(hex, after.To);
+            if (_content[laid.Ground].After is { } after && w.Day + 1 - laid.Since >= after.Days) taken.TryAdd(hex, after.To!);
         foreach (var (hex, to) in taken)
         {
             if (_content[to].Cost is null && w.Pieces.Any(p => p.At == hex && p.Stands)) continue;

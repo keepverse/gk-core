@@ -12,7 +12,7 @@ public sealed class LandPart : IGamePart
     /// <summary>The one legion there is until the player can split it.</summary>
     const string Ours = "legion-1";
 
-    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
+    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
 
     /// <summary>What a save keeps of it.</summary>
     /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
@@ -39,6 +39,12 @@ public sealed class LandPart : IGamePart
             foreach (var element in deed.From.Select(_content.Elements.Find).OfType<ElementEntry>())
                 if (element.Changes.GetValueOrDefault(g.Id) is { } there && there != to) throw new ContentException($"grounds.json, {g.Id}: '{deed.Id}' makes '{to}' of it, and {element.Id} in a fight '{there}'");
         foreach (var good in world.Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses).SelectMany(u => u.Gives.Keys)) _ = _content.Goods[good];
+        foreach (var f in Fortunes)
+        {
+            _ = _content.Traits[f.Makes];
+            foreach (var good in f.Leaves.Keys) _ = _content.Goods[good];
+            foreach (var s in f.By) if (_content.Species[s].Wild is null) throw new ContentException($"things.json: '{s}' is not wild");
+        }
         foreach (var l in world.Lands.All)
         {
             foreach (var s in l.Wild) if (_content.Species[s.What].Wild is null) throw new ContentException($"lands.json, {l.Id}: '{s.What}' is not wild");
@@ -139,7 +145,7 @@ public sealed class LandPart : IGamePart
     })
     {
         // What creatures do is told only where somebody of ours can see it.
-        Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.What != Signs.Trod && (h.By is not (Hand.Sim or Hand.Gm) || h.What == "foretold" || b.InSight(h.At))).Select(h => Told(w, h)).ToArray(), View(step.Run, w), step.Run.Place) : null,
+        Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.What != Signs.Trod && (h.By is not (Hand.Sim or Hand.Gm) || h.What == "foretold" || h.What == "came" && w.Memory.Pieces.Any(s => s.Piece.Id == h.Who) || b.InSight(h.At))).Select(h => Told(w, h)).ToArray(), View(step.Run, w), step.Run.Place) : null,
     };
 
     static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("legion", out var v) && v.GetString() is { } who ? who : Ours;
@@ -204,7 +210,10 @@ public sealed class LandPart : IGamePart
                     break;
                 // What was foretold is known to all; what came of it is a fact whether anybody saw it or not.
                 case "foretold" or "came" or "averted":
-                    run = Tell(run, step.World, Omen, $"{h.What}/{h.Who}", h.At, new[] { h.Whom! }, new() { ["days"] = h.Numbers.GetValueOrDefault("days") }, new() { ["what"] = h.What }, h.Because, h.What == "foretold" || _land.Believed(step.World).InSight(h.At));
+                    run = Tell(run, step.World, Omen, $"{h.What}/{h.Who}", h.At, new[] { h.Whom! }, new() { ["days"] = h.Numbers.GetValueOrDefault("days") }, new() { ["what"] = h.What }, h.Because, h.What == "foretold" || step.World.Memory.Pieces.Any(s => s.Piece.Id == h.Who) || _land.Believed(step.World).InSight(h.At));
+                    break;
+                case "found" when step.World.Find(h.Who) is { State: { } trait } finder:
+                    run = Tell(run, step.World, Fortune, $"found/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new(), new() { ["what"] = finder.What, ["thing"] = step.World.Find(h.Whom!)!.What, ["trait"] = trait }, h.Because, _land.Believed(step.World).InSight(h.At));
                     break;
                 case "sighted" when step.World.Memory.Pieces.FirstOrDefault(s => s.Piece.Id == h.Whom)?.Piece is { Kind: Kinds.Wild } wild:
                     run = Tell(run, step.World, Saw, $"{h.Because}/{h.Day}/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = wild[Marching.Bodies] }, new() { ["what"] = wild.What }, h.Because);
@@ -236,7 +245,7 @@ public sealed class LandPart : IGamePart
         var (us, wild) = (w.Find(legion)!, w.Find(wildId)!);
         var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"meet/{wild.Id}/{w.Day}"));
         var opening = _content.Openings.All.FirstOrDefault(o => o.Hold is not null == resting) ?? _content.Openings.All[0];
-        var herd = new Herd(wild.Id, wild.What, "", wild[Herds.Level], wild[Marching.Bodies], 0, wild[Herds.Full]);
+        var herd = new Herd(wild.Id, wild.What, "", wild[Herds.Level], wild[Marching.Bodies], 0, wild[Herds.Full], wild.State);
         var place = w.Page.ZoneAt(wild.At).Name;
         var fight = WildMaker.Make(_content, draw, herd, wild[Herds.Stacks], opening, foes => LandField.Around(_content, _world, w, wild.At, us.At, opening, foes)) with
         { From = Name, Title = FormattableString.Invariant($"{_content.Species[wild.What].Name} at {place}"), Day = w.Day, Where = place };
@@ -248,7 +257,17 @@ public sealed class LandPart : IGamePart
         var (w, story) = (Of(run)!, FightStory.Of(_rules, run));
         int Left(Side side) => story.Remains.Where(r => r.Side == side).Sum(r => r.Bodies);
         var (after, parts) = WildMaker.Paid(_content, run, story);
-        w = _land.Fought(w, FormattableString.Invariant($"fight/{w.Day}/{story.Fight.About}"), Ours, story.Fight.About!, Left(Side.Warband), Left(Side.Enemy), story.Won);
+        var because = FormattableString.Invariant($"fight/{w.Day}/{story.Fight.About}");
+        // With the one that was not like them falls what had made it so.
+        if (w.Find(story.Fight.About!)!.State is { } fortune && story.Remains.Any(WildMaker.Felled))
+        {
+            var leaves = Fortunes.First(f => f.Makes == fortune).Leaves;
+            (after, parts) = (after.Carrying(leaves), parts.Concat(leaves).ToDictionary(x => x.Key, x => x.Value));
+            var door = new Door(_world, w);
+            door.Through(Hand.Player, because, new World.Change.Turn(story.Fight.About!, null));
+            w = door.World;
+        }
+        w = _land.Fought(w, because, Ours, story.Fight.About!, Left(Side.Warband), Left(Side.Enemy), story.Won);
         return RunStep.To(With(after, w, null, parts)) with { Goes = Name };
     }
 
@@ -265,8 +284,8 @@ public sealed class LandPart : IGamePart
     {
         var facts = ChroniclePart.Of(run).Facts;
         var home = facts.LastOrDefault(f => f.Kind == Went.Id && f.Words["way"] == "home")?.Number ?? 0;
-        foreach (var f in facts.Where(f => f.Number > home && f.Kind == Omen.Id && f.Words["what"] == "came").TakeLast(3).ToArray())
-            run = run with { Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(Rumour, $"heard/{f.Number}", w.Day, f.Place, f.Who, new Dictionary<string, int> { ["ago"] = w.Day - f.Day }, new Dictionary<string, string> { ["what"] = f.Who[0] }, new[] { Chronicle.Everyone }, f.Key)) };
+        foreach (var f in facts.Where(f => f.Number > home && (f.Kind == Fortune.Id || f.Kind == Omen.Id && f.Words["what"] == "came")).TakeLast(3).ToArray())
+            run = run with { Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(Rumour, $"heard/{f.Number}", w.Day, f.Place, f.Who, new Dictionary<string, int> { ["ago"] = w.Day - f.Day }, new Dictionary<string, string> { ["what"] = f.Kind }, new[] { Chronicle.Everyone }, f.Key)) };
         return run;
     }
 
@@ -287,8 +306,8 @@ public sealed class LandPart : IGamePart
             b.Legions.Select(l => new LegionView(l.Id, run.Hero.Name, run.Hero.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp, _moods.NoticedAt(l),
                 run.People.Where(p => p.Legion is null && p.Id != RunState.HeroId).Select(p => new MarchingStack(p.Species, p.Name, 1)).Concat(With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies))).ToArray())).ToArray(),
             Threatened(w), Sky(w),
-            b.Pieces.Where(s => s.Piece.Kind == Kinds.Omen).Select(s => (Of: s.Piece, Rule: _world.Rules[s.Piece.What])).Select(o => new OmenView(o.Rule.Id, o.Rule.Name, o.Rule.Text, Place(o.Of.At), o.Of[Warden.Due] - w.Day, o.Rule.Lays)).ToArray(),
-            ChroniclePart.Of(run).Facts.Where(f => f.Kind == Rumour.Id && f.Day == w.Day).Select(f => new HeardView(_world.Rules[f.Words["what"]].Name, f.Place, f.Numbers["ago"])).ToArray(),
+            b.Pieces.Where(s => s.Piece.Kind == Kinds.Omen).Select(s => (Of: s.Piece, Rule: _world.Rules[s.Piece.What])).Select(o => new OmenView(o.Rule.Id, o.Rule.Name, o.Rule.Text, Place(o.Of.At), o.Of[Warden.Due] - w.Day, o.Rule.Lays ?? "")).ToArray(),
+            ChroniclePart.Of(run).Facts.Where(f => f.Kind == Rumour.Id && f.Day == w.Day).Select(f => Told(f, ChroniclePart.Of(run).Facts.First(x => x.Key == f.Because))).ToArray(),
             _world.Deeds.All.Select(d => new DeedView(d.Id, d.Name, d.Text, us is null ? d.Effort : d.Price(us[Marching.Bodies], us[Marching.Day]), us is not null && (d.From.Count == 0 || us[d.Id] > 0),
                 _world.Grounds.Where(g => g.Changes.ContainsKey(d.Id)).ToDictionary(g => g.Id, g => g.Changes[d.Id]), Givers(d))).ToArray(),
             b.Pieces.Where(s => s.Piece.Kind is Kinds.Wild or Kinds.Thing).Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
@@ -298,6 +317,14 @@ public sealed class LandPart : IGamePart
             run.Goods.Select(g => Good(g.Key, g.Value)).ToArray(),
             run.News is { } news && run.Kept.Of<Kept>(Name)?.Parts is { } parts ? new FightNews(news.Won, news.Xp, news.Levelled, parts.Select(g => Good(g.Key, g.Value)).ToArray()) : null);
     }
+
+    HeardView Told(World.Fact rumour, World.Fact of) => of.Kind == Fortune.Id
+        ? new(_content.Traits[of.Words["trait"]].Name, _content.Species[of.Words["what"]].One, _world.Things[of.Words["thing"]].Name, of.Place, rumour.Numbers["ago"])
+        : new(_world.Rules[of.Who[0]].Name, null, null, of.Place, rumour.Numbers["ago"]);
+
+    IEnumerable<Finds> Fortunes => _world.Things.All.SelectMany(t => t.States.Values).Select(s => s.Finds).OfType<Finds>();
+
+    FortuneView FortuneOf(Finds f, string? name) => new(name, _content.Traits[f.Makes].Name, _content.Traits[f.Makes].Text, f.By.Select(s => _content.Species[s].Name).ToArray(), f.Draws, f.Within, f.Chance, f.Leaves.Select(g => Good(g.Key, g.Value)).ToArray());
 
     /// <summary>Whoever looks at the sky sees two days ahead.</summary>
     SkyView Sky(World.World w) => Weather.On(_world, w.Page, w.Day) is var now ? new(now.Word, now.Since, now.Left < 2 ? now.Left + 1 : null) : null!;
@@ -313,10 +340,11 @@ public sealed class LandPart : IGamePart
         if (p.Kind == Kinds.Wild)
         {
             var species = _content.Species[p.What];
-            return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], _moods.MoodOf(p, WorthOf(run)), null, Array.Empty<UseView>());
+            return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], _moods.MoodOf(p, WorthOf(run)), null, Array.Empty<UseView>(),
+                p.State is { } trait ? FortuneOf(Fortunes.First(f => f.Makes == trait), WildMaker.NameOf(_content, p.Id)) : null);
         }
         var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
-        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, null, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray());
+        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, null, state.Name, state.Uses.Select(u => new UseView(u.With, _world.Deeds.Find(u.With)?.Name, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray(), state.Finds is { } finds ? FortuneOf(finds, null) : null);
     }
 }
 

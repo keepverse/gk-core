@@ -22,7 +22,10 @@ public class LandPartTests
             """,
         ["things"] = """
             [ { "id": "thing.heap", "name": "heap", "text": "-", "only": "-", "start": "full", "states": {
-                "full": { "name": "full", "text": "-", "on": [{ "with": "hand", "to": "bare", "effort": 1, "gives": { "good.tusk": 2 } }] }, "bare": { "name": "bare", "text": "-" } } } ]
+                "full": { "name": "full", "text": "-", "on": [{ "with": "hand", "to": "bare", "effort": 1, "gives": { "good.tusk": 2 } }] }, "bare": { "name": "bare", "text": "-" } } },
+              { "id": "thing.luck", "name": "luck", "text": "-", "only": "-", "start": "whole", "states": {
+                "whole": { "name": "whole", "text": "-", "on": [{ "with": "hand", "to": "gone", "effort": 1, "gives": { "good.charm": 1 } }], "finds": { "by": ["foe.boar"], "within": 1, "chance": 10, "to": "gone", "makes": "trait.frail", "leaves": { "good.charm": 3 } } },
+                "gone": { "name": "gone", "text": "-", "after": { "days": 1 } } } } ]
             """,
         ["rules"] = "[]",
         ["lands"] = """
@@ -129,6 +132,31 @@ public class LandPartTests
         var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Read(kinds: new[] { "fight" }));
         Assert.Equal((fight.Day, fight.Where, "lost"), (fact.Day, fact.Place, fact.Words["result"]));
         Assert.Equal(mid.Battle!.Fight.Title, fact.Words["title"]);
+    }
+
+    [Fact]
+    public void One_who_came_by_a_fortune_has_a_name_and_a_trait_in_the_fight_and_leaves_what_it_found()
+    {
+        var (run, boars) = Find(Do(Start() is var start ? start with { People = new[] { start.Hero with { Scores = new Dictionary<string, int> { ["red"] = 90, ["blue"] = 1 } } } } : start, "land.enter"), "wild");
+        var trait = World.Things["thing.luck"].States["whole"].Finds!.Makes;
+        var door = new Door(World, run.Kept.Of<LandPart.Kept>("map")!.World);
+        door.Through(Hand.Sim, "test", new World.Change.Turn(boars.Id, trait), new World.Change.Count(boars.Id, Marching.Bodies, 3));
+        door.See(Sight.Of(World, door.World));
+        run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
+        var seen = Map(run).Pieces.Single(p => p.Id == boars.Id).Fortune!;
+        run = Do(run, "land.meet", new { whom = boars.Id });
+        var one = Assert.Single(run.Battle!.Fight.Foes, f => f.Elite);
+        Assert.Equal((seen.Name, trait, 1, 3), (one.Title, one.Trait, one.Bodies, run.Battle.Fight.Foes.Sum(f => f.Bodies)));
+        // Left alive it keeps its name, and what it had found.
+        var early = Do(run, "battle.leave");
+        Assert.Equal((0, trait), (early.Goods.GetValueOrDefault("good.charm"), early.Kept.Of<LandPart.Kept>("map")!.World.Find(boars.Id)!.State));
+        // It comes out in front of the others, and right up to the hero.
+        var close = run.Battle.Fight with { Ground = Array.Empty<GroundAt>(), Foes = run.Battle.Fight.Foes.Select(f => f.Elite ? f with { At = Small.Rules.Content.Tuning.Starts.Hero + Hex.Directions[0] } : f).ToArray() };
+        run = run with { Battle = run.Battle with { Fight = close }, Live = Battle.Start(Small.Rules, run.Meet(Small.Rules, close)).State };
+        while (run.Live!.Outcome == Outcome.None && run.Live.Fighters.Any(f => f.Side == Side.Enemy && f.Build.Unique && f.Alive)) run = Do(run, "battle.act", Greedy.Choose(run.Live));
+        run = Do(run, "battle.leave");
+        Assert.Equal(3, run.Goods["good.charm"]);
+        Assert.DoesNotContain(run.Kept.Of<LandPart.Kept>("map")!.World.Of(Kinds.Wild), p => p.State is not null);
     }
 
     static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });

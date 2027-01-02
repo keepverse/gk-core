@@ -4,7 +4,7 @@ namespace Keepverse.World;
 /// <param name="Kind">What sort it is; <see cref="Kinds"/>.</param>
 /// <param name="What">Its record, in the land's content or the game's.</param>
 /// <param name="Numbers">What is counted of it. Whoever brings a kind names its numbers.</param>
-/// <param name="State">Of a thing: the state it is in.</param>
+/// <param name="State">Of a thing: the state it is in. Of a wild legion: what a fortune made of one of them.</param>
 /// <param name="Since">The day that state began.</param>
 public sealed record Piece(string Id, string Kind, string What, int At, IReadOnlyDictionary<string, int> Numbers, string? State = null, int Since = 0)
 {

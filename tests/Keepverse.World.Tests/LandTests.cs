@@ -155,6 +155,38 @@ public class LandTests
     }
 
     [Fact]
+    public void Whoever_stays_near_a_fortune_may_take_it_and_what_befell_others_has_no_say_in_it()
+    {
+        static int Finds(World w, string who) => Enumerable.Range(1, 60).First(days => Small.Land.Days(w, days).World.Find(who)!.State == "lucky");
+        var w = Small.Draw("C............", ".............", ".F.W....F..W.");
+        var (near, far) = (w.Of(Kinds.Wild).First().Id, w.Of(Kinds.Wild).Last().Id);
+        var day = Finds(w, near);
+        var step = Small.Land.Days(w, day);
+        Assert.Equal(("found", near, "cap-27"), step.Told.Where(t => t.What == "found" && t.Who == near).Select(t => (t.What, t.Who, t.Whom!)).Single());
+        Assert.Equal("eaten", step.World.Find("cap-27")!.State);
+        Assert.Null(Small.Land.Days(step.World, 3).World.Find("cap-27"));
+        // The others were beaten, or are gone: theirs comes on the same day.
+        foreach (var left in new[] { 0, 1 }) Assert.Equal(day, Finds(Small.Land.Fought(w, "fight", "us", far, 3, left, won: true), near));
+        // Who is there first has it, and nobody else.
+        var taken = Send(Send(Small.Land.Days(Send(w, "go", 14).World, 1).World, "go", 14).World, "use", -1, "cap-27/hand");
+        Assert.Null(taken.Refusal);
+        Assert.Equal((null, null), (Small.Land.Days(taken.World, 60).World.Find(near)!.State, Small.Land.Days(taken.World, 60).World.Find("cap-27")));
+    }
+
+    [Fact]
+    public void A_rule_puts_a_thing_on_the_land_one_at_a_time_and_everybody_sees_it_come()
+    {
+        var land = new Land(Small.With("""
+            [ { "id": "star", "name": "Star", "text": "-", "only": "-", "when": { "weather": "dry", "days": 1 }, "chance": 100, "rest": 1, "warns": 0, "shows": true, "ground": "open", "puts": "cap" } ]
+            """));
+        var step = land.Days(Small.Draw("C............"), 15);
+        var star = Assert.Single(step.World.Of(Kinds.Thing));
+        Assert.Equal((star.At, "came"), step.Told.Where(t => t.Because == "star").Select(t => (t.At, t.What)).Single());
+        Assert.True(star.At >= 6);
+        Assert.True(Assert.Single(step.World.Memory.Pieces).Hearsay);
+    }
+
+    [Fact]
     public void Weather_is_the_same_for_everybody_and_its_forecast_is_true()
     {
         var page = Small.Forge.Make("heath", 3).World.Page;

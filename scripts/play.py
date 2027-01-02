@@ -266,7 +266,7 @@ def land(v):
     on = {spot(p["at"]): k for k, p in lettered(v).items()} | {spot(v["camp"]): "^"} | {spot(l["at"]): "@" for l in v["legions"]}
     sky = v["sky"]
     print(f"{v['name']}, day {v['day']}, {sky['now']} for {sky['since']} day{'s' if sky['since'] > 1 else ''}{', changing in %d' % sky['changes'] if sky['changes'] else ''}. {v['text']}")
-    for h in v["heard"]: print(f"  People tell: {h['name']} at {h['place']}, {h['ago']} days ago")
+    for h in v["heard"]: print(f"  People tell: {h['name']}" + (f", a {h['who']} that found the {h['thing']}," if h["who"] else "") + f" at {h['place']}, {h['ago']} days ago")
     for o in v["omens"]: print(f"  FORETOLD: {o['name']} at {spot(o['at'])} in {o['in']} days, unless that hex is changed before. {o['text']}")
     if n := v["news"]: print(f"  The fight: {'won' if n['won'] else 'lost'}, {n['xp']} experience{', a new level' if n['levelled'] else ''}; parts: " + (", ".join(f"{g['have']} {g['name']}" for g in n["parts"]) or "none"))
     print("   " + "".join(f"{c % 10} " if c % 5 else f"{c:<2}" for c in range(v["wide"])))
@@ -278,6 +278,10 @@ def land(v):
     for k, p in lettered(v).items():
         when = "they say" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
         print(f"  {k} {p['name']} at {spot(p['at'])}, {when}: " + (f"{p['bodies']} bodies, level {p['level']}, {p['mood']}" if p["kind"] == "wild" else f"{p['state']}. {p['text']}" + "".join(f" `{'climb' if u['sees'] else 'gather'} {k}`: {', '.join([str(g['have']) + ' ' + g['name'] for g in u['gives']] + (['see %d hexes far' % u['sees']] if u['sees'] else []))}, for {u['effort']} effort." for u in p["uses"])))
+        if f := p["fortune"]:
+            left = ", ".join(f"{g['count'] if 'count' in g else ''} {g['name']}".strip() for g in f["leaves"])
+            if p["kind"] == "wild": print(f"     {f['name']} is one of them, {f['trait']}: {f['text']} It leaves {left} when it falls.")
+            else: print(f"     {' or '.join(f['by'])} within {f['draws']} hexes come for it. After a day no more than {f['within']} hexes off they may take it, {f['chance']} in 100: one of them is then {f['trait']}. {f['text']}")
     for age in sorted({t["age"] for t in v["tracks"]}):
         print(f"  tracks of {'last night' if age == 0 else '%d nights ago' % (age + 1)}: " + ", ".join(f"{spot(t['at'])} to {spot(t['to'])} ({t['bodies']} {t['name']})" for t in v["tracks"] if t["age"] == age))
     for l in v["legions"]:

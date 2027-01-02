@@ -67,6 +67,8 @@ public sealed class Tuning
     /// <summary>Percent of its points an elite spends on something its kind may not care for.</summary>
     public int Leaning { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
+    /// <summary>What people call a creature that is not like its kind.</summary>
+    public IReadOnlyList<string> WildNames { get; private set; } = null!;
     public decimal LeastShare { get; private set; }
     public decimal PartingBlow { get; private set; }
     public int MomentumHexes { get; private set; }
@@ -135,7 +137,7 @@ public sealed class Tuning
         (StartArmour, StartStacks, StartWorth) = (start.Text("armour"), start.Texts("stacks"), start.Number("worth"));
         start.End();
         var elite = n.Child("elite");
-        (EliteCost, EliteLevels, EliteNames, Leaning) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"), elite.Int("leaning"));
+        (EliteCost, EliteLevels, EliteNames, WildNames, Leaning) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"), elite.Texts("wild"), elite.Int("leaning"));
         elite.End();
     }
 

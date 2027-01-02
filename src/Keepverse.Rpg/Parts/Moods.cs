@@ -40,7 +40,7 @@ public sealed class Moods : IWorldPart
 
     public string MoodOf(Piece wild, int worth)
     {
-        var theirs = (int)(wild[Marching.Bodies] * _content.Species[wild.What].Cost);
+        var theirs = (int)(wild[Marching.Bodies] * _content.Species[wild.What].Cost + (wild.State is null ? 0 : _content.Tuning.EliteCost));
         var stronger = (worth - theirs) * 100 / Math.Max(1, worth + theirs);
         var (near, far) = (Means("strength", "near"), Means("strength", "far"));
         var shift = stronger > far ? -2 : stronger > near ? -1 : stronger < -far ? 2 : stronger < -near ? 1 : 0;

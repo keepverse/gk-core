@@ -2,5 +2,6 @@
   {"id": "trait.still", "only": "-", "name": "still", "text": "-", "gifts": [{"number": "stacks", "op": "flat", "amount": -1, "for": ["Frost"]}]},
   {"id": "trait.slack", "only": "-", "name": "slack", "text": "-", "gifts": [{"number": "control", "op": "flat", "amount": -25}]},
   {"id": "trait.half", "only": "-", "name": "half", "text": "-", "gifts": [{"number": "control", "op": "flat", "amount": -50}]},
-  {"id": "trait.unruly", "only": "-", "name": "unruly", "text": "-", "gifts": [{"number": "control", "op": "flat", "amount": -90}]}
+  {"id": "trait.unruly", "only": "-", "name": "unruly", "text": "-", "gifts": [{"number": "control", "op": "flat", "amount": -90}]},
+  {"id": "trait.frail", "only": "-", "name": "frail", "text": "-", "gifts": [{"number": "hp", "op": "more", "amount": -95}]}
 ]

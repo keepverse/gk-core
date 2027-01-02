@@ -90,7 +90,7 @@ public sealed class WorldContent
         foreach (var g in Grounds)
         {
             foreach (var (deed, to) in g.Changes) (_, _) = (Deeds[deed], this[to]);
-            if (g.After is { } after) _ = this[after.To];
+            if (g.After is { } after) _ = this[after.To ?? throw new ContentException($"grounds.json, {g.Id}: there is always some ground")];
             if (g.Spreads is { } s) foreach (var over in s.Over.Append(s.To)) _ = this[over];
         }
         foreach (var use in Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses))
@@ -133,7 +133,7 @@ public sealed class WorldContent
     {
         var states = n.Map("states", (all, name) => State(name, all.Child(name))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         var t = new ThingEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("start"), states);
-        foreach (var to in states.Values.SelectMany(s => s.Uses.Select(u => u.To).Concat(s.After is { } a ? new[] { a.To } : Array.Empty<string>())).Append(t.Start))
+        foreach (var to in states.Values.SelectMany(s => s.Uses.Select(u => u.To).Append(s.After?.To).Append(s.Finds?.To).OfType<string>()).Append(t.Start))
             if (!states.ContainsKey(to)) throw n.Wrong($"there is no state '{to}'");
         if (states.Values.All(s => s.Uses.Count == 0)) throw n.Wrong("nobody can do anything with it");
         return t;
@@ -147,7 +147,7 @@ public sealed class WorldContent
             if (use.Gives.Count == 0 && use.Sees == 0 && use.Lays is null && use.To == name) throw u.Wrong("nothing comes of it");
             u.End();
             return use;
-        }).ToArray(), n.Has("after") ? After(n.Child("after")) : null);
+        }).ToArray(), n.Has("after") ? After(n.Child("after")) : null, n.Has("finds") ? FindsOf(n.Child("finds")) : null);
         n.End();
         return s;
     }
@@ -158,9 +158,19 @@ public sealed class WorldContent
         var (weather, days) = (w.Text("weather"), w.Int("days"));
         w.End();
         if (weather is not (Weather.Dry or Weather.Wet)) throw n.Wrong($"there is no '{weather}' weather");
-        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), this[n.Text("lays")].Id);
+        var r = new RuleEntry(n.Text("id"), n.Text("name"), n.Text("text"), weather, days, n.Int("chance"), n.Int("rest"), n.Int("warns"), n.Flag("harms"), this[n.Text("ground")].Id, n.TextOrNull("beside"), n.TextOrNull("lays"), n.TextOrNull("puts"), n.Flag("shows"));
         if (r.Beside is { } beside) _ = this[beside];
+        if (r.Lays is { } lays) _ = this[lays];
+        if (r.Puts is { } puts) _ = Things[puts];
+        if (r.Lays is null == r.Puts is null) throw n.Wrong("it either lays a ground or puts a thing");
         return r.Harms && r.Warns < 2 ? throw n.Wrong("harm is announced two days before, or more") : r;
+    }
+
+    static Finds FindsOf(Node n)
+    {
+        var f = new Finds(n.Texts("by"), n.Int("draws", 0), n.Int("within"), n.Int("chance"), n.Text("to"), n.Text("makes"), n.Map("leaves", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+        n.End();
+        return f;
     }
 
     static Lays LaysOf(Node n)
@@ -172,7 +182,7 @@ public sealed class WorldContent
 
     static Later After(Node n)
     {
-        var l = new Later(n.Int("days"), n.Text("to"));
+        var l = new Later(n.Int("days"), n.TextOrNull("to"));
         n.End();
         return l;
     }

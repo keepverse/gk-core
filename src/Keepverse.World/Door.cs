@@ -11,7 +11,8 @@ public abstract record Change
     public sealed record Take(string Id) : Change;
     public sealed record Move(string Id, int To) : Change;
     public sealed record Count(string Id, string Number, int To) : Change;
-    public sealed record Turn(string Id, string State) : Change;
+    /// <param name="State">Of a thing one of its states; of a wild legion what one of them has, or nothing.</param>
+    public sealed record Turn(string Id, string? State) : Change;
     public sealed record Note(string Name, int Value) : Change;
 }
 
@@ -85,7 +86,7 @@ public sealed class Door
                 return World with { Notes = new SortedDictionary<string, int>(World.Notes.ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal) { [n.Name] = n.Value } };
             case Change.Turn t:
                 var thing = Known(t.Id);
-                if (!_content.Things[thing.What].States.ContainsKey(t.State)) throw Wrong("it is never like that");
+                if (thing.Kind == Kinds.Thing && (t.State is not { } state || !_content.Things[thing.What].States.ContainsKey(state))) throw Wrong("it is never like that");
                 return Change(thing with { State = t.State, Since = Today });
             default:
                 throw Wrong("nobody carries that out");

@@ -4,7 +4,8 @@ namespace Keepverse.Rpg;
 /// <param name="Strength">The word that set its count when it was drawn: an id of tuning's offers.</param>
 /// <param name="Met">How often it was fought and lived.</param>
 /// <param name="Full">How many it was at first, and will be again if it is left alone.</param>
-public sealed record Herd(string Id, string Species, string Strength, int Level, int Bodies, int Met, int Full);
+/// <param name="Fortune">The trait one of them came by, which makes that one unique.</param>
+public sealed record Herd(string Id, string Species, string Strength, int Level, int Bodies, int Met, int Full, string? Fortune = null);
 
 /// <summary>The wild legions a run knows of.</summary>
 public sealed record Wild(IReadOnlyList<Herd> Herds, int Drawn)
@@ -62,24 +63,32 @@ internal static class WildMaker
     /// <summary>A fight with a wild legion on some ground. One count becomes several stacks: the weaker of the two comes from fewer sides.</summary>
     public static Fight Make(RpgContent c, RandomStream draw, Herd herd, int most, OpeningEntry opening, Func<IReadOnlyList<Foe>, IReadOnlyList<GroundAt>> ground)
     {
-        var places = opening.StartsOf(c.Species[herd.Species]);
-        var stacks = Math.Min(Math.Min(most, herd.Bodies), places.Count);
+        var (places, many) = (opening.StartsOf(c.Species[herd.Species]), herd.Fortune is null ? herd.Bodies : herd.Bodies - 1);
+        var stacks = Math.Min(Math.Min(most, many), places.Count);
         var starts = draw.Pick(places, stacks);
-        var foes = Enumerable.Range(0, stacks).Select(i => new Foe(herd.Species, herd.Bodies / stacks + (i < herd.Bodies % stacks ? 1 : 0), false, null, starts[i])).ToArray();
+        var foes = Enumerable.Range(0, stacks).Select(i => new Foe(herd.Species, many / stacks + (i < many % stacks ? 1 : 0), false, null, starts[i])).ToArray();
+        // The one that is not like them stands behind them.
+        if (herd.Fortune is { } trait) foes = foes.Append(new Foe(herd.Species, 1, true, NameOf(c, herd.Id), draw.Pick(opening.Melee.Concat(opening.Ranged).Except(places).ToArray()), Trait: trait)).ToArray();
         var board = ground(foes);
         Scatter(c, draw, foes, board);
         return new("", "", herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);
     }
 
+    /// <summary>What people call the one in a legion that is not like the others. It is always the same one.</summary>
+    public static string NameOf(RpgContent c, string legion) => RandomStream.Of(0, $"name/{legion}").Pick(c.Tuning.WildNames);
+
     /// <summary>What a fight with wild creatures brings the run: parts, and experience by the worth of those who fell.</summary>
     public static (RunState Run, IReadOnlyDictionary<string, int> Parts) Paid(RpgContent c, RunState run, FightStory story)
     {
         var (parts, t, level) = (PartsOf(c, story.Fallen), c.Tuning.Contract, story.Fight.Level);
-        var worth = story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) / Plain(c, level);
+        var worth = (story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) + story.Remains.Count(Felled) * c.Tuning.EliteCost) / Plain(c, level);
         var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * level) * worth);
         var after = Rpg.Run.Earned(run.Carrying(parts), run.Live!, xp) with { Battle = null, Live = null };
         return (after with { News = new News(story.Won, xp, after.Hero.Level(c) > run.Hero.Level(c)) }, parts);
     }
+
+    /// <summary>The one of them with a name did not come back.</summary>
+    public static bool Felled(Remains r) => r.Side == Side.Enemy && r.Unique && r.Bodies == 0;
 
     /// <summary>Creatures keep no ranks: each stands on its place or one step from it, never nearer to the player than that.</summary>
     static void Scatter(RpgContent c, RandomStream draw, Foe[] foes, IReadOnlyList<GroundAt> board)

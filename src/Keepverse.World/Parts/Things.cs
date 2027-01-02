@@ -42,6 +42,6 @@ internal sealed class Things : IWorldPart
     public void Night(Door door, RandomStream draw)
     {
         foreach (var t in door.World.Of(Kinds.Thing).ToArray())
-            if (_content.Things[t.What].States[t.State!].After is { } after && door.World.Day + 1 - t.Since >= after.Days) door.Through(Hand.Sim, Id, new Change.Turn(t.Id, after.To));
+            if (_content.Things[t.What].States[t.State!].After is { } after && door.World.Day + 1 - t.Since >= after.Days) door.Through(Hand.Sim, Id, after.To is { } to ? new Change.Turn(t.Id, to) : new Change.Take(t.Id));
     }
 }

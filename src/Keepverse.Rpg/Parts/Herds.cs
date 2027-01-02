@@ -33,7 +33,7 @@ public sealed class Herds : IWorldPart
             Roam(door, door.World.Find(p.Id)!, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{Id}/{p.Id}/{door.World.Day}")));
             if ((door.World.Day + 1) % 7 == 0 && p[Marching.Bodies] < p[Full]) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Marching.Bodies, Math.Min(p[Full], p[Marching.Bodies] + Math.Max(1, p[Marching.Bodies] / 10))));
         }
-        Arrive(door, draw);
+        Arrive(door);
     }
 
     /// <summary>Which part of its rounds a day has a legion at.</summary>
@@ -60,6 +60,8 @@ public sealed class Herds : IWorldPart
         var around = Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Stand(h) && Ground(h).Id != wild.DrinksAt).ToArray();
         int? goal = Today(wild, p, w.Day + 1) switch
         {
+            // Nobody forgets to drink, or to come home. On any other day they go for what they smell.
+            Haunt.Sleep or Haunt.Far when Fortunes.Near(_world, w, p) is { } bait && Stand(bait.At) => bait.At,
             // To the nearest water, always the same.
             Haunt.Drink => around.Where(h => Enumerable.Range(0, 6).Select(d => grid.Neighbour(h, d)).Any(n => n >= 0 && Ground(n).Id == wild.DrinksAt)).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault(),
             Haunt.Sleep => draw.Pick(around.Where(h => Ground(h).Id == wild.SleepsIn && near.CostOf(h) <= wild.Range).DefaultIfEmpty(home).ToArray()),
@@ -86,14 +88,17 @@ public sealed class Herds : IWorldPart
     }
 
     /// <summary>Where the land has room for a legion and there is none, one comes in some night, from where nobody looks.</summary>
-    void Arrive(Door door, RandomStream draw)
+    void Arrive(Door door)
     {
         var (w, land) = (door.World, _world.Lands[door.World.Page.Land]);
         var hero = w.Of(Kinds.Legion).Select(l => l[Level]).DefaultIfEmpty(1).Max();
         for (var i = 0; i < land.Wild.Count; i++)
         {
             var place = FormattableString.Invariant($"wild-{i + 1}");
-            if (w.Pieces.Any(p => p.Id == place || p.Id.StartsWith(place + ".", StringComparison.Ordinal)) || !draw.Chance(20)) continue;
+            if (w.Pieces.Any(p => p.Id == place || p.Id.StartsWith(place + ".", StringComparison.Ordinal)) ) continue;
+            // A draw of its own, so that one empty place has no say in who comes to another.
+            var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/{place}/{w.Day}"));
+            if (!draw.Chance(20)) continue;
             var (what, grid) = (land.Wild[i].What, w.Page.Grid);
             var sight = Sight.Of(_world, w);
             var zones = w.Page.Zones.Where(z => z.Depth >= Math.Min(land.Wild[i].Zone, w.Page.Zones.Max(x => x.Depth))).ToArray();

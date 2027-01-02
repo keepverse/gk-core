@@ -22,7 +22,9 @@ public sealed record Spread(IReadOnlyList<string> Over, string To, int Chance, i
 /// <param name="Harms">Two of these never follow each other closely.</param>
 /// <param name="Ground">What it begins in, and <paramref name="Beside"/> which.</param>
 /// <param name="Lays">What it makes of that hex; the rest is for the laws of that ground.</param>
-public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string Lays) : Entry(Id, Name, Text);
+/// <param name="Puts">Or the thing it puts there. One rule does one of the two.</param>
+/// <param name="Shows">Everybody sees it come.</param>
+public sealed record RuleEntry(string Id, string Name, string Text, string Weather, int Days, int Chance, int Rest, int Warns, bool Harms, string Ground, string? Beside, string? Lays, string? Puts, bool Shows) : Entry(Id, Name, Text);
 
 /// <summary>Something a legion can do to the land beside it.</summary>
 /// <param name="From">What gives the power to do it, in words of the game: one of them is enough. None: anyone can.</param>
@@ -38,7 +40,18 @@ public sealed record ThingEntry(string Id, string Name, string Text, string Star
 
 /// <param name="Uses">What somebody can do with it while it is like this.</param>
 /// <param name="After">What time makes of it.</param>
-public sealed record ThingState(string Name, string Text, IReadOnlyList<Use> Uses, Later? After);
+/// <param name="Finds">Which wild creatures may take it, and what becomes of them.</param>
+public sealed record ThingState(string Name, string Text, IReadOnlyList<Use> Uses, Later? After, Finds? Finds);
+
+/// <summary>A fortune: what it takes to come by it, and what it makes of one of them.</summary>
+/// <param name="By">Kinds of creature, by id.</param>
+/// <param name="Draws">From so many hexes off they come to it, on a day that is theirs to spend.</param>
+/// <param name="Within">They spend a day no more than so many hexes from it.</param>
+/// <param name="Chance">In a hundred, for each such day.</param>
+/// <param name="To">What the thing is then.</param>
+/// <param name="Makes">What one of them has from then on, by an id of the game.</param>
+/// <param name="Leaves">What that one leaves behind when it falls.</param>
+public sealed record Finds(IReadOnlyList<string> By, int Draws, int Within, int Chance, string To, string Makes, IReadOnlyDictionary<string, int> Leaves);
 
 /// <param name="With">What it takes: a deed, by id, or any other word for what everybody can do.</param>
 /// <param name="Gives">What can be carried away, by id.</param>
@@ -50,7 +63,8 @@ public sealed record Use(string With, string To, int Effort, IReadOnlyDictionary
 /// <param name="Within">How many hexes around the thing.</param>
 public sealed record Lays(IReadOnlyList<string> Over, string To, int Within);
 
-public sealed record Later(int Days, string To);
+/// <param name="To">What it is then; nothing when it is there no more.</param>
+public sealed record Later(int Days, string? To);
 
 /// <summary>A kind of land. It speaks in words; <see cref="WorldTuning"/> says what they mean in numbers.</summary>
 /// <param name="Zones">The strength of each part of it, from the camp outwards.</param>

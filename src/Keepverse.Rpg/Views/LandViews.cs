@@ -12,7 +12,9 @@ public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, 
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
 
 /// <summary>What people told today of the time nobody was out there.</summary>
-public sealed record HeardView(string Name, string Place, int Ago);
+/// <param name="Name">What came about: a rule, or what a fortune made of somebody.</param>
+/// <param name="Who">Of a fortune: who came by it, and by which <paramref name="Thing"/>.</param>
+public sealed record HeardView(string Name, string? Who, string? Thing, string Place, int Ago);
 
 /// <param name="Now">"dry" or "wet".</param>
 /// <param name="Since">How many days it has been so.</param>
@@ -61,7 +63,14 @@ public sealed record TrackView(Hex At, Hex To, int Age, string What, string Name
 /// <param name="Hearsay">Nobody has seen it; somebody told.</param>
 /// <param name="Mood">How a wild legion would meet this one, as far as anybody can tell: eager, open, wary or hostile.</param>
 /// <param name="State">How a thing is now.</param>
-public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses);
+public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? Mood, string? State, IReadOnlyList<UseView> Uses, FortuneView? Fortune);
+
+/// <summary>Of a thing: what it would make of a creature that stays near it. Of a wild legion: what it has made of one of them.</summary>
+/// <param name="Name">What people call that one.</param>
+/// <param name="Trait">What it has, and its text.</param>
+/// <param name="By">Who can come by it: they come from <paramref name="Draws"/> hexes off, and take it staying no more than <paramref name="Within"/> hexes off, with what chance a day.</param>
+/// <param name="Leaves">What it leaves behind when it falls.</param>
+public sealed record FortuneView(string? Name, string Trait, string Text, IReadOnlyList<string> By, int Draws, int Within, int Chance, IReadOnlyList<GoodView> Leaves);
 /// <param name="Sees">How far one sees from it, or 0.</param>
 /// <param name="Deed">The name of the deed it takes, when it takes one; its price is then the deed's.</param>
 public sealed record UseView(string With, string? Deed, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
