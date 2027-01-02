@@ -26,7 +26,8 @@ internal static class Minds
         if (best.Hex != f.At) plan.Add(new(null, best.Hex));
         if (best.Skill is { } skill) plan.Add(new(skill, best.At));
         foreach (var step in WithQuick(s, f, plan, alone))
-            if (s == real.S || Can(real.S.SeenBy(who.Side), who, step)) Take(real, who, step);
+            // What it thought would come of the step before may have come otherwise. What can no longer be done is left out.
+            if (who.Alive && !real.Settled() && Can(real.S.SeenBy(who.Side), who, step)) Take(real, who, step);
     }
 
     static Option Best(IEnumerable<Option> options) => options.OrderByDescending(o => o.Score).ThenBy(o => o.Action).ThenBy(o => o.Target).ThenBy(o => o.Hex).First();
