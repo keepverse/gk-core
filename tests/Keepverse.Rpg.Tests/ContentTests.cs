@@ -194,6 +194,16 @@ public sealed class ContentTests
     });
 
     [Fact]
+    public void A_skill_that_goes_with_an_item_is_told_as_a_loss()
+    {
+        var (bare, rules) = (GrownHero.Of("Ram", 3).Run(7).HeroBuild(Pack.Rules) with { Gear = Array.Empty<Item>() }, Pack.Rules);
+        var (with, without) = (new Sheet(rules, bare with { Gear = new[] { Pack.Item("base.tusk-ram", 3) } }, bare), new Sheet(rules, bare, bare));
+        Assert.All(with.To(without).Where(c => c.Of == "skill.boars-run"), c => Assert.NotEqual(true, c.Better));
+        Assert.Contains(with.To(without), c => c.Name.Contains("cooldown") && c.Better == false);
+        Assert.Contains(without.To(with), c => c.Name.Contains("cooldown") && c.Better == true);
+    }
+
+    [Fact]
     public void A_node_keeps_something_for_a_master()
     {
         Build Hero(int ferocity) => ContentTests.Hero(10, Pack.Scores($"ferocity {ferocity}"), "flashpoint", Pack.Item("base.ember-staff", 1));

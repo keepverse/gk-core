@@ -10,6 +10,9 @@ namespace Keepverse.Legion.Tests;
 [Trait("Category", "ContentVerdict")]
 public class PeopleOfThePackTests
 {
+    readonly Xunit.Abstractions.ITestOutputHelper _out;
+    public PeopleOfThePackTests(Xunit.Abstractions.ITestOutputHelper output) => _out = output;
+
     static readonly (LegionPart Legion, AltarPart Altar, WoundPart Wounds) Parts = (new(), new(), new());
     static readonly Game G = new(RpgContent.Load(Pack.Folder, Parts.Legion, Parts.Altar, Parts.Wounds, new Keepverse.Band.BandPart()), () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new WoundPart(Parts.Wounds, t));
     static RpgContent C => G.Rules.Content;
@@ -63,6 +66,7 @@ public class PeopleOfThePackTests
             return (won, felled, fell);
         }
         var (bare, full) = (Fights(false), Fights(true));
+        _out.WriteLine($"six fights, the same commander bare: won {bare.Won}, felled {bare.Felled}, fell {bare.Fell} times; built: won {full.Won}, felled {full.Felled}, fell {full.Fell} times");
         Assert.True(full.Felled >= 3 * Math.Max(1, bare.Felled) && full.Fell < bare.Fell && full.Won >= bare.Won, $"bare {bare}, built {full}");
     }
 

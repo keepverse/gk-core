@@ -158,7 +158,7 @@ public sealed class Herds : IWorldPart
     internal static void Tread(Door door, Grid grid, Piece p, IReadOnlyList<int> walked, string because)
     {
         foreach (var (from, on) in walked.Prepend(p.At).Zip(walked))
-            door.Tell(Signs.Trod, from, p.Id, null, Hand.Sim, because, (Marching.Way, grid.Hexes[from].DirectionTo(grid.Hexes[on])), (Marching.Bodies, p[Marching.Bodies]));
+            door.Tell(Signs.Trod, from, p.Id, p.What, Hand.Sim, because, (Marching.Way, grid.Hexes[from].DirectionTo(grid.Hexes[on])), (Marching.Bodies, p[Marching.Bodies]));
     }
 
     /// <summary>A legion the hero has outgrown is worth nobody's while. Some night it goes, if nobody looks, and another comes.</summary>

@@ -74,11 +74,15 @@ public sealed class Sheet
             var (was, now) = (_lines.Find(l => l.Id == id), after._lines.Find(l => l.Id == id));
             if (was?.Text == now?.Text) continue;
             var line = (now ?? was)!;
-            bool? better = line.MoreIs == 0 ? null : ((now?.Amount ?? 0) - (was?.Amount ?? 0)) * line.MoreIs > 0;
+            // With a skill that goes, its cooldown is no gain.
+            bool? better = line.MoreIs == 0 ? null : !Knows(after, id) ? false : !Knows(this, id) ? true : ((now?.Amount ?? 0) - (was?.Amount ?? 0)) * line.MoreIs > 0;
             changes.Add(new ChangeView(line.Name, was?.Text ?? none, now?.Text ?? none, better, line.Of));
         }
         return changes;
     }
+
+    /// <summary>Whether the skill a line is about is there at all; yes for a line about anything else.</summary>
+    static bool Knows(Sheet sheet, string line) => line.Split('/') is var at && (at.Length != 3 || (at[0] == "troop" ? sheet.Troop : sheet.Hero).Actor.Actions.Contains(at[1]));
 
     /// <summary>Something on <paramref name="after"/> is new or better: a number, a skill or a rule.</summary>
     public bool Gains(Sheet after) => after._lines.Any(now => _lines.Find(l => l.Id == now.Id) is var was && now.Text != was?.Text

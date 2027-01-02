@@ -238,13 +238,16 @@ public class LandTests
     /// <summary>Somebody who walks from hex to hex at night, as a system of its own.</summary>
     sealed class Walker : IWorldPart
     {
+        /// <summary>They say of what kind they are, and are gone before it is morning.</summary>
+        public bool Leaves;
         public string Id => "walker";
         public void Night(Door door, RandomStream draw)
         {
             foreach (var p in door.World.Of(Kinds.Wild).Where(p => p.At + 1 < door.World.Page.Wide).ToArray())
             {
                 door.Through(Hand.Sim, Id, new Change.Move(p.Id, p.At + 1));
-                door.Tell(Signs.Trod, p.At, p.Id, null, Hand.Sim, Id, (Marching.Way, 0), (Marching.Bodies, p[Marching.Bodies]));
+                door.Tell(Signs.Trod, p.At, p.Id, Leaves ? p.What : null, Hand.Sim, Id, (Marching.Way, 0), (Marching.Bodies, p[Marching.Bodies]));
+                if (Leaves) door.Through(Hand.Sim, Id, new Change.Take(p.Id));
             }
         }
     }
@@ -261,6 +264,15 @@ public class LandTests
         var later = land.Days(w, 4).World;
         Assert.Equal(new[] { 5, 6 }, later.Of(Kinds.Sign).Select(s => s.At).OrderBy(a => a));
         Assert.DoesNotContain(later.Memory.Pieces, s => s.Piece.At == 6);
+    }
+
+    /// <summary>A herd that went on and left the land in the same night once left tracks of a kind nobody knew, and the page did not open.</summary>
+    [Fact]
+    public void Who_is_gone_by_morning_leaves_tracks_of_their_kind()
+    {
+        var w = new Land(Small.Content, new Walker { Leaves = true }).Days(Small.Draw("C.W.........", "............"), 1).World;
+        Assert.Null(w.Find("wild-2"));
+        Assert.Equal("boar", Assert.Single(w.Of(Kinds.Sign)).What);
     }
 
     [Fact]
