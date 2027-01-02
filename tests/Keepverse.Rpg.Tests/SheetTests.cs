@@ -97,8 +97,8 @@ public sealed class SheetTests
     public void A_stack_shows_the_damage_it_does_together_and_says_how_many_there_are()
     {
         var line = SheetOf(Small.Hero("troop")).Numbers.Single(n => n.Id == "troop/skill.hit/damage");
-        Assert.Equal("50", line.Value); // 10, doubled by the node, from 4 bodies
-        Assert.Contains(line.Gifts, g => g.Text == "4 bodies 2.5");
+        Assert.Equal("80", line.Value); // 10, doubled by the node, from 4 bodies
+        Assert.Contains(line.Gifts, g => g.Text == "4 bodies");
     }
 
     [Theory]

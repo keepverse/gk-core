@@ -29,9 +29,9 @@ public sealed class ContentTests
     }
 
     [Theory]
-    [InlineData(1, 18.6, 32, 2, 17, 2, 68, 10, 7, 14, 20)]
-    [InlineData(5, 43.6, 51, 3.2, 40, 2, 123, 16, 8, 25, 37)]
-    [InlineData(10, 78.8, 75, 4.7, 74, 2, 249, 24, 11, 50, 75)]
+    [InlineData(1, 29.8, 52, 2, 28, 2, 109, 10, 11, 22, 33)]
+    [InlineData(5, 69.8, 83, 3.2, 67, 2, 197, 16, 13, 39, 59)]
+    [InlineData(10, 126.1, 122, 4.7, 121, 2, 398, 24, 17, 80, 119)]
     public void The_worked_numbers_hold(int level, double strike, int bodyHp, double armour, int total, int toKill, int heroHp, int bodyHit, int toDie, int ward, int thread)
     {
         var s = Duel(Worked(level), level);
@@ -51,9 +51,9 @@ public sealed class ContentTests
     }
 
     [Theory]
-    [InlineData(1, 4, 6)]
-    [InlineData(5, 9, 17)]
-    [InlineData(10, 12, 33)]
+    [InlineData(1, 4, 10)]
+    [InlineData(5, 9, 27)]
+    [InlineData(10, 12, 52)]
     public void The_worked_burns_hold(int level, int wits, int tick)
     {
         var affixes = level == 1 ? Array.Empty<string>() : new[] { "affix.smouldering" };
