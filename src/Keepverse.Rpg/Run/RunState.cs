@@ -8,7 +8,11 @@ public sealed record BattleLog(Fight Fight, IReadOnlyList<BattleCommand> Command
 
 /// <summary>Drops waiting for a choice.</summary>
 /// <param name="Forgone">Prizes that are not there because the hero fell.</param>
-public sealed record Spoils(IReadOnlyList<Item> Items, int Forgone = 0);
+public sealed record Spoils(IReadOnlyList<Item> Items, int Forgone = 0)
+{
+    /// <summary>What one of the player's dead wore, won back in this fight. It is in the bag already.</summary>
+    public IReadOnlyList<Item> Home { get; init; } = Array.Empty<Item>();
+}
 
 /// <summary>How the last contract ended.</summary>
 public sealed record News(bool Won, int Xp, bool Levelled);

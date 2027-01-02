@@ -1,7 +1,7 @@
 namespace Keepverse.Rpg;
 
 /// <summary>Something they did, or that was done to them, worth telling.</summary>
-/// <param name="Kind"><see cref="Captain"/>, <see cref="Greatest"/>, <see cref="Last"/> or <see cref="Fell"/>.</param>
+/// <param name="Kind"><see cref="Captain"/>, <see cref="Alive"/>, <see cref="Greatest"/>, <see cref="Last"/> or <see cref="Fell"/>.</param>
 /// <param name="What">Whom it was about: a name, or a species.</param>
 public sealed record Memory(string Kind, string? What, string Where, int Contract)
 {
@@ -10,6 +10,8 @@ public sealed record Memory(string Kind, string? What, string Where, int Contrac
 
     /// <summary>Felled somebody of the enemy who had a name.</summary>
     public const string Captain = "captain";
+    /// <summary>Brought somebody with a name down alive.</summary>
+    public const string Alive = "alive";
     /// <summary>Felled a body dearer than any they had felled before.</summary>
     public const string Greatest = "greatest";
     /// <summary>Everyone else with a name had fallen, and the fight was won.</summary>
@@ -56,6 +58,7 @@ public sealed class RenownPart : IGamePart
             var news = new List<Memory>();
             void Tell(string kind, string? what, string? of) => news.Add(new(kind, what, where, before.Contract) { Of = of });
             foreach (var x in felled.Select(x => x.Actor).Distinct().Select(a => story.Remains.First(r => r.Actor == a)).Where(r => r.Unique && r.Bodies == 0)) Tell(Memory.Captain, x.Called, x.Species);
+            foreach (var x in story.Alive.Select(a => a.Somebody).Where(x => x?.By == f.Name)) Tell(Memory.Alive, story.Remains.First(r => r.Actor == x!.Actor).Called, x!.Species);
             decimal Dear(string species) => _content.Species.Find(species)?.Cost ?? 0;
             if (felled.Select(x => x.Species).MaxBy(Dear) is { } great && Dear(great) > d.Memories.Where(m => m.Kind == Memory.Greatest).Select(m => Dear(m.What!)).DefaultIfEmpty(1).Max()) Tell(Memory.Greatest, great, great);
             if (story.Won && !f.Fell && ours.Length > 1 && ours.All(o => o == f || o.Fell)) Tell(Memory.Last, null, null);

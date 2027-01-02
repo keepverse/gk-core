@@ -55,15 +55,28 @@ public sealed record ContractView(string Id, string Offer, int Level, string Tit
 
 public sealed record DropItem(ItemView Item, IReadOnlyList<ChangeView> Changes);
 /// <param name="Cost">What it cost that the hero fell, as a sentence; none when the hero stood.</param>
-public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled, string? Cost);
+/// <param name="Home">What one of the player's dead wore, won back in this fight: it is no choice, and in the bag already.</param>
+public sealed record DropView(IReadOnlyList<DropItem> Items, int Xp, bool Levelled, string? Cost, IReadOnlyList<ItemView> Home);
 
-public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing);
+public sealed record HeroSkill(string Id, string Name, string Slot, IReadOnlyList<string> Tags, string Text, bool Open, string Needs, IReadOnlyList<NeedView> Missing)
+{
+    /// <summary>It comes along into a fight. What one is born with and what gear teaches always does.</summary>
+    public bool Carried { get; init; }
+    /// <summary>It takes one of the places.</summary>
+    public bool Places { get; init; }
+}
 public sealed record WornView(
     [property: System.Text.Json.Serialization.JsonPropertyName("Weapon")] ItemView? Weapon,
     [property: System.Text.Json.Serialization.JsonPropertyName("Armour")] ItemView? Armour,
     [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] ItemView? Charm);
 public sealed record HeroView(HeroBrief Hero, IReadOnlyList<AttributeView> Attributes, IReadOnlyList<NumberView> Numbers, IReadOnlyList<HeroSkill> Skills,
-    WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked);
+    WornView Worn, IReadOnlyList<ItemView> Bag, IReadOnlyList<GiftView> Locked)
+{
+    /// <summary>How many learned skills come along into a fight.</summary>
+    public int SkillPlaces { get; init; }
+    /// <summary>Souls for taking all points or all nodes back now.</summary>
+    public int AgainPrice { get; init; }
+}
 
 public sealed record NodeView(string Id, string Name, string Text, int X, int Y, string State, string Needs, string? Arm, IReadOnlyList<NeedView> Missing);
 public sealed record TreeView(int Points, int Most, IReadOnlyList<NodeView> Nodes, IReadOnlyList<IReadOnlyList<string>> Links);

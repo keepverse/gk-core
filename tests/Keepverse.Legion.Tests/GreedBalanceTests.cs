@@ -9,7 +9,7 @@ using Xunit.Abstractions;
 namespace Keepverse.Legion.Tests;
 
 /// <summary>Leading too many never pays. The same hero meets the same enemy with as many as can be led, and with two to sixteen
-/// times as many. KEEPVERSE_BATTLES sets how many fights each of them has.</summary>
+/// times as many, led by hand or left to fight by themselves. KEEPVERSE_BATTLES sets how many fights each of them has.</summary>
 [Trait("Category", "ContentVerdict")]
 public sealed class GreedBalanceTests
 {
@@ -30,9 +30,11 @@ public sealed class GreedBalanceTests
     }
 
     [Theory]
-    [InlineData("Ram", 8)]
-    [InlineData("Captain", 8)]
-    public void Two_to_sixteen_times_as_many_win_no_more_and_lose_far_more(string path, int level)
+    [InlineData("Ram", 8, false)]
+    [InlineData("Captain", 8, false)]
+    [InlineData("Ram", 8, true)]
+    [InlineData("Captain", 8, true)]
+    public void Two_to_sixteen_times_as_many_win_no_more_and_lose_far_more(string path, int level, bool auto)
     {
         var fights = int.TryParse(Environment.GetEnvironmentVariable("KEEPVERSE_BATTLES"), NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : 16;
         var hero = GrownHero.Of(path, level);
@@ -44,12 +46,12 @@ public sealed class GreedBalanceTests
             var spoils = With(hero, (ulong)x.seed * 7919, most) with { Spoils = new Spoils(new[] { hero.Gear[0] with { Id = "spare" } }) };
             var fight = new Run(Rules).TakeDrop(spoils, "spare").Run.Offers.First(o => o.Kind == "Bold").Fight;
             var s = Battle.Start(Rules, With(hero, (ulong)x.seed * 7919, most * x.times).Meet(Rules, fight)).State;
-            while (s.Outcome == Outcome.None) s = Battle.Apply(s, Greedy.Choose(s)).State;
+            while (s.Outcome == Outcome.None) s = Battle.Apply(s, auto ? BattleCommand.Auto : Greedy.Choose(s)).State;
             var left = s.Fighters.Where(f => f.Build.Id is not null and not RunState.HeroId).Sum(f => f.Fell ? 0m : f.Bodies);
             results.Add((x.times, s.Outcome == Outcome.Won, x.times - left / (most * Kinds.Length)));
         });
         var by = results.GroupBy(r => r.Times).OrderBy(g => g.Key).ToDictionary(g => g.Key, g => (Won: 100m * g.Count(r => r.Won) / g.Count(), Lost: g.Average(r => r.Lost)));
-        foreach (var (times, r) in by) _out.WriteLine(FormattableString.Invariant($"{path} level {level}, {most * Kinds.Length} can be led, x{times}: won {r.Won:0}%, lost {r.Lost:0.00} full legions"));
+        foreach (var (times, r) in by) _out.WriteLine(FormattableString.Invariant($"{path} level {level}{(auto ? " by themselves" : "")}, {most * Kinds.Length} can be led, x{times}: won {r.Won:0}%, lost {r.Lost:0.00} full legions"));
         var noise = 100 / (decimal)Math.Sqrt(fights);
         foreach (var (times, r) in by.Where(x => x.Key > 1))
         {

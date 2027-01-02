@@ -97,7 +97,12 @@ public class PeopleOfThePackTests
         var captain = run.Live!.Fighters.First(f => f.Side == Side.Enemy && f.Build.Unique);
         var told = ((CapturesView)part.Pages.Single().Read(run).Value!).Here.First(c => c.Actor == captain.Name);
         Assert.Equal((captain.Build.Name, false), (told.Name, told.Bound));
-        FightStory Story(params string[] ails) => new(run.Battle!.Fight, Outcome.Won, 3, 50, 0, 0, new[] { new Fallen(captain.Name, captain.Build.Species, Side.Enemy, ails) }, Array.Empty<Remains>());
+        FightStory Story(params string[] ails)
+        {
+            var told = new FightStory(run.Battle!.Fight, Outcome.Won, 3, 50, 0, 0, new[] { new Fallen(captain.Name, captain.Build.Species, Side.Enemy, ails) },
+                new[] { new Remains(captain.Name, captain.Build.Name, captain.Build.Species, Side.Enemy, true, 1, 0, false) });
+            return told with { Alive = part.Spares(run, told) };
+        }
 
         Assert.Equal(run.People.Count, part.Ended(run, Story("status.burning"), run).People.Count);
         var taken = 0;
@@ -113,6 +118,9 @@ public class PeopleOfThePackTests
         Assert.InRange(taken / 20m, told.Chance - 4, told.Chance + 4);
         // Burning as well, and having lost one before, makes it likelier.
         var lost = Enumerable.Range(1, 99).Select(n => part.Ended(run with { Seed = (ulong)n }, Story("status.sealed"), run with { Seed = (ulong)n })).First(r => r.People.Count == run.People.Count);
+        // Who got away may lead others another day; who serves does not stand on the other side again.
+        var dead = lost with { Fallen = new[] { captain.Build.Name } };
+        Assert.All(Enumerable.Range(1, 20).Select(n => part.Ended(dead with { Seed = (ulong)n }, Story("status.sealed"), dead with { Seed = (ulong)n })), r => Assert.Equal(r.People.Count > dead.People.Count, r.Fallen.Count == 1));
         var again = ((CapturesView)part.Pages.Single().Read(part.Ended(lost, Story("status.sealed", "status.burning"), lost)).Value!).Last.Single();
         Assert.Equal(Math.Min(95, told.Chance + 25), again.Chance);
     }

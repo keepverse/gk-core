@@ -25,6 +25,8 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   wounds | tend WHO | stay [N] | farewell                   who is hurt and how long; a wound one step better for souls; rest in camp; part from the dead
   pacts | bind WHO | release WHO | honour WHO | room        who serves you and how gladly; a ritual for them; a place for one more
   patron [WHO] | renown | captures                           who stands behind you from camp; what each has done; who could be taken alive
+  fusion | star WHO A B... | rise WHO                       the book and the stars; a star out of others; one rung higher, once
+  try fuse A B [TRAIT...] | fuse A B [TRAIT...]             what two would become, and make it; named traits are kept for sure
   rename WHO NAME | lock WHO                                a name of your own; held fast
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
   take safe|even|bold                                       take a contract
@@ -45,9 +47,11 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   go Q,R | back | use SKILL WHERE | hold | end              fight; WHERE is Q,R or a letter from the field,
                                                             or nothing for whoever acts;
                                                             back takes a move back that came to nothing
+  auto | auto all                                           whoever acts decides for themselves, this turn or to the end
   down | down all | down H 1...                             puts a pack down: for a turn; or, before the first order, exactly these
   flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
+  carry SKILL SKILL...                                      the learned skills that come along into a fight
   raise SCORE | reset | node NODE | forget                  points and nodes
 """
 import argparse, json, os, re, sys, tempfile, urllib.request
@@ -406,6 +410,9 @@ def notable(mark):
             "won": f"{n} wins in a row", "lost": f"{n} losses in a row"}.get(kind, mark)
 
 
+def needs(all): return ", ".join(f"{n['needs']} {n['name']} (have {n['have']})" for n in all)
+
+
 def last(p):
     """The last page of a tale whose player is dead. True when it is one."""
     w = p.read("wounds")
@@ -414,7 +421,7 @@ def last(p):
 
 
 def deeds(x):
-    return f"{x['name']}: {x['fights']} fights, {x['won']} won, {x['felled']} felled, fell {x['fell']} times. " + "; ".join({'captain': 'felled ' + (m['name'] or ''), 'greatest': 'felled a ' + (m['name'] or ''), 'last': 'stood last', 'fell': 'fell' + (' to ' + m['name'] if m['name'] else '')}[m['kind']] + ' at ' + m['where'] for m in x["memories"])
+    return f"{x['name']}: {x['fights']} fights, {x['won']} won, {x['felled']} felled, fell {x['fell']} times. " + "; ".join({'captain': 'felled ' + (m['name'] or ''), 'alive': 'brought down ' + (m['name'] or '') + ' alive', 'greatest': 'felled a ' + (m['name'] or ''), 'last': 'stood last', 'fell': 'fell' + (' to ' + m['name'] if m['name'] else '')}[m['kind']] + ' at ' + m['where'] for m in x["memories"])
 
 
 def mourn(p, w):
@@ -453,6 +460,9 @@ def page(p, name):
         for x in v["people"]: print(f"  {x['name']}: {'serves' if x['bound'] else 'free'}, loyalty {x['loyalty']}/{x['most']} ({x['rank'] or 'no faith'}{', next ' + x['next'] + ' at ' + str(x['nextAt']) if x['next'] else ''}), {x['temper']['name']}: {x['temper']['text']} {'; '.join(g['text'] for g in x['gifts'])}{' WILL NOT MARCH' if x['refuses'] else ''} ({x['price']} souls bring {x['brings']})")
     elif name == "renown":
         for x in v: print("  " + deeds(x))
+    elif name == "fusion":
+        for x in v["people"]: print(f"  {x['name']}: {x['rung']}, {x['stars']} of {x['mostStars']} stars (+{x['strength']:g}%){'; the next takes %d people, and gives %g%%' % (x['takes'], x['next']) if x['takes'] else ''}{'; can rise for ' + needs(x['rises']) if x['rises'] else ''}{'; into them went ' + ', '.join(x['given']) if x['given'] else ''}")
+        for r in v["book"]: print(f"  {' + '.join(k['name'] if k else '?' for k in r['of'])} -> {r['name'] or 'somebody'} ({r['rung']}){'; you have ' + str(len(r['ready'])) + ' who could' if r['ready'] else ''}")
     elif name == "captures":
         for x in v["here"]: print(f"  {x['name']} ({letter(x['actor'])}): {x['chance']}% to serve you{', SEALED' if x['bound'] else ''}")
         for x in v["last"]: print(f"  {x['name']}: {x['chance']}%, {'serves you now' if x['who'] else 'got away'}")
@@ -469,7 +479,8 @@ def page(p, name):
         print(brief(v["hero"]))
         print("scores: " + ", ".join(f"{a['name']} {a['score']} ({a['gives']})" for a in v["attributes"]))
         for n in v["numbers"]: print(f"  {n['name']} {n['value']}  <- {'; '.join(g['from'].split('.')[-1] + ' ' + g['text'] for g in n['gifts'])}")
-        for s in v["skills"]: print(f"  skill {s['name']} ({s['slot']}){'' if s['open'] else ' NEEDS ' + s['needs']}: {s['text']}")
+        for s in v["skills"]: print(f"  skill {s['name']} ({s['slot']}){'' if s['open'] else ' NEEDS ' + s['needs']}{'' if s['carried'] or not s['open'] else ' STAYS HOME'}: {s['text']}")
+        print(f"  places for {v['skillPlaces']} learned skills, {sum(s['carried'] and s['places'] for s in v['skills'])} taken; beginning anew costs {v['againPrice']} souls")
         for slot, i in v["worn"].items(): print(f"  {slot}: {item(i) if i else 'none'}")
         for n, i in enumerate(v["bag"], 1): print(f"  bag {n}: {item(i)}")
     elif name == "tree":
@@ -494,6 +505,7 @@ def page(p, name):
             print(f"  day {f['day']}, {f['place']}: {f['kind']} ({', '.join(called(x) for x in f['who'])}) {w}{'; ' + n if n else ''}{' [' + ', '.join(notable(m) for m in f['notable']) + ']' if f['notable'] else ''}")
     elif name == "drop":
         if v["cost"]: print(v["cost"])
+        for i in v["home"]: print(f"  came home: {item(i)}")
         for n, d in enumerate(v["items"], 1): print(f"  {n}. {item(d['item'])}\n     worn: {changes(d['changes'])}")
         b = p.read("burden")
         brought(b["last"]); backs(b)
@@ -692,7 +704,15 @@ def act(p, words):
         weapon = None if rest[2] == "none" else find(c["weapons"], rest[2], "base", "name")["base"]
         p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)
         page(p, "camp")
-    elif do in ("camp", "hero", "tree", "legion", "altar", "people", "wounds", "pacts", "renown", "captures", "burden", "market"): page(p, do)
+    elif do in ("camp", "hero", "tree", "legion", "altar", "people", "wounds", "pacts", "renown", "captures", "fusion", "burden", "market"): page(p, do)
+    elif do == "star": p.send("fusion.star", who=someone(p, rest[0]), given=[someone(p, w) for w in rest[1:]]); page(p, "fusion")
+    elif do == "rise": p.send("fusion.rise", who=someone(p, rest[0])); page(p, "fusion")
+    elif do == "fuse" or do == "try" and rest and rest[0] == "fuse":
+        a, b, *keep = rest[1:] if do == "try" else rest
+        give = {"first": someone(p, a), "second": someone(p, b)}; seen = p.preview("fusion.make", **give)
+        give["keep"] = [find([x | x["word"] for x in seen["picks"]], k, "trait", "name")["trait"] for k in keep]; seen = p.preview("fusion.make", **give)
+        print(f"  {seen['name'] or 'somebody nobody has made yet'}, {seen['rung']}, {seen['traits']} traits{', for ' + needs(seen['needs']) if seen['needs'] else ''}. " + "; ".join(f"{'KEPT ' if x['picked'] else ''}{x['word']['name']} ({needs(x['needs'])})" for x in seen["picks"]))
+        if do == "fuse": p.send("fusion.make", **give); page(p, "people")
     elif do == "tend": p.send("wound.tend", who=someone(p, rest[0])); page(p, "wounds")
     elif do == "farewell": mourn(p, p.read("wounds")); p.send("wound.farewell")
     elif do == "stay":
@@ -834,6 +854,12 @@ def act(p, words):
         for s in v["choices"]["skills"] if v["choices"] else []:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
+    elif do == "auto":
+        # Whoever acts decides for themselves: for a turn, or to the end.
+        while True:
+            r = p.send("battle.act", do="auto")
+            if rest != ["all"] or r["view"]["result"]: break
+        told(r["view"], r["events"]); field(r["view"])
     elif do in ("go", "back", "use", "hold", "end", "flee", "down"):
         r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
         told(v, r["events"])
@@ -856,6 +882,7 @@ def act(p, words):
     elif do == "raise":
         a = find(p.read("hero")["attributes"], rest[0], "id")["id"]
         print(changes(p.preview("attribute.raise", attribute=a))); p.send("attribute.raise", attribute=a)
+    elif do == "carry": p.send("skills.carry", skills=[find(p.read("hero")["skills"], w, "id", "name")["id"] for w in rest]); page(p, "hero")
     elif do == "reset": p.send("attribute.reset"); page(p, "hero")
     elif do == "node":
         n = find(p.read("tree")["nodes"], " ".join(rest), "id", "name")["id"]

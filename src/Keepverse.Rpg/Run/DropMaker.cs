@@ -43,7 +43,7 @@ public sealed class DropMaker
         foreach (var slot in Enum.GetValues<GearSlot>().Where(s => table.All(i => _content.Bases[i.Base].Slot != s)))
             if (table.Count < t.Drops) table.Add(Make(new[] { slot }, level, Roll(level, draw), Id, draw));
         var shown = heroFell ? t.DropsHeroFell : t.Drops;
-        return new Spoils(table.Take(shown).ToArray(), table.Count - Math.Min(shown, table.Count));
+        return new Spoils(table.Take(shown).ToArray(), table.Count - Math.Min(shown, table.Count)) { Home = offer.Promised.Once is null ? Array.Empty<Item>() : new[] { offer.Promised } };
     }
 
     public Rarity Roll(int level, RandomStream draw)

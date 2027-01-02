@@ -70,6 +70,9 @@ public interface IGamePart
     /// <summary>Somebody with a name is about to march beside the hero. Why they will not, or null.</summary>
     string? Objects(RunState run, string who) => null;
 
+    /// <summary>Somebody with a name is about to be given away for good. Why they must stay, or null.</summary>
+    string? Keeps(RunState run, string who) => null;
+
     /// <summary>Puts right what this part answers for, whoever changed the run. It is asked after every command that was not refused,
     /// in a preview too, and when a save is opened. Where nothing is wrong it gives back the very same run.</summary>
     RunState Tidied(RunState run) => run;
@@ -145,6 +148,9 @@ public sealed class GameTable
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</summary>
+    public string? Keeps(RunState run, string who) => _parts().Select(p => p.Keeps(run, who)).FirstOrDefault(why => why is not null);
 
     /// <summary>Takes bodies in beside the hero, whoever sends them, or says why there is no room.</summary>
     public RunStep Welcome(RunState run, string species, int bodies) => _parts().Select(p => p.Welcome(run, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(run.WithStack(species, bodies));
