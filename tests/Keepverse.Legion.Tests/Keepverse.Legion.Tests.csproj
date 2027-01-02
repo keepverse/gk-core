@@ -23,6 +23,7 @@
     <Content Include="..\Keepverse.Rpg.Tests\Fixture\*.json" Link="Fixture\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="legion.json" Link="Fixture\legion.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="altar.json" Link="Fixture\altar.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="patron.json" Link="Fixture\patron.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="pacts.json" Link="Fixture\pacts.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="wounds.json" Link="Fixture\wounds.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

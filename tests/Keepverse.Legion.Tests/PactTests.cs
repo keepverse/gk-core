@@ -9,9 +9,9 @@ namespace Keepverse.Legion.Tests;
 /// <summary>Pacts and deeds in the game: who serves, how they come to trust, when they refuse, and what is told of them.</summary>
 public class PactTests
 {
-    static readonly (LegionPart Legion, AltarPart Altar, PactPart Pacts) Parts = (new(), new(), new());
-    static readonly RpgContent C = RpgContent.Load(Path.Combine(AppContext.BaseDirectory, "Fixture"), Parts.Legion, Parts.Altar, Parts.Pacts);
-    static readonly Game G = new(C, () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new DeedsPart(t), t => new PactPart(Parts.Pacts, t));
+    static readonly (LegionPart Legion, AltarPart Altar, PactPart Pacts, PatronPart Patron) Parts = (new(), new(), new(), new());
+    static readonly RpgContent C = RpgContent.Load(Path.Combine(AppContext.BaseDirectory, "Fixture"), Parts.Legion, Parts.Altar, Parts.Pacts, Parts.Patron);
+    static readonly Game G = new(C, () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new DeedsPart(t), t => new PactPart(Parts.Pacts, t), t => new PatronPart(Parts.Patron, t));
 
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Do(RunState run, string command, object give)
@@ -84,5 +84,24 @@ public class PactTests
         run = Do(run, "battle.leave", new { });
         Assert.Equal(fallen, Told(run).Sum(d => d.Felled));
         Assert.True(View(run).People[0].Loyalty > 300);
+    }
+
+    /// <summary>A patron stays in camp and lends the hero some of what they strike with. The first costs nothing.</summary>
+    [Fact]
+    public void A_patron_stands_behind_the_hero_and_does_not_march()
+    {
+        var run = Called(2);
+        var (ann, ben) = (run.People[1].Id, run.People[2].Id);
+        decimal Strike(RunState r) => G.Rules.Stats(r.HeroBuild(G.Rules)) is var s ? s.Ability(s.Strike!).Damage : 0;
+        var (bare, souls) = (Strike(run), Purse.Of(run));
+        run = Do(run, "patron.name", new { who = ann });
+        var lends = ((PatronView)G.Read(run, "patron").Value!).Lends.Single(l => l.Who == ann);
+        Assert.Equal((bare * (1 + lends.Power / 100), souls), (Strike(run), Purse.Of(run)));
+        Assert.Equal(lends.Power / 2, lends.Guard);
+        Assert.Contains("stays in camp", No(run, "legion.station", new { who = ann, marches = true }));
+        run = Do(run, "patron.name", new { who = ben });
+        Assert.Equal(souls - 100, Purse.Of(run));
+        run = Do(run, "legion.station", new { who = ann, marches = true });
+        Assert.Contains("marches", No(run, "patron.name", new { who = ann }));
     }
 }

@@ -1,0 +1,17 @@
+{
+  "rarity": {
+    "chaff": 20,
+    "sprout": 24,
+    "grafted": 28,
+    "cultivated": 30,
+    "fused": 36,
+    "chimeric": 42,
+    "heirloom": 45,
+    "firstseed": 52,
+    "sunwoven": 60,
+    "almanac": 70
+  },
+  "perLevel": 4,
+  "price": 100,
+  "guard": 50
+}
