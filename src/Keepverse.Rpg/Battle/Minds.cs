@@ -147,7 +147,7 @@ internal static class Minds
                 if (hit <= worst) continue;
                 worst = hit;
                 met = strike.Ranged || s.Adjacent(f, o) || f.Stats.Strike is not { } own ? 0
-                    : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect == Effect.Strike).Sum(t => t.Amount / 100 * Share(s, f, f.Stats.Ability(own), o));
+                    : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect.Id == Effects.Strike).Sum(t => t.Amount / 100 * Share(s, f, f.Stats.Ability(own), o));
             }
             sum += met - worst;
         }

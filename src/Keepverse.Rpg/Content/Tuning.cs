@@ -105,6 +105,8 @@ public sealed class Tuning
     public int QuickCooldown { get; private set; }
     public int Rounds { get; private set; }
     public int ChainReach { get; private set; }
+    /// <summary>How many answers deep a chain may go.</summary>
+    public int ChainDepth { get; private set; }
     public decimal MindOwnLoss { get; private set; }
     public decimal MindDistance { get; private set; }
     public decimal MindAlone { get; private set; }
@@ -184,7 +186,7 @@ public sealed class Tuning
         var cooldown = n.Child("cooldown");
         (MainCooldown, QuickCooldown) = (cooldown.Int("main"), cooldown.Int("quick"));
         cooldown.End();
-        (Rounds, ChainReach) = (n.Int("rounds"), n.Int("chainReach"));
+        (Rounds, ChainReach, ChainDepth) = (n.Int("rounds"), n.Int("chainReach"), n.Int("chainDepth"));
         var mind = n.Child("mind");
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();

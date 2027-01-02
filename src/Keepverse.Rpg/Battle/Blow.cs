@@ -73,7 +73,7 @@ public sealed class BlowRules
     }
 }
 
-/// <summary>The kinds of steps every game has. Another system brings its own through <see cref="IActorPart.Steps"/>.</summary>
+/// <summary>The kinds of steps every game has. Another system brings its own through its <see cref="Vocabulary"/>.</summary>
 internal static class BlowSteps
 {
     public static readonly IReadOnlyDictionary<string, Func<Node, string, IBlowStep>> Core = new Dictionary<string, Func<Node, string, IBlowStep>>(StringComparer.Ordinal)

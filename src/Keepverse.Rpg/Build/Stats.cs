@@ -48,11 +48,11 @@ public sealed class Stats
             .ToLookup(r => r.Rule.When);
     }
 
-    readonly ILookup<Moment, Ready> _triggers;
+    readonly ILookup<string, Ready> _triggers;
 
     public ResolvedActor Actor { get; }
 
-    public IEnumerable<Ready> Triggers(Moment when) => _triggers[when];
+    public IEnumerable<Ready> Triggers(string when) => _triggers[when];
     public int BodyHp { get; }
     public int StartBodies { get; }
 

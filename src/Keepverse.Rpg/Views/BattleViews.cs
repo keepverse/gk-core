@@ -97,7 +97,7 @@ public static class BattlePages
         var ids = c.Grounds.All.Select(g => g.Id).Concat(c.Statuses.All.Select(x => x.Id)).Concat(RuleSource.All).Concat(s.Twists).Concat(s.Opening is { } o ? new[] { o.Id } : Array.Empty<string>());
         foreach (var b in s.Fighters.Select(f => f.Build).Concat(s.Arrivals.Select(a => a.Build)))
             ids = ids.Append(b.Species).Concat(b.Traits).Concat(c.SkillsOf(b)).Concat(b.Nodes).Concat(b.Gear.SelectMany(i => i.Affixes.Append(i.Base).Concat(i.Fabled is { } f ? new[] { f } : Array.Empty<string>())))
-                .Concat(c.Species[b.Species].Gifts.Where(g => g.Rule is { Effect: Effect.DelayedHit }).Select(g => g.Rule!.What!));
+                .Concat(c.Species[b.Species].Gifts.Where(g => g.Rule is { Effect.Id: Effects.DelayedHit }).Select(g => g.Rule!.What!));
         return ids.Distinct().OrderBy(id => id, StringComparer.Ordinal).ToDictionary(id => id, id => c.WordOf(id)!);
     }
 

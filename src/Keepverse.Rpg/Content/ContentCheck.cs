@@ -9,14 +9,14 @@ internal static class ContentCheck
         {
             if (gift.Teaches is { } skill) Need(c.Skills, skill, where);
             if (gift.Rule is not { } rule) continue;
-            switch (rule.Effect)
-            {
-                case Effect.ApplyStatus or Effect.CopyStatus or Effect.SpendStatus: Need(c.Statuses, rule.What!, where); break;
-                case Effect.MakeGround: Need(c.Grounds, rule.What!, where); break;
-                case Effect.DelayedHit: Need(c.Skills, rule.What!, where); break;
-            }
-            if (rule.OtherHad is { } had) Need(c.Statuses, had, where);
-            foreach (var g in rule.Ground) Need(c.Grounds, g, where);
+            foreach (var (kind, id) in rule.Names)
+                switch (kind)
+                {
+                    case EffectKind.Status: Need(c.Statuses, id, where); break;
+                    case EffectKind.Ground: Need(c.Grounds, id, where); break;
+                    case EffectKind.Skill: Need(c.Skills, id, where); break;
+                    default: throw new ContentException($"{where}: nobody knows records of the kind '{kind}'");
+                }
         }
         foreach (var s in c.Skills.All)
         {

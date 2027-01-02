@@ -73,7 +73,7 @@ public sealed class RpgContent
         Recipes = Read("recipes", EntryReader.Recipe, only: true);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
-        Blows = BlowRules.Read(new Node(Root("blow"), "blow.json"), Parts.SelectMany(p => p.Steps).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
+        Blows = BlowRules.Read(new Node(Root("blow"), "blow.json"), Vocabulary.Steps);
         Words = new Lexicon(new Node(Root("words"), "words.json"), Vocabulary);
         ContentCheck.Links(this);
         foreach (var part in Parts)

@@ -37,7 +37,8 @@ public static class Words
             "Reeling",   // cannot answer: no parting blow, brace or riposte
             "SelfOrder", // carries out its own orders
             "Stilled",   // its cooldowns only move when a body falls
-        });
+        })
+    { Moments = Moment.Core, Effects = Effects.Core, Conditions = Conditions.Core, Steps = BlowSteps.Core };
 
     /// <summary>These elements also count as "Element".</summary>
     public static readonly IReadOnlyList<string> Elements = new[] { "Fire", "Frost", "Storm" };
@@ -49,11 +50,14 @@ public static class Words
     };
 }
 
-/// <summary>When a trigger can fire.</summary>
-public enum Moment { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd }
+/// <summary>When a trigger can answer, in the words of the game itself.</summary>
+public static class Moment
+{
+    public const string Hit = "Hit", HitTaken = "HitTaken", Impact = "Impact", Pushed = "Pushed", BodyFell = "BodyFell", EnemyAdjacent = "EnemyAdjacent", HexLeft = "HexLeft",
+        ActivationStart = "ActivationStart", ActivationEnd = "ActivationEnd";
 
-/// <summary>What a trigger can do.</summary>
-public enum Effect { Strike, Heal, ApplyStatus, CopyStatus, SpendStatus, MakeGround, RegainMain, DelayedHit }
+    internal static readonly IReadOnlyList<string> Core = new[] { Hit, HitTaken, Impact, Pushed, BodyFell, EnemyAdjacent, HexLeft, ActivationStart, ActivationEnd };
+}
 
 public enum Limit { Activation, Round, None }
 

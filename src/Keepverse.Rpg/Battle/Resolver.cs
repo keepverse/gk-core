@@ -26,10 +26,6 @@ internal sealed partial class Resolver
             Events.Add(e with { Beat = _beat, Source = source });
     }
 
-    /// <summary>Something triggers may answer, kept until the blow that caused it is over.</summary>
-    /// <param name="Had">What the other one carried just before.</param>
-    readonly record struct Happened(Moment When, Fighter Owner, Fighter? Other, TagSet Tags, int Hex, int Distance, int Damage, IReadOnlyList<Status> Had);
-
     bool Hostile(Fighter a, Fighter b) => a.Side != b.Side || a == _wild && a != b;
 
     /// <summary>Who strikes friend and foe alike right now.</summary>

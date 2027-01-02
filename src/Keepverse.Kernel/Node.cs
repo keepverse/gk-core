@@ -22,6 +22,9 @@ public sealed class Node
 
     public ContentException Wrong(string what) => new($"{Where}: {what}");
 
+    /// <summary>The fields nobody has read yet.</summary>
+    public IReadOnlyList<string> Names => _unread.OrderBy(k => k, StringComparer.Ordinal).ToArray();
+
     public bool Has(string name) => _json.TryGetProperty(name, out _);
 
     JsonElement Get(string name)
