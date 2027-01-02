@@ -33,7 +33,7 @@ public static class Healing
         switch (how)
         {
             case Through.Fell:
-                return was?.Tier == last ? (null, true) : (new(Math.Min(last, (was?.Tier ?? 0) + rules.Fell), 0) { Marching = true }, false);
+                return was?.Tier == last ? ((Wound?)null, true) : (new Wound(Math.Min(last, (was?.Tier ?? 0) + rules.Fell), 0) { Marching = true }, false);
             case Through.Hurt when was?.Tier != last:
                 // Whoever is still on their feet does not die of this fight.
                 return (new(Math.Min(last, (was?.Tier ?? 0) + 1), 0) { Marching = true }, false);
@@ -42,7 +42,7 @@ public static class Healing
                 return rested < rules.Tiers[was.Tier - 1].Rests ? (was with { Since = rested, Marching = false }, false) : (was.Tier == 1 ? null : new(was.Tier - 1, 0), false);
             case Through.Whole or Through.Hurt when was is not null:
                 var marched = was.Marching ? was.Since + 1 : 1;
-                return marched < rules.Worsens ? (was with { Since = marched, Marching = true }, false) : was.Tier == last ? (null, true) : (new(was.Tier + 1, 0) { Marching = true }, false);
+                return marched < rules.Worsens ? (was with { Since = marched, Marching = true }, false) : was.Tier == last ? ((Wound?)null, true) : (new Wound(was.Tier + 1, 0) { Marching = true }, false);
             default:
                 return (null, false);
         }
