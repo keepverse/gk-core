@@ -23,7 +23,7 @@ internal sealed class EntryReader
     public SkillEntry Skill(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<Slot>("slot"), GiftSpec.Tags(n, "tags", Known), n.Word<Shape>("shape"),
         n.Int("range"), n.Int("radius", 0), n.Number("coef", 0), n.Int("cooldown"), n.Int("push", 0), n.Int("pull", 0), n.Int("chains", 0), n.Int("stacks", 1),
         n.Number("ward", 0), n.Number("heal", 0), n.Number("order", 0), n.Flag("cleanses"), n.Flag("prepared"), n.TextOrNull("status"),
-        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n));
+        n.TextOrNull("makes"), n.TextOrNull("marks"), n.Flag("swaps"), n.Flag("stands"), n.Flag("follows"), Need(n), n.Flag("blind"));
 
     public StatusEntry Status(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), OneTag(n), n.Flag("bad"), n.Int("turns", 0), n.Int("rounds", 0), n.Int("max"), n.Word<Stacking>("stacking"),
         n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), n.Flag("untilTurn"), n.Flag("redirects"), Gifts(n));
@@ -56,7 +56,8 @@ internal sealed class EntryReader
         if (n.Has("wild"))
         {
             var w = n.Child("wild");
-            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("mood"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Texts("rounds").Select(r => Enum.TryParse<Haunt>(r, ignoreCase: true, out var h) ? h : throw w.Wrong($"'{r}' is no part of a day")).ToArray() is { Length: > 0 } rounds ? rounds : throw w.Wrong("its days have no rounds"), w.Int("range"), w.Int("roams"));
+            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("mood"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Texts("rounds").Select(r => Enum.TryParse<Haunt>(r, ignoreCase: true, out var h) ? h : throw w.Wrong($"'{r}' is no part of a day")).ToArray() is { Length: > 0 } rounds ? rounds : throw w.Wrong("its days have no rounds"), w.Int("range"), w.Int("roams"), w.Int("from", 1), w.Int("most", int.MaxValue), w.Has("hunts") ? Hunts(w.Child("hunts")) : null);
+            if (wild.Hunts is not null != wild.Rounds.Contains(Haunt.Hunt)) throw w.Wrong("who hunts has a day for it, and nobody else has");
             w.End();
         }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
@@ -69,6 +70,13 @@ internal sealed class EntryReader
 
     public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
         n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"));
+
+    static Hunting Hunts(Node n)
+    {
+        var h = new Hunting(n.Texts("eats"), AtLeastOne(n, "takes"), n.Map("through", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), AtLeastOne(n, "effort"));
+        n.End();
+        return h;
+    }
 
     static int AtLeastOne(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");
 

@@ -23,9 +23,9 @@ internal sealed class Meeting : IWorldPart
     }
 
     /// <summary>A legion goes the way home, and is done for the day. A wild one goes where it is farthest from who beat it.</summary>
-    internal static void FallBack(Door door, WorldContent c, string because, string? who, string legion)
+    internal static void FallBack(Door door, WorldContent c, string because, string who, string legion)
     {
-        if (who is null || door.World.Find(who) is not { } beaten) return;
+        if (door.World.Find(who) is not { } beaten) return;
         var (grid, w, winner) = (door.World.Page.Grid, door.World, door.World.Find(legion)!);
         int? Cost(int h) => w.Pieces.Any(p => p.At == h && p.Id != who && p.Stands) ? null : Land.GroundAt(c, w, h).Cost;
         if (beaten.Kind == Kinds.Legion)

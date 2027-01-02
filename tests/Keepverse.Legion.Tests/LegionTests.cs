@@ -155,21 +155,6 @@ public class LegionTests
         Assert.Equal((4, 60), (View(run).Leaders[0].Leads.Count, View(run).Stacks.Sum(s => s.Short)));
     }
 
-    /// <summary>A commander who fell lives, rests in camp while two fights are fought, and then can march again.</summary>
-    [Fact]
-    public void A_commander_who_fell_misses_two_fights()
-    {
-        var run = Fight(Start(("foe.walker", 3)));
-        run = Do(run with { People = run.People.Append(Someone("ada", 12) with { Legion = Person.Resting, Kept = Kept.Nothing.With(LegionPart.Name, new Recovering(run.Contract + 3, 2)) }).ToArray() }, "battle.leave", new { });
-        for (var left = 2; left > 0; left--)
-        {
-            Assert.Equal(left, View(run).Leaders.Single(l => l.Id == "ada").Rests);
-            Assert.Contains($"rests for {left} more", No(run, "legion.station", new { who = "ada", marches = true }));
-            run = Do(Do(run, "contract.take", new { contract = run.Offers[0].Id }), "battle.leave", new { });
-        }
-        Assert.True(View(Do(run, "legion.station", new { who = "ada", marches = true })).Leaders.Single(l => l.Id == "ada").Marches);
-    }
-
     /// <summary>A stack learns by fighting, whoever is behind the hero learns faster, and new ones water down what it knows.</summary>
     [Fact]
     public void Stacks_learn_and_newcomers_know_nothing()

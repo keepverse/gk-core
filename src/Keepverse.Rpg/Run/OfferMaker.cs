@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
@@ -18,19 +19,24 @@ internal static class OfferMaker
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
     }
 
+    /// <summary>Everybody of a kind who leads in this tale: some with a name of their own, and then those who come after them.</summary>
+    internal static IReadOnlyList<string> LeadersOf(RpgContent c, ulong seed, string species)
+    {
+        var (t, kinds) = (c.Tuning, c.Species.All.Where(s => s.Foe is not null).Select(s => s.Id).ToArray());
+        var at = Array.IndexOf(kinds, species);
+        var own = RandomStream.Of(seed, "who").Pick(t.EliteNames, t.EliteNames.Count).Where((_, n) => n % kinds.Length == at % t.EliteNames.Count).ToArray();
+        return own.Concat(t.EliteHeirs.SelectMany(heir => own.Select(n => string.Format(CultureInfo.InvariantCulture, heir, n)))).ToArray();
+    }
+
     /// <summary>The captains of a contract with their names. A name is somebody: of one kind, with one trait and one love all tale
     /// long. Nobody who has fallen comes back, and nobody leads two contracts of a board, as long as there are others.</summary>
     static Draft Named(RpgContent c, RunState run, IReadOnlyList<Draft> board, Draft draft)
     {
-        var (taken, all) = (board.SelectMany(d => d.Foes).Select(f => f.Title).OfType<string>().ToHashSet(), c.Species.All.Where(s => s.Foe is not null).ToArray());
-        var draw = run.Draw("name", draft.Rule.Id);
-        string KindOf(string name) => RandomStream.Of(run.Seed, "who/" + name).Pick(all).Id;
+        var taken = board.SelectMany(d => d.Foes).Select(f => f.Title).OfType<string>().ToHashSet();
         Foe Somebody(Foe f)
         {
-            var here = c.Tuning.EliteNames.Where(n => !taken.Contains(n)).ToArray();
-            var alive = here.Where(n => !run.Fallen.Contains(n)).ToArray();
-            var fit = alive.Where(n => KindOf(n) == f.Species).ToArray();
-            var name = draw.Pick(fit.Length > 0 ? fit : alive.Length > 0 ? alive : here.Length > 0 ? here : c.Tuning.EliteNames);
+            var all = LeadersOf(c, run.Seed, f.Species);
+            var name = all.FirstOrDefault(n => !taken.Contains(n) && !run.Fallen.Contains(n)) ?? all.FirstOrDefault(n => !taken.Contains(n)) ?? all[0];
             taken.Add(name);
             var own = RandomStream.Of(run.Seed, $"who/{name}/{f.Species}");
             return f with { Title = name, Trait = own.Pick(c.Species[f.Species].Traits), Leans = own.Pick(c.Attributes.All).Id };
@@ -45,7 +51,7 @@ internal static class OfferMaker
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
         var draw = run.Draw("contract", rule.Id);
         // Whoever marches with far less than a beginner has lost enough: only a contract that is known for it has a captain then.
-        var elite = level >= t.EliteFrom && (rule.EliteSure || run.Worth(c) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
+        var elite = level >= rule.EliteFrom && (rule.EliteSure || run.Worth(c) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         // Whoever comes late needs a place as well.
         var places = MostStacks(c) - (twists.Any(id => c.Twists[id].Late is not null) ? 1 : 0);
@@ -70,8 +76,15 @@ internal static class OfferMaker
         var rarest = hardest.Select(x => prizes.Roll(x.Draft.Level, x.Draw) is var r && r < x.Draft.Rule.Least ? x.Draft.Rule.Least : r).OrderByDescending(r => r).ToArray();
         var (promised, slots) = (new Dictionary<Draft, Item>(), Enum.GetValues<GearSlot>());
         Rarity? most = null;
+        var lost = new Queue<Item>(run.Lost);
         foreach (var ((d, draw), rolled) in hardest.Zip(rarest))
         {
+            // The hardest captains wear what the player's dead wore.
+            if (d.Foes.Any(f => f.Elite) && lost.TryDequeue(out var carried))
+            {
+                promised[d] = carried;
+                continue;
+            }
             var wearer = d.Foes.FirstOrDefault(f => f.Elite) is { } captain ? Fight.Elite(c, captain, d.Level, d.Twists.Any(id => c.Twists[id].Mirror), run.HeroBuild(rules)) : null;
             var item = prizes.Make(draw.Pick(slots, slots.Length), d.Level, rolled < (most ?? rolled) ? rolled : most ?? rolled, _ => $"i{run.Contract}-{d.Rule.Id}", draw,
                 most ?? Rarity.Wrought, wearer is null ? null : Suits(rules, wearer, d));
@@ -164,7 +177,7 @@ internal static class OfferMaker
     /// out there is as many as its place feeds.</summary>
     /// <param name="worth">None for a warband as it first sets out.</param>
     public static decimal Budget(RpgContent c, OfferRule rule, int level, decimal? worth = null) => c.Tuning.Contract is var t
-        ? t.Budget + t.BudgetPerLevel * (level - 1) + (worth ?? c.Tuning.StartWorth) * rule.Share / 100 + (level >= t.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
+        ? t.Budget + t.BudgetPerLevel * (level - 1) + (worth ?? c.Tuning.StartWorth) * rule.Share / 100 + (level >= rule.EliteFrom ? rule.Budget + rule.BudgetPerLevel * (level - 1) : 0) : 0;
 
     static IReadOnlyList<Foe> Roster(RpgContent c, RunState run, OfferRule rule, int level, bool elite, bool mirror, int places, IReadOnlyList<string> captains, RandomStream draw)
     {

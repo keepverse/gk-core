@@ -8,7 +8,9 @@ internal sealed class ContractPart : IGamePart
     readonly Run _run;
     readonly CampPages _pages;
 
-    public ContractPart(Run run, CampPages pages) => (_run, _pages) = (run, pages);
+    readonly GameTable _table;
+
+    public ContractPart(Run run, CampPages pages, GameTable table) => (_run, _pages, _table) = (run, pages, table);
 
     public string Id => Offer.Maker;
 
@@ -20,6 +22,7 @@ internal sealed class ContractPart : IGamePart
 
     public IEnumerable<Command> Commands => new[]
     {
+        new Command("camp.rest", (run, _) => _run.Rest(run) is { Refusal: null } step ? RunStep.To(_table.Days(step.Run, NightSpent.Camp)) : _run.Rest(run)),
         new("contract.take", (run, give) => _run.Take(run, Given.Text(give, "contract"))),
         new Command("drop.take", (run, give) => _run.TakeDrop(run, Given.Text(give, "item"))) { Foresees = Worn },
     };

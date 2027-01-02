@@ -30,7 +30,7 @@ internal sealed class HeroPart : IGamePart
     public IEnumerable<Command> Commands => new[]
     {
         new("hero.create", (_, give) => Given.As<HeroDraft>(give) is var d ? _run.Create(_newSeed(), d.Name, d.Species, d.Weapon, StackOf(d), d.Attributes) : throw new JsonException(), Begins: true) { Foresees = Draft },
-        new("save.open", (run, _) => RunStep.To(run)),
+        new Command("save.open", (run, _) => RunStep.To(run)) { Ever = true },
         Grows("gear.wear", (run, give) => _run.Wear(run, Given.Text(give, "item"), Who(give))),
         Grows("gear.remove", (run, give) => Enum.TryParse<GearSlot>(Given.Text(give, "slot"), out var slot) ? _run.Remove(run, slot, Who(give)) : RunStep.No(run, "There is no such slot.")),
         Grows("attribute.raise", (run, give) => _run.Raise(run, Given.Text(give, "attribute"), Who(give))),

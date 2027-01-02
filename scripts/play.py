@@ -23,6 +23,9 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   altar | people                                            what the souls of the fallen call; everyone with a name
   call RITE [10] | muster KIND N | promote N                people; bodies; somebody out of stack N. "try muster" looks first
   march WHO | rest WHO | lead N WHO                         beside the hero or in camp; stack N follows WHO, "hero" too
+  wounds | tend WHO | stay [N] | farewell                   who is hurt and how long; a wound one step better for souls; rest in camp; part from the dead
+  pacts | bind WHO | release WHO | honour WHO | room        who serves you and how gladly; a ritual for them; a place for one more
+  patron [WHO] | renown | captures                           who stands behind you from camp; what each has done; who could be taken alive
   rename WHO NAME | lock WHO                                a name of your own; held fast
   of WHO COMMAND...                                         hero, tree, wear, remove, raise, reset, node, forget for anybody
   take safe|even|bold                                       take a contract
@@ -270,7 +273,7 @@ def changes(list):
 
 
 def item(i):
-    return f"{i['name']} ({i['slot']}, {i['rarity']}): " + "; ".join(g["text"] + (" NOT YET" if any(not n["met"] for n in g["needs"]) else "") for g in i["gifts"])
+    return f"{i['name']} ({i['slot']}, {i['rarity']}{', once worn by ' + i['once'] if i['once'] else ''}): " + "; ".join(g["text"] + (" NOT YET" if any(not n["met"] for n in g["needs"]) else "") for g in i["gifts"])
 
 
 def brief(h):
@@ -385,6 +388,9 @@ def happened(v, told, before=None):
         elif t["what"] == "heard": print(f"  Somebody on the road tells of {names.get(t['who'], t['who'])} around {spot(t['at'])}")
         elif t["what"] == "found": print(f"  {names.get(t['who'], t['who'])} have found something at {spot(t['at'])}: one of them is not like the others any more")
         elif t["what"] == "held": print(f"  {names.get(t['who'], t['who'])} have fallen into a PIT at {spot(t['at'])} and sit there today")
+        elif t["what"] == "shook": print(f"  The ground SHOOK somewhere around {spot(t['at'])}: {names.get(t['who'], 'something')} came up through the rock")
+        elif t["what"] == "broke": print(f"  {names.get(t['who'], 'something')} went THROUGH the stone at {spot(t['at'])}, and the way is open")
+        elif t["what"] == "eaten": print(f"  {names.get(t['whom'], 'something')} ate {t['numbers']['bodies']} of {names.get(t['who'], t['who'])} at {spot(t['at'])}")
         elif t["what"] == "fled": print(f"  {names.get(t['who'], t['who'])} have noticed you and RUN")
         elif t["what"] in ("attacked", "cornered"): print(f"  {names.get(t['who'], t['who'])} {'cannot get away and turn on you' if t['what'] == 'cornered' else 'COME AT YOU'}")
         elif t["what"] == "tracks": print(f"  TRACKS at {spot(t['at'])}")
@@ -401,6 +407,31 @@ def notable(mark):
             "won": f"{n} wins in a row", "lost": f"{n} losses in a row"}.get(kind, mark)
 
 
+def last(p):
+    """The last page of a tale whose player is dead. True when it is one."""
+    w = p.read("wounds")
+    if not w["over"]: return False
+    print(w["over"]); page(p, "wounds"); page(p, "renown"); return True
+
+
+def deeds(x):
+    return f"{x['name']}: {x['fights']} fights, {x['won']} won, {x['felled']} felled, fell {x['fell']} times. " + "; ".join({'captain': 'felled ' + (m['name'] or ''), 'greatest': 'felled a ' + (m['name'] or ''), 'last': 'stood last', 'fell': 'fell' + (' to ' + m['name'] if m['name'] else '')}[m['kind']] + ' at ' + m['where'] for m in x["memories"])
+
+
+def mourn(p, w):
+    """Whoever died and has not been parted from, with who did it and what they had done."""
+    done = {x["who"]: x for x in p.read("renown")}
+    for g in w["graves"]:
+        if g["id"] in w["new"]: print(f"  *** {g['name']} IS DEAD, {'by ' + g['by'] if g['by'] else 'of a wound'}{' at ' + g['where'] if g['where'] else ' on the way'}. ***" + (f" {deeds(done[g['id']])}" if g["id"] in done else ""))
+
+
+def risks(p):
+    """Who marches one fall from death."""
+    there = {x["id"] for x in p.read("people") if x["marches"]} | {"hero"}
+    for w in p.read("wounds")["hurt"]:
+        if w["deadly"] and w["who"] in there: print(f"  {w['name']} marches near death: ONE MORE FALL KILLS")
+
+
 def page(p, name):
     v = p.read(name)
     if name == "camp":
@@ -412,6 +443,22 @@ def page(p, name):
     elif name == "altar": altar(v)
     elif name == "people":
         for x in v: print(f"  {person(x)}{'' if x['marches'] else ', rests'}{', %d points to spend' % x['points'] if x['points'] else ''}{', %d nodes to open' % x['nodes'] if x['nodes'] else ''}")
+    elif name == "wounds":
+        for w in v["hurt"]: print(f"  {w['name']}: {w['word']['name']} ({w['tier']} of {w['tiers']}), {w['health']}% less health. Well after {w['until']} nights in camp, worse after {w['left']} more on the march{'. ONE MORE FALL KILLS' if w['deadly'] else '. One more fall: ' + w['falls']}. {w['price']} souls make it a step better")
+        for g in v["graves"]: print(f"  + {g['name']}, {g['kind'].split('.')[-1]} {g['level']}, died at {g['where']}{', by ' + g['by'] if g['by'] else ', of a wound'}. " + '; '.join(x['item']['name'] + {'home': ' came home', 'field': ' lies on that field', 'captain': ' is worn by ' + (x['by'] or 'a captain'), 'gone': ' is yours no more'}[x['where']] for x in g['left']))
+        mourn(p, v)
+        if not v["hurt"]: print("  nobody is hurt")
+        print(f"  Whoever falls is {v['falls']} afterwards, and whoever ends a fight below {v['below']}% health is {v['low']}. Three nights in camp cost the best contract of the board")
+    elif name == "pacts":
+        print(f"  {v['places']['now']} of {v['places']['max']} pacts kept; one place more costs {v['price']} souls. A win brings {v['won']}, a defeat costs {v['lost']}")
+        for x in v["people"]: print(f"  {x['name']}: {'serves' if x['bound'] else 'free'}, loyalty {x['loyalty']}/{x['most']} ({x['rank'] or 'no faith'}{', next ' + x['next'] + ' at ' + str(x['nextAt']) if x['next'] else ''}), {x['temper']['name']}: {x['temper']['text']} {'; '.join(g['text'] for g in x['gifts'])}{' WILL NOT MARCH' if x['refuses'] else ''} ({x['price']} souls bring {x['brings']})")
+    elif name == "renown":
+        for x in v: print("  " + deeds(x))
+    elif name == "captures":
+        for x in v["here"]: print(f"  {x['name']} ({letter(x['actor'])}): {x['chance']}% to serve you{', SEALED' if x['bound'] else ''}")
+        for x in v["last"]: print(f"  {x['name']}: {x['chance']}%, {'serves you now' if x['who'] else 'got away'}")
+        if v["here"]: print(f"  {v['perStatus']}% more for everything else that ails them")
+        if v["likelier"]: print(f"  {v['likelier']}% likelier than at first, for those who got away")
     elif name == "contracts":
         b = p.read("hauls"); hauls = {h["contract"]: h for h in b["contracts"]}
         if v: print(f"The next to barter, after {b['peddler']['fights']} fight{'' if b['peddler']['fights'] == 1 else 's'}: {wants(b['peddler'])}")
@@ -472,7 +519,7 @@ def legion(v):
     """Who marches, what leading them costs, and who does not obey."""
     print(f"{v['free']['now']} of {v['free']['max']} free bodies taken (tier {v['freeBelow']} and above always ask). ")
     for x in v["leaders"]:
-        where = f"leads {', '.join(str(i + 1) for i, s in enumerate(v['stacks']) if s['id'] in x['leads']) or 'nobody'}" if x["marches"] else f"rests{' %d more fights' % x['rests'] if x['rests'] else ''}"
+        where = f"leads {', '.join(str(i + 1) for i, s in enumerate(v['stacks']) if s['id'] in x['leads']) or 'nobody'}" if x["marches"] else f"rests"
         print(f"  {x['name']}, {x['kind'].split('.')[-1]} {x['level']}, {where}: " + ", ".join(f"{l['name']} {l['used']:g}/{l['has']:g}" for l in x["leadership"]))
     def stack(n, s):
         how = f"obey {s['control']:g}%" + (f", {s['short']} of them unled: 1 turn in {s['astray']:g} is their own{', strikes friends too' if s['wild'] else ''}{', act last' if s['late'] else ''}{', %d%% may leave' % s['leaves'] if s['leaves'] else ''}" if s["short"] else "")
@@ -484,7 +531,7 @@ def legion(v):
     if a := v["after"]:
         for what, text in (("fell", "dead for good"), ("left", "walked away")):
             if a[what]: print(f"{text}: " + ", ".join(f"{c['bodies']} {c['name']}" for c in a[what]))
-        if a["down"]: print("fell, and will be back: " + ", ".join(a["down"]))
+        if a["down"]: print("fell: " + ", ".join(d["name"] + (", and is DEAD" if d["dead"] else ", and lives") for d in a["down"]))
         if a["yielded"]: print(f"{a['yielded']['bodies']} {a['yielded']['name']} lay down their arms and would march with you (accept)")
 
 
@@ -665,7 +712,9 @@ def act(p, words):
     elif do == "goods": wares(p.read("burden"))
     elif do == "saves":
         for s in p.read("title")["saves"]: print(f"{s['id']}  {brief(s['hero'])}. {s['note']}")
-    elif do == "open": p.send("save.open", save=rest[0]); page(p, "camp")
+    elif do == "open":
+        p.send("save.open", save=rest[0])
+        if not last(p): page(p, "camp")
     elif do == "new":
         c = p.read("creation")
         if len(rest) < 3:
@@ -682,7 +731,17 @@ def act(p, words):
         weapon = None if rest[2] == "none" else find(c["weapons"], rest[2], "base", "name")["base"]
         p.send("hero.create", name=rest[0], species=find(c["species"], rest[1], "id")["id"], weapon=weapon, attributes=scores, stack=stack)
         page(p, "camp")
-    elif do in ("camp", "hero", "tree", "legion", "altar", "people", "burden", "market"): page(p, do)
+    elif do in ("camp", "hero", "tree", "legion", "altar", "people", "wounds", "pacts", "renown", "captures", "burden", "market"): page(p, do)
+    elif do == "tend": p.send("wound.tend", who=someone(p, rest[0])); page(p, "wounds")
+    elif do == "farewell": mourn(p, p.read("wounds")); p.send("wound.farewell")
+    elif do == "stay":
+        for _ in range(int(rest[0]) if rest else 1): p.send("camp.rest")
+        page(p, "wounds")
+    elif do in ("bind", "release", "honour"): p.send({"bind": "pact.bind", "release": "pact.release", "honour": "pact.ritual"}[do], who=someone(p, rest[0])); page(p, "pacts")
+    elif do == "room": p.send("pact.place"); page(p, "pacts")
+    elif do == "patron":
+        if rest: p.send("patron.free") if rest[0] == "nobody" else p.send("patron.name", who=someone(p, rest[0]))
+        v = p.read("patron"); print(f"  patron: {next((l['name'] for l in v['lends'] if l['who'] == v['who']), 'nobody')}, who does not march as long as they are one (`patron nobody` lets them go); naming one costs {v['price']} souls. " + "; ".join(f"{l['name']} lends {l['power']:g}% {l['element']['name']}, {l['guard']:g}% guard" for l in v["lends"]))
     elif do == "of":
         p.who = someone(p, rest[0])
         try: return act(p, rest[1:])
@@ -696,9 +755,11 @@ def act(p, words):
     elif do == "promote": command, give = arrange(p, words); print("  " + person(p.send(command, **give)))
     elif do == "rename": p.send("person.name", who=someone(p, rest[0]), name=" ".join(rest[1:])); page(p, "people")
     elif do == "lock": p.send("person.lock", who=someone(p, rest[0])); page(p, "people")
-    elif do in STACKS: command, give = arrange(p, words); legion(p.send(command, **give))
+    elif do in STACKS:
+        command, give = arrange(p, words); legion(p.send(command, **give))
+        if do == "march": risks(p)
     elif do == "try" and rest and rest[0] in STACKS: command, give = arrange(p, rest); legion(p.preview(command, **give))
-    elif do == "board": page(p, "contracts")
+    elif do == "board": page(p, "contracts"); risks(p)
     elif do == "take":
         p.send("contract.take", contract=find(p.read("contracts"), rest[0], "offer", "title")["id"])
         v = p.read("battle")
@@ -798,7 +859,7 @@ def act(p, words):
         v = p.read("map"); d = p.preview("land.do", deed=deed(v, rest[0]), to=hexed(rest[1])); print(f"  {v['words'][d['makes']]['name']}, for {d['effort']} effort" + (f"; leaves {', '.join(str(g['have']) + ' ' + g['name'] for g in d['gives'])}" if d["gives"] else "") + (f"; may burn tonight: {' '.join(spot(h) for h in d['threatened'])}" if d["threatened"] else ""))
     elif do == "try" and rest[0] == "attack":
         v = p.read("map"); whom = lettered(v).get(rest[1]) or {"id": rest[1]}; m = p.preview("land.meet", whom=whom["id"])
-        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if m['resting'] else 'they come at you'}. The field: {', '.join(str(g['count']) + ' ' + g['name'] for g in m['field']) or 'open ground'}")
+        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if m['resting'] else 'they come at you'}. The field: {', '.join(str(g['count']) + ' ' + g['name'] for g in m['field']) or 'open ground'}" + "".join(f". {b['bodies']} {next(p['name'] for p in v['pieces'] if p['id'] == b['id'])} right beside them will be IN IT too" for b in m["beside"]))
     elif do == "try" and rest[0] == "walk":
         way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today") + f"; {way['left']} effort at hand there")
     elif do == "try":
@@ -820,6 +881,8 @@ def act(p, words):
     elif do == "leave":
         if p.read("battle")["result"] is None and rest != ["now"]: raise Refused("the fight still runs: `leave now` walks off with what has been won, `flee` takes one of yours over the rim")
         where = p.send("battle.leave")["place"]; b = p.read("burden")
+        if last(p): return
+        mourn(p, p.read("wounds"))
         if where != "drop": brought(b["last"])
         land(p.read("map")) if where == "map" else page(p, where if where in ("drop", "compendium") else "camp")
         if where in ("map", "compendium"): backs(b)

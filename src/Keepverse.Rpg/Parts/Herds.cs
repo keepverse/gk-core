@@ -15,7 +15,16 @@ public sealed class Herds : IWorldPart
     readonly RpgContent _content;
     readonly WorldContent _world;
 
-    public Herds(RpgRules rules, WorldContent world) => (_rules, _content, _world) = (rules, rules.Content, world);
+    public Herds(RpgRules rules, WorldContent world)
+    {
+        (_rules, _content, _world) = (rules, rules.Content, world);
+        foreach (var (s, hunts) in _content.Species.All.Where(s => s.Wild?.Hunts is not null).Select(s => (s, s.Wild!.Hunts!)))
+        {
+            foreach (var eaten in hunts.Eats) if (_content.Species[eaten].Wild is null) throw new ContentException($"species.json, {s.Id}: '{eaten}' is not wild");
+            foreach (var (from, to) in hunts.Through)
+                if (world[from].Cost is not null || world[to].Cost is null) throw new ContentException($"species.json, {s.Id}: nobody needs to go through '{from}' to leave '{to}'");
+        }
+    }
 
     public string Id => "herds";
 
@@ -33,10 +42,12 @@ public sealed class Herds : IWorldPart
     public void Night(Door door, RandomStream draw)
     {
         if (door.World.Of(Kinds.Legion).Select(l => l[Level]).DefaultIfEmpty(0).Max() is var level and > 0 && door.World.Notes.GetValueOrDefault(Known) != level) door.Through(Hand.Sim, Id, new World.Change.Note(Known, level));
-        foreach (var p in door.World.Of(Kinds.Wild).ToArray())
+        // Whoever lives on the others goes last, to where they are by then.
+        foreach (var p in door.World.Of(Kinds.Wild).OrderBy(p => _content.Species[p.What].Wild!.Hunts is not null).ToArray())
         {
             if (p[Home] == 0) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Home, p.At + 1));
             Roam(door, door.World.Find(p.Id)!, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{Id}/{p.Id}/{door.World.Day}")));
+            Eat(door, door.World.Find(p.Id));
             // Whoever has gone on in the meantime grows no more here.
             if ((door.World.Day + 1) % 7 == 0 && door.World.Find(p.Id) is { } still && still[Marching.Bodies] < still[Full]) door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Marching.Bodies, Math.Min(still[Full], still[Marching.Bodies] + Math.Max(1, still[Marching.Bodies] / 10))));
         }
@@ -55,7 +66,9 @@ public sealed class Herds : IWorldPart
         // Who flies crosses everything alike, and comes down only where one can stand.
         var flies = Flies(_rules, p);
         bool Stand(int h) => Ground(h).Cost is not null && w.Pieces.All(o => o.At != h || o.Id == p.Id || !o.Stands);
-        int? Cost(int h) => flies ? 1 : Stand(h) ? Felt(_world, w, h) : null;
+        // Stone stops whoever cannot go through it.
+        bool Breaks(int h) => wild.Hunts is { } own && own.Through.ContainsKey(Ground(h).Id) && w.Pieces.All(o => o.At != h || !o.Stands);
+        int? Cost(int h) => flies ? 1 : Stand(h) ? Felt(_world, w, h) : Breaks(h) ? wild.Hunts!.Effort : null;
         var home = p[Home] - 1;
         var near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost ?? 1 : Cost(h));
         // Whose sleeping place is gone, burnt or cut, looks for the nearest other one and stays there.
@@ -80,6 +93,8 @@ public sealed class Herds : IWorldPart
             // To the nearest water, always the same.
             Haunt.Drink => around.Where(h => Enumerable.Range(0, 6).Select(d => grid.Neighbour(h, d)).Any(n => n >= 0 && Ground(n).Id == wild.DrinksAt)).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault(),
             Haunt.Sleep => draw.Pick(around.Where(h => Ground(h).Id == wild.SleepsIn && near.CostOf(h) <= wild.Range).DefaultIfEmpty(home).ToArray()),
+            // To the nearest of those it lives on, and right up to them.
+            Haunt.Hunt => around.Where(h => near.CostOf(h) <= wild.Range && Beside(w, wild.Hunts!, h) is not null).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault() ?? home,
             Haunt.Far => draw.Pick(around.Where(h => near.CostOf(h) <= wild.Range && near.CostOf(h) * 2 > wild.Range).DefaultIfEmpty(home).ToArray()),
             _ => home,
         };
@@ -91,10 +106,26 @@ public sealed class Herds : IWorldPart
         if (!flies) walked = UpToPit(_world, w, walked);
         if (walked.Length == 0) return;
         var there = walked[^1];
+        foreach (var h in walked.Where(Breaks))
+        {
+            door.Through(Hand.Sim, Id, new World.Change.Ground(h, wild.Hunts!.Through[Ground(h).Id]));
+            door.Tell("broke", h, p.Id, null, Hand.Sim, Id);
+        }
         door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there));
         if (!flies) Tread(door, grid, p, walked, Id);
         door.Tell("roamed", there, p.Id, null, Hand.Sim, Id);
         if (!flies) Hold(door, _world, p.Id, Id);
+    }
+
+    /// <summary>Somebody it lives on, right beside that hex. The last of a herd gets away, and so does one that is not like the others.</summary>
+    static Piece? Beside(World.World w, Hunting hunts, int hex) => w.Of(Kinds.Wild).Where(o => hunts.Eats.Contains(o.What) && o.State is null && o[Marching.Bodies] > 1 && w.Page.Grid.Distance(o.At, hex) == 1).OrderBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault();
+
+    void Eat(Door door, Piece? p)
+    {
+        if (p is null || _content.Species[p.What].Wild!.Hunts is not { } hunts || p[Held] > door.World.Day || Beside(door.World, hunts, p.At) is not { } prey) return;
+        var eaten = Math.Min(prey[Marching.Bodies] - 1, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{Id}/eats/{p.Id}/{door.World.Day}")).Between((1, hunts.Takes)));
+        door.Through(Hand.Sim, Id, new World.Change.Count(prey.Id, Marching.Bodies, prey[Marching.Bodies] - eaten));
+        door.Tell("eaten", prey.At, prey.Id, p.Id, Hand.Sim, Id, (Marching.Bodies, eaten));
     }
 
     /// <summary>What a hex costs a creature that looks at it: nobody sees a pit from above.</summary>
@@ -142,6 +173,7 @@ public sealed class Herds : IWorldPart
         {
             var place = FormattableString.Invariant($"wild-{i + 1}");
             if (w.Pieces.Any(p => p.Id == place || p.Id.StartsWith(place + ".", StringComparison.Ordinal)) ) continue;
+            if (_content.Species[land.Wild[i].What].Wild!.From > hero) continue;
             // A draw of its own, so that one empty place has no say in who comes to another.
             var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{Id}/{place}/{w.Day}"));
             // A land that has become what somebody likes does not wait long for them.
@@ -150,10 +182,19 @@ public sealed class Herds : IWorldPart
             var sight = Sight.Of(_world, w);
             var zones = w.Page.Zones.Where(z => z.Depth >= Math.Min(land.Wild[i].Zone, w.Page.Zones.Max(x => x.Depth))).ToArray();
             var spots = Enumerable.Range(0, grid.Count).Where(h => zones.Contains(w.Page.ZoneAt(h)) && Land.GroundAt(_world, w, h).Id == _content.Species[what].Wild!.SleepsIn && !sight.Contains(h)
-                && w.Pieces.All(p => grid.Distance(p.At, h) >= 4)).ToArray();
+                && w.Pieces.All(p => grid.Distance(p.At, h) >= (p.Stands ? 4 : 1))).ToArray();
             if (spots.Length == 0) continue;
             var at = draw.Pick(spots);
-            door.Through(Hand.Sim, Id, new World.Change.Put(new(FormattableString.Invariant($"{place}.{w.Day}"), Kinds.Wild, what, at, Census(what, w.Page.ZoneAt(at).Strength, hero, draw))));
+            var comes = new Piece(FormattableString.Invariant($"{place}.{w.Day}"), Kinds.Wild, what, at, Census(what, w.Page.ZoneAt(at).Strength, hero, draw));
+            var left = _content.Species[what].Wild!.Hunts?.Through.GetValueOrDefault(Land.GroundAt(_world, w, at).Id);
+            if (left is not null) door.Through(Hand.Sim, Id, new World.Change.Ground(at, left));
+            door.Through(Hand.Sim, Id, new World.Change.Put(comes));
+            // Whoever comes up through the rock is heard by everybody, and nobody knows quite where.
+            if (left is not null)
+            {
+                About(door, comes, draw);
+                door.Tell("shook", door.World.Memory.Pieces.First(s => s.Piece.Id == comes.Id).Piece.At, comes.Id, null, Hand.Player, Id);
+            }
             w = door.World;
         }
     }

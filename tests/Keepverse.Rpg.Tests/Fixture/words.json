@@ -161,6 +161,6 @@
    "unrest": {
     "name": "unrest",
     "text": "-"
-   }
+   }, "wounded": { "name": "Wounded", "text": "A wound takes some of their health until it has healed." }, "patron": { "name": "The patron", "text": "Somebody in camp who stands behind the hero." }, "pact": { "name": "The pact", "text": "What they give to somebody they trust." }
  }
 }
