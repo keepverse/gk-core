@@ -98,8 +98,12 @@ public sealed record BaseEntry(string Id, string Name, string Text, GearSlot Slo
 /// <param name="PerSlot">How many go into one slot.</param>
 /// <param name="Worth">What one is worth to somebody who neither craves it nor has enough of it.</param>
 /// <param name="Tags">What it is like to carry.</param>
-public sealed record GoodEntry(string Id, string Name, string Text, string? From, IReadOnlyList<string> Asks, IReadOnlyList<string> Spoils, int Weight, int PerSlot, int Worth, TagSet Tags) : Entry(Id, Name, Text)
+/// <param name="One">What a single one is called.</param>
+public sealed record GoodEntry(string Id, string Name, string One, string Text, string? From, IReadOnlyList<string> Asks, IReadOnlyList<string> Spoils, int Weight, int PerSlot, int Worth, TagSet Tags) : Entry(Id, Name, Text)
 {
+    /// <summary>What so many of it are called.</summary>
+    public string Called(int n) => n == 1 ? One : Name;
+
     public bool LeftBy(Fallen f) => From == f.Species && (Asks.Count == 0 || Asks.Any(f.Tags.Contains)) && !Spoils.Any(f.Tags.Contains);
 }
 

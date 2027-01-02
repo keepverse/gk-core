@@ -4,6 +4,7 @@
       "id": "pattern.wall",
       "name": "Wall",
       "text": "-",
+      "colour": "#808080",
       "only": "a",
       "asks": {
         "good.hide": 2
@@ -20,6 +21,7 @@
       "id": "pattern.hunt",
       "name": "Hunt",
       "text": "-",
+      "colour": "#808080",
       "only": "b",
       "asks": {
         "good.hide": 1
@@ -38,6 +40,7 @@
       "id": "ribbon.green",
       "name": "Green",
       "text": "-",
+      "colour": "#808080",
       "only": "c",
       "deed": "won",
       "every": 1,

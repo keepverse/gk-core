@@ -3,7 +3,7 @@ using Keepverse.Rpg;
 
 namespace Keepverse.Band;
 
-/// <summary>What the band carries and whom it barters with: two pages, and what can be done on them.</summary>
+/// <summary>What the band carries and whom it barters with: two pages, what can be done on them, and what the board has to say about both.</summary>
 public sealed class BandGamePart : IGamePart
 {
     readonly Burdens _burdens;
@@ -18,7 +18,7 @@ public sealed class BandGamePart : IGamePart
 
     public string Id => BandPart.Name;
 
-    public IEnumerable<Page> Pages => new[] { new Page("burden", run => new(_pages.Burden(run))), new Page("market", run => new(_pages.Market(run))) };
+    public IEnumerable<Page> Pages => new[] { new Page("burden", run => new(_pages.Burden(run))), new Page("market", run => new(_pages.Market(run))), new Page("hauls", run => new(_pages.Hauls(run))) };
 
     sealed record Move(string? Good, string? Item, int N, string From, string To);
     sealed record Pan(Dictionary<string, int>? Goods, IReadOnlyList<string>? Items, Dictionary<string, int>? Bodies);

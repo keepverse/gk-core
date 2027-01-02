@@ -187,7 +187,8 @@ public sealed class PileTests
                 var gone = Beads(ours.Where(p => p.Is == Whereabouts.Gone));
                 run = Camp.Send(run, "battle.leave");
                 Assert.Equal(bare - gone + Beads(theirs), run.Goods.GetValueOrDefault("good.bead") + Camp.Lying(run, "good.bead"));
-                Assert.Equal(("bead", gone), Camp.Burden(run).Last!.Lost.Single() is var l ? (l.Name, l.N) : default);
+                Assert.Equal(("bead", gone), Camp.Burden(run).Last!.Stolen.Single() is var l ? (l.Name, l.N) : default);
+                Assert.Empty(Camp.Burden(run).Last!.Lost);
             }
             else if (!story.Won && !run.Live.Fighters[0].Fell)
             {
@@ -195,6 +196,9 @@ public sealed class PileTests
                 run = Camp.Send(run, "battle.leave");
                 // What was on the hero's back came home; what was off a back did not, wherever it was.
                 Assert.Equal(bare - Beads(ours), run.Goods.GetValueOrDefault("good.bead") + Camp.Lying(run, "good.bead"));
+                // It is told who has it now: the field, or an enemy.
+                var last = Camp.Burden(run).Last!;
+                Assert.Equal((Beads(ours.Where(p => p.Is == Whereabouts.Lying)), Beads(ours.Where(p => p.Is != Whereabouts.Lying))), (last.Lost.Sum(t => t.N), last.Stolen.Sum(t => t.N)));
             }
         }
     }

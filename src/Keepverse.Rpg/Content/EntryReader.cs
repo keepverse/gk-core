@@ -68,7 +68,7 @@ internal sealed class EntryReader
 
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 
-    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
+    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
         n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"));
 
     static Hunting Hunts(Node n)

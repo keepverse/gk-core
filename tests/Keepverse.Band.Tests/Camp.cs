@@ -77,6 +77,7 @@ sealed class Camp
     public RunState Tidied(RunState run) => Game.Load(Game.Save(run));
 
     public BurdenView Burden(RunState run) => (BurdenView)Game.Read(run, "burden").Value!;
+    public HaulsView Hauls(RunState run) => (HaulsView)Game.Read(run, "hauls").Value!;
     public MarketView Market(RunState run) => (MarketView)Game.Read(run, "market").Value!;
     /// <summary>So many fights later, with the peddler in camp when it is time. Nobody fought them.</summary>
     public RunState Later(RunState run, int fights) => Tidied((State(run) with { Fights = State(run).Fights + fights }).In(run));

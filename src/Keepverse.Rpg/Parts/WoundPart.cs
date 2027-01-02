@@ -30,7 +30,8 @@ public sealed record LeftView(ItemView Item, string Where, string? By, string? O
 /// <param name="Deadly">One more fall kills them.</param>
 /// <param name="Price">Souls for one step better at once.</param>
 /// <param name="Falls">What one more fall makes of it; none when they die of it.</param>
-public sealed record WoundView(string Who, string Name, int Tier, int Tiers, Word Word, int Health, int Until, int Left, bool Deadly, int Price, string? Falls);
+/// <param name="Doomed">The nights of one more contract kill them, whether they fall in it or not.</param>
+public sealed record WoundView(string Who, string Name, int Tier, int Tiers, Word Word, int Health, int Until, int Left, bool Deadly, int Price, string? Falls, bool Doomed);
 public sealed record GraveView(string Id, string Kind, string Name, int Level, int Contract, string Where, string? By, IReadOnlyList<Word> Traits, IReadOnlyList<LeftView> Left, OutfitView? Worn);
 /// <param name="New">Ids of the dead nobody has bidden farewell yet.</param>
 /// <param name="Falls">What a fall leaves on somebody who is well.</param>
@@ -105,14 +106,18 @@ public sealed class WoundPart : IActorPart, IGamePart
 
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
 
-    WoundsView View(RunState run) => new(
+    /// <summary>Who would not live through the nights of a contract: they are let go by on a copy, and nobody has to count.</summary>
+    IReadOnlyList<string> Doomed(RunState run) => run.Battle is null && run.Over is null && run.People.Any(p => p.Legion is null && Healing.Deadly(R, p.Kept.Of<Wound>(Name)))
+        ? _table!.Days(run, NightSpent.Contract).Dead.Skip(run.Dead.Count).Select(p => p.Id).ToArray() : Array.Empty<string>();
+
+    WoundsView View(RunState run) => Doomed(run) is var doomed ? new(
         run.People.Where(p => run.Dead.All(d => d.Id != p.Id)).Select(p => (p, Wound: p.Kept.Of<Wound>(Name))).Where(x => x.Wound is not null).Select(x =>
         {
             var (w, tier) = (x.Wound!, R.Tiers[x.Wound!.Tier - 1]);
-            return new WoundView(x.p.Id, x.p.Name, w.Tier, R.Tiers.Count, new(tier.Name, tier.Text), tier.Health, Healing.Until(R, w), Healing.Left(R, w), Healing.Deadly(R, w), Price(w), After(w, Through.Fell));
+            return new WoundView(x.p.Id, x.p.Name, w.Tier, R.Tiers.Count, new(tier.Name, tier.Text), tier.Health, Healing.Until(R, w), Healing.Left(R, w), Healing.Deadly(R, w), Price(w), After(w, Through.Fell), doomed.Contains(x.p.Id));
         }).ToArray(),
         GravesOf(run).All.Select(g => run.Dead.First(d => d.Id == g.Id) is var p ? new GraveView(g.Id, p.Species, p.Name, p.Level(C), g.Contract, g.Where, g.By, p.Traits.Select(t => C.WordOf(t)).OfType<Word>().ToArray(),
-            p.Worn.Select(i => Left(run, i)).ToArray(), p.Worn.Count > 0 ? CampPages.Outfit(C, p.Worn) : null) : null!).ToArray(), GravesOf(run).New, run.Over, After(null, Through.Fell)!, R.Below, After(null, Through.Hurt)!);
+            p.Worn.Select(i => Left(run, i)).ToArray(), p.Worn.Count > 0 ? CampPages.Outfit(C, p.Worn) : null) : null!).ToArray(), GravesOf(run).New, run.Over, After(null, Through.Fell)!, R.Below, After(null, Through.Hurt)!) : null!;
 
     string? After(Wound? was, Through how) => Healing.After(R, was, how).Now is { } w ? R.Tiers[w.Tier - 1].Name : null;
 
