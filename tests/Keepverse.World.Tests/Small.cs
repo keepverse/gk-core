@@ -8,12 +8,18 @@ static class Small
     public static readonly WorldContent Content = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "ridge": "stone", "stream": "water", "thicket": "brush",
-              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
+            { "effort": 6, "fight": 2, "sight": 3, "creepSight": 5, "creepCost": 2, "crouch": 1, "detour": 3, "fallBack": 2, "landmarks": 1, "ridge": "stone", "stream": "water", "thicket": "brush", "gate": "thorn",
+              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 40 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
+            """,
+        ["deeds"] = """
+            [ { "id": "burn", "name": "Burn", "text": "-", "only": "-", "effort": 1, "from": ["fire"] }, { "id": "freeze", "name": "Freeze", "text": "-", "only": "-", "effort": 1, "from": ["frost"] },
+              { "id": "cut", "name": "Cut", "text": "-", "only": "-", "effort": 10, "shared": true } ]
             """,
         ["grounds"] = """
-            [ { "id": "open", "cost": 1, "sign": "." }, { "id": "brush", "cost": 2, "hides": true, "sign": "b" },
-              { "id": "water", "cost": 3, "sign": "~" }, { "id": "stone", "hides": true, "sign": "#" } ]
+            [ { "id": "open", "cost": 1, "sign": "." }, { "id": "brush", "cost": 2, "hides": true, "sign": "b", "on": { "burn": "ember", "cut": "open" } },
+              { "id": "water", "cost": 3, "sign": "~", "on": { "freeze": "ice" } }, { "id": "stone", "hides": true, "sign": "#" }, { "id": "thorn", "hides": true, "sign": "&", "on": { "burn": "ember", "cut": "open" } },
+              { "id": "ember", "sign": "^", "after": { "days": 1, "to": "ash" }, "spreads": { "over": ["brush", "thorn"], "to": "ember", "chance": 100 } },
+              { "id": "ash", "cost": 1, "sign": ",", "after": { "days": 3, "to": "brush" } }, { "id": "ice", "cost": 1, "sign": "=", "after": { "days": 2, "to": "water" } } ]
             """,
         ["things"] = """
             [ { "id": "bush", "name": "Bush", "text": "-", "only": "-", "start": "full", "states": {
@@ -22,7 +28,7 @@ static class Small
               { "id": "tree", "name": "Tree", "text": "-", "only": "-", "start": "tall", "states": { "tall": { "name": "Tall", "text": "-", "on": [{ "with": "hand", "to": "tall", "effort": 1, "sees": 8 }] } } } ]
             """,
         ["lands"] = """
-            [ { "id": "heath", "name": "Heath", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "safe", "even", "bold", "bold"], "spare": "some", "ridges": "mixed",
+            [ { "id": "heath", "name": "Heath", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "safe", "even", "bold", "bold"], "spare": "some", "ridges": "mixed", "gates": "some",
                 "brush": "some", "water": "some", "stone": "some", "wild": [{ "what": "boar", "zone": 1 }, { "what": "boar", "zone": 2 }],
                 "things": [{ "what": "bush", "zone": 1 }, { "what": "bush", "zone": 2 }, { "what": "bush", "zone": 3 }], "names": ["A", "B", "C", "D", "E", "F"] } ]
             """,
@@ -44,10 +50,10 @@ static class Small
         }).OfType<Piece>().ToArray();
         var page = new Page("heath", 0, 7, rows.Select(r => new string(r.Select(c => "CWTL".Contains(c) ? '.' : c).ToArray())).ToArray(), rows.Select(_ => new string('a', wide)).ToArray(),
             new[] { new Zone("A", 0, "camp", all.IndexOf('C')) }, all.IndexOf('C'));
-        return Enter(new(page, 1, new Dictionary<int, string>(), pieces, new Memory(new int[all.Length], new Dictionary<int, string>(), Array.Empty<Sighting>(), Array.Empty<int>()), Array.Empty<Done>()));
+        return Enter(new(page, 1, new Dictionary<int, Laid>(), pieces, new Memory(new int[all.Length], new Dictionary<int, string>(), Array.Empty<Sighting>(), Array.Empty<int>()), Array.Empty<Done>()));
     }
 
-    public static World Enter(World w) => Land.Enter(w, new("us", Kinds.Legion, "legion", 0, new Dictionary<string, int> { [Marching.Effort] = 6, [Marching.Day] = 6, [Marching.Bodies] = 5 }), "enter");
+    public static World Enter(World w) => Land.Enter(w, new("us", Kinds.Legion, "legion", 0, new Dictionary<string, int> { [Marching.Effort] = 6, [Marching.Day] = 6, [Marching.Bodies] = 5, ["burn"] = 1 }), "enter");
 
     public static string Text(World w) => JsonSerializer.Serialize(w);
     public static Piece Us(World w) => w.Find("us")!;

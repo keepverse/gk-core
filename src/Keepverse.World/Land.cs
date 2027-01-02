@@ -41,7 +41,7 @@ public sealed class Land
     public Land(WorldContent content, params IWorldPart[] more)
     {
         Content = content;
-        _parts = new IWorldPart[] { new March(content), new Things(content), new Meeting(content) }.Concat(more).ToArray();
+        _parts = new IWorldPart[] { new March(content), new Things(content), new Deeds(content), new Meeting(content) }.Concat(more).ToArray();
         if (_parts.GroupBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new ArgumentException($"the part '{twice.Key}' is brought twice");
         var orders = new Dictionary<string, Func<Door, Piece, Order, string?>>(StringComparer.Ordinal);
         foreach (var (name, order) in _parts.SelectMany(p => p.Orders))
@@ -51,7 +51,7 @@ public sealed class Land
 
     public WorldContent Content { get; }
 
-    public static LandGround GroundAt(WorldContent c, World w, int hex) => w.Grounds.TryGetValue(hex, out var now) ? c[now] : c[w.Page.SignAt(hex)];
+    public static LandGround GroundAt(WorldContent c, World w, int hex) => w.Grounds.TryGetValue(hex, out var now) ? c[now.Ground] : c[w.Page.SignAt(hex)];
 
     /// <summary>A legion sets foot on the land, with what the people of the camp know.</summary>
     public World Enter(World w, Piece legion, string because)
@@ -100,6 +100,7 @@ public sealed class Land
     void Pass(Door door, string because, bool laws = true)
     {
         foreach (var p in _parts) p.Evening(door, because);
+        door.Dusk();
         if (laws) foreach (var p in _parts) p.Night(door, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{door.World.Page.Land}/{p.Id}/{door.World.Day}")));
         door.Dawn();
         foreach (var p in _parts) p.Morning(door, because);

@@ -2,13 +2,23 @@ namespace Keepverse.Rpg;
 
 /// <summary>The land as the player knows it, and nothing behind that.</summary>
 /// <param name="Wide">Hexes in a row; row by row they make the lists below.</param>
+/// <param name="Threatened">Hexes that may burn tonight, as far as anyone can see.</param>
 /// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
 /// <param name="Ages">How many days ago each hex was last seen: 0 for in sight, -1 for never.</param>
 public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
-    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<Hex> Threatened, IReadOnlyList<DeedView> Deeds, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
+
+/// <summary>Something a legion can do to a hex beside it.</summary>
+/// <param name="Can">This legion can. If not, <paramref name="From"/> names skills that would let it.</param>
+/// <param name="Makes">What becomes of each ground it does anything to.</param>
+public sealed record DeedView(string Id, string Name, string Text, int Effort, bool Can, IReadOnlyDictionary<string, string> Makes, IReadOnlyList<string> From);
+
+/// <param name="Makes">The ground that will be there.</param>
+/// <param name="Threatened">Hexes that may burn tonight, then.</param>
+public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened);
 
 /// <param name="Seen">Somebody has been where the name is written; otherwise it is only told of.</param>
 public sealed record PlaceName(string Name, Hex At, bool Seen);

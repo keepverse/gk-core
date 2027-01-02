@@ -25,6 +25,8 @@ public sealed class WorldTuning
     public string Ridge { get; }
     public string Stream { get; }
     public string Thicket { get; }
+    /// <summary>What grows over a way.</summary>
+    public string Gate { get; }
     readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> _words;
 
     internal WorldTuning(Node n)
@@ -32,7 +34,7 @@ public sealed class WorldTuning
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
         (FallBack, Landmarks) = (n.Int("fallBack"), n.Int("landmarks"));
-        (Ridge, Stream, Thicket) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"));
+        (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
 
@@ -47,10 +49,11 @@ public sealed class WorldTuning
 /// <summary>Everything the land is made of, read strictly from a folder.</summary>
 public sealed class WorldContent
 {
-    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "grounds", "things", "lands" };
+    public static readonly IReadOnlyList<string> Files = new[] { "tuning", "deeds", "grounds", "things", "lands" };
 
     public WorldTuning Tuning { get; }
     public IReadOnlyList<LandGround> Grounds { get; }
+    public Book<DeedEntry> Deeds { get; }
     public Book<ThingEntry> Things { get; }
     public Book<LandEntry> Lands { get; }
 
@@ -70,11 +73,20 @@ public sealed class WorldContent
             catch (JsonException e) { throw new ContentException($"{file}.json: {e.Message}"); }
         }
         Tuning = new(new Node(Root("tuning"), "tuning.json"));
+        Deeds = Book<DeedEntry>.Read("deeds.json", Root("deeds"), n => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("effort"), n.Texts("from"), n.Flag("shared")), only: true);
         Grounds = Root("grounds").EnumerateArray().Select((e, i) => Ground(new Node(e, $"grounds.json, {i + 1}"))).ToArray();
         (_byId, _bySign) = (Grounds.ToDictionary(g => g.Id, StringComparer.Ordinal), Grounds.ToDictionary(g => g.Sign));
         Things = Book<ThingEntry>.Read("things.json", Root("things"), Thing, only: true);
         Lands = Book<LandEntry>.Read("lands.json", Root("lands"), Land, only: true);
-        foreach (var g in new[] { Tuning.Ridge, Tuning.Stream, Tuning.Thicket }) _ = this[g];
+        foreach (var g in new[] { Tuning.Ridge, Tuning.Stream, Tuning.Thicket, Tuning.Gate }) _ = this[g];
+        foreach (var g in Grounds)
+        {
+            foreach (var (deed, to) in g.Changes) (_, _) = (Deeds[deed], this[to]);
+            if (g.After is { } after) _ = this[after.To];
+            if (g.Spreads is { } s) foreach (var over in s.Over.Append(s.To)) _ = this[over];
+        }
+        // Nobody is ever shut in: whoever has time gets through.
+        if (!this[Tuning.Gate].Changes.Keys.Any(d => Deeds[d].From.Count == 0)) throw new ContentException("tuning.json, gate: there is nothing everybody can do about it");
         foreach (var l in Lands.All)
             foreach (var s in l.Things) _ = Things[s.What];
     }
@@ -87,9 +99,17 @@ public sealed class WorldContent
 
     static LandGround Ground(Node n)
     {
-        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"));
+        var g = new LandGround(n.Text("id"), n.Has("cost") ? n.Int("cost") : null, n.Flag("hides"), n.Text("sign") is { Length: 1 } s ? s[0] : throw n.Wrong("'sign' must be one letter"),
+            n.Map("on", (c, k) => c.Text(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.Has("after") ? After(n.Child("after")) : null, n.Has("spreads") ? Spreads(n.Child("spreads")) : null);
         n.End();
         return g;
+    }
+
+    static Spread Spreads(Node n)
+    {
+        var s = new Spread(n.Texts("over"), n.Text("to"), n.Int("chance"));
+        n.End();
+        return s;
     }
 
     static ThingEntry Thing(Node n)
@@ -125,11 +145,11 @@ public sealed class WorldContent
     LandEntry Land(Node n)
     {
         IReadOnlyList<Stand> Stands(string field) => n.Children(field).Select(s => { var x = new Stand(s.Text("what"), s.Int("zone"), s.Flag("near")); s.End(); return x; }).ToArray();
-        var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("brush"), n.Text("water"), n.Text("stone"),
+        var l = new LandEntry(n.Text("id"), n.Text("name"), n.Text("text"), n.Int("wide"), n.Int("high"), n.Texts("zones"), n.Text("spare"), n.Text("ridges"), n.Text("gates"), n.Text("brush"), n.Text("water"), n.Text("stone"),
             Stands("wild"), Stands("things"), n.Texts("names"));
         if (l.Zones.Count < 3) throw n.Wrong("a land has three parts or more");
         if (l.Names.Count < l.Zones.Count) throw n.Wrong("there are fewer names than parts");
-        foreach (var (kind, word) in new[] { ("spare", l.Spare), ("ridges", l.Ridges), ("brush", l.Brush), ("water", l.Water), ("stone", l.Stone) }) _ = Tuning.Means(kind, word);
+        foreach (var (kind, word) in new[] { ("spare", l.Spare), ("ridges", l.Ridges), ("gates", l.Gates), ("brush", l.Brush), ("water", l.Water), ("stone", l.Stone) }) _ = Tuning.Means(kind, word);
         foreach (var s in l.Wild.Concat(l.Things))
             if (s.Zone < 0 || s.Zone >= l.Zones.Count) throw n.Wrong($"there is no part {s.Zone}");
         return l;

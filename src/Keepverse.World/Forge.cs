@@ -80,10 +80,15 @@ public sealed class Forge
         }
         draw = Draw("gaps");
         var kept = new HashSet<int>(grid.Hexes.Select((_, h) => h).Where(h => grid.Distance(h, middles[0]) <= 2));
+        var gate = Draw("gates");
+        var grown = new HashSet<int>();
         foreach (var link in links.OrderBy(x => x))
         {
             var gap = draw.Pick(borders[link].Distinct().Where(h => FromRim(h) >= 1).DefaultIfEmpty(borders[link][0]).ToArray());
             foreach (var h in Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, gap) <= 1)) kept.Add(h);
+            // Only the border itself is grown over, and never the first way out of the camp's part.
+            if (gate.Chance(t.Means("gates", land.Gates)) && link != links.Where(l => l.Item1 == 0).OrderBy(l => l).FirstOrDefault())
+                grown.UnionWith(borders.Values.SelectMany(b => b).Where(h => grid.Distance(h, gap) <= 1));
         }
 
         // 5. What grows and lies inside.
@@ -99,10 +104,12 @@ public sealed class Forge
                 left2 -= patch.Count;
             }
         }
-        foreach (var h in kept) ground[h] = _content.Plain.Sign;
+        foreach (var h in kept) ground[h] = grown.Contains(h) ? _content[t.Gate].Sign : _content.Plain.Sign;
+        foreach (var h in Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, middles[0]) <= 2)) ground[h] = _content.Plain.Sign;
 
-        // 6. What nobody can reach is part of the ridge.
-        var walk = grid.Steps(middles[0], h => _content[ground[h]].Cost is not null);
+        // 6. What nobody can reach, not even by working their way through, is part of the ridge.
+        bool Opens(int h) => _content[ground[h]] is var g && (g.Cost is not null || g.Id == t.Gate);
+        var walk = grid.Steps(middles[0], Opens);
         for (var h = 0; h < grid.Count; h++) if (walk[h] < 0) ground[h] = stone;
 
         // 7. Where too much can be seen from one place, a thicket grows into the view.
@@ -119,7 +126,7 @@ public sealed class Forge
         var names = Draw("names").Pick(land.Names, land.Zones.Count);
         var zones = middles.Select((m, i) => new Zone(names[i], depth[i], land.Zones[Math.Min(depth[i], land.Zones.Count - 1)], m)).ToArray();
         var pieces = new List<Piece>();
-        var far = Ways.From(grid, middles[0], 400, h => _content[ground[h]].Cost);
+        var far = Ways.From(grid, middles[0], 400, h => Opens(h) ? _content[ground[h]].Cost ?? 1 : null);
         foreach (var (kind, stand, n) in land.Wild.Select((s, i) => (Kinds.Wild, s, i)).Concat(land.Things.Select((s, i) => (Kinds.Thing, s, i))))
         {
             draw = Draw(FormattableString.Invariant($"{kind}/{n}"));
@@ -140,7 +147,7 @@ public sealed class Forge
         var known = Draw("names/known").Pick(Enumerable.Range(1, zones.Length - 1).ToArray(), t.Landmarks).Append(0).OrderBy(z => z).ToArray();
         IReadOnlyList<string> Lines(Func<int, char> of) => Enumerable.Range(0, land.High).Select(r => new string(Enumerable.Range(r * land.Wide, land.Wide).Select(of).ToArray())).ToArray();
         return new(new Page(land.Id, Version, seed, Lines(h => ground[h]), Lines(h => (char)('a' + part[h])), zones, middles[0]), 1,
-            new Dictionary<int, string>(), pieces, new Memory(new int[grid.Count], new Dictionary<int, string>(), Array.Empty<Sighting>(), known), Array.Empty<Done>());
+            new Dictionary<int, Laid>(), pieces, new Memory(new int[grid.Count], new Dictionary<int, string>(), Array.Empty<Sighting>(), known), Array.Empty<Done>());
     }
 
     /// <summary>What makes a land not worth walking, or null.</summary>
