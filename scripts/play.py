@@ -47,6 +47,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   go Q,R | back | use SKILL WHERE | hold | end              fight; WHERE is Q,R or a letter from the field,
                                                             or nothing for whoever acts;
                                                             back takes a move back that came to nothing
+  auto | auto all                                           whoever acts decides for themselves, this turn or to the end
   down | down all | down H 1...                             puts a pack down: for a turn; or, before the first order, exactly these
   flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
@@ -849,6 +850,12 @@ def act(p, words):
         for s in v["choices"]["skills"] if v["choices"] else []:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
+    elif do == "auto":
+        # Whoever acts decides for themselves: for a turn, or to the end.
+        while True:
+            r = p.send("battle.act", do="auto")
+            if rest != ["all"] or r["view"]["result"]: break
+        told(r["view"], r["events"]); field(r["view"])
     elif do in ("go", "back", "use", "hold", "end", "flee", "down"):
         r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
         told(v, r["events"])

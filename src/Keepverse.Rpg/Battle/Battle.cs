@@ -39,6 +39,7 @@ public static class Battle
             case "leave": r.Leave(f); break;
             case "hold": r.Hold(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "down": r.PutDown(f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
+            case "auto": Minds.Act(r, f); r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
             case "end": r.Finish(f); r.Advance(); return new BattleStep(r.S, r.Events);
         }
         if (!r.Settled() && !f.Alive)
@@ -64,7 +65,7 @@ public static class Battle
         if (s.Current is not { } f) return "The battle is over.";
         switch (c.Do)
         {
-            case "end": return null;
+            case "end" or "auto": return null;
             case "hold": return CanHold(s) ? null : f.Held ? "It has already held this round." : Untouched(s, f) ? "Nobody is left to wait for." : "It has already acted.";
             case "down": return CanPutDown(s) ? null : f.Carries ? "It takes the whole turn, and it has already acted." : f.Down ? "Its pack is down already." : "It bears nothing.";
             case "leave": return Resolver.WayOut(s, f, Paths.Of(s, f)) is null ? WhyNot.Leave(s, f) : null;
