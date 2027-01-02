@@ -207,7 +207,9 @@ public sealed class ContentTests
     {
         var c = Pack.Content;
         var scores = c.Attributes.All.ToDictionary(a => a.Id, _ => 1);
-        for (var i = 0; i < 48; i++) scores[c.Attributes.All[random.Next(c.Attributes.All.Count)].Id]++;
+        // Nobody gets to the end of an arm who cares for everything alike.
+        var loves = c.Attributes.All.OrderBy(_ => random.Next()).Take(4).Select(a => a.Id).ToArray();
+        for (var i = 0; i < c.Tuning.PointsAt(3600); i++) scores[loves[random.Next(loves.Length)]]++;
         var gear = Enum.GetValues<GearSlot>().Select(slot =>
         {
             var fabled = c.Fabled.All.Where(f => c.Bases[f.Base].Slot == slot).OrderBy(_ => random.Next()).First();
