@@ -180,7 +180,7 @@ internal sealed class Burdens
     }
 
     /// <summary>A fight begins: what lies on the ground is left behind, and so is the peddler.</summary>
-    public BandState SetOut(RunState run, BandState state) => state is { Ground.Count: 0, Last: null, Fresh: null } && !_peddlers.Here(state) ? state
+    public BandState SetOut(RunState run, BandState state) => state is { Ground.Count: 0, Last: null, Fresh: null } && !_peddlers.Here(run, state) ? state
         : _peddlers.Left(run, state) with { Ground = Array.Empty<Heap>(), Last = null, Fresh = null };
 
     /// <summary>The run after a fight that cost nothing and brought these goods: whoever marches now carries them too, as the game packs

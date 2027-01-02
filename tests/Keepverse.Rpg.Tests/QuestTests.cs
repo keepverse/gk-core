@@ -31,7 +31,7 @@ public class QuestTests
     [Fact]
     public void They_ask_for_what_the_land_can_give_count_from_the_day_it_was_taken_and_pay_once()
     {
-        Assert.Equal((0, "Nobody asks for anything yet. Go out and see the land first."), (Quests(Start()).Quests.Count, Quests(Start()).Nothing));
+        Assert.Equal((0, "Nobody asks for anything here. Go out and see a land first."), (Quests(Start()).Quests.Count, Quests(Start()).Nothing));
         var run = Do(Do(Start(), "land.enter"), "land.leave");
         var bodies = run.Kept.Of<LandPart.Kept>("map")!.World.Of(Kinds.Wild).Sum(p => p[Marching.Bodies]);
         var fell = Quests(run).Quests.Single(q => q.Asks == "fell");
@@ -66,7 +66,7 @@ public class QuestTests
     static RunState Later(RunState run, int days)
     {
         var kept = run.Kept.Of<LandPart.Kept>("map")!;
-        return run with { Kept = run.Kept.With("map", kept with { World = kept.World with { Day = kept.World.Day + days } }) };
+        return run with { Day = run.Day + days, Kept = run.Kept.With("map", kept with { World = kept.World! with { Day = run.Day + days } }) };
     }
 
     [Fact]
@@ -103,8 +103,7 @@ public class QuestTests
         var run = Do(Do(Start(), "land.enter"), "land.leave");
         var fell = Quests(run).Quests.Single(q => q.Asks == "fell");
         run = Do(run, "quest.take", new { quest = fell.Id });
-        var kept = run.Kept.Of<LandPart.Kept>("map")!;
-        run = run with { Kept = run.Kept.With("map", kept with { World = kept.World with { Day = kept.World.Day + 6 } }) };
+        run = Later(run, 6);
         // Done in time and told late is done.
         Assert.Equal("ready", Quests(Felled(run, fell.Need)).Quests.Single(q => q.Id == fell.Id).State);
         Assert.Equal("over", Quests(run).Quests.Single(q => q.Id == fell.Id).State);

@@ -185,30 +185,68 @@ public class LandPartTests
         Assert.True(far[0] > far[1] && far[1] > far[2] && far[2] == 0, string.Join(" ", far));
     }
 
+    static LandPart.Kept Kept(RunState run) => run.Kept.Of<LandPart.Kept>("map")!;
+    /// <summary>The camp has moved there meanwhile, and so many days have gone by on the road.</summary>
+    static RunState Moved(RunState run, string place, int days = 0) => G.Load(G.Save(G.Load(G.Save(run with { Out = NightSpent.Road })) with { Out = null, At = place, Day = run.Day + days }));
+    static string Text(object o) => JsonSerializer.Serialize(o);
+
     [Fact]
-    public void Another_land_opens_to_whoever_has_seen_enough_and_the_first_lives_on_meanwhile()
+    public void One_goes_out_to_the_land_the_camp_stands_in_and_finds_the_way_to_others_by_looking_around()
     {
         var run = Do(Do(Start(), "land.enter"), "land.leave");
         LandBrief Far(RunState r) => ((LandsView)G.Read(r, "lands").Value!).Lands.Single(l => l.Id == "land.far");
-        Assert.Equal("Nobody knows the way there yet. Whoever has seen 2 parts of small finds it; you have seen 1.", No(run, "land.enter", new { land = "land.far" }));
-        Assert.Equal((1, 4, null, true), (Far(run).Seen + 1, Far(run).Parts, Far(run).Ago, Far(run).Closed is not null));
+        Assert.Equal("place.small", run.At);
+        Assert.Equal("Nobody knows the way there yet. Whoever has seen 2 parts of small finds it; you have seen 1.", Far(run).Closed);
         // Somebody has seen the middle of every part.
-        var door = new Door(World, run.Kept.Of<LandPart.Kept>("map")!.World);
+        var door = new Door(World, Kept(run).World!);
         door.See(door.World.Page.Zones.Select(z => z.Centre).ToHashSet());
         run = run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) };
-        var first = door.World;
-        var there = Do(run, "land.enter", new { land = "land.far" });
-        Assert.Equal(("far", first.Day), (Map(there).Name, Map(there).Day));
-        for (var day = 0; day < 9; day++) there = Do(there, "land.end");
-        there = Do(there, "land.leave");
-        Assert.Equal((0, null), (Far(there).Ago, Far(there).Closed));
-        // Whoever comes back finds nine days gone by, the same as if they had gone by one after another.
-        var back = G.Load(G.Save(Do(there, "land.enter", new { land = "land.small" }))).Kept.Of<LandPart.Kept>("map")!;
-        var lived = new Land(World, new Herds(Small.Rules, World), new Moods(Small.Rules, World)).Days(first, 9).World;
-        Assert.Equal(first.Day + 9, back.World.Day);
-        string Wild(World.World w) => JsonSerializer.Serialize(w.Of(Kinds.Wild));
-        Assert.Equal(Wild(lived), Wild(back.World));
-        Assert.Equal("land.far", Assert.Single(back.Elsewhere).Page.Land);
+        Assert.Equal("The camp is not there. A road leads to it.", Far(run).Closed);
+        run = Moved(run, "place.far", 4);
+        Assert.Null(Kept(run).World);
+        run = Do(run, "land.enter");
+        Assert.Equal(("far", run.Day, null, 0), (Map(run).Name, Map(run).Day, Far(run).Closed, Far(run).Ago));
+        run = Moved(Do(run, "land.leave"), "place.keep", 3);
+        Assert.Equal("There is no open land around keep. A road leads to some.", No(run, "land.enter"));
+        Assert.Equal(new[] { "land.far", "land.small" }, Kept(run).Elsewhere.Select(w => w.Page.Land));
+        Assert.Equal("You are on the road, and there is no camp before you arrive.", No(run with { Out = NightSpent.Road }, "land.enter"));
+    }
+
+    /// <summary>Whatever is told of a land and however it stands after the same days is the same.</summary>
+    [Fact]
+    public void A_land_that_was_left_has_lived_ten_days_as_if_somebody_had_counted_them()
+    {
+        for (var seed = 1ul; seed <= 12; seed++)
+        {
+            var run = Do(Do(Start(seed), "land.enter"), "land.leave");
+            var once = Moved(run, "place.small", 10);
+            var each = Enumerable.Range(0, 10).Aggregate(run, (now, _) => Moved(now, "place.small", 1));
+            Assert.Equal(run.Day + 10, Kept(once).World!.Day);
+            Assert.Equal(G.Save(each), G.Save(once));
+        }
+    }
+
+    [Fact]
+    public void It_does_not_matter_which_land_was_entered_first_or_when()
+    {
+        for (var seed = 1ul; seed <= 6; seed++)
+        {
+            RunState Visit(RunState run, string place, int days = 0) => Do(Do(Moved(run, place, days), "land.enter"), "land.leave");
+            string Lands(RunState run) => Text(Moved(run, "place.keep").Kept.Of<LandPart.Kept>("map")!);
+            Assert.Equal(Lands(Visit(Visit(Start(seed), "place.small"), "place.far")), Lands(Visit(Visit(Start(seed), "place.far"), "place.small")));
+            // What lives there has done the same, whether somebody had been there before or not.
+            string Alive(RunState run) => Text(new { Kept(run).World!.Pieces, Kept(run).World!.Grounds, Kept(run).World!.Day });
+            Assert.Equal(Alive(Visit(Visit(Start(seed), "place.far"), "place.far", 9)), Alive(Visit(Visit(Start(seed), "place.small"), "place.far", 9)));
+        }
+    }
+
+    [Fact]
+    public void A_tale_from_before_there_were_roads_stands_in_the_land_it_was_in()
+    {
+        var run = Do(Do(Moved(Start(), "place.far", 6), "land.enter"), "land.end");
+        var old = G.Load(G.Save(run with { At = null, Day = 1 }));
+        Assert.Equal(("place.far", run.Day, "far"), (old.At, old.Day, Map(old).Name));
+        Assert.Equal("place.small", G.Load(G.Save(Start())).At);
     }
 
     [Fact]

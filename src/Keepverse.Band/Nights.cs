@@ -1,3 +1,4 @@
+using Keepverse.Actor;
 using Keepverse.Rpg;
 
 namespace Keepverse.Band;
@@ -19,15 +20,18 @@ internal sealed class Nights
 
     /// <summary>One of the player's people or stacks.</summary>
     /// <param name="Bodies">Those that are there and march; none for who stays in camp. Whoever an item lends for a fight brings their own bread.</param>
-    sealed record Mouth(string Id, int Bodies, Stats Stats)
+    /// <param name="On">What they walk over, in the words a gift may be limited to.</param>
+    sealed record Mouth(string Id, int Bodies, Stats Stats, TagSet On)
     {
-        public long Needs(Want want) => (long)Bodies * Stats.Amount(want.Channel);
+        public long Needs(Want want) => (long)Bodies * Stats.Amount(want.Channel, On);
     }
 
-    static Mouth[] Everyone(RpgRules rules, RunState run)
+    /// <summary>On the road there is no camp to stay in, so everybody marches.</summary>
+    static Mouth[] Everyone(RpgRules rules, RunState run, string? ground = null)
     {
-        var line = run.People.Where(p => p.Legion is null).Select(p => (p.Id, Bodies: 1)).Concat(run.Stacks.Where(s => s.Legion is null).Select(s => (s.Id, s.Bodies))).ToDictionary(x => x.Id, x => x.Bodies, StringComparer.Ordinal);
-        return run.Everyone(rules).Select(b => new Mouth(b.Id!, line.GetValueOrDefault(b.Id!), rules.Stats(b))).ToArray();
+        var (road, on) = (run.Out == NightSpent.Road, ground is null ? TagSet.Any : rules.Content.Grounds[ground].Tag);
+        var line = run.People.Where(p => road || p.Legion is null).Select(p => (p.Id, Bodies: 1)).Concat(run.Stacks.Where(s => road || s.Legion is null).Select(s => (s.Id, s.Bodies))).ToDictionary(x => x.Id, x => x.Bodies, StringComparer.Ordinal);
+        return run.Everyone(rules).Select(b => new Mouth(b.Id!, line.GetValueOrDefault(b.Id!), rules.Stats(b), on)).ToArray();
     }
 
     /// <summary>What all who march need of it in a day, in hundredths of a ration.</summary>
@@ -40,7 +44,7 @@ internal sealed class Nights
     {
         // What the night before has changed weighs on them already.
         run = _burdens.Tidied(run);
-        var (state, pools, everyone) = (BandState.Of(run)!, PoolState.Of(run), Everyone(_table.Rules, run));
+        var (state, pools, everyone) = (BandState.Of(run)!, PoolState.Of(run), Everyone(_table.Rules, run, night.Ground));
         var mouths = everyone.Where(m => m.Bodies > 0).ToArray();
         var (larder, have, water, food) = (state.Larder!, Packs.Of(run.Goods.Select(g => (g.Key, g.Value))), C.Pools[T.Water.Pool], C.Pools[T.Food.Pool]);
         void Give(Mouth m, PoolEntry pool, long by) { if (by != 0) pools = pools.With(m.Id, pools.Who[m.Id].Moved(pool.Id, (int)by)); }
@@ -49,16 +53,16 @@ internal sealed class Nights
         // at noon is not the fresher for it in the morning.
         var drunk = new Share(0, 0);
         if (night.Water) (larder, have) = larder.Filled(C, have, Water);
-        else (drunk, larder, have) = Served(larder, have, Water, T.Water, night, mouths.Sum(m => m.Needs(Water)));
+        else (drunk, larder, have) = Served(larder, have, Water, T.Water.Found(night.Where), mouths.Sum(m => m.Needs(Water)));
         foreach (var m in everyone)
         {
             var stays = m.Bodies == 0;
             var back = (long)m.Stats.Back(water) * (stays || night.Rested ? T.Rested : 100) / 100;
-            Give(m, water, stays ? back : drunk.Of(back) - drunk.Lacking(T.Water.Without) - Rounding.HalfUp(m.Stats.Amount(BandPart.Tires) * night.Marched / 100m));
+            Give(m, water, stays ? back : drunk.Of(back) - drunk.Lacking(T.Water.Without) - Rounding.HalfUp(m.Stats.Amount(BandPart.Tires, m.On) * night.Marched / 100m));
         }
 
         // They eat what the day asks for, and then what they have gone without before, as far as it goes.
-        (var fed, larder, have) = Served(larder, have, Food, T.Food, night, mouths.Sum(m => m.Needs(Food)));
+        (var fed, larder, have) = Served(larder, have, Food, night.Finds ?? T.Food.Found(night.Where), mouths.Sum(m => m.Needs(Food)));
         if (fed.Whole)
         {
             var owed = Owed(mouths, pools);
@@ -68,9 +72,14 @@ internal sealed class Nights
         }
         else foreach (var m in mouths) Give(m, food, -fed.Lacking(T.Food.Without));
 
+        // A kitchen is for whoever has nothing left to eat and nothing to give for it.
+        var kitchen = night.Where == NightSpent.Camp && run.At is { } at ? _table.Web(run)?.Place(at).Kitchen ?? 0 : 0;
+        var poor = kitchen > 0 && !fed.Whole && run.Bag.Count == 0 && have.Keys.All(g => C.Goods[g].Common);
+        if (poor) foreach (var m in mouths) if (pools.Who[m.Id].By[food.Id] is var f && f.Most * kitchen / 100 - f.Left is > 0 and var more) Give(m, food, more);
+
         (larder, var spoilt) = larder.Older(night.Follows);
         run = (state with { Larder = larder, Ground = Without(state.Ground, spoilt.Minus(have)) }).In(pools.In(run with { Goods = have.Minus(spoilt) }));
-        return fed.Percent >= Hungry ? run : mouths.Where(m => run.Find(m.Id) is not null).Aggregate(run, (now, m) => _table.Starved(now, m.Id));
+        return fed.Percent >= Hungry || poor ? run : mouths.Where(m => run.Find(m.Id) is not null).Aggregate(run, (now, m) => _table.Starved(now, m.Id));
     }
 
     /// <summary>What those who have gone without would eat to have had their fill, in hundredths of a ration.</summary>
@@ -78,15 +87,16 @@ internal sealed class Nights
         .Select(m => (Who: m, Lacks: pools.Who.GetValueOrDefault(m.Id)?.By[T.Food.Pool] is { } f ? f.Most - f.Left : 0, Back: m.Stats.Back(C.Pools[T.Food.Pool]))).Where(x => x.Lacks > 0 && x.Back > 0)
         .Select(x => (x.Who, x.Lacks, (x.Who.Needs(Food) * x.Lacks + x.Back - 1) / x.Back)).ToArray();
 
-    /// <summary>How many days food and water last away from camp and stream, in tenths, and what a day takes of them. What goes bad before its
+    /// <summary>How many days food and water last away from camp and stream, or on the road they are on, in tenths, and what a day takes of them. What goes bad before its
     /// turn comes is not counted.</summary>
     public (decimal Food, decimal Water, long Eats, long Drinks) Lasts(RunState run, BandState state)
     {
-        var (mouths, pools, all) = (Everyone(_table.Rules, run).Where(m => m.Bodies > 0).ToArray(), PoolState.Of(run), Packs.Of(run.Goods.Select(g => (g.Key, g.Value))));
-        decimal Days(Want want, NeedTuning need, long first)
+        var road = Way.Of(run) is { } way ? _table.Web(run)!.Road(way.Road) : null;
+        var (mouths, pools, all) = (Everyone(_table.Rules, run, road?.Ground).Where(m => m.Bodies > 0).ToArray(), PoolState.Of(run), Packs.Of(run.Goods.Select(g => (g.Key, g.Value))));
+        decimal Days(Want want, int finds, long first)
         {
             // A fight of an older tale is fought to its end before they are given anything.
-            var (larder, have, each) = (state.Larder ?? Larder.Empty, all, mouths.Sum(m => m.Needs(want)) is var needs ? needs - needs * need.Finds.Values.Min() / 100 : 0);
+            var (larder, have, each) = (state.Larder ?? Larder.Empty, all, mouths.Sum(m => m.Needs(want)) is var needs ? needs - needs * finds / 100 : 0);
             if (each == 0) return Longest;
             for (var day = 0; day < Longest; day++, first = 0)
             {
@@ -98,7 +108,7 @@ internal sealed class Nights
             }
             return Longest;
         }
-        return (Days(Food, T.Food, Owed(mouths, pools).Sum(x => x.Needs)), Days(Water, T.Water, 0), mouths.Sum(m => m.Needs(Food)), mouths.Sum(m => m.Needs(Water)));
+        return (Days(Food, road?.Finds ?? T.Food.Finds.Values.Min(), Owed(mouths, pools).Sum(x => x.Needs)), Days(Water, T.Water.Finds.Values.Min(), 0), mouths.Sum(m => m.Needs(Food)), mouths.Sum(m => m.Needs(Water)));
     }
     /// <summary>Nobody counts further than that.</summary>
     const int Longest = 99;
@@ -117,9 +127,10 @@ internal sealed class Nights
     }
 
     /// <summary>What they find where they sleep, and the rest out of the packs.</summary>
-    (Share, Larder, Pack) Served(Larder larder, Pack have, Want want, NeedTuning need, NightSpent night, long needed)
+    /// <param name="finds">In percent.</param>
+    (Share, Larder, Pack) Served(Larder larder, Pack have, Want want, int finds, long needed)
     {
-        var found = needed * need.Found(night.Where) / 100;
+        var found = needed * finds / 100;
         var used = Math.Min(needed - found, larder.Stock(C, have, want));
         (larder, have) = larder.Use(C, have, want, used);
         return (new(found + used, needed), larder, have);

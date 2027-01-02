@@ -98,6 +98,8 @@ public sealed class QuestPart : IGamePart
     static Quests Of(RunState run) => run.Kept.Of<Quests>(Name) ?? Quests.None;
     static RunState With(RunState run, Quests quests) => run with { Kept = run.Kept.With(Name, quests) };
     static World.World? Land(RunState run) => run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World;
+    /// <summary>The land somebody asked about, wherever the camp is now.</summary>
+    static World.World? There(RunState run, Quest q) => q.Land is { } land ? run.Kept.Of<LandPart.Kept>(LandPart.Name)?.Of(land) : Land(run);
 
     public RunState Opened(RunState run)
     {
@@ -138,17 +140,16 @@ public sealed class QuestPart : IGamePart
     }
 
     /// <summary>What was promised to be brought and can still be.</summary>
-    public IEnumerable<Pledged> Awaits(RunState run) => Land(run) is not { } w ? Array.Empty<Pledged>()
-        : Of(run).Taken.Where(q => _quests[q.Record].Asks == Errands.Bring && !Have(run, q, w.Day).Lost).Select(q => new Pledged(q.Of, q.Need, q.Until - w.Day));
+    public IEnumerable<Pledged> Awaits(RunState run) =>
+        Of(run).Taken.Where(q => _quests[q.Record].Asks == Errands.Bring && !Have(run, q).Lost).Select(q => new Pledged(q.Of, q.Need, q.Until - run.Day));
 
     /// <summary>A promise that would run out while a contract lasts, and one that would not outlast two.</summary>
     public IEnumerable<string> Warns(RunState run)
     {
-        if (Land(run) is not { } w) yield break;
         var takes = _table.Takes;
         foreach (var q in Of(run).Taken)
         {
-            var (asks, have, left) = (_quests[q.Record].Asks, Have(run, q, w.Day), q.Until - w.Day);
+            var (asks, have, left) = (_quests[q.Record].Asks, Have(run, q), q.Until - run.Day);
             // What was done or warded off stays so; what is to be brought has to be handed over in time.
             if (have.Lost || left >= 2 * takes || have.Have >= q.Need && asks != Errands.Bring) continue;
             var what = asks == Errands.Bring ? $"{q.Need} {_content.Goods[q.Of].Called(q.Need)}" : _quests[q.Record].Name;
@@ -161,9 +162,9 @@ public sealed class QuestPart : IGamePart
     static int Part(int of, int share) => Math.Max(1, (of * share + 99) / 100);
 
     /// <summary>How much of it is done, also when it cannot be done any more, and whether that is so.</summary>
-    (int Have, bool Lost) Have(RunState run, Quest q, int day)
+    (int Have, bool Lost) Have(RunState run, Quest q)
     {
-        var (asks, since) = (_quests[q.Record].Asks, ChroniclePart.Of(run).Read(since: q.Since));
+        var (asks, since, day) = (_quests[q.Record].Asks, ChroniclePart.Of(run).Read(since: q.Since), run.Day);
         if (asks == Errands.Ward && since.Any(f => f.Key == $"averted/{q.Of}")) return (1, false);
         // What was done in time stays done, however late somebody comes to tell of it.
         if (asks == Errands.Fell) since = since.Where(f => f.Day <= q.Until);
@@ -182,7 +183,7 @@ public sealed class QuestPart : IGamePart
         var (id, kept) = (Given.Text(give, "quest"), Of(run));
         if (Land(run) is not { } w || Offered(run, w).FirstOrDefault(q => q.Id == id) is not { } quest) return RunStep.No(run, "Nobody asks for that any more.");
         if (kept.Taken.Count >= Most) return RunStep.No(run, "You have given your word three times already. Keep one first.");
-        var given = Written(run, w, quest, "given");
+        var given = Written(run, quest, "given");
         return RunStep.To(With(given, kept with { Taken = kept.Taken.Append(quest with { Since = ChroniclePart.Of(given).Facts.Count }).ToArray() }));
     }
 
@@ -191,10 +192,10 @@ public sealed class QuestPart : IGamePart
     {
         if (!AtCamp(run)) return RunStep.No(run, "They wait for you in the camp. Go there first.");
         var (id, kept) = (Given.Text(give, "quest"), Of(run));
-        if (Land(run) is not { } w || kept.Taken.FirstOrDefault(q => q.Id == id) is not { } quest) return RunStep.No(run, "You have promised nobody that.");
-        var ((have, lost), asks) = (Have(run, quest, w.Day), _quests[quest.Record].Asks);
+        if (kept.Taken.FirstOrDefault(q => q.Id == id) is not { } quest) return RunStep.No(run, "You have promised nobody that.");
+        var ((have, lost), asks) = (Have(run, quest), _quests[quest.Record].Asks);
         if (!lost && have < quest.Need) return RunStep.No(run, $"Not yet: {have} of {quest.Need}.");
-        var after = With(run, new(kept.Taken.Where(q => q != quest).ToArray(), kept.Done.Append(id).ToArray(), lost ? w.Day + Week : kept.Shunned));
+        var after = With(run, new(kept.Taken.Where(q => q != quest).ToArray(), kept.Done.Append(id).ToArray(), lost ? run.Day + Week : kept.Shunned));
         if (!lost)
         {
             if (asks == Errands.Bring) after = Stock.Pays(after, new Dictionary<string, int> { [quest.Of] = quest.Need });
@@ -202,29 +203,29 @@ public sealed class QuestPart : IGamePart
             else if (_table.Welcome(after, quest.Pay.Joins!, quest.Pay.Count) is var step && step.Refusal is { } why) return RunStep.No(run, why);
             else after = step.Run;
         }
-        return RunStep.To(Written(after, w, quest, lost ? "broken" : "kept"));
+        return RunStep.To(Written(after, quest, lost ? "broken" : "kept"));
     }
 
     /// <param name="result">"given", "kept" or "broken".</param>
-    RunState Written(RunState run, World.World w, Quest q, string result) => run with
+    RunState Written(RunState run, Quest q, string result) => run with
     {
-        Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(Word, $"quest/{q.Id}/{result}", w.Day, q.Place, new[] { "hero", q.Record }, new Dictionary<string, int> { ["count"] = q.Need },
-            new Dictionary<string, string> { ["quest"] = q.Record, ["of"] = w.Find(q.Of)?.What ?? q.Of, ["result"] = result }, new[] { Chronicle.Everyone })),
+        Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(Word, $"quest/{q.Id}/{result}", run.Day, q.Place, new[] { "hero", q.Record }, new Dictionary<string, int> { ["count"] = q.Need },
+            new Dictionary<string, string> { ["quest"] = q.Record, ["of"] = There(run, q)?.Find(q.Of)?.What ?? q.Of, ["result"] = result }, new[] { Chronicle.Everyone })),
     };
 
     QuestsView View(RunState run)
     {
-        if (Land(run) is not { } w) return new(_table.Pages.Brief(run), 0, Array.Empty<QuestView>(), "Nobody asks for anything yet. Go out and see the land first.", AtCamp(run), _table.Takes, Week);
+        var w = Land(run);
         QuestView Show(Quest q, string? state)
         {
-            var (record, (have, lost)) = (_quests[q.Record], Have(run, q, w.Day));
+            var (record, (have, lost)) = (_quests[q.Record], Have(run, q));
             var of = record.Asks switch { Errands.Fell => _content.Species[q.Of].Name, Errands.Bring => _content.Goods[q.Of].Name, _ => _world.Rules[ChroniclePart.Of(run).Facts.First(f => f.Key == $"foretold/{q.Of}").Who[0]].Name };
             var pay = q.Pay.Good is { } good ? new PayView(good, _content.Goods[good].Name, _content.Goods[good].Text, q.Pay.Count, false) : new PayView(q.Pay.Joins!, _content.Species[q.Pay.Joins!].Name, _content.Species[q.Pay.Joins!].Text, q.Pay.Count, true);
-            var there = (q.Land is { } land ? run.Kept.Of<LandPart.Kept>(LandPart.Name)!.Of(land) : null) ?? w;
-            return new(q.Id, record.Name, record.Text, record.Asks, of, q.Place, there.Page.Grid.Hexes[there.Page.Zones.First(z => z.Name == q.Place).Centre], Math.Min(q.Need, state is null ? have : 0), q.Need, Math.Max(0, q.Until - w.Day),
+            var there = There(run, q)!;
+            return new(q.Id, record.Name, record.Text, record.Asks, of, q.Place, there.Page.Grid.Hexes[there.Page.Zones.First(z => z.Name == q.Place).Centre], Math.Min(q.Need, state is null ? have : 0), q.Need, Math.Max(0, q.Until - run.Day),
                 state ?? (lost ? "over" : have >= q.Need ? "ready" : "open"), pay);
         }
-        var all = Of(run).Taken.Select(q => Show(q, null)).Concat(Offered(run, w).Select(q => Show(q, "offered"))).ToArray();
-        return new(_table.Pages.Brief(run), w.Day, all, w.Day < Of(run).Shunned ? $"You broke your word. Nobody asks you for anything for {Of(run).Shunned - w.Day} days." : all.Length == 0 ? "Nobody asks for anything this week." : null, AtCamp(run), _table.Takes, Week);
+        var all = Of(run).Taken.Select(q => Show(q, null)).Concat(w is null ? Array.Empty<QuestView>() : Offered(run, w).Select(q => Show(q, "offered"))).ToArray();
+        return new(_table.Pages.Brief(run), run.Day, all, run.Day < Of(run).Shunned ? $"You broke your word. Nobody asks you for anything for {Of(run).Shunned - run.Day} days." : all.Length > 0 ? null : w is null ? "Nobody asks for anything here. Go out and see a land first." : "Nobody asks for anything this week.", AtCamp(run), _table.Takes, Week);
     }
 }

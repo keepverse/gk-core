@@ -158,7 +158,7 @@ internal sealed class BandPages
             line.OrderByDescending(x => x.Back.Each(w.Id)).Select(x => new HolderView(x.Back.Id, x.Build.Name, Math.Round(x.Back.Each(w.Id) / 1000m, 1))).ToArray(), item, Promise(promised, w.Id, run.Goods.GetValueOrDefault(w.Id)));
 
         return new(Line(run, state, line, names), goods.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(), gear.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(),
-            Lying(run, state), Levels(), state.Last is { } last ? Brought(run, last) : null, Peddler(state), After(run, state), Stores(run, state));
+            Lying(run, state), Levels(), state.Last is { } last ? Brought(run, last) : null, Peddler(run, state), After(run, state), Stores(run, state));
     }
 
     (Build Build, Back Back)[] Backs(RunState run, IReadOnlyList<Ware> wares) => Burdens.Marching(_table.Rules, run).Select(b => (b, _burdens.BackOf(b.Id!, b, wares))).ToArray();
@@ -199,10 +199,10 @@ internal sealed class BandPages
             return new(o.Id, goods.Select(g => Good(p, g.Key, g.Value, Had(g.Key)) with { Promise = Promise(promised, g.Key, Had(g.Key)) }).ToArray(), brings[o.Id].Share(brings.Values.Max()), Line(after, then, line, names), Whole(then, line),
                 then.Ground.Select(h => new ThingView(h.Id, NameOf(run, h.Id, h.N), h.N)).ToArray(), Of(_table.Foreseen(after, NightSpent.Contract)) is var home ? Stores(home.Run, home.State) : null!);
         }
-        return new(Peddler(away), Whole(state, Laden(run, state)), Levels(), run.Offers.Select(Haul).ToArray(), Stores(run, state));
+        return new(Peddler(run, away), Whole(state, Laden(run, state)), Levels(), run.Offers.Select(Haul).ToArray(), Stores(run, state));
     }
 
-    StoresView Stores(RunState run, BandState state)
+    internal StoresView Stores(RunState run, BandState state)
     {
         var leaders = run.Leaders(_table.Rules);
         var line = leaders.Concat(run.March(_table.Rules, leaders)).ToArray();
@@ -221,6 +221,9 @@ internal sealed class BandPages
         promised.TryGetValue(good, out var p) ? new(p.N, Math.Max(0, p.N - have), p.Days) : null;
 
     IReadOnlyList<LevelView> Levels() => T.Levels.All.Select(l => Level(l, null)).ToArray();
+
+    /// <summary>Who bears most of what it can, and what that is to anybody.</summary>
+    internal (int Share, LevelView Level) Heaviest(BandState state) => state.Backs.Values.DefaultIfEmpty(new(T.Levels.All[0].Id, 0, Packs.Empty)).MaxBy(b => b.Share) is { } most ? (most.Share, Level(T.Levels[most.Level], null)) : default;
 
     /// <param name="bare">Whom it would weigh on; none for what the level does to anyone.</param>
     LevelView Level(BurdenLevel level, Stats? bare) => new(level.Id, level.Name, level.UpTo, level.Gifts.Select(g => Says(g, bare)).OfType<string>().ToArray());
@@ -243,18 +246,20 @@ internal sealed class BandPages
         return new(b.Won, Goods(b.Taken), Goods(b.Parts), Heaps(b.Stolen ?? Array.Empty<Heap>()), Heaps(b.Lost), Heaps(b.Gone));
     }
 
-    PeddlerView Peddler(BandState state)
+    PeddlerView Peddler(RunState run, BandState state) => Peddler(state, _peddlers.Here(run, state));
+
+    PeddlerView Peddler(BandState state, bool here)
     {
         var (p, t) = (state.Peddler!, T.Peddler);
         IReadOnlyList<GoodName> Names(IReadOnlyList<string> ids) => ids.Select(id => new GoodName(id, C.Goods[id].Name)).ToArray();
-        return new(p.Name, Math.Max(0, t.Every - state.Fights), Names(p.Craves), Names(p.Enough), p.Step);
+        return new(p.Name, here ? 0 : Math.Max(0, t.Every - state.Fights), Names(p.Craves), Names(p.Enough), p.Step);
     }
 
     /// <summary>How long so many of it last all who march.</summary>
     decimal DaysOf(RunState run, GoodEntry good, int n) => good.Feeds > 0 ? Days(run, Nights.Food, (long)n * good.Feeds * Larder.Ration) : Days(run, Nights.Water, (long)n * C.Goods[good.Holds ?? good.Id].Waters * Larder.Ration);
     decimal Days(RunState run, Want want, long stock) => Nights.Needs(_table.Rules, run, want) is var needs and > 0 ? Math.Floor(10m * stock / needs) / 10 : 0;
 
-    PeddlerView? After(RunState run, BandState state) => _peddlers.Here(state) ? Peddler(_peddlers.Left(run, state)) : null;
+    PeddlerView? After(RunState run, BandState state) => _peddlers.Here(run, state) ? Peddler(_peddlers.Left(run, state), here: false) : null;
 
     public MarketView Market(RunState given)
     {
@@ -262,7 +267,7 @@ internal sealed class BandPages
         var (p, promised) = (state.Peddler!, _peddlers.Promised(run));
         // Against the best thing that is carried, a good or a piece of gear, everything else has its place.
         var best = run.Goods.Keys.Select(g => _peddlers.Next(p, g, Given(g))).Concat(run.Bag.Select(i => _peddlers.Worth(p, i))).DefaultIfEmpty().Max();
-        return new(Peddler(state), After(run, state), _peddlers.Here(state), (p.Gear ?? Array.Empty<Item>()).Select(i => new ForSaleView(_table.Look(run, i), Ways(_peddlers.Asks(i)), _table.Wearing(run, i))).ToArray(),
+        return new(Peddler(run, state), After(run, state), _peddlers.Here(run, state), (p.Gear ?? Array.Empty<Item>()).Select(i => new ForSaleView(_table.Look(run, i), Ways(_peddlers.Asks(i)), _table.Wearing(run, i))).ToArray(),
             (p.People ?? Array.Empty<Hire>()).Select(h => (h.Bodies, Kind: C.Species[h.Species])).Select(h => new PeopleView(h.Kind.Id, h.Bodies == 1 ? h.Kind.One : h.Kind.Name, h.Kind.Text, h.Bodies, Ways(_peddlers.Asks(h.Kind.Id)))).ToArray(),
             (p.Food ?? Packs.Empty).Select(f => (Good: C.Goods[f.Key], N: f.Value)).Select(f => new FoodView(f.Good.Id, f.Good.Called(f.N), f.Good.Text, f.N, DaysOf(run, f.Good, f.N), Ways(_peddlers.Asks(f.Good)))).ToArray(),
             run.Goods.Where(g => !C.Goods[g.Key].Common).Select(g => Yours(g.Key, g.Value)).ToArray(), run.Bag.Select(i => new SpareView(_table.Look(run, i), _peddlers.Worth(p, i).Share(best))).ToArray());

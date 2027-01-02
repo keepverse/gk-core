@@ -67,6 +67,9 @@ public interface IGamePart
     /// <summary>What whoever is in the camp should hear before setting out.</summary>
     IEnumerable<string> Warns(RunState run) => Array.Empty<string>();
 
+    /// <summary>The places and roads of the world, as they are known now. Null from everybody but whoever keeps it.</summary>
+    IWeb? Web(RunState run) => null;
+
     /// <summary>The nights those days have, as far as the band goes. Null from everybody but whoever keeps the world.</summary>
     IReadOnlyList<NightSpent>? Nights(RunState run, string where) => null;
 
@@ -131,15 +134,22 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 
 /// <summary>How the band spent a night.</summary>
 /// <param name="Day">The day that ended with it.</param>
-/// <param name="Where"><see cref="Land"/>, <see cref="Camp"/>, <see cref="Contract"/>, or a word of whoever brings another way to spend one.</param>
+/// <param name="Where"><see cref="Land"/>, <see cref="Camp"/>, <see cref="Contract"/> or <see cref="Road"/>. On the road nobody has a camp, so
+/// everybody walks.</param>
 /// <param name="Water">There was water where they slept.</param>
 /// <param name="Rested">They had not marched that day.</param>
 public sealed record NightSpent(int Day, string Where, bool Water, bool Rested)
 {
-    public const string Land = "land", Camp = "camp", Contract = "contract";
+    public const string Land = "land", Camp = "camp", Contract = "contract", Road = "road";
 
     /// <summary>How much of a whole day's march they have in their legs, in percent.</summary>
     public int Marched { get; init; }
+
+    /// <summary>The ground they walked over, by id, where it is one all day long.</summary>
+    public string? Ground { get; init; }
+
+    /// <summary>Percent of a day's food they found, where the way itself says so.</summary>
+    public int? Finds { get; init; }
 
     /// <summary>It came right after another one, and nobody could do anything between the two.</summary>
     public bool Follows { get; init; }
@@ -166,6 +176,8 @@ public sealed class GameTable
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;
 
+    internal Run Runs { get; init; } = null!;
+
     /// <summary>Starts any fight for the player.</summary>
     public RunStep Begin(RunState run, Fight fight) => _begin(run, fight);
 
@@ -181,8 +193,28 @@ public sealed class GameTable
     /// <summary>Lets every part know of somebody with a name who had nothing to eat; for whoever feeds them.</summary>
     public RunState Starved(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Starved(now, who));
 
-    /// <summary>Lets every part hear that a night is over; for whoever lets a day pass.</summary>
-    public RunState Night(RunState run, NightSpent night) => _parts().Aggregate(run, (now, part) => now.Over is null ? part.Night(now, night) : now);
+    /// <summary>Lets every part hear that a night is over, and it is the next day; for whoever lets a day pass.</summary>
+    public RunState Night(RunState run, NightSpent night) => _parts().Aggregate(run, (now, part) => now.Over is null ? part.Night(now, night) : now) with { Day = night.Day + 1 };
+
+    /// <summary>The places and roads of the world; null where nobody keeps one.</summary>
+    public IWeb? Web(RunState run) => _parts().Select(p => p.Web(run)).FirstOrDefault(w => w is not null);
+
+    /// <summary>The camp is struck. The board stays behind.</summary>
+    public RunState SetOut(RunState run) => run with { Out = NightSpent.Road, Offers = Array.Empty<Offer>(), News = null };
+
+    /// <summary>The camp stands again, and where there is land around it somebody hangs up a new board.</summary>
+    /// <param name="days">So many they were on the way.</param>
+    public RunState Arrive(RunState run, RoadKnown road, string place, int days)
+    {
+        var (there, told) = (Web(run)!.Place(place), ChroniclePart.Of(run));
+        run = run with
+        {
+            At = place, Out = null, Contract = run.Contract + 1,
+            Kept = run.Kept.With(ChroniclePart.Name, told.Write(ChroniclePart.Arrived, FormattableString.Invariant($"arrived/{run.Day}"), run.Day, there.Name, new[] { RunState.HeroId, place },
+                new Dictionary<string, int> { ["days"] = days, ["first"] = there.Been ? 0 : 1 }, new Dictionary<string, string> { ["from"] = run.At!, ["road"] = road.Kind }, new[] { World.Chronicle.Everyone })),
+        };
+        return there.Land ? Runs.Board(run) : run;
+    }
 
     /// <summary>How many days a contract takes, when nobody who keeps the world says.</summary>
     const int Unwatched = 3;
@@ -200,7 +232,7 @@ public sealed class GameTable
 
     /// <summary>The same for the band alone: what the nights will make of it, when nothing else happens. What the world does meanwhile is for nobody
     /// to know.</summary>
-    public RunState Foreseen(RunState run, string where) => (_parts().Select(p => p.Nights(run, where)).FirstOrDefault(n => n is not null) ?? Enumerable.Range(1, Takes).Select(n => NightSpent.Of(n, n, Takes, where))).Aggregate(run, Night);
+    public RunState Foreseen(RunState run, string where) => (_parts().Select(p => p.Nights(run, where)).FirstOrDefault(n => n is not null) ?? Enumerable.Range(1, Takes).Select(n => NightSpent.Of(run.Day + n - 1, n, Takes, where))).Aggregate(run, Night);
 
     /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
     public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);

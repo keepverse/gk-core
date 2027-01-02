@@ -30,10 +30,10 @@ internal sealed class CampPages
 
     IReadOnlyList<OwnSkill> OwnSkills(SpeciesEntry s) => s.Skills.Select(id => _content.Skills[id]).Where(x => !x.Tags.Contains("Strike")).Select(x => new OwnSkill(x.Id, x.Name, x.Slot.ToString(), x.Text)).ToArray();
 
-    public CampView Camp(RunState run, IReadOnlyList<string> warnings)
+    public CampView Camp(RunState run, IReadOnlyList<string> warnings, IWeb? web)
     {
         var troops = run.March(_rules, run.Leaders(_rules)).Select(b => new TroopView(b.Species, b.Name, _rules.Stats(b).StartBodies)).ToArray();
-        return new(Brief(run), troops, Notes(run), run.News, warnings);
+        return new(Brief(run), troops, Notes(run), run.News, warnings, run.Day, run.At is { } at ? web?.Place(at) : null);
     }
 
     IReadOnlyList<string> Notes(RunState run)

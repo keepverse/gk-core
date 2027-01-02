@@ -142,13 +142,13 @@ public sealed class WoundPart : IActorPart, IGamePart
 
     // ----- what time does
 
-    /// <summary>Who stays in camp heals. Who is on the way with a wound gets worse, and may die of it.</summary>
+    /// <summary>Who stays in camp heals. Who is on the way with a wound gets worse, and may die of it; on the road that is everybody.</summary>
     public RunState Night(RunState run, NightSpent night)
     {
         foreach (var p in run.People)
         {
             if (p.Kept.Of<Wound>(Name) is not { } was) continue;
-            var (wound, dies) = Healing.After(R, was, p.Legion is not null || night.Where == NightSpent.Camp || night.Rested ? Through.Rested : Through.Whole);
+            var (wound, dies) = Healing.After(R, was, p.Legion is not null && night.Where != NightSpent.Road || night.Where == NightSpent.Camp || night.Rested ? Through.Rested : Through.Whole);
             run = dies ? Dies(run, p, run.Contract, "", null, home: true) : Now(run, p, wound);
         }
         return run;

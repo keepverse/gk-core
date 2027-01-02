@@ -44,7 +44,8 @@ public sealed record CreationView(IReadOnlyList<SpeciesView> Species, IReadOnlyL
 
 public sealed record TroopView(string Kind, string Name, int Bodies);
 /// <param name="News">How the last contract ended, until the next one is taken.</param>
-public sealed record CampView(HeroBrief Hero, IReadOnlyList<TroopView> Troops, IReadOnlyList<string> Notes, News? News, IReadOnlyList<string> Warnings);
+/// <param name="At">Where the camp stands, or stood last; none where nobody keeps a world.</param>
+public sealed record CampView(HeroBrief Hero, IReadOnlyList<TroopView> Troops, IReadOnlyList<string> Notes, News? News, IReadOnlyList<string> Warnings, int Day, PlaceKnown? At);
 
 /// <param name="Late">The round it enters; none when it is there from the start.</param>
 /// <param name="Facts">What an elite is beyond its species, and what anyone carries.</param>

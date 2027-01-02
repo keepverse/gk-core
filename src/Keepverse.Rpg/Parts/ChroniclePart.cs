@@ -15,6 +15,9 @@ internal sealed class ChroniclePart : IGamePart
         Records = new FactKind.Record[] { new("longest", "rounds", true), new("narrowest", "spared", false, When: "won"), new("largest", "fell", true, When: "won") },
     };
 
+    /// <summary>The camp came to a place by a road.</summary>
+    public static readonly FactKind Arrived = new("arrived", new[] { "days", "first" }, new[] { "from", "road" });
+
     public const string Name = "chronicle";
     public string Id => Name;
 
@@ -45,7 +48,7 @@ internal sealed class ChroniclePart : IGamePart
         var key = FormattableString.Invariant($"fight/{chronicle.Read(kinds: new[] { FightKind.Id }).Count() + 1}");
         return after with
         {
-            Kept = after.Kept.With(Name, chronicle.Write(FightKind, key, fight.Day ?? before.Kept.Of<LandPart.Kept>(LandPart.Name)?.World.Day ?? before.Contract, fight.Where ?? fight.Title, new[] { "hero", foe },
+            Kept = after.Kept.With(Name, chronicle.Write(FightKind, key, fight.Day ?? before.Day, fight.Where ?? fight.Title, new[] { "hero", foe },
                 new Dictionary<string, int>
                 {
                     ["rounds"] = story.Rounds, ["spared"] = story.Spared, ["fell"] = Dead(Side.Enemy), ["lost"] = Dead(Side.Warband),

@@ -124,6 +124,12 @@ public sealed record RunState
 
     public string Place => Battle is not null ? "battle" : Spoils is not null ? "drop" : Out ?? "camp";
 
+    /// <summary>The one calendar of the whole tale. It goes by nights, wherever they are spent.</summary>
+    public int Day { get; init; } = 1;
+
+    /// <summary>The place the camp stands at, and on the road the one it stood at last. None where nobody keeps a world.</summary>
+    public string? At { get; init; }
+
     /// <summary>Where the player is when not at camp: the page of the part that led them out.</summary>
     public string? Out { get; init; }
 

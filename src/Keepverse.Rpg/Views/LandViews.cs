@@ -11,10 +11,10 @@ public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, 
 /// <summary>How the last fight out there went, until something else is done.</summary>
 public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
 
-/// <summary>The lands one can go out to.</summary>
+/// <summary>The lands there are. One goes out to the one the camp stands in, and to no other.</summary>
 public sealed record LandsView(HeroBrief Hero, int Day, IReadOnlyList<LandBrief> Lands);
 
-/// <param name="Closed">Why nobody can go there yet; null for a land that is open.</param>
+/// <param name="Closed">Why nobody can go out there now; null for the land the camp stands in.</param>
 /// <param name="Seen">How many of its parts somebody has been in, out of <paramref name="Parts"/>.</param>
 /// <param name="Ago">Days since anybody was there; null for never.</param>
 /// <param name="Kinds">Creatures that are known to live there.</param>

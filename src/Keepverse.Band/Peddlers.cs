@@ -25,18 +25,20 @@ internal sealed class Peddlers
     PeddlerTuning T => _part.Tuning.Peddler;
     RpgContent C => _rules.Content;
 
-    /// <summary>Somebody stands in camp with a cart.</summary>
-    public bool Here(BandState state) => state.Fights >= T.Every;
+    /// <summary>Somebody stands in camp with a cart. Nobody does on the road, and in some places always.</summary>
+    public bool Here(RunState run, BandState state) => run.Out != NightSpent.Road && (Comes(state) || run.At is { } at && _table.Web(run)?.Place(at).Peddler == true);
+
+    bool Comes(BandState state) => state.Fights >= T.Every;
 
     public BandState Tidied(RunState run, BandState state)
     {
         var next = state.Peddler ?? Coming(run, 1, null);
-        if (Here(state) && next.Gear is null) next = Stocked(run, next);
+        if (Here(run, state) && next.Gear is null) next = Stocked(run, next);
         return ReferenceEquals(next, state.Peddler) ? state : state with { Peddler = next };
     }
 
     /// <summary>Whoever was here goes, and it is known who comes next.</summary>
-    public BandState Left(RunState run, BandState state) => Here(state) && state.Peddler is { } gone ? state with { Fights = 0, Peddler = Coming(run, gone.Number + 1, gone.Name) } : state;
+    public BandState Left(RunState run, BandState state) => Here(run, state) && state.Peddler is { } gone ? state with { Fights = Comes(state) ? 0 : state.Fights, Peddler = Coming(run, gone.Number + 1, gone.Name) } : state;
 
     Peddler Coming(RunState run, int number, string? before)
     {
@@ -256,7 +258,8 @@ internal sealed class Peddlers
     public string? Refuse(RunState run, BandState state, Deal d)
     {
         if (run.Battle is not null) return "Finish the battle first.";
-        if (!Here(state) || state.Peddler is not { Gear: { } gear, People: { } people } p) return state.Peddler is { } next ? FormattableString.Invariant($"Nobody is here to barter with. {next.Name} comes after {T.Every - state.Fights} more {(T.Every - state.Fights == 1 ? "fight" : "fights")}.") : "Nobody is here to barter with.";
+        if (Run.OnTheRoad(run) is { } road) return road;
+        if (!Here(run, state) || state.Peddler is not { Gear: { } gear, People: { } people } p) return state.Peddler is { } next ? FormattableString.Invariant($"Nobody is here to barter with. {next.Name} comes after {T.Every - state.Fights} more {(T.Every - state.Fights == 1 ? "fight" : "fights")}.") : "Nobody is here to barter with.";
         if (run.Out is not null) return $"{p.Name} waits in the camp. Go back there first.";
         foreach (var (good, n) in d.Goods)
             if (run.Goods.GetValueOrDefault(good) is var have && n > have) return C.Goods.Find(good) is { } g ? FormattableString.Invariant($"You carry {have} {g.Name}, not {n}.") : "There is no such good.";

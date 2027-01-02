@@ -119,7 +119,8 @@ public sealed class Stats
     public int CostOf(GroundEntry ground) => _costs.GetOrAdd(ground.Id, _ => Whole("cost", ground.Tag, ground.Cost));
 
     /// <summary>A number of one of its bodies that is counted whole.</summary>
-    public int Amount(string channel) => Whole(channel);
+    /// <param name="on">What it is for, or where.</param>
+    public int Amount(string channel, TagSet? on = null) => Rounding.HalfUp(Exact(channel, on ?? TagSet.Any));
 
     /// <summary>How much of a pool one of its bodies can have, what a night gives back of it, and what a round's time does in a fight.</summary>
     public int Most(PoolEntry pool) => pool.Is is { } there ? Whole(there) : Whole(PoolEntry.MostChannel, pool.Tag, pool.Most);

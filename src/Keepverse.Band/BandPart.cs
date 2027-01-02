@@ -23,7 +23,7 @@ public sealed class BandPart : IActorPart
     public IReadOnlyList<string> Files => new[] { Name };
     public Vocabulary Words { get; } = new(new ChannelWord[] { new(Load, 0, "load", true), new(Slots, 0, "slots", true), new(Heft, 0, "goods weight", true), new(Fits, 0, "goods in a slot", true),
         new(Eats, 0, "food a day, in % of a ration", true, Larder.Ration), new(Drinks, 0, "water a day, in % of a ration", true, Larder.Ration), new(Tires, 0, "stamina for a day's march") },
-        tags: new[] { "Liquid", "Dense", "Long", "Fresh", "Fine" });
+        tags: new[] { "Liquid", "Dense", "Long", "Fresh", "Fine", "Grass" });
 
     BandTuning? _tuning;
     public BandTuning Tuning => _tuning ?? throw new InvalidOperationException("band.json was not read");

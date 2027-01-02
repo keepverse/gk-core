@@ -20,7 +20,7 @@ public class OldSaveTests
     {
         var game = WholeGame.In(Beside("content"), () => 1);
         var run = game.Load(File.ReadAllText(Beside("Saves", save + ".json")));
-        foreach (var page in new[] { "camp", "contracts", "hero", "tree", "compendium", "legion", "altar", "people", "burden", "market", "hauls" })
+        foreach (var page in new[] { "camp", "contracts", "hero", "tree", "compendium", "legion", "altar", "people", "burden", "market", "hauls", "lands", "quests", "road" })
             Assert.NotNull(game.Read(run, page).Value);
         Assert.Equal(game.Save(run), game.Save(game.Load(game.Save(run))));
     }

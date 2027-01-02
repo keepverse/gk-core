@@ -18,7 +18,7 @@ internal sealed class HeroPart : IGamePart
     public IEnumerable<Page> Pages => new Page[]
     {
         new("creation", _ => new(_pages.Creation()), Begins: true),
-        new("camp", run => new(_pages.Camp(run, _table.Warnings(run)))),
+        new("camp", run => new(_pages.Camp(run, _table.Warnings(run), _table.Web(run)))),
         new("hero", run => new(_pages.Hero(run))) { Of = (run, who) => Somebody(run, who, () => _pages.Hero(run, who)) },
         new("tree", run => new(_pages.Tree(run))) { Of = (run, who) => Somebody(run, who, () => _pages.Tree(run, who)) },
     };

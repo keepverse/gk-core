@@ -60,7 +60,8 @@ public sealed class Run
 
     internal static Item Plain(string id, string item) => new(id, item, Rarity.Plain, 1, Array.Empty<string>());
 
-    RunState Board(RunState run)
+    /// <summary>A new board of contracts.</summary>
+    internal RunState Board(RunState run)
     {
         var prizes = new DropMaker(_rules, run);
         var offers = OfferMaker.Draw(_rules, run, prizes);
@@ -69,13 +70,13 @@ public sealed class Run
 
     /// <summary>Stays in camp for as long as a fight takes. Somebody else takes the best contract of the board meanwhile; the last one
     /// nobody wants, so that there is always a way on.</summary>
-    public RunStep Rest(RunState run) => (run.Place == "camp" ? null : Busy(run) ?? "Come back to camp first.") is { } why ? RunStep.No(run, why)
+    public RunStep Rest(RunState run) => (run.Place == "camp" ? null : Busy(run) ?? OnTheRoad(run) ?? "Come back to camp first.") is { } why ? RunStep.No(run, why)
         : RunStep.To(run with { Offers = run.Offers.Take(Math.Max(1, run.Offers.Count - 1)).ToArray(), News = null });
 
     public RunStep Take(RunState run, string offer)
     {
         if (Busy(run) is { } why) return RunStep.No(run, why);
-        if (run.Out is not null) return RunStep.No(run, "The board hangs in the camp. Go back there first.");
+        if (run.Out is not null) return RunStep.No(run, OnTheRoad(run) ?? "The board hangs in the camp. Go back there first.");
         if (run.Offers.FirstOrDefault(o => o.Id == offer) is not { } chosen) return RunStep.No(run, "That contract is not on the board.");
         return Begin(run with { Taken = chosen, Offers = Array.Empty<Offer>(), News = null }, chosen.Fight);
     }
@@ -214,6 +215,8 @@ public sealed class Run
     internal string NoteOf(RunState run) => run.Battle is { } log ? log.Fight.Title : run.News is { } news ? _content.Words.Say(news.Won ? "camp.won" : "camp.lost", news.Xp) : "";
 
     internal GearSlot SlotOf(Item item) => _content.Bases[item.Base].Slot;
+
+    public static string? OnTheRoad(RunState run) => run.Out == NightSpent.Road ? "You are on the road, and there is no camp before you arrive." : null;
 
     static string? Busy(RunState run) => run.Place switch
     {

@@ -20,6 +20,6 @@ public static class WholeGame
         var world = WorldContent.Load(land);
         return new Game(RpgContent.Load(content, more.Concat(new IActorPart[] { legion, altar, wounds, pacts, patron, captures, fusion, outfits, companies, standard, sets, band }).ToArray()), newSeed, table => new LegionGamePart(legion, table), table => new AltarPart(altar, table),
             table => new RenownPart(table), table => new WoundPart(wounds, table), table => new PactPart(pacts, table), table => new PatronPart(patron, table), table => new CapturePart(captures, table), table => new FusionPart(fusion, table), table => new OutfitPart(outfits, table), table => new CompanyPart(companies, table), table => new StandardPart(standard, table), table => new SetPart(sets, table),
-            LandPart.With(world), QuestPart.With(world, Path.Combine(land, "quests.json")), table => new BandGamePart(band, table));
+            LandPart.With(world), QuestPart.With(world, Path.Combine(land, "quests.json")), table => new BandGamePart(band, table), table => new RoadPart(band, table));
     }
 }

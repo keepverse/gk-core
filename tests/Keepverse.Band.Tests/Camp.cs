@@ -27,8 +27,8 @@ sealed class Camp
     {
         var legion = new LegionPart();
         var content = RpgContent.Parse(Files(change), legion, Part);
-        Func<GameTable, IGamePart> legions = t => new LegionGamePart(legion, t), band = t => new BandGamePart(Part, Table = t);
-        Game = new(content, () => 1, (last ? new[] { legions, band } : new[] { band, legions }).Concat(land is null ? Array.Empty<Func<GameTable, IGamePart>>() : new[] { land }).ToArray());
+        Func<GameTable, IGamePart> legions = t => new LegionGamePart(legion, t), band = t => new BandGamePart(Part, Table = t), roads = t => new RoadPart(Part, t);
+        Game = new(content, () => 1, (last ? new[] { legions, band, roads } : new[] { band, legions, roads }).Concat(land is null ? Array.Empty<Func<GameTable, IGamePart>>() : new[] { land }).ToArray());
     }
 
     static Dictionary<string, string> Files(Action<string, JsonNode>? change) => RpgContent.Files.Append("legion").Append("band").ToDictionary(f => f, f =>

@@ -69,7 +69,7 @@ internal sealed class CompendiumPart : IGamePart
         IReadOnlyList<Item> Anew(IReadOnlyList<Item> items) => items.Select(i => i == old ? made : i).ToArray();
         var after = old is null ? kept with { Bag = run.Bag.Append(made).ToArray() } : kept.With(RunState.HeroId, p => p with { Worn = Anew(p.Worn) }) with { Bag = Anew(run.Bag) };
         var (w, told) = (run.Kept.Of<LandPart.Kept>(LandPart.Name)?.World, ChroniclePart.Of(run));
-        return RunStep.To(after with { Kept = after.Kept.With(ChroniclePart.Name, told.Write(MadeKind, $"made/{made.Id}/{told.Facts.Count}", w?.Day ?? run.Contract, w?.Page.ZoneAt(w.Page.Camp).Name ?? "", new[] { RunState.HeroId },
+        return RunStep.To(after with { Kept = after.Kept.With(ChroniclePart.Name, told.Write(MadeKind, $"made/{made.Id}/{told.Facts.Count}", run.Day, w?.Page.ZoneAt(w.Page.Camp).Name ?? "", new[] { RunState.HeroId },
             new Dictionary<string, int> { ["level"] = made.Level }, new Dictionary<string, string> { ["made"] = made.Base }, new[] { Chronicle.Everyone })) });
     }
 
