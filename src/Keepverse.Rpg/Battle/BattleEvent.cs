@@ -58,6 +58,10 @@ public sealed record Ended(string Result) : BattleEvent;
 public sealed record PutDown(string Actor, Hex At) : BattleEvent;
 /// <summary>The same, because its bearer fell.</summary>
 public sealed record LeftBehind(string Actor, Hex At) : BattleEvent;
-/// <param name="Owner">Whose pack it was.</param>
-/// <param name="Left">Percent of it that is left.</param>
-public sealed record Spoiled(string Actor, Hex At, string Owner, int Left) : BattleEvent;
+/// <summary>An enemy has a pack on its back now.</summary>
+/// <param name="Owner">Who bore it first.</param>
+public sealed record TakenUp(string Actor, Hex At, string Owner) : BattleEvent;
+/// <summary>It lies on the ground again, because that one fell.</summary>
+public sealed record Dropped(string Actor, Hex At, string Owner) : BattleEvent;
+/// <summary>It went over the rim with that one, for good.</summary>
+public sealed record CarriedOff(string Actor, string Owner) : BattleEvent;
