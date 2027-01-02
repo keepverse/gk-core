@@ -105,7 +105,7 @@ public sealed class PactPart : IActorPart, IGamePart
     {
         Changes("pact.bind", (run, p) => Of(p) is { Bound: true } ? No(run, $"{p.Name} serves you already.") : Kept(run) >= Places(run) ? No(run, $"You keep {Places(run)} pacts, and can keep no more.") : Done(Now(run, p, (Of(p) ?? new(R.Begins, false)) with { Bound = true }))),
         Changes("pact.release", (run, p) => Of(p) is not { Bound: true } pact ? No(run, $"No pact binds {p.Name}.") : p.Legion is null ? No(run, $"{p.Name} marches. Send them to camp first.") : Done(Now(run, p, pact with { Bound = false }))),
-        Changes("pact.ritual", (run, p) => Of(p) is not { Bound: true } pact ? No(run, $"No pact binds {p.Name}.") : pact.Loyalty >= R.Most ? No(run, $"{p.Name} could not be more loyal.")
+        Changes("pact.ritual", (run, p) => Of(p) is not { Bound: true } pact ? No(run, $"No pact binds {p.Name}.") : pact.Loyalty >= R.Begins ? No(run, $"{p.Name} holds nothing against you. More trust is only won by marching together.")
             : Purse.Short(run, Price(p)) is { } poor ? No(run, poor) : Done(Purse.Pays(Now(run, p, Pacts.Honoured(R, pact, TemperOf(run, p.Id))), Price(p)))),
         new Command("pact.place", (run, _) => Pacts.PriceOfPlace(R, Of(run).Bought) is var price && Fighting(run) is { } why ? No(run, why) : Purse.Short(run, price) is { } poor ? No(run, poor)
             : Done(Purse.Pays(run with { Kept = run.Kept.With(Name, new PactState(Of(run).Bought + 1)) }, price))) { Gives = step => View(step.Run), Shows = (_, step, _) => View(step.Run) },

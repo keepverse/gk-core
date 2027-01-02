@@ -67,8 +67,10 @@ public sealed class Run
         return run with { Offers = offers, Seen = prizes.Seen, Captains = offers.Where(o => o.Fight.Captain is not null).Select(o => new Captain(o.Fight.Captain!.Species, o.Fight.Opening)).ToArray() };
     }
 
-    /// <summary>Stays in camp for as long as a fight takes. Others take the contracts of this board meanwhile.</summary>
-    public RunStep Rest(RunState run) => (run.Place == "camp" ? null : Busy(run) ?? "Come back to camp first.") is { } why ? RunStep.No(run, why) : RunStep.To(Board(run with { Contract = run.Contract + 1, News = null }));
+    /// <summary>Stays in camp for as long as a fight takes. Somebody else takes the best contract of the board meanwhile; the last one
+    /// nobody wants, so that there is always a way on.</summary>
+    public RunStep Rest(RunState run) => (run.Place == "camp" ? null : Busy(run) ?? "Come back to camp first.") is { } why ? RunStep.No(run, why)
+        : RunStep.To(run with { Offers = run.Offers.Take(Math.Max(1, run.Offers.Count - 1)).ToArray(), News = null });
 
     public RunStep Take(RunState run, string offer)
     {
@@ -119,7 +121,8 @@ public sealed class Run
         var fallen = foes.Where(f => f.Build.Unique && f.Fell).Select(f => f.Build.Name);
         var after = Earned(run with { Battle = null, Live = null, Taken = null, Fallen = run.Fallen.Union(fallen).ToArray() }, live, xp);
         after = after with { News = new News(won, xp, after.Hero.Level(_content) > run.Hero.Level(_content)) };
-        if (won) after = after with { Lost = after.Lost.Where(i => i.Id != contract.Promised.Id).ToArray() };
+        // What one of the player's dead wore comes home by itself; it is no prize to choose.
+        if (won && contract.Promised.Once is not null) after = after with { Lost = after.Lost.Where(i => i.Id != contract.Promised.Id).ToArray(), Bag = after.Bag.Append(contract.Promised).ToArray() };
         if (!won) return RunStep.To(Board(after with { Contract = run.Contract + 1 }));
         var prizes = new DropMaker(_rules, after);
         var spoils = prizes.Table(contract, heroFell: live.Fighters[0].Fell);

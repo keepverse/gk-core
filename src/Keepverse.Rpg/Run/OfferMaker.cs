@@ -1,3 +1,4 @@
+using System.Globalization;
 using Keepverse.Actor;
 
 namespace Keepverse.Rpg;
@@ -18,19 +19,24 @@ internal static class OfferMaker
         return drafts.Zip(Openings(c, run, drafts), (d, o) => Place(c, run, d, o, promised[d])).ToArray();
     }
 
+    /// <summary>Everybody of a kind who leads in this tale: some with a name of their own, and then those who come after them.</summary>
+    internal static IReadOnlyList<string> LeadersOf(RpgContent c, ulong seed, string species)
+    {
+        var (t, kinds) = (c.Tuning, c.Species.All.Where(s => s.Foe is not null).Select(s => s.Id).ToArray());
+        var at = Array.IndexOf(kinds, species);
+        var own = RandomStream.Of(seed, "who").Pick(t.EliteNames, t.EliteNames.Count).Where((_, n) => n % kinds.Length == at % t.EliteNames.Count).ToArray();
+        return own.Concat(t.EliteHeirs.SelectMany(heir => own.Select(n => string.Format(CultureInfo.InvariantCulture, heir, n)))).ToArray();
+    }
+
     /// <summary>The captains of a contract with their names. A name is somebody: of one kind, with one trait and one love all tale
     /// long. Nobody who has fallen comes back, and nobody leads two contracts of a board, as long as there are others.</summary>
     static Draft Named(RpgContent c, RunState run, IReadOnlyList<Draft> board, Draft draft)
     {
-        var (taken, all) = (board.SelectMany(d => d.Foes).Select(f => f.Title).OfType<string>().ToHashSet(), c.Species.All.Where(s => s.Foe is not null).ToArray());
-        var draw = run.Draw("name", draft.Rule.Id);
-        string KindOf(string name) => RandomStream.Of(run.Seed, "who/" + name).Pick(all).Id;
+        var taken = board.SelectMany(d => d.Foes).Select(f => f.Title).OfType<string>().ToHashSet();
         Foe Somebody(Foe f)
         {
-            var here = c.Tuning.EliteNames.Where(n => !taken.Contains(n)).ToArray();
-            var alive = here.Where(n => !run.Fallen.Contains(n)).ToArray();
-            var fit = alive.Where(n => KindOf(n) == f.Species).ToArray();
-            var name = draw.Pick(fit.Length > 0 ? fit : alive.Length > 0 ? alive : here.Length > 0 ? here : c.Tuning.EliteNames);
+            var all = LeadersOf(c, run.Seed, f.Species);
+            var name = all.FirstOrDefault(n => !taken.Contains(n) && !run.Fallen.Contains(n)) ?? all.FirstOrDefault(n => !taken.Contains(n)) ?? all[0];
             taken.Add(name);
             var own = RandomStream.Of(run.Seed, $"who/{name}/{f.Species}");
             return f with { Title = name, Trait = own.Pick(c.Species[f.Species].Traits), Leans = own.Pick(c.Attributes.All).Id };

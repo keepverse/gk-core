@@ -59,6 +59,9 @@ public sealed record RunState
     public int Born { get; init; }
 
     public const string HeroId = "hero";
+
+    /// <summary>Who the player is among these people. Heroes may be many, the player is one: only their death stops a tale.</summary>
+    public string Player { get; init; } = HeroId;
     public static string StackId(int born) => FormattableString.Invariant($"stack-{born}");
 
     /// <summary>With one more stack beside those there are.</summary>

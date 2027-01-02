@@ -27,7 +27,8 @@ public static class Pacts
 {
     public static Pact Fought(PactRules r, Pact was, Temper temper, bool won) => was with { Loyalty = Math.Clamp(was.Loyalty + (won ? r.Won * temper.Gain / 100 : -r.Lost), 0, r.Most) };
 
-    public static Pact Honoured(PactRules r, Pact was, Temper temper) => was with { Loyalty = Math.Min(r.Most, was.Loyalty + r.Ritual * temper.Gain / 100) };
+    /// <summary>A ritual mends what defeats took. More than they came with is only won by serving.</summary>
+    public static Pact Honoured(PactRules r, Pact was, Temper temper) => was with { Loyalty = Math.Max(was.Loyalty, Math.Min(r.Begins, was.Loyalty + r.Ritual * temper.Gain / 100)) };
 
     public static Pact Starved(PactRules r, Pact was, Temper temper) => was with { Loyalty = Math.Max(Math.Min(was.Loyalty, r.Refuses), was.Loyalty - r.Hungry * temper.Decay / 100) };
 

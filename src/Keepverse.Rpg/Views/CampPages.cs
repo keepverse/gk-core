@@ -17,7 +17,7 @@ internal sealed class CampPages
 
     public IReadOnlyList<ChangeView> Changes(RunState before, RunState after, string who = RunState.HeroId) => Sheet(before, who).To(Sheet(after, who));
 
-    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run))).ToArray(), true, lost);
+    public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost) => new(saves.Select(s => new SaveView(s.Id, Brief(s.Run with { Save = s.Id }), _run.NoteOf(s.Run), s.Run.Over)).ToArray(), true, lost);
 
     public CreationView Creation()
     {

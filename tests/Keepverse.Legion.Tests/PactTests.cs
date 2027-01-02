@@ -47,8 +47,9 @@ public class PactTests
         run = Do(run, "legion.station", new { who = who[2], marches = true });
         Assert.Contains("camp first", No(run, "pact.release", new { who = who[2] }));
         // Whoever is let go forgets nothing.
-        run = Do(Do(run, "pact.ritual", new { who = who[0] }), "pact.release", new { who = who[0] });
-        Assert.True(View(run).People[0] is { Bound: false, Loyalty: > 300 });
+        Assert.Contains("only won by marching", No(run, "pact.ritual", new { who = who[0] }));
+        run = Do(run, "pact.release", new { who = who[0] });
+        Assert.True(View(run).People[0] is { Bound: false, Loyalty: 300 });
     }
 
     [Fact]

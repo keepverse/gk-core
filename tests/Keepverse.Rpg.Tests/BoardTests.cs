@@ -49,17 +49,17 @@ public sealed class BoardTests
     [Fact]
     public void A_captain_who_fell_does_not_come_back_while_others_are_left()
     {
-        var names = Pack.Content.Tuning.EliteNames;
         for (var seed = 1UL; seed <= 4; seed++)
         {
             var run = GrownHero.Of("Ram", 6).Run(seed * 49979687);
-            var dead = new HashSet<string>();
-            for (var i = 0; i < names.Count + 4; i++)
+            var (dead, kinds) = (new HashSet<string>(), new Dictionary<string, string>());
+            for (var i = 0; i < 40; i++)
             {
                 var led = run.Offers.Where(o => o.Fight.Captain is not null).ToArray();
                 Assert.Equal(led.Length, led.Select(o => o.Fight.Captain!.Title).Distinct().Count());
-                // Three names are on a board at once, so the last few have to do for more than one.
-                if (names.Count - dead.Count >= led.Length) Assert.DoesNotContain(led, o => dead.Contains(o.Fight.Captain!.Title!));
+                Assert.DoesNotContain(led, o => dead.Contains(o.Fight.Captain!.Title!));
+                // A name is of one kind, whoever it is and whenever they come.
+                Assert.All(led, o => Assert.Equal(o.Fight.Captain!.Species, kinds.TryGetValue(o.Fight.Captain!.Title!, out var kind) ? kind : kinds[o.Fight.Captain!.Title!] = o.Fight.Captain!.Species));
                 dead.Add(led[0].Fight.Captain!.Title!);
                 run = Beat(run, led[0]);
             }

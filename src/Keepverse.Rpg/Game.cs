@@ -107,7 +107,7 @@ public sealed class Game
     {
         if (!_commands.TryGetValue(command, out var c)) return refuse($"There is no command '{command}'.");
         if (run is null && !c.Begins) return refuse(Nobody);
-        if (run?.Over is { } end && !c.Begins) return refuse(end);
+        if (run?.Over is { } end && !c.Begins && !c.Ever) return refuse(end);
         try { return go(c, run ?? new RunState()); }
         catch (JsonException e) { return refuse($"That command cannot be read: {e.Message}"); }
     }

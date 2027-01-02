@@ -27,12 +27,12 @@ public sealed class DropMaker
     /// <summary>What this hero has seen once everything made here is shown.</summary>
     public IReadOnlyList<string> Seen => _seen;
 
-    /// <summary>What a won contract puts on the table: the promised item and one for each other slot.</summary>
+    /// <summary>What a won contract puts on the table: the promised item and one for each other slot. What one of the player's dead wore is theirs already.</summary>
     public Spoils Table(Offer offer, bool heroFell)
     {
         var (t, level) = (_content.Tuning.Contract, offer.Fight.Level);
         var draw = _run.Draw("drop", offer.Id);
-        var table = new List<Item> { offer.Promised };
+        var table = offer.Promised.Once is null ? new List<Item> { offer.Promised } : new();
         string Id(GearSlot slot) => $"i{_run.Contract}-{slot.ToString().ToLowerInvariant()}";
         // One win always offers a fabled item; the promise may already be it. It takes its place whatever its slot.
         if (_run.Won + 1 == t.FabledWin && offer.Promised.Fabled is null && _fresh.Count > 0)
