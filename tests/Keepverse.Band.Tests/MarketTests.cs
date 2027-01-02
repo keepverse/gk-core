@@ -22,7 +22,10 @@ public sealed class MarketTests
         for (var fight = 1; fight <= 3; fight++)
         {
             Assert.False(Camp.Market(run).Here);
+            // Running away is no fight.
             run = Camp.Pick(Camp.Fight(run, enough: _ => true));
+            Assert.Equal(4 - fight, Camp.Market(run).Peddler.Fights);
+            run = Camp.Pick(Camp.Fight(run, enough: s => s.Fighters.Any(f => f.Bodies < f.StartBodies)));
         }
         var market = Camp.Market(run);
         Assert.Equal((true, 0, known.Name, 3, 2), (market.Here, market.Peddler.Fights, market.Peddler.Name, market.Gear.Count, market.People.Count));
@@ -82,15 +85,15 @@ public sealed class MarketTests
         // At level 1 two kinds are for hire, and one marches already.
         var people = Camp.Market(run).People.ToDictionary(p => p.Kind);
         Assert.Equal(new[] { "foe.post", "foe.walker" }, people.Keys.OrderBy(k => k));
-        Assert.Equal("Only " + people["foe.post"].Bodies + " post would come.", Camp.No(run, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.post", 9))));
-        run = Camp.Send(run, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.post", 2)));
+        Assert.Equal("Only " + people["foe.post"].Bodies + " post would come.", Camp.No(run, "market.barter", Deal(Of("good.lead", 14), bodies: Of("foe.post", 9))));
+        run = Camp.Send(run, "market.barter", Deal(Of("good.lead", 14), bodies: Of("foe.post", 2)));
         Assert.Equal((1, 22), (run.Stacks.Count, run.Stacks[0].Bodies));
-        run = Camp.Send(run, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 2)));
+        run = Camp.Send(run, "market.barter", Deal(Of("good.lead", 14), bodies: Of("foe.walker", 2)));
         Assert.Equal(("foe.walker", 2, true), (run.Stacks[1].Species, run.Stacks[1].Bodies, Camp.State(run).Backs.ContainsKey(run.Stacks[1].Id)));
         Assert.Equal("You take nothing for it.", Camp.No(run, "market.barter", Deal(Of("good.lead", 1))));
 
         var full = Camp.Later(Camp.With(Camp.Start(1, Enumerable.Repeat(("foe.post", 3), 8).ToArray()), ("good.lead", 30)), 3);
-        Assert.Equal("A legion has 8 places for stacks, and all are taken.", Camp.No(full, "market.barter", Deal(Of("good.lead", 9), bodies: Of("foe.walker", 1))));
+        Assert.Equal("A legion has 8 places for stacks, and all are taken.", Camp.No(full, "market.barter", Deal(Of("good.lead", 14), bodies: Of("foe.walker", 1))));
     }
 
     /// <summary>A spare piece fetches a quarter of its worth here, and every page says that and not what it is worth.</summary>

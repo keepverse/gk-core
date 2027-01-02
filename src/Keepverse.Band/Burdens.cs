@@ -205,7 +205,8 @@ internal sealed class Burdens
 
     /// <summary>Whoever won takes what lies on the field, of both sides, as far as it was not spoiled. Whoever lost leaves all of it
     /// there. What is on a living back goes home with it. It does not matter who else has heard of the fight already: whoever has
-    /// left since has taken along their pack, and it is not among the backs any more.</summary>
+    /// left since has taken along their pack, and it is not among the backs any more.
+    /// A field where nobody fell was no fight: running away does not bring the peddler nearer.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
         var state = BandState.Of(after) ?? BandState.New;
@@ -221,7 +222,7 @@ internal sealed class Burdens
             }
         var taken = story.Piles.Where(p => p.Side == Side.Enemy).Select(Left).Aggregate(Packs.Empty, Packs.Plus);
         (after, var lost) = Give(after, missing);
-        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + 1 }).In(Take(after, taken, Array.Empty<Item>()));
+        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + (story.Fallen.Count > 0 ? 1 : 0) }).In(Take(after, taken, Array.Empty<Item>()));
     }
 
     /// <summary>Whoever goes for good takes along what it bears. What the player put on a back goes with the bodies.</summary>
