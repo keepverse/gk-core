@@ -1,3 +1,5 @@
+using Keepverse.Server;
+
 namespace Keepverse.Balance;
 
 /// <summary>What one fight said.</summary>
@@ -14,7 +16,7 @@ sealed class Arena(string folder)
     /// <summary>The rules with enemies of this strength.</summary>
     public RpgRules Rules(double strength = 1)
     {
-        lock (_rules) return _rules.TryGetValue(strength, out var r) ? r : _rules[strength] = new RpgRules(RpgContent.Load(folder, new Handicap(strength)));
+        lock (_rules) return _rules.TryGetValue(strength, out var r) ? r : _rules[strength] = WholeGame.In(folder, Path.Combine(folder, "..", "world"), () => 1, new Handicap(strength)).Rules;
     }
 
     public RpgContent Content => Rules().Content;

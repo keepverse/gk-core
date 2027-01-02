@@ -14,7 +14,8 @@
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Keepverse.Rpg\Keepverse.Rpg.csproj" />
+    <!-- The whole game is joined there, so a system that joins it is measured too. -->
+    <ProjectReference Include="..\..\src\Keepverse.Server\Keepverse.Server.csproj" />
     <Using Include="Keepverse.Kernel" />
     <Using Include="Keepverse.Rpg" />
   </ItemGroup>
