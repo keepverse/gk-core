@@ -32,9 +32,12 @@ public sealed record Build(string Species, string Name, int Level, Side Side, in
 
     /// <summary>The scores of someone of this level who spends every point the way its species does: each score by its
     /// share, what is left over to those who were cut shortest.</summary>
-    public static IReadOnlyDictionary<string, int> ScoresOf(RpgContent content, string species, int level)
+    /// <param name="leans">An attribute they love beside what their kind does, so that two of one kind are not the same.</param>
+    public static IReadOnlyDictionary<string, int> ScoresOf(RpgContent content, string species, int level, string? leans = null)
     {
         var (share, points) = (content.Species[species].Share, content.Tuning.PointsAt(level));
+        if (leans is not null)
+            share = content.Attributes.All.ToDictionary(a => a.Id, a => share.GetValueOrDefault(a.Id) * (100 - content.Tuning.Leaning) / 100 + (a.Id == leans ? SpeciesEntry.WholeShare * content.Tuning.Leaning / 100 : 0));
         var scores = new SortedDictionary<string, int>(content.Attributes.All.ToDictionary(a => a.Id, a => 1 + points * share.GetValueOrDefault(a.Id) / SpeciesEntry.WholeShare), StringComparer.Ordinal);
         var left = points + scores.Count - scores.Values.Sum();
         foreach (var id in share.OrderByDescending(x => points * x.Value % SpeciesEntry.WholeShare).ThenBy(x => x.Key, StringComparer.Ordinal).Take(left).Select(x => x.Key)) scores[id]++;

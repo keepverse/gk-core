@@ -174,6 +174,6 @@ internal static class OfferMaker
                 }
         }
 
-        return kinds.Select((x, i) => i < elites ? new Foe(x.Id, 1, true, names[i], default, Trait: draw.Pick(x.Traits)) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
+        return kinds.Select((x, i) => i < elites ? new Foe(x.Id, 1, true, names[i], default, Trait: draw.Pick(x.Traits), Leans: draw.Pick(c.Attributes.All).Id) : new Foe(x.Id, bodies[i], false, null, default)).ToArray();
     }
 }
