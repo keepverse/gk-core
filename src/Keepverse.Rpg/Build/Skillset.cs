@@ -4,9 +4,12 @@ namespace Keepverse.Rpg;
 /// everybody can do takes no place.</summary>
 public static class Skillset
 {
+    /// <summary>Whether it takes a place.</summary>
+    public static bool Places(RpgContent c, string species, string skill) => c.Tuning.Learn.Contains(skill) && !c.Species[species].Skills.Contains(skill) && c.Skills[skill].Need.Scores.Count > 0;
+
     /// <summary>Everything these scores have earned, beyond what the species is born with and what asks for none.</summary>
     public static IReadOnlyList<string> Earned(RpgContent c, string species, IReadOnlyDictionary<string, int> scores) =>
-        c.Tuning.Learn.Where(id => !c.Species[species].Skills.Contains(id) && c.Skills[id].Need.Scores.Count > 0 && c.Skills[id].Need.Scores.All(n => scores.GetValueOrDefault(n.Key) >= n.Value)).ToArray();
+        c.Tuning.Learn.Where(id => Places(c, species, id) && c.Skills[id].Need.Scores.All(n => scores.GetValueOrDefault(n.Key) >= n.Value)).ToArray();
 
     /// <summary>What they learn from: everything but what they have learned and left at home. What is not earned yet stays in sight,
     /// and waits.</summary>

@@ -20,7 +20,7 @@ public class SkillsetTests
     {
         var (run, born) = (Camp(8), C.Species["species.korrin"].Skills);
         // What everybody can do takes no place either.
-        var free = born.Concat(C.Tuning.Learn.Where(id => C.Skills[id].Need == Need.None)).Distinct().ToArray();
+        var free = born.Concat(C.Tuning.Learn.Where(id => C.Skills[id].Need.Scores.Count == 0)).Distinct().ToArray();
         var earned = Skillset.Earned(C, "species.korrin", run.Hero.Scores);
         Assert.True(earned.Count > C.Tuning.SkillPlaces);
         // Whoever never chose takes what asked most.
