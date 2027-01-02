@@ -22,6 +22,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   creatures | make NAME | chronicle                         the book of wild creatures; what their parts make; what has happened
   out | map | home                                          leave camp for the land; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
+  on                                                        goes on with a way of several days until they are there or something happens
   burn|freeze|smash|clear C,R | try burn C,R ...            change a hex beside the legion; `deeds` lists them, and who can
                                                             creeping sees further and costs double a step, and whoever is attacked from there is found resting
   attack NAME | use NAME [smash|clear|...]                  wild creatures or a thing beside the legion, by the letter on the map
@@ -260,6 +261,10 @@ def hexed(text):
     return {"q": c - r // 2, "r": r}
 
 
+# Friendly is not yet willing: who would come along says so.
+TEMPER = {"eager": "friendly", "open": "calm", "wary": "wary", "hostile": "hostile"}
+
+
 def lettered(v):
     """Capitals are wild creatures, small letters things, and each keeps its letter."""
     all, late = {}, []
@@ -286,14 +291,14 @@ def land(v):
     print("@ you, ^ camp, ? nobody has been there, ' not seen today; " + ("! may burn tonight, or something foretold begins there; " if hot else "") + ", ".join(f"{k} {v['words'][g]['name']}" for k, g in v["legend"].items()))
     for n in v["names"]: print(f"  {n['name']} at {spot(n['at'])}{'' if n['seen'] else ', they say'}")
     for k, p in lettered(v).items():
-        when = "they say" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
+        when = f"they say, {'today' if p['ago'] == 0 else '%d days ago' % p['ago']}" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
         head = f"  {k} {p['name']} at {spot(p['at'])}, {when}: "
         if p["kind"] == "wild":
-            print(head + f"{p['bodies']} bodies, level {p['level']}, {p['mood']}" + (f", they live around {spot(p['home'])}" if p["home"] else "") + (f"; they would COME ALONG today for {p['asks']} souls each: `try welcome {k}`" if p["asks"] else ""))
+            print(head + f"{p['bodies']} bodies, level {p['level']}, {TEMPER[p['mood']]}" + (f", they live around {spot(p['home'])}" if p["home"] else "") + (f"; they would COME ALONG today for {p['asks']} souls each: `try welcome {k}`" if p["asks"] else ""))
         else:
             print(head + f"{p['state']}. {p['text']}")
             for u in p["uses"]:
-                gives = [f"{g['name']} (you have {g['have']}{', for the ' + ' and the '.join(g['uses']) if g['uses'] else ''})" for g in u["gives"]] + ([f"see {u['sees']} hexes far"] if u["sees"] else [])
+                gives = [f"{g['have']} {g['name']}{', for the ' + ' and the '.join(g['uses']) if g['uses'] else ''}" for g in u["gives"]] + ([f"see {u['sees']} hexes far"] if u["sees"] else [])
                 print(f"     `use {k}{' ' + u['deed'].lower() if u['deed'] else ''}`" + (f": {', '.join(gives)}" if gives else "") + (f", for {u['effort']} effort" if u["effort"] else ""))
         if f := p["fortune"]:
             left = ", ".join(f"{g['count'] if 'count' in g else ''} {g['name']}".strip() for g in f["leaves"])
@@ -309,7 +314,7 @@ def quests(v):
     if v["nothing"]: print(v["nothing"])
     for n, q in enumerate(v["quests"], 1):
         what = {"fell": f"fell {q['need']} {q['of']}", "bring": f"bring {q['need']} {q['of']}", "ward": f"keep off the {q['of']}"}[q["asks"]]
-        print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {q['left']} days left. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." + (f" `promise {n}`" if q["state"] == "offered" else f" `deliver {n}`" if q["state"] in ("ready", "over") else ""))
+        print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {q['left']} days left. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." + (f" `promise {n}`" if q["state"] == "offered" else f" `deliver {n}`" if q["state"] == "ready" else f" It cannot be done any more: `deliver {n}` crosses it off, and that breaks your word" if q["state"] == "over" else ""))
 
 
 def fighting(p):
@@ -325,8 +330,9 @@ def deed(v, name):
     return find(v["deeds"], name, "name", "id")["id"]
 
 
-def happened(v, told):
-    names = {p["id"]: f"{k} {p['name']}" for k, p in lettered(v).items()} | {g["id"]: g["name"] for g in v["goods"]}
+def happened(v, told, before=None):
+    """`before` is the page they were on, which knows the names of those who have gone since."""
+    names = {p["id"]: f"{k} {p['name']}" for page in (before, v) if page for k, p in lettered(page).items()} | {g["id"]: g["name"] for g in v["goods"]}
     walked = [t for t in told if t["what"] == "moved"]
     if walked: print(f"  walked {' '.join(spot(t['at']) for t in walked)} for {sum(t['numbers']['effort'] for t in walked)} effort")
     for t in told:
@@ -532,14 +538,25 @@ def act(p, words):
             fits = [u for u in thing["uses"] if not rest[1:] or (u["deed"] or "hand").lower() == rest[1]]
             if not fits: raise Refused(f"nobody can {rest[1]} that; there is " + ", ".join((u["deed"] or "hand").lower() for u in thing["uses"]))
             give = {"thing": thing["id"], "with": fits[0]["with"]}
+        before = p.read("map")
         r = p.send({"walk": "land.go", "creep": "land.creep", "rise": "land.creep", "halt": "land.halt", "night": "land.end", "use": "land.use"}[do], **give)
-        happened(r["map"], r["told"])
+        happened(r["map"], r["told"], before)
         if r["place"] == "battle":
             v = p.read("battle")
             if v["before"]: told(v, v["before"]["events"])
             field(v)
         else: land(r["map"])
         return {"day": r["map"]["day"], "told": r["told"]}
+    elif do == "on":
+        # Night after night on the way, until they are there or something happens.
+        quiet = {"moved", "roamed", "changed", "tracks"}
+        for _ in range(20):
+            before = p.read("map")
+            if not before["legions"][0]["goal"]: raise Refused("nobody is on the way: `walk C,R` first")
+            r = p.send("land.end"); happened(r["map"], r["told"], before)
+            if r["place"] == "battle": field(p.read("battle")); return
+            if not r["map"]["legions"][0]["goal"] or any(t["what"] not in quiet for t in r["told"]): break
+        land(r["map"])
     elif do == "welcome":
         met = lettered(p.read("map")).get(rest[0])
         if not met: raise Refused("nobody by that letter")
@@ -566,8 +583,8 @@ def act(p, words):
     elif do == "try" and rest[0] in ("burn", "freeze", "smash", "clear"):
         v = p.read("map"); d = p.preview("land.do", deed=deed(v, rest[0]), to=hexed(rest[1])); print(f"  {v['words'][d['makes']]['name']}, for {d['effort']} effort" + (f"; may burn tonight: {' '.join(spot(h) for h in d['threatened'])}" if d["threatened"] else ""))
     elif do == "try" and rest[0] == "attack":
-        v = p.read("map"); whom = lettered(v).get(rest[1]) or {"id": rest[1]}; p.preview("land.meet", whom=whom["id"])
-        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if v['legions'][0]['creeps'] else 'they come at you'}")
+        v = p.read("map"); whom = lettered(v).get(rest[1]) or {"id": rest[1]}; m = p.preview("land.meet", whom=whom["id"])
+        print(f"  a fight with {whom['bodies']} {whom['name']} of level {whom['level']}, for {v['costs']['fight']} of {v['legions'][0]['effort']['now']} effort; {'they are found resting' if m['resting'] else 'they come at you'}. The field: {', '.join(str(g['count']) + ' ' + g['name'] for g in m['field']) or 'open ground'}")
     elif do == "try" and rest[0] == "walk":
         way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today") + f"; {way['left']} effort at hand there")
     elif do == "try":

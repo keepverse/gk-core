@@ -35,6 +35,12 @@ public sealed record DeedView(string Id, string Name, string Text, int Effort, b
 /// <param name="Threatened">Hexes that may burn tonight, then.</param>
 public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Threatened);
 
+/// <summary>What a fight would begin like.</summary>
+/// <param name="Resting">They are found resting, because somebody crept up on them.</param>
+/// <param name="Field">What lies on the field, besides open ground.</param>
+public sealed record MeetPreview(bool Resting, IReadOnlyList<FieldGround> Field);
+public sealed record FieldGround(string Ground, string Name, int Count);
+
 /// <summary>What using a thing would do.</summary>
 /// <param name="Unseen">How many hexes it would show that nobody has ever seen.</param>
 public sealed record UsePreview(int Effort, IReadOnlyList<Becomes> Changes, IReadOnlyList<Hex> Threatened, int Unseen);

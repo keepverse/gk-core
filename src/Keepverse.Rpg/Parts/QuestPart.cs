@@ -47,7 +47,7 @@ public sealed class QuestPart : IGamePart
     public const string Name = "quests";
     const int Most = 3, Week = 7;
 
-    static readonly FactKind Closed = new("quest", new[] { "count" }, new[] { "quest", "of", "result" });
+    static readonly FactKind Word = new("quest", new[] { "count" }, new[] { "quest", "of", "result" });
 
     readonly RpgContent _content;
     readonly WorldContent _world;
@@ -130,7 +130,7 @@ public sealed class QuestPart : IGamePart
             var pays = q.Pays.Where(p => p.Good is null || _content.Goods[p.Good].From != a.Species).DefaultIfEmpty(q.Pays[0]).ToArray();
             var id = FormattableString.Invariant($"{q.Id}/{(q.Asks == Errands.Ward ? a.Of : week)}");
             if (kept.Done.Contains(id) || kept.Taken.Any(t => t.Id == id)) continue;
-            yield return new(id, q.Id, a.Of, w.Page.ZoneAt(a.At).Name, a.Need, w.Day + q.Days, 0, draw.Pick(pays));
+            yield return new(id, q.Id, a.Of, w.Page.ZoneAt(a.At).Name, a.Need, q.Asks == Errands.Ward ? w.Find(a.Of)![Warden.Due] - 1 : w.Day + q.Days, 0, draw.Pick(pays));
         }
     }
 
@@ -162,7 +162,8 @@ public sealed class QuestPart : IGamePart
         var (id, kept) = (Given.Text(give, "quest"), Of(run));
         if (Land(run) is not { } w || Offered(run, w).FirstOrDefault(q => q.Id == id) is not { } quest) return RunStep.No(run, "Nobody asks for that any more.");
         if (kept.Taken.Count >= Most) return RunStep.No(run, "You have given your word three times already. Keep one first.");
-        return RunStep.To(With(run, kept with { Taken = kept.Taken.Append(quest with { Since = ChroniclePart.Of(run).Facts.Count }).ToArray() }));
+        var given = Written(run, w, quest, "given");
+        return RunStep.To(With(given, kept with { Taken = kept.Taken.Append(quest with { Since = ChroniclePart.Of(given).Facts.Count }).ToArray() }));
     }
 
     /// <summary>What was asked for is done and paid, or it came to nothing.</summary>
@@ -181,10 +182,15 @@ public sealed class QuestPart : IGamePart
             else if (_table.Welcome(after, quest.Pay.Joins!, quest.Pay.Count) is var step && step.Refusal is { } why) return RunStep.No(run, why);
             else after = step.Run;
         }
-        var fact = ChroniclePart.Of(after).Write(Closed, $"quest/{id}", w.Day, quest.Place, new[] { "hero", quest.Record }, new Dictionary<string, int> { ["count"] = quest.Need },
-            new Dictionary<string, string> { ["quest"] = quest.Record, ["of"] = quest.Of, ["result"] = have is null ? "broken" : "kept" }, new[] { Chronicle.Everyone });
-        return RunStep.To(after with { Kept = after.Kept.With(ChroniclePart.Name, fact) });
+        return RunStep.To(Written(after, w, quest, have is null ? "broken" : "kept"));
     }
+
+    /// <param name="result">"given", "kept" or "broken".</param>
+    RunState Written(RunState run, World.World w, Quest q, string result) => run with
+    {
+        Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(Word, $"quest/{q.Id}/{result}", w.Day, q.Place, new[] { "hero", q.Record }, new Dictionary<string, int> { ["count"] = q.Need },
+            new Dictionary<string, string> { ["quest"] = q.Record, ["of"] = w.Find(q.Of)?.What ?? q.Of, ["result"] = result }, new[] { Chronicle.Everyone })),
+    };
 
     QuestsView View(RunState run)
     {

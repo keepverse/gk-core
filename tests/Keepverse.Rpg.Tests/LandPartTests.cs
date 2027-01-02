@@ -182,6 +182,34 @@ public class LandPartTests
         Assert.DoesNotContain(Map(run).Pieces, p => p.Id == boars.Id);
     }
 
+    [Fact]
+    public void Who_is_followed_day_after_day_gets_half_as_far_and_turns_round_the_third_time()
+    {
+        // Against a worth of ten, ten bodies are wary, and the wary of the tests always run.
+        var run = Do(Start(), "land.enter");
+        var (w, wild) = (run.Kept.Of<LandPart.Kept>("map")!.World, run.Kept.Of<LandPart.Kept>("map")!.World.Of(Kinds.Wild).First());
+        var (moods, grid) = (new Moods(Small.Rules.Content, World), w.Page.Grid);
+        var land = new Land(World, moods);
+        var far = new List<int>();
+        for (var time = 0; time < 3; time++)
+        {
+            var (door, at) = (new Door(World, w), w.Find(wild.Id)!.At);
+            foreach (var h in Enumerable.Range(0, grid.Count).Where(h => Land.GroundAt(World, w, h).Id != "ground.bare" && w.Pieces.All(p => p.At != h))) door.Through(Hand.Sim, "test", new World.Change.Ground(h, "ground.bare"));
+            var near = Enumerable.Range(0, grid.Count).First(h => grid.Distance(h, at) == 3 && w.Pieces.All(p => p.At != h));
+            door.Through(Hand.Player, "test", new World.Change.Move("legion-1", near), new World.Change.Count("legion-1", Moods.Worth, 6), new World.Change.Count("legion-1", Marching.Effort, 12), new World.Change.Count(wild.Id, Marching.Bodies, 10));
+            door.See(Sight.Of(World, door.World));
+            var to = Enumerable.Range(0, grid.Count).First(h => grid.Distance(h, at) == 2 && grid.Distance(h, near) == 1 && w.Pieces.All(p => p.At != h));
+            var step = land.Send(door.World, new($"go-{time}", "go", "legion-1", to));
+            far.Add(grid.Distance(at, step.World.Find(wild.Id)!.At));
+            if (time == 2) { Assert.Contains(step.Told, t => t.What == "cornered"); break; }
+            Assert.Contains(step.Told, t => t.What == "fled");
+            // Nobody is believed to stand where they have just run from.
+            Assert.DoesNotContain(step.World.Memory.Pieces, s => s.Piece.Id == wild.Id && s.Piece.At == at);
+            w = land.Days(step.World, 1).World;
+        }
+        Assert.True(far[0] > far[1] && far[1] > far[2] && far[2] == 0, string.Join(" ", far));
+    }
+
     static Piece Boars(int bodies, int fought = 0) => new("wild-1", Kinds.Wild, "foe.boar", 0, new Dictionary<string, int> { [Marching.Bodies] = bodies, [Moods.Fought] = fought });
 
     [Fact]

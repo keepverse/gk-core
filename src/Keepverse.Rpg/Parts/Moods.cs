@@ -11,6 +11,8 @@ public sealed class Moods : IWorldPart
     public const string Noticed = "noticed", Fought = "fought";
     /// <summary>The day it would have come along, if somebody had asked.</summary>
     public const string Willing = "willing";
+    /// <summary>The day it last ran from somebody, and how often in a row.</summary>
+    const string RanOn = "ranOn", Ran = "ran";
     /// <summary>How strong the player's legion is, in the prices of bodies.</summary>
     public const string Worth = "worth";
 
@@ -89,13 +91,18 @@ public sealed class Moods : IWorldPart
     bool Flee(Door door, Piece p, Piece from)
     {
         var (w, grid, wild) = (door.World, door.World.Page.Grid, _content.Species[p.What].Wild!);
-        var ways = Ways.From(grid, p.At, wild.Roams, h => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Land.GroundAt(_world, w, h).Cost);
+        // Whoever is followed day after day tires: each time they get half as far, and the third time they turn round.
+        var times = p[RanOn] > 0 && w.Day - p[RanOn] <= 2 ? p[Ran] + 1 : 1;
+        if (times > 2) return false;
+        var ways = Ways.From(grid, p.At, wild.Roams / times, h => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Land.GroundAt(_world, w, h).Cost);
         var now = grid.Distance(p.At, from.At);
         var to = Enumerable.Range(0, grid.Count).Where(h => ways.Reaches(h) && grid.Distance(h, from.At) >= now + 2).OrderByDescending(h => grid.Distance(h, from.At)).ThenBy(ways.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault();
         if (to is not { } there) return false;
-        door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there));
+        door.Through(Hand.Sim, Id, new World.Change.Move(p.Id, there), new World.Change.Count(p.Id, RanOn, w.Day), new World.Change.Count(p.Id, Ran, times));
         Herds.Tread(door, grid, p, ways.To(there), Id);
         door.Tell("fled", p.At, p.Id, from.Id, Hand.Sim, Id, ("to", there));
+        // Everybody saw them go: they are believed to be where they are seen now, or nowhere.
+        door.See(Sight.Of(_world, door.World));
         return true;
     }
 }

@@ -45,7 +45,7 @@ public class QuestTests
         Assert.Equal(2, run.Goods["good.charm"]);
         Assert.DoesNotContain(Quests(run).Quests, q => q.Id == fell.Id);
         Assert.Equal("You have promised nobody that.", G.Send(run, "quest.close", Give(new { quest = fell.Id })).Refusal);
-        Assert.Equal(("kept", 1), (Told(run).Facts[^1].Words["result"], Told(run).Facts.Count(f => f.Kind == "quest")));
+        Assert.Equal(new[] { "given", "kept" }, Told(run).Facts.Where(f => f.Kind == "quest").Select(f => f.Words["result"]));
     }
 
     [Fact]

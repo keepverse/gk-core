@@ -13,7 +13,7 @@ public sealed class LandPart : IGamePart
     const string Ours = "legion-1";
 
     internal static readonly FactKind Saw = new("saw", new[] { "bodies" }, new[] { "what", "trait" });
-    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Met = new("met", new[] { "bodies" }, new[] { "what", "did" }), Joined = new("joined", new[] { "bodies" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
+    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Did = new("did", new[] { "effort" }, new[] { "deed", "ground" }), Omen = new("omen", new[] { "days" }, new[] { "what" }), Rumour = new("heard", new[] { "ago" }, new[] { "what" }), Met = new("met", new[] { "bodies" }, new[] { "what", "did" }), Spoils = new("spoils", new[] { "count" }, new[] { "good", "what" }), Joined = new("joined", new[] { "bodies" }, new[] { "what" }), Fortune = new("fortune", Array.Empty<string>(), new[] { "what", "thing", "trait" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
 
     /// <summary>What a save keeps of it.</summary>
     /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
@@ -74,7 +74,7 @@ public sealed class LandPart : IGamePart
         Ordered("land.do", Deed) with { Foresees = ForeseeDeed },
         Ordered("land.end", (_, _, _) => new Order("", Land.EndOfDay)),
         new Command("land.welcome", Welcome) { Foresees = ForeseeWelcome, Gives = step => new MapReport(Array.Empty<ToldView>(), View(step.Run, Of(step.Run)!), step.Run.Place) },
-        new Command("land.meet", Meet) { Foresees = (run, give) => Of(run) is { } w && _land.Foresee(w, Meeting(w, give)).Refusal is { } why ? new(null, why) : new(new NowAt("battle")) },
+        new Command("land.meet", Meet) { Foresees = ForeseeMeet },
     };
 
     public string? Named(string id) => _world.Things.Find(id)?.Name ?? _world.Deeds.Find(id)?.Name ?? _world.Rules.Find(id)?.Name ?? _world.Lands.Find(id)?.Name;
@@ -224,10 +224,10 @@ public sealed class LandPart : IGamePart
                 case "fled" or "attacked" or "cornered" when step.World.Find(h.Who) is { } herd:
                     run = Tell(run, step.World, Met, FormattableString.Invariant($"met/{h.Who}/{h.Day}"), h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = herd[Marching.Bodies] }, new() { ["what"] = herd.What, ["did"] = h.What }, h.Because);
                     break;
-                case "sighted" when step.World.Memory.Pieces.FirstOrDefault(s => s.Piece.Id == h.Whom)?.Piece is { Kind: Kinds.Wild } wild:
-                    run = Tell(run, step.World, Saw, $"{h.Because}/{h.Day}/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = wild[Marching.Bodies] }, new() { ["what"] = wild.What, ["trait"] = wild.State ?? "" }, h.Because);
-                    break;
             }
+        // Whoever is in sight is watched, whether they have just come into it or not.
+        foreach (var p in step.World.Memory.Pieces.Where(s => s.Piece.Kind == Kinds.Wild && s.Day == step.World.Day && !s.Hearsay).Select(s => s.Piece))
+            run = Tell(run, step.World, Saw, FormattableString.Invariant($"saw/{p.Id}/{step.World.Day}"), p.At, new[] { Ours, p.Id }, new() { ["bodies"] = p[Marching.Bodies] }, new() { ["what"] = p.What, ["trait"] = p.State ?? "" }, "sight");
         return run;
     }
 
@@ -283,17 +283,29 @@ public sealed class LandPart : IGamePart
         return Clash(run, step.World, order.Who, order.With, resting: step.World.Find(order.Who)![Marching.Creeps] > 0);
     }
 
+    /// <summary>The field it would be fought on, as far as anybody can see it, and whether they would be found resting.</summary>
+    GameAnswer? ForeseeMeet(RunState run, JsonElement give)
+    {
+        if (run.Place != Name || Of(run) is not { } w) return new(null, "Nobody of yours is out there.");
+        var (order, seen) = (Meeting(w, give), _land.Foresee(w, Meeting(w, give)));
+        if (seen.Refusal is { } why) return new(null, why);
+        var resting = seen.World.Find(order.Who)![Marching.Creeps] > 0;
+        var field = FightOf(seen.World, order.Who, order.With, resting).Ground;
+        return new(new MeetPreview(resting, field.GroupBy(g => g.Ground).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal).Select(g => new FieldGround(g.Key, _content.Grounds[g.Key].Name, g.Count())).ToArray()));
+    }
+
     /// <summary>A fight on the ground they met on, whoever went for whom.</summary>
-    RunStep Clash(RunState run, World.World w, string legion, string wildId, bool resting)
+    RunStep Clash(RunState run, World.World w, string legion, string wildId, bool resting) => _begin(With(run, w) with { News = null }, FightOf(w, legion, wildId, resting));
+
+    Fight FightOf(World.World w, string legion, string wildId, bool resting)
     {
         var (us, wild) = (w.Find(legion)!, w.Find(wildId)!);
         var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"meet/{wild.Id}/{w.Day}"));
         var opening = _content.Openings.All.FirstOrDefault(o => o.Hold is not null == resting) ?? _content.Openings.All[0];
         var herd = new Herd(wild.Id, wild.What, wild[Herds.Level], wild[Marching.Bodies], wild.State);
         var place = w.Page.ZoneAt(wild.At).Name;
-        var fight = WildMaker.Make(_content, draw, herd, wild[Herds.Stacks], opening, foes => LandField.Around(_content, _world, w, wild.At, us.At, opening, foes), resting ? _world.Tuning.Nearer : 0) with
+        return WildMaker.Make(_content, draw, herd, wild[Herds.Stacks], opening, foes => LandField.Around(_content, _world, w, wild.At, us.At, opening, foes), resting ? _world.Tuning.Nearer : 0) with
         { From = Name, Title = FormattableString.Invariant($"{_content.Species[wild.What].Name} at {place}"), Day = w.Day, Where = place };
-        return _begin(With(run, w) with { News = null }, fight);
     }
 
     public RunStep Settle(RunState run)
@@ -312,7 +324,10 @@ public sealed class LandPart : IGamePart
             w = door.World;
         }
         w = _land.Fought(w, because, Ours, story.Fight.About!, Left(Side.Warband), Left(Side.Enemy), story.Won);
-        return RunStep.To(With(after, w, null, parts)) with { Goes = Name };
+        after = With(after, w, null, parts);
+        foreach (var (good, n) in parts)
+            after = Tell(after, w, Spoils, $"{because}/{good}", w.Find(Ours)!.At, new[] { "hero" }, new() { ["count"] = n }, new() { ["good"] = good, ["what"] = story.Fight.Foes[0].Species }, because);
+        return RunStep.To(after) with { Goes = Name };
     }
 
     /// <summary>A contract takes days, and the land does not wait for anybody.</summary>

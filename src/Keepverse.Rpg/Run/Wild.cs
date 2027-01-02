@@ -13,7 +13,7 @@ internal static class WildMaker
     public static (int Level, int Bodies) Census(RpgContent c, SpeciesEntry species, OfferRule rule, int hero, RandomStream draw)
     {
         var level = Math.Max(1, hero + rule.Levels);
-        return (level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)));
+        return (level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-25, 25))) / 10000 / species.Cost)));
     }
 
     /// <summary>What an ordinary wild legion of this level is worth. All of it pays what a contract does, and a part of it a part:
