@@ -11,8 +11,8 @@ namespace Keepverse.Rpg.Tests;
 public class LandVerdictTests
 {
     static readonly WorldContent World = WorldContent.Load(Path.Combine(Path.GetDirectoryName(Pack.Folder)!, "world"));
-    static readonly Herds Herds = new(Pack.Content, World);
-    static readonly Land Land = new(World, Herds);
+    static readonly Herds Herds = new(Pack.Rules, World);
+    static readonly Land Land = new(World, Herds, new Moods(Pack.Content, World));
     static readonly Forge Forge = new(World, (what, strength, draw) => Herds.Census(what, strength, 3, draw));
     static World.World Enter(World.World w) => Land.Enter(w, new("us", Kinds.Legion, "us", 0, new Dictionary<string, int> { [Marching.Effort] = 16, [Marching.Day] = 16, [Marching.Bodies] = 4, [Herds.Level] = 3 }), "enter");
     readonly ITestOutputHelper _out;
@@ -62,9 +62,10 @@ public class LandVerdictTests
                 {
                     var wild = Pack.Content.Species[p.What].Wild!;
                     string At(int h) => Keepverse.World.Land.GroundAt(World, w, h).Id;
-                    var thirsty = (w.Day + p[Herds.Thirst]) % wild.DrinksEvery == 0;
+                    var haunt = Herds.Today(wild, p, w.Day);
+                    if (haunt is not (Haunt.Drink or Haunt.Sleep)) continue;
                     days++;
-                    if (thirsty ? Enumerable.Range(0, 6).Select(x => w.Page.Grid.Neighbour(p.At, x)).Any(n => n >= 0 && At(n) == wild.DrinksAt) : At(p.At) == wild.SleepsIn) right++;
+                    if (haunt == Haunt.Drink ? Enumerable.Range(0, 6).Select(x => w.Page.Grid.Neighbour(p.At, x)).Any(n => n >= 0 && At(n) == wild.DrinksAt) : At(p.At) == wild.SleepsIn) right++;
                 }
             }
             // Somebody empties the land, and waits.

@@ -127,7 +127,7 @@ public sealed class Forge
         var zones = middles.Select((m, i) => new Zone(names[i], depth[i], land.Zones[Math.Min(depth[i], land.Zones.Count - 1)], m)).ToArray();
         var pieces = new List<Piece>();
         var far = Ways.From(grid, middles[0], 400, h => Opens(h) ? _content[ground[h]].Cost ?? 1 : null);
-        foreach (var (kind, stand, n) in land.Wild.Select((s, i) => (Kinds.Wild, s, i)).Concat(land.Things.Select((s, i) => (Kinds.Thing, s, i))))
+        foreach (var (kind, stand, n) in land.Wild.Select((s, i) => (Kinds.Wild, s, i)).Concat(land.Things.Select((s, i) => (Kinds.Thing, s, i))).Where(x => !x.s.Later))
         {
             draw = Draw(FormattableString.Invariant($"{kind}/{n}"));
             // A part that deep, or the nearest to it. Things go first where there is none yet, so that every name leads to something.
@@ -157,7 +157,7 @@ public sealed class Forge
         var (page, grid) = (w.Page, w.Page.Grid);
         var land = _content.Lands[page.Land];
         var open = Enumerable.Range(0, grid.Count).Where(h => Land.GroundAt(_content, w, h).Cost is not null).ToArray();
-        if (w.Pieces.Count < land.Wild.Count + land.Things.Count) return "something found no place";
+        if (w.Pieces.Count < land.Wild.Concat(land.Things).Count(s => !s.Later)) return "something found no place";
         if (open.Length * 100 < grid.Count * 60) return "too little to walk on";
         if (page.Zones.Any(z => open.Count(h => page.ZoneAt(h) == z) < 24)) return "a part is too small";
         if (page.Zones.Max(z => z.Depth) < 2) return "everything lies beside the camp";

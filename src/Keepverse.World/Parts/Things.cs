@@ -28,20 +28,20 @@ internal sealed class Things : IWorldPart
         if (use.Lays is { } lays)
             foreach (var h in Enumerable.Range(0, door.World.Page.Grid.Count).Where(h => door.World.Page.Grid.Distance(thing.At, h) <= lays.Within && lays.Over.Contains(Land.GroundAt(_content, door.World, h).Id)).ToArray())
             {
-                if (_content[lays.To].Cost is null && door.World.Pieces.Any(p => p.At == h)) continue;
+                if (_content[lays.To].Cost is null && door.World.Pieces.Any(p => p.At == h && p.Stands)) continue;
                 door.Through(Hand.Player, order.Key, new Change.Ground(h, lays.To));
                 door.Tell("changed", h, who.Id, id, Hand.Player, order.Key, ("effort", 0));
             }
         door.Tell("used", thing.At, who.Id, id, Hand.Player, order.Key, use.Gives.Select(g => (g.Key, g.Value)).ToArray());
         var sight = Sight.Of(_content, door.World).ToHashSet();
         if (use.Sees > 0) sight.UnionWith(Enumerable.Range(0, door.World.Page.Grid.Count).Where(h => door.World.Page.Grid.Distance(thing.At, h) <= use.Sees));
-        foreach (var p in door.See(sight)) door.Tell("sighted", p.At, who.Id, p.Id, Hand.Player, order.Key);
+        foreach (var p in door.See(sight).Where(p => p.Kind is Kinds.Wild or Kinds.Thing)) door.Tell("sighted", p.At, who.Id, p.Id, Hand.Player, order.Key);
         return null;
     }
 
     public void Night(Door door, RandomStream draw)
     {
         foreach (var t in door.World.Of(Kinds.Thing).ToArray())
-            if (_content.Things[t.What].States[t.State!].After is { } after && door.World.Day + 1 - t.Since >= after.Days) door.Through(Hand.Sim, Id, new Change.Turn(t.Id, after.To));
+            if (_content.Things[t.What].States[t.State!].After is { } after && door.World.Day + 1 - t.Since >= after.Days) door.Through(Hand.Sim, Id, after.To is { } to ? new Change.Turn(t.Id, to) : new Change.Take(t.Id));
     }
 }

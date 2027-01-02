@@ -11,17 +11,25 @@ public abstract record Change
     public sealed record Take(string Id) : Change;
     public sealed record Move(string Id, int To) : Change;
     public sealed record Count(string Id, string Number, int To) : Change;
-    public sealed record Turn(string Id, string State) : Change;
+    /// <param name="State">Of a thing one of its states; of a wild legion what one of them has, or nothing.</param>
+    public sealed record Turn(string Id, string? State) : Change;
+    public sealed record Note(string Name, int Value) : Change;
 }
 
 /// <summary>The one way into the land. Nothing changes a <see cref="World"/> but what comes through here, and each change
 /// has a hand and a cause.</summary>
 public sealed class Door
 {
+    /// <summary>A happening may be answered, and the answer again, and no further.</summary>
+    const int Deepest = 3;
+
     readonly WorldContent _content;
     readonly List<Happening> _told = new();
+    readonly IReadOnlyList<IWorldPart> _listening;
+    int _depth;
 
-    public Door(WorldContent content, World world) => (_content, World) = (content, world);
+    /// <param name="listening">Who hears what happens, in the order they answer. Nobody does when something is only imagined.</param>
+    public Door(WorldContent content, World world, IReadOnlyList<IWorldPart>? listening = null) => (_content, World, _listening) = (content, world, listening ?? Array.Empty<IWorldPart>());
 
     public World World { get; private set; }
 
@@ -36,8 +44,15 @@ public sealed class Door
     }
 
     /// <summary>Says that something happened that is more than the change itself.</summary>
-    public void Tell(string what, int at, string who, string? whom, Hand by, string because, params (string Name, int Value)[] numbers) =>
-        _told.Add(new(what, World.Day, at, who, whom, by, because, numbers.ToDictionary(n => n.Name, n => n.Value, StringComparer.Ordinal)));
+    public void Tell(string what, int at, string who, string? whom, Hand by, string because, params (string Name, int Value)[] numbers)
+    {
+        var told = new Happening(what, World.Day, at, who, whom, by, because, numbers.ToDictionary(n => n.Name, n => n.Value, StringComparer.Ordinal));
+        _told.Add(told);
+        if (_depth == Deepest) return;
+        _depth++;
+        foreach (var part in _listening) part.Answer(this, told);
+        _depth--;
+    }
 
     World Carry(Hand hand, string because, Change change)
     {
@@ -46,13 +61,13 @@ public sealed class Door
         int Open(int hex) => hex < 0 || hex >= World.Page.Grid.Count ? throw Wrong("that is off the page") : Land.GroundAt(_content, World, hex).Cost is null ? throw Wrong("nobody can stand there") : hex;
         World Change(Piece with) => World with { Pieces = World.Pieces.Select(p => p.Id == with.Id ? with : p).ToArray() };
 
-        var of = change switch { Change.Put p => p.Piece.Kind, Change.Take t => Known(t.Id).Kind, Change.Move m => Known(m.Id).Kind, Change.Count c => Known(c.Id).Kind, Change.Turn t => Known(t.Id).Kind, _ => "ground" };
+        var of = change switch { Change.Put p => p.Piece.Kind, Change.Take t => Known(t.Id).Kind, Change.Move m => Known(m.Id).Kind, Change.Count c => Known(c.Id).Kind, Change.Turn t => Known(t.Id).Kind, Change.Note _ => "note", _ => "ground" };
         if (!May(hand, of)) throw Wrong($"{of} is not for this hand");
         switch (change)
         {
             case Change.Ground g:
                 var was = Land.GroundAt(_content, World, g.At);
-                if (_content[g.To].Cost is null && World.Pieces.Any(p => p.At == g.At)) throw Wrong("somebody stands there");
+                if (_content[g.To].Cost is null && World.Pieces.Any(p => p.At == g.At && p.Stands)) throw Wrong("somebody stands there");
                 var memory = World.Memory;
                 // Who does not look does not know: they still believe what they saw.
                 if (memory.Days[g.At] > 0 && !memory.Grounds.ContainsKey(g.At)) memory = memory with { Grounds = With(memory.Grounds, g.At, was.Id) };
@@ -62,14 +77,18 @@ public sealed class Door
                 Open(p.Piece.At);
                 return World with { Pieces = World.Pieces.Append(p.Piece).ToArray() };
             case Change.Take t:
+                // What the player took away nobody believes to be there still.
+                if (hand == Hand.Player) Forget(t.Id);
                 return World with { Pieces = World.Pieces.Where(x => x.Id != t.Id).ToArray() };
             case Change.Move m:
                 return Change(Known(m.Id) with { At = Open(m.To) });
             case Change.Count c:
                 return Change(Known(c.Id).With(c.Number, c.To));
+            case Change.Note n:
+                return World with { Notes = new SortedDictionary<string, int>(World.Notes.ToDictionary(x => x.Key, x => x.Value), StringComparer.Ordinal) { [n.Name] = n.Value } };
             case Change.Turn t:
                 var thing = Known(t.Id);
-                if (!_content.Things[thing.What].States.ContainsKey(t.State)) throw Wrong("it is never like that");
+                if (thing.Kind == Kinds.Thing && (t.State is not { } state || !_content.Things[thing.What].States.ContainsKey(state))) throw Wrong("it is never like that");
                 return Change(thing with { State = t.State, Since = Today });
             default:
                 throw Wrong("nobody carries that out");
@@ -109,6 +128,9 @@ public sealed class Door
     {
         Memory = World.Memory with { Pieces = World.Memory.Pieces.Where(s => s.Piece.Id != told.Piece.Id).Append(told with { Hearsay = true }).OrderBy(s => s.Piece.Id, StringComparer.Ordinal).ToArray() },
     };
+
+    /// <summary>What is over is not looked for any more.</summary>
+    internal void Forget(string id) => World = World with { Memory = World.Memory with { Pieces = World.Memory.Pieces.Where(s => s.Piece.Id != id).ToArray() } };
 
     internal void Remember(Done order) => World = World with { Orders = World.Orders.Where(o => o.Day >= World.Day - 1).Append(order).ToArray() };
 
