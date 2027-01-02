@@ -84,7 +84,7 @@ public sealed class Fighter
 
     /// <summary>How many times one body's blow it lands on the other: by how many of its own reach it, and how many of the
     /// other each of them strikes at once.</summary>
-    public decimal Blows(Fighter other) => Reaching(other) is var reach && Stats.Sweep > 1 ? Stats.Headcount(reach) * Math.Clamp((decimal)other.Bodies / reach, 1, Stats.Sweep) : Stats.Headcount(reach);
+    public decimal Blows(Fighter other) => Reaching(other) is var reach && Stats.Sweep > 1 ? reach * Math.Clamp((decimal)other.Bodies / reach, 1, Stats.Sweep) : reach;
     /// <summary>What can be healed: whoever stands in front may be hurt, the others are whole or dead.</summary>
     public int Wound => Bodies * Stats.BodyHp - Hp;
     internal decimal LeastShare => _rules.Content.Tuning.LeastShare;
