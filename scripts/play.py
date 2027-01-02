@@ -335,7 +335,7 @@ def land(v):
         when = f"they say, {'today' if p['ago'] == 0 else '%d days ago' % p['ago']}" if p["hearsay"] else "in sight" if p["ago"] == 0 else f"seen {p['ago']} days ago"
         head = f"  {k} {p['name']} at {spot(p['at'])}, {when}: "
         if p["kind"] == "wild":
-            print(head + f"{p['bodies']} bodies, level {p['level']}, {TEMPER[p['mood']]}" + (", HELD in a pit today" if p["held"] else "") + (f", they live around {spot(p['home'])}" if p["home"] else "") + (f"; they would COME ALONG today for {p['asks']} souls each: `try welcome {k}`" if p["asks"] else ""))
+            print(head + f"{p['bodies']} bodies, level {p['level']}, {TEMPER[p['mood']]}" + {None: "", "pit": ", HELD in a pit today", "prey": ", EYES ONLY FOR EACH OTHER today: whoever walks up is not noticed"}[p["bound"]] + (f", they live around {spot(p['home'])}" if p["home"] else "") + (f"; they would COME ALONG today for {p['asks']} souls each: `try welcome {k}`" if p["asks"] else ""))
         else:
             print(head + f"{p['state']}. {p['text']}")
             for u in p["uses"]:
