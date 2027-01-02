@@ -27,6 +27,7 @@ public sealed class RpgContent
     public Book<PresetEntry> Presets { get; }
     public Book<GoodEntry> Goods { get; }
     public Book<RecipeEntry> Recipes { get; }
+    public BlowRules Blows { get; }
     public IReadOnlyDictionary<string, TriggerRule> Rules { get; }
 
     /// <summary>The ground with nothing on it.</summary>
@@ -36,7 +37,7 @@ public sealed class RpgContent
 
     public static readonly IReadOnlyList<string> Files = new[]
     {
-        "tuning", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "words",
+        "tuning", "attributes", "species", "traits", "skills", "statuses", "elements", "grounds", "bases", "affixes", "fabled", "tree", "twists", "openings", "presets", "goods", "recipes", "blow", "words",
     };
 
     /// <summary>Reads the folder's files. A missing or broken file throws; nothing falls back.</summary>
@@ -72,6 +73,7 @@ public sealed class RpgContent
         Recipes = Read("recipes", EntryReader.Recipe, only: true);
         Rules = AllGifts().Where(g => g.Gift.Rule is not null).ToDictionary(g => g.Gift.Rule!.Key, g => g.Gift.Rule!, StringComparer.Ordinal);
         PlainGround = Grounds.All.FirstOrDefault(g => g.Plain) ?? throw new ContentException("grounds.json: no record is plain");
+        Blows = BlowRules.Read(new Node(Root("blow"), "blow.json"), Parts.SelectMany(p => p.Steps).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal));
         Words = new Lexicon(new Node(Root("words"), "words.json"), Vocabulary);
         ContentCheck.Links(this);
         foreach (var part in Parts)

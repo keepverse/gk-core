@@ -1,0 +1,12 @@
+{
+  "steps": [
+    { "id": "taken", "step": "scale", "channel": "taken", "on": ["Hit", "Impact", "Tick"] },
+    { "id": "momentum", "step": "runUp", "most": 3, "on": ["Hit"] },
+    { "id": "pincer", "step": "pincer", "on": ["Hit"] },
+    { "id": "harder", "step": "harder", "on": ["Hit"] },
+    { "id": "shelter", "step": "shelter", "on": ["Hit"] },
+    { "id": "cover", "step": "cover", "on": ["Hit"] },
+    { "id": "armour", "step": "armour", "leastShare": 0.25, "on": ["Hit"] },
+    { "id": "crowd", "step": "bodies", "on": ["Hit", "Impact"] }
+  ]
+}

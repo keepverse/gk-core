@@ -23,7 +23,7 @@ public sealed class Stats
 {
     readonly RpgContent _content;
     readonly ConcurrentDictionary<string, Ability> _abilities = new(StringComparer.Ordinal);
-    readonly ConcurrentDictionary<TagSet, decimal> _taken = new();
+    readonly ConcurrentDictionary<(string Channel, TagSet Tags), decimal> _scoped = new();
     readonly ConcurrentDictionary<string, int> _costs = new(StringComparer.Ordinal);
     readonly ConcurrentDictionary<string, decimal> _shares = new(StringComparer.Ordinal);
 
@@ -101,13 +101,8 @@ public sealed class Stats
             tags.Has("Melee") || (tags.Has("Ranged") && Is("Crossfire")) ? Exact("pincer", tags) : 0);
     }
 
-    /// <summary>What a hit or tick with these tags is multiplied by when it lands here.</summary>
-    public decimal Taken(TagSet tags)
-    {
-        // Whoever is not led does not hold the line either: the others take what was meant for them.
-        if (!_taken.TryGetValue(tags, out var v)) _taken[tags] = v = Exact("taken", tags) / Heart;
-        return v;
-    }
+    /// <summary>A number of this actor for something with these tags.</summary>
+    public decimal Share(string channel, TagSet tags) => _scoped.GetOrAdd((channel, tags), x => Exact(x.Channel, x.Tags));
 
     public int MostStacks(StatusEntry status) => Whole("stacks", status.Tag, status.Max);
 

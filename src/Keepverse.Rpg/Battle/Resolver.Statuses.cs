@@ -84,10 +84,11 @@ internal sealed partial class Resolver
     void TakeTick(Fighter f, Status s, decimal amount, List<Happened> then)
     {
         var tags = TagSet.From(C.Statuses[s.Id].Tag.Tags.Append("Tick"));
-        var landed = amount * f.Stats.Taken(tags);
+        var by = s.By < 0 ? null : S.All[s.By];
+        var landed = Through(by, f, null, tags, Way.Tick, amount, s.Id).Amount;
         if (landed < 0) { Heal(f, Rounding.HalfUp(-landed), s.Id); return; }
         var ward = f.Ward;
-        Harm(f, Math.Max(1, Rounding.HalfUp(landed)), s.By < 0 ? null : S.All[s.By], tags, s.Id, then, (hp, _, n) => new Tick(f.Name, s.Id, n, hp));
+        Harm(f, Whole(landed), by, tags, s.Id, then, (hp, _, n) => new Tick(f.Name, s.Id, n, hp));
         if (ward != f.Ward) Emit(s.Id, new WardChanged(f.Name, f.Ward));
     }
 

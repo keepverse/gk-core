@@ -17,6 +17,9 @@ public interface IActorPart
     /// <summary>One of them, once everything else is read.</summary>
     void Read(string file, Node root, RpgContent content) { }
 
+    /// <summary>Kinds of steps of a blow it brings, by the word the pack uses for each.</summary>
+    IReadOnlyDictionary<string, Func<Node, string, IBlowStep>> Steps => new Dictionary<string, Func<Node, string, IBlowStep>>();
+
     IEnumerable<PerPoint> PerPoint(RpgContent content) => Array.Empty<PerPoint>();
 
     /// <param name="resolve">Another actor's numbers, for a system that passes some on.</param>
@@ -49,12 +52,13 @@ internal static class ActorParts
         new Part((c, _) => new TraitContributor(c), "traits"),
         new Part((_, _) => new AttributeContributor(), "attributes") { Points = c => c.Attributes.All.SelectMany(a => a.PerPoint.Select(p => new PerPoint(a.Id, p.Channel, p.Op, p.Amount, p.For))) },
         new Part((c, _) => new GearContributor(c), "gear"), new Part((c, _) => new TreeContributor(c), "tree"), new Part((c, _) => new SkillContributor(c), "skills"),
-        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle"),
+        new Part((_, resolve) => new ManagerContributor(resolve), "manager"), new Part((c, _) => new BattleContributor(c), "battle") { Steps = BlowSteps.Core },
     };
 
     sealed record Part(Func<RpgContent, Func<Subject, ResolvedActor>, IContributor<Subject>> Make, string Id) : IActorPart
     {
         public Vocabulary Words { get; init; } = Vocabulary.None;
+        public IReadOnlyDictionary<string, Func<Node, string, IBlowStep>> Steps { get; init; } = new Dictionary<string, Func<Node, string, IBlowStep>>();
         public Func<RpgContent, IEnumerable<PerPoint>> Points { get; init; } = _ => Array.Empty<PerPoint>();
         public IEnumerable<PerPoint> PerPoint(RpgContent content) => Points(content);
         public IContributor<Subject>? Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => Make(content, resolve);

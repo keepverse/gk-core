@@ -136,18 +136,18 @@ internal static class Minds
             if (o.Side == me.Side) { sum -= Smoulders(o); continue; }
             sum += Smoulders(o);
             foreach (var m in s.Marks.Where(m => s.All[m.Owner].Side == me.Side && m.Hexes.Contains(o.At)))
-                sum += Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), o) * s.Content.Tuning.MindPrepared;
+                sum += Share(s, s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), o) * s.Content.Tuning.MindPrepared;
             if (r.Frozen(o) || o.Stats.Strike is not { } id) continue;
             var strike = o.Stats.Ability(id);
             var from = Paths.Of(s, o).Reachable.Prepend(o.At).ToArray();
             decimal worst = 0, met = 0;
             foreach (var f in s.Living.Where(f => f.Side == me.Side && from.Any(h => Aim.Reaches(s, h, f.At, strike))))
             {
-                var hit = Share(o, strike, s.InPlaceOf(f).Who);
+                var hit = Share(s, o, strike, s.InPlaceOf(f).Who);
                 if (hit <= worst) continue;
                 worst = hit;
                 met = strike.Ranged || s.Adjacent(f, o) || f.Stats.Strike is not { } own ? 0
-                    : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect == Effect.Strike).Sum(t => t.Amount / 100 * Share(f, f.Stats.Ability(own), o));
+                    : f.Stats.Triggers(Moment.EnemyAdjacent).Where(t => t.Rule.Effect == Effect.Strike).Sum(t => t.Amount / 100 * Share(s, f, f.Stats.Ability(own), o));
             }
             sum += met - worst;
         }
@@ -155,12 +155,12 @@ internal static class Minds
     }
 
     /// <summary>What a blow would take of somebody, in percent of its health.</summary>
-    static decimal Share(Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Lands(by, on, a.Damage * on.Stats.Taken(a.Tags))) / on.MaxHp;
+    static decimal Share(BattleState s, Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Weigh(s, by, a, on)) / on.MaxHp;
 
     /// <summary>What a friend's charge, or a blow that cannot tell them apart, would do to this one where it stands. It can be pushed or called into that line, but never
     /// walks there by itself.</summary>
     static decimal InTheWay(BattleState s, Fighter me) => s.Marks.Where(m => m.Owner != me.Id && m.From >= 0 && !Aim.Lost(s, m) && s.All[m.Owner] is { Alive: true } o && o.Side == me.Side
-        && o.Stats.Ability(m.Skill).Skill is { Shape: Shape.Charge } or { Blind: true } && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
+        && o.Stats.Ability(m.Skill).Skill is { Shape: Shape.Charge } or { Blind: true } && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s, s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
 
     /// <summary>It has had enough.</summary>
     static bool Runs(BattleState s, Fighter f) => !s.Waits(f) && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;

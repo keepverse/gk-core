@@ -87,7 +87,6 @@ public sealed class Fighter
     public decimal Blows(Fighter other) => Reaching(other) is var reach && Stats.Sweep > 1 ? reach * Math.Clamp((decimal)other.Bodies / reach, 1, Stats.Sweep) : reach;
     /// <summary>What can be healed: whoever stands in front may be hurt, the others are whole or dead.</summary>
     public int Wound => Bodies * Stats.BodyHp - Hp;
-    internal decimal LeastShare => _rules.Content.Tuning.LeastShare;
     public int Ward => Statuses.Where(s => _rules.Content.Statuses[s.Id].Absorbs).Sum(s => (int)s.Amount);
 
     public Stats Stats => _stats ??= _resolved.GetOrAdd((Down ? "down " : "") + string.Join(" ", Giving(Statuses)), _ => _rules.Stats(new Subject(Build, Statuses, _twists) { Down = Down }));

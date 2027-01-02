@@ -96,9 +96,7 @@ public sealed class Tuning
     public int Outgrown { get; private set; }
     /// <summary>What people call a creature that is not like its kind.</summary>
     public IReadOnlyList<string> WildNames { get; private set; } = null!;
-    public decimal LeastShare { get; private set; }
     public decimal PartingBlow { get; private set; }
-    public int MomentumHexes { get; private set; }
     public decimal ImpactCoef { get; private set; }
     public int ImpactSteps { get; private set; }
     public int PushHexes { get; private set; }
@@ -178,7 +176,7 @@ public sealed class Tuning
     void ReadBattle(Node n)
     {
         var hit = n.Child("hit");
-        (LeastShare, PartingBlow, MomentumHexes) = (hit.Number("leastShare"), hit.Number("partingBlow"), hit.Int("momentumHexes"));
+        PartingBlow = hit.Number("partingBlow");
         hit.End();
         var push = n.Child("push");
         (ImpactCoef, ImpactSteps, PushHexes, ImpactStatus) = (push.Number("impactCoef"), push.Int("impactSteps"), push.Int("maxHexes"), push.Text("status"));

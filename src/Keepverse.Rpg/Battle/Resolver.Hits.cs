@@ -39,12 +39,25 @@ internal sealed partial class Resolver
         foreach (var h in then) Fire(h);
     }
 
-    /// <summary>What one body's damage comes to from this stack, through that armour.</summary>
-    public static int Lands(Fighter by, Fighter target, decimal damage)
+    /// <summary>Sends harm through the steps of the pack.</summary>
+    /// <returns>What it comes to, before it is rounded.</returns>
+    Harming Through(Fighter? by, Fighter on, Ability? with, TagSet tags, Way comes, decimal amount, string source)
     {
-        var through = Math.Max(damage * by.LeastShare, damage - target.Stats.Armour);
-        return Math.Max(1, Rounding.HalfUp(through * by.Blows(target)));
+        var blow = new Harming(S, by, on, with, tags, comes, amount, status => Lose(on, status, source));
+        C.Blows.Take(blow);
+        return blow;
     }
+
+    /// <summary>What one would take of the other with this, wherever they stand.</summary>
+    public static int Weigh(BattleState s, Fighter by, Ability a, Fighter on)
+    {
+        var blow = new Harming(s, by, on, a, a.Tags, Way.Hit, a.Damage);
+        s.Content.Blows.Take(blow);
+        return Whole(blow.Amount);
+    }
+
+    /// <summary>Whoever is struck feels it.</summary>
+    static int Whole(decimal amount) => Math.Max(1, Rounding.HalfUp(amount));
 
     /// <summary>Who takes a hit meant for this one: it, or whoever stands in for it.</summary>
     Fighter InPlaceOf(Fighter meant)
@@ -60,38 +73,8 @@ internal sealed partial class Resolver
     {
         var had = target.Statuses;
         var distance = by.Hex.DistanceTo(target.Hex);
-        var boosts = new List<string>();
-        var damage = a.Damage * scale * target.Stats.Taken(a.Tags);
-
-        if (by == S.Current && by.Stats.Share("momentum") is var momentum and > 0 && S.Travelled > 0)
-        {
-            damage *= 1 + momentum / 100 * Math.Min(S.Travelled, T.MomentumHexes);
-            boosts.Add(RuleSource.Momentum);
-        }
-        if (a.Pincer > 0 && S.Living.Any(f => f.Side == by.Side && f.Id != by.Id && S.Adjacent(f, target) && !S.Adjacent(f, by)))
-        {
-            damage *= 1 + a.Pincer / 100;
-            boosts.Add(RuleSource.Pincer);
-        }
-        foreach (var s in had.Where(s => C.Statuses[s.Id] is { HitMore: > 0 } e && !s.Immune && !e.Tag.Covers(a.Tags)))
-        {
-            damage *= 1 + s.Amount / 100;
-            boosts.Add(s.Id);
-            Lose(target, s.Id, source);
-        }
-        var shelter = S.Beside(target).Where(f => f.Side == target.Side).Select(f => f.Stats.Shelter).DefaultIfEmpty(0).Max();
-        damage *= 1 - shelter / 100;
-        var ground = S.Grounds[target.At];
-        if (ground.Cover != 0 && a.Ranged && distance >= ground.CoverFrom)
-        {
-            damage *= 1 - ground.Cover / 100;
-            if (ground.Cover < 0) boosts.Add(ground.Id);
-        }
-
-        if (target.Stats.Actor.Applied.FirstOrDefault(c => c.Gives is Gift.Tag { Value: "Reeling" }) is { } reeling) boosts.Add(reeling.Source);
-        if (by.Reaching(target) < by.Bodies) boosts.Add(RuleSource.Crowd);
-        var total = Lands(by, target, damage);
-        var dealt = Harm(target, total, by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, boosts));
+        var blow = Through(by, target, a, a.Tags, Way.Hit, a.Damage * scale, source);
+        var dealt = Harm(target, Whole(blow.Amount), by, a.Tags, source, then, (hp, ward, amount) => new Hit(target.Name, by.Name, amount, hp, ward, a.Tags.Tags, blow.Why));
 
         if (target.Alive)
         {
