@@ -120,14 +120,15 @@ public sealed class Land
     }
 
     /// <summary>What a fight left. Whoever lost falls back: a legion towards the camp, a wild one away from who beat it.</summary>
-    public World Fought(World w, string because, string legion, string wild, int ours, int theirs, bool won)
+    public World Fought(World w, string because, string legion, int ours, IReadOnlyList<(string Wild, int Left)> theirs, bool won)
     {
         var door = new Door(Content, w, _parts);
-        door.Through(Hand.Player, because, new Change.Count(legion, Marching.Bodies, ours), theirs > 0 ? new Change.Count(wild, Marching.Bodies, theirs) : new Change.Take(wild));
-        if (theirs > 0) door.Tell("fought", door.World.Find(wild)!.At, wild, legion, Hand.Player, because);
+        door.Through(Hand.Player, because, theirs.Select(t => t.Left > 0 ? (Change)new Change.Count(t.Wild, Marching.Bodies, t.Left) : new Change.Take(t.Wild)).Prepend(new Change.Count(legion, Marching.Bodies, ours)).ToArray());
+        var left = theirs.Where(t => t.Left > 0).Select(t => t.Wild).ToArray();
+        foreach (var wild in left) door.Tell("fought", door.World.Find(wild)!.At, wild, legion, Hand.Player, because);
         // Whoever fought knows how many are left, also when they have to run now.
         Look(door);
-        Meeting.FallBack(door, Content, because, won ? theirs > 0 ? wild : null : legion, legion);
+        foreach (var beaten in won ? left : new[] { legion }) Meeting.FallBack(door, Content, because, beaten, legion);
         Look(door);
         return door.World;
     }

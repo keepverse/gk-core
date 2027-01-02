@@ -157,10 +157,10 @@ internal static class Minds
     /// <summary>What a blow would take of somebody, in percent of its health.</summary>
     static decimal Share(Fighter by, Ability a, Fighter on) => 100m * Math.Min(on.Hp, Resolver.Lands(by, on, a.Damage * on.Stats.Taken(a.Tags))) / on.MaxHp;
 
-    /// <summary>What a friend's charge would do to this one where it stands. It can be pushed or called into that line, but never
+    /// <summary>What a friend's charge, or a blow that cannot tell them apart, would do to this one where it stands. It can be pushed or called into that line, but never
     /// walks there by itself.</summary>
     static decimal InTheWay(BattleState s, Fighter me) => s.Marks.Where(m => m.Owner != me.Id && m.From >= 0 && !Aim.Lost(s, m) && s.All[m.Owner] is { Alive: true } o && o.Side == me.Side
-        && o.Stats.Ability(m.Skill).Skill.Shape == Shape.Charge && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
+        && o.Stats.Ability(m.Skill).Skill is { Shape: Shape.Charge } or { Blind: true } && Aim.Covered(s, m).Contains(me.At)).Sum(m => Share(s.All[m.Owner], s.All[m.Owner].Stats.Ability(m.Skill), me));
 
     /// <summary>It has had enough.</summary>
     static bool Runs(BattleState s, Fighter f) => !s.Waits(f) && f.Stats.Share("flees") is var share and > 0 && f.Hp * 100m < f.MaxHp * share;
@@ -184,8 +184,8 @@ internal static class Minds
                 {
                     var target = moved.S.At(at);
                     if (target is null) continue;
-                    // Nobody takes aim through a friend; who walks into the line later is another matter.
-                    if (a.Skill.Prepared && Aim.Area(moved.S, me.At, at, a).Select(moved.S.At).Any(o => o is not null && o.Id != me.Id && o.Side == me.Side)) continue;
+                    // Nobody takes aim through a friend, but for who cannot tell them apart; who walks into the line later is another matter.
+                    if (a.Skill.Prepared && !a.Skill.Blind && Aim.Area(moved.S, me.At, at, a).Select(moved.S.At).Any(o => o is not null && o.Id != me.Id && o.Side == me.Side)) continue;
                     var tried = new Resolver(moved.S.Copy());
                     tried.Use(tried.S.All[f.Id], a, at);
                     // Healing the healthy, and whatever else changes nothing, is no option.

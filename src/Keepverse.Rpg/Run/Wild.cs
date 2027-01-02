@@ -13,22 +13,29 @@ internal static class WildMaker
     public static (int Level, int Bodies) Census(RpgContent c, SpeciesEntry species, OfferRule rule, int hero, RandomStream draw)
     {
         var level = Math.Max(1, hero + rule.Levels);
-        return (level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-25, 25))) / 10000 / species.Cost)));
+        return (level, Math.Clamp((int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-25, 25))) / 10000 / species.Cost), species.Wild!.Least, species.Wild.Most));
     }
 
     /// <summary>What an ordinary wild legion of this level is worth. All of it pays what a contract does, and a part of it a part:
     /// few pay little, whatever their strength is called.</summary>
     public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? OfferMaker.Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
 
-    /// <summary>A fight with a wild legion on some ground. One count becomes several stacks: the weaker of the two comes from fewer sides.</summary>
-    public static Fight Make(RpgContent c, RandomStream draw, Herd herd, int most, OpeningEntry opening, Func<IReadOnlyList<Foe>, IReadOnlyList<GroundAt>> ground, int nearer = 0)
+    /// <summary>A fight with wild legions on some ground, the one that was met first. One count becomes several stacks: the weaker of
+    /// the two comes from fewer sides.</summary>
+    public static Fight Make(RpgContent c, RandomStream draw, IReadOnlyList<(Herd Herd, int Most)> herds, OpeningEntry opening, Func<IReadOnlyList<Foe>, IReadOnlyList<GroundAt>> ground, int nearer = 0)
     {
-        var (places, many) = (opening.StartsOf(c.Species[herd.Species]), herd.Fortune is null ? herd.Bodies : herd.Bodies - 1);
-        var stacks = Math.Min(Math.Min(most, many), places.Count);
-        var starts = draw.Pick(places, stacks);
-        var foes = Enumerable.Range(0, stacks).Select(i => new Foe(herd.Species, many / stacks + (i < many % stacks ? 1 : 0), false, null, starts[i])).ToArray();
-        // The one that is not like them stands behind them.
-        if (herd.Fortune is { } trait) foes = foes.Append(new Foe(herd.Species, 1, true, NameOf(c, herd.Id), draw.Pick(opening.Melee.Concat(opening.Ranged).Except(places).ToArray()), Trait: trait)).ToArray();
+        var foes = Array.Empty<Foe>();
+        foreach (var (herd, most) in herds)
+        {
+            Hex[] Free(IEnumerable<Hex> of) => of.Where(h => foes.All(f => f.At != h)).ToArray();
+            var (places, many) = (Free(opening.StartsOf(c.Species[herd.Species])), herd.Fortune is null ? herd.Bodies : herd.Bodies - 1);
+            if (places.Length == 0) places = Free(opening.Melee.Concat(opening.Ranged));
+            var stacks = Math.Min(Math.Min(most, many), places.Length);
+            var starts = draw.Pick(places, stacks);
+            foes = foes.Concat(Enumerable.Range(0, stacks).Select(i => new Foe(herd.Species, many / stacks + (i < many % stacks ? 1 : 0), false, null, starts[i]))).ToArray();
+            // The one that is not like them stands behind them.
+            if (herd.Fortune is { } trait) foes = foes.Append(new Foe(herd.Species, 1, true, NameOf(c, herd.Id), draw.Pick(Free(opening.Melee.Concat(opening.Ranged).Except(places))), Trait: trait)).ToArray();
+        }
         // Whoever crept up on them stands closer when it begins.
         var hero = c.Tuning.Starts.Hero;
         for (var step = 0; step < nearer; step++)
@@ -37,7 +44,7 @@ internal static class WildMaker
                     foes[i] = foes[i] with { At = there };
         var board = ground(foes);
         Scatter(c, draw, foes, board);
-        return new("", "", herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);
+        return new("", "", herds[0].Herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herds[0].Herd.Id);
     }
 
     /// <summary>What people call the one in a legion that is not like the others. It is always the same one.</summary>

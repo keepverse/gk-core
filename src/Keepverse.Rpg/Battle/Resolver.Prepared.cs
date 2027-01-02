@@ -26,7 +26,7 @@ internal sealed partial class Resolver
             var area = Aim.Covered(S, m);
             Emit(a.Id, new Acted(f.Name, a.Id, a.Tags.Tags, S.Field.Hexes[area[0]], area.Select(i => S.Field.Hexes[i]).ToArray()));
             if (charges) Charge(f, a, area);
-            else Blow(f, a, area, 1, a.Id);
+            else Blow(f, a, area, 1, a.Id, friends: a.Skill.Blind);
         }
     }
 

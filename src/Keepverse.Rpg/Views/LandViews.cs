@@ -48,7 +48,10 @@ public sealed record DeedPreview(int Effort, string Makes, IReadOnlyList<Hex> Th
 /// <summary>What a fight would begin like.</summary>
 /// <param name="Resting">They are found resting, because somebody crept up on them.</param>
 /// <param name="Field">What lies on the field, besides open ground.</param>
-public sealed record MeetPreview(bool Resting, IReadOnlyList<FieldGround> Field);
+public sealed record MeetPreview(bool Resting, IReadOnlyList<FieldGround> Field, IReadOnlyList<AlsoThere> Beside);
+
+/// <summary>A herd of another kind that stands right beside them, and will be in it.</summary>
+public sealed record AlsoThere(string Id, string What, int Bodies);
 public sealed record FieldGround(string Ground, string Name, int Count);
 
 /// <summary>What using a thing would do.</summary>
