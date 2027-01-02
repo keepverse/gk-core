@@ -35,7 +35,7 @@ public sealed record Stepped(string Who, string Stack, string Called, int Left, 
 /// <param name="Called">Its own name, or that of its kind.</param>
 /// <param name="Steps">If no more than so many come back from a won fight, one of them may step forward with a name; none when they are too few for it.</param>
 public sealed record CompanyView(string Stack, string Species, string Called, bool Own, int Bodies, int Fights, int Won, int Felled, IReadOnlyList<string> Captains, Narrow? Narrow, int? Steps);
-public sealed record LostCompanyView(string Species, string Called, int Fights, int Won, int Felled, IReadOnlyList<string> Captains, string Where, string? By, int Contract);
+public sealed record LostCompanyView(string Species, string Called, bool Own, int Fights, int Won, int Felled, IReadOnlyList<string> Captains, string Where, string? By, int Contract);
 /// <param name="Chance">Percent that one steps forward.</param>
 public sealed record CompaniesView(int Chance, IReadOnlyList<CompanyView> Companies, IReadOnlyList<LostCompanyView> Lost, IReadOnlyList<Stepped> Stepped);
 
@@ -83,7 +83,7 @@ public sealed class CompanyPart : IActorPart, IGamePart
 
     CompaniesView View(RunState run) => new(R.Chance, run.Stacks.Select(s => (Stack: s, Was: Of(run).Of.GetValueOrDefault(s.Id) ?? Company.New)).Select(x =>
             new CompanyView(x.Stack.Id, x.Stack.Species, Called(x.Stack.Species, x.Was), x.Was.Name is not null, x.Stack.Bodies, x.Was.Fights, x.Was.Won, x.Was.Felled, x.Was.Captains, x.Was.Narrow, R.Most(x.Stack.Bodies) is > 0 and var most ? most : null)).ToArray(),
-        Of(run).Lost.Select(l => new LostCompanyView(l.Species, Called(l.Species, l.Was), l.Was.Fights, l.Was.Won, l.Was.Felled, l.Was.Captains, l.Where, l.By, l.Contract)).ToArray(), Of(run).Stepped);
+        Of(run).Lost.Select(l => new LostCompanyView(l.Species, Called(l.Species, l.Was), l.Was.Name is not null, l.Was.Fights, l.Was.Won, l.Was.Felled, l.Was.Captains, l.Where, l.By, l.Contract)).ToArray(), Of(run).Stepped);
 
     sealed record Naming(string Stack, string? Name);
 
