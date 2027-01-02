@@ -44,8 +44,8 @@ internal static class OfferMaker
         var c = rules.Content;
         var (t, level) = (c.Tuning.Contract, LevelOf(c, run, rule));
         var draw = run.Draw("contract", rule.Id);
-        // Whoever marches with less than a beginner has lost enough: only a contract that is known for it has a captain then.
-        var elite = level >= t.EliteFrom && (rule.EliteSure || run.Worth(c) >= c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost && draw.Chance(t.EliteChance));
+        // Whoever marches with far less than a beginner has lost enough: only a contract that is known for it has a captain then.
+        var elite = level >= t.EliteFrom && (rule.EliteSure || run.Worth(c) * 4 >= (c.Tuning.StartWorth - c.Species[run.Hero.Species].Cost) * 3 && draw.Chance(t.EliteChance));
         var twists = Twists(c, rule, level, elite, draw);
         // Whoever comes late needs a place as well.
         var places = MostStacks(c) - (twists.Any(id => c.Twists[id].Late is not null) ? 1 : 0);
