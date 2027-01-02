@@ -1,7 +1,71 @@
 {
-  "rites": [{ "id": "open", "name": "open", "text": "-", "one": 10, "ten": 90 }, { "id": "leaning", "name": "leaning", "text": "-", "one": 12, "ten": 100, "leans": 3 }],
-  "perMille": { "sunwoven": 10, "heirloom": 50, "cultivated": 200 },
-  "sure": { "heirloom": 5, "sunwoven": 12, "rampFrom": 9, "ramp": 100 }, "floorOfTen": "cultivated", "shining": 4,
-  "traits": { "chaff": 1, "sunwoven": 1 },
-  "souls": { "perCost": 20, "body": 2, "promote": 3 }, "turns": 2, "names": ["Ann", "Ben", "Cid", "Dot", "Eve", "Fay"], "bynames": ["One", "Two", "Three", "Four", "Five", "Six", "Seven"]
+  "rites": [
+    {
+      "id": "open",
+      "name": "open",
+      "text": "-",
+      "one": 10,
+      "ten": 90
+    },
+    {
+      "id": "leaning",
+      "name": "leaning",
+      "text": "-",
+      "one": 12,
+      "ten": 100,
+      "leans": 3
+    }
+  ],
+  "perMille": {
+    "sunwoven": 10,
+    "heirloom": 50,
+    "cultivated": 200
+  },
+  "sure": {
+    "heirloom": 5,
+    "sunwoven": 12,
+    "rampFrom": 9,
+    "ramp": 100
+  },
+  "floorOfTen": "cultivated",
+  "shining": 4,
+  "traits": {
+    "chaff": 1,
+    "sunwoven": 1
+  },
+  "souls": {
+    "perCost": 20,
+    "body": 2,
+    "promote": 3
+  },
+  "turns": 2,
+  "names": [
+    "Ann",
+    "Ben",
+    "Cid",
+    "Dot",
+    "Eve",
+    "Fay"
+  ],
+  "bynames": [
+    "One",
+    "Two",
+    "Three",
+    "Four",
+    "Five",
+    "Six",
+    "Seven"
+  ],
+  "rungs": {
+    "chaff": "chaff",
+    "sprout": "sprout",
+    "grafted": "grafted",
+    "cultivated": "cultivated",
+    "fused": "fused",
+    "chimeric": "chimeric",
+    "heirloom": "heirloom",
+    "firstseed": "firstseed",
+    "sunwoven": "sunwoven",
+    "almanac": "almanac"
+  }
 }
