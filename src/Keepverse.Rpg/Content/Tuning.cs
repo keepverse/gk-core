@@ -90,6 +90,8 @@ public sealed class Tuning
     public int LevelXpStep { get; private set; }
     public int PointsPerLevel { get; private set; }
     public int NodesPerLevel { get; private set; }
+    /// <summary>Percent more experience for each level somebody is behind the hero.</summary>
+    public int Behind { get; private set; }
     public int CreationPoints { get; private set; }
     public int CreationMax { get; private set; }
 
@@ -161,7 +163,7 @@ public sealed class Tuning
     void ReadRun(Node n)
     {
         var level = n.Child("level");
-        (LevelCap, LevelXp, LevelXpStep, PointsPerLevel, NodesPerLevel) = (level.Int("cap"), level.Int("xp"), level.Int("xpStep"), level.Int("points"), level.Int("nodes"));
+        (LevelCap, LevelXp, LevelXpStep, PointsPerLevel, NodesPerLevel, Behind) = (level.Int("cap"), level.Int("xp"), level.Int("xpStep"), level.Int("points"), level.Int("nodes"), level.Int("behind"));
         level.End();
         var creation = n.Child("creation");
         (CreationPoints, CreationMax) = (creation.Int("points"), creation.Int("max"));
