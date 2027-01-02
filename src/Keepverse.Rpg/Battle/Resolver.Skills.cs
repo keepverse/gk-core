@@ -55,6 +55,9 @@ internal sealed partial class Resolver
                     Emit(a.Id, new Prepared(f.Name, marks, f.Stats.Ability(marks).Tags.Tags, area.Select(i => S.Field.Hexes[i]).ToArray()));
                 }
                 break;
+            case Shape.Fallen:
+                GetUp(S.All.First(o => o.Side == f.Side && o.Fell && !o.Left && !o.GotUp && o.Build.Unique && o.StartBodies > 0 && o.At == at), a);
+                break;
             case Shape.Friend or Shape.Foe or Shape.Anyone:
                 Touch(f, a, target!);
                 break;

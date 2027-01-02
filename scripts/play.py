@@ -268,6 +268,7 @@ def told(view, events):
         elif kind == "Healed": line.append(f"{who(e['actor'])} healed {e['amount']}")
         elif kind == "Status": line.append(f"{who(e['actor'])} {'no longer ' if e['gone'] else ''}{word(view, e['status']['id'])}")
         elif kind == "Triggered": line.append(f"[{e['name']}]")
+        elif kind == "StoodUp": line.append(f"{who(e['actor'])} STANDS AGAIN with {e['hp']}")
         elif kind == "ActorFell": line.append(f"{who(e['actor'])} FALLS")
         elif kind == "PutDown": line.append(f"{who(e['actor'])} puts its pack down at {at(e['at'])}")
         elif kind == "LeftBehind": line.append(f"its pack lies at {at(e['at'])}")

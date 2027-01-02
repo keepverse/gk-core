@@ -19,6 +19,7 @@ internal static class WhyNot
         var (there, shape, distance) = (s.At(at), a.Skill.Shape, f.Hex.DistanceTo(hex));
         if (shape is Shape.Single or Shape.Foe or Shape.Dash or Shape.Charge or Shape.Order && there?.Side != Other(f.Side)) return "It needs an enemy.";
         if (shape == Shape.Friend && there?.Side != f.Side) return "It needs a friend.";
+        if (shape == Shape.Fallen) return "It needs somebody of yours with a name who lies there, with nobody on them, and has not been helped up before.";
         if (shape == Shape.Friend && there == f && distance <= a.Range) return "It needs someone else.";
         if (shape == Shape.Anyone && (there is null || there == f)) return "It needs someone beside you.";
         if (shape == Shape.Anyone && distance <= a.Range) return there!.Stats.Is("Rooted") ? "Nothing moves them." : "Nothing moves you.";

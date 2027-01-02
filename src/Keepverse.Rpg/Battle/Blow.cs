@@ -143,8 +143,8 @@ internal static class BlowSteps
         ["cover"] = (_, _) => new Cover(),
         ["armour"] = (n, id) => new Armour(id, n.Number("hardness"), n.TextOrNull("against"), n.Number("half", 1)),
         ["chance"] = (n, id) => new Happens(id, n.Word<Whose>("whose"), n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.Word<Deciding>("decided"),
-            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment"), n.TextOrNull("outcome"), n.Number("least", 0)),
-        ["reflect"] = (n, id) => new Reflects(id, n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half")),
+            n.Number("leaves"), n.TextOrNull("more"), n.TextOrNull("less"), n.TextOrNull("moment"), n.TextOrNull("outcome"), n.Number("least", 0), n.TextOrNull("unless")),
+        ["reflect"] = (n, id) => new Reflects(id, n.Text("number"), n.TextOrNull("against"), n.Number("most"), n.Number("half"), n.TextOrNull("unless")),
         ["bodies"] = (_, id) => new Bodies(id),
     };
 
@@ -232,11 +232,11 @@ internal static class BlowSteps
     }
 
     /// <summary>Part of what it costs the struck one costs the striker too. It is measured by health lost: what a Ward took does not come back.</summary>
-    sealed record Reflects(string Id, string Number, string? Against, decimal Most, decimal Half) : IBlowStep
+    sealed record Reflects(string Id, string Number, string? Against, decimal Most, decimal Half, string? Unless) : IBlowStep
     {
         public void Take(Harming b)
         {
-            if (b.By is not { } by) return;
+            if (b.By is not { } by || Unless is { } tag && b.On.Stats.Is(tag)) return;
             var over = b.On.Stats.Share(Number, b.Tags) - (Against is { } against ? by.Stats.Share(against, b.Tags) : 0);
             if (over > 0) (b.Back, b.BackWhy) = (Most * over / (over + Half), Id);
         }
@@ -254,7 +254,8 @@ internal static class BlowSteps
     /// <param name="Moment">When it comes off, they may answer that.</param>
     /// <param name="Outcome">Of all steps that decide this together only one comes off for a blow.</param>
     /// <param name="Least">What would come more seldom, in percent, never comes: everybody has a few points of everything, and no plan would be sure.</param>
-    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment, string? Outcome, decimal Least) : IBlowStep
+    /// <param name="Unless">A tag of whoever has the number, with which they cannot.</param>
+    sealed record Happens(string Id, Whose Whose, string Number, string? Against, decimal Most, decimal Half, Deciding Decided, decimal Leaves, string? More, string? Less, string? Moment, string? Outcome, decimal Least, string? Unless) : IBlowStep
     {
         public bool Anywhere => true;
         public void Take(Harming b)
@@ -262,7 +263,7 @@ internal static class BlowSteps
             if (b.By is not { } by) return;
             var (own, other) = Whose == Whose.Striker ? (by, b.On) : (b.On, by);
             decimal Over(string? of, string? against) => of is null ? 0 : Math.Max(0, own.Stats.Share(of, b.Tags) - (against is null ? 0 : other.Stats.Share(against, b.Tags)));
-            if (Over(Number, Against) is not (> 0 and var over)) return;
+            if (Unless is { } tag && own.Stats.Is(tag) || Over(Number, Against) is not (> 0 and var over)) return;
             if (b.Unsettled(Outcome) is not (> 0 and var open)) return;
             var rate = Most * over / (over + Half);
             if (rate < Least) return;

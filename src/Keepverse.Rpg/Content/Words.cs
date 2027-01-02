@@ -83,6 +83,7 @@ public enum Shape
     Anyone, // whoever else stands in range, friend or enemy
     Walk,   // a hex it can walk to beside its Move
     Ground, // a hex, whoever stands there
+    Fallen, // somebody of its own with a name who lies there
 }
 
 public enum Stacking { Separate, Stronger, Count }

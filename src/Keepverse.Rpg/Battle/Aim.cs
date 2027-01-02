@@ -24,6 +24,8 @@ internal static class Aim
                 // Nobody takes their own place.
                 var apart = a.Skill.Status is { } status && s.Content.Statuses[status].Redirects;
                 return s.Living.Where(o => o.Side == f.Side && f.Hex.DistanceTo(o.Hex) <= a.Range && !(apart && o.Id == f.Id)).Select(o => o.At);
+            case Shape.Fallen:
+                return s.All.Where(o => o.Side == f.Side && o.Fell && !o.Left && !o.GotUp && o.Build.Unique && o.StartBodies > 0 && f.Hex.DistanceTo(o.Hex) <= a.Range && s.At(o.At) is null).Select(o => o.At).Distinct();
             case Shape.Anyone:
                 return s.Living.Where(o => o.Id != f.Id && f.Hex.DistanceTo(o.Hex) <= a.Range && !Fixed(f, o, a)).Select(o => o.At);
             case Shape.Walk:

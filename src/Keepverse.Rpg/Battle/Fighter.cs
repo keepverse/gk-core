@@ -30,7 +30,7 @@ public sealed class Fighter
     Fighter(Fighter f)
     {
         (_rules, _field, _twists, _resolved, _stats, Id, Name, Build) = (f._rules, f._field, f._twists, f._resolved, f._stats, f.Id, f.Name, f.Build);
-        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, _fills, _guards, Suffered, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f._fills, f._guards, f.Suffered, f.Veiled);
+        (At, Hp, Left, Down, StartBodies, Statuses, Cooldowns, Begun, Held, Acted, Work, Since, Tug, _owed, _fills, _guards, Suffered, GotUp, Veiled) = (f.At, f.Hp, f.Left, f.Down, f.StartBodies, f.Statuses, f.Cooldowns, f.Begun, f.Held, f.Acted, f.Work, f.Since, f.Tug, f._owed, f._fills, f._guards, f.Suffered, f.GotUp, f.Veiled);
     }
 
     internal Fighter Copy() => new(this);
@@ -113,6 +113,8 @@ public sealed class Fighter
     public Hex Hex => _field.Hexes[At];
     /// <summary>Dead to the last body.</summary>
     public bool Fell => Hp <= 0;
+    /// <summary>It has fallen in this fight and was helped up. That happens once.</summary>
+    internal bool GotUp { get; set; }
     /// <summary>It went over the rim alive.</summary>
     public bool Left { get; internal set; }
     /// <summary>It bears something that it could put down.</summary>

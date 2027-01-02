@@ -158,6 +158,16 @@ internal sealed partial class Resolver
         EndGiven(f);
     }
 
+    /// <summary>Somebody with a name stands again, with nothing left of what ailed them, and those they led know it.</summary>
+    void GetUp(Fighter f, Ability a)
+    {
+        f.SetStatuses(Array.Empty<Status>(), S.Now);
+        (f.Hp, f.GotUp, f.Begun, f.Held) = (Math.Max(1, Rounding.HalfUp(f.MaxHp * a.Skill.Raises / 100)), true, false, false);
+        f.Plan(T.Clock.Main, S.Now - S.Lag(f));
+        Emit(a.Id, new StoodUp(f.Name, f.Hex, f.Hp));
+        foreach (var o in S.Living.Where(o => o.IsManagedBy(f) && o.Statuses.Any(s => s.Id == T.Control.Leaderless && s.By == f.Id)).ToArray()) Lose(o, T.Control.Leaderless, a.Id);
+    }
+
     /// <summary>It mends the wounded body of a stack and never raises the dead.</summary>
     void Heal(Fighter f, int amount, string source, bool spill = true)
     {

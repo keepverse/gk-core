@@ -42,6 +42,8 @@ public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, 
 {
     /// <summary>What one body gives for it, by pool; less than nothing is what it gets. It is paid when it is done, whatever comes of it.</summary>
     public IReadOnlyDictionary<string, int> Costs { get; init; } = new Dictionary<string, int>();
+    /// <summary>Percent of their health with which somebody fallen gets up again. It happens once in a fight to each.</summary>
+    public decimal Raises { get; init; }
     /// <summary>Whoever pays with their health may die of it. Otherwise nobody gives their last.</summary>
     public bool Deadly { get; init; }
 }

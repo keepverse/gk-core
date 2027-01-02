@@ -73,6 +73,8 @@ public sealed record PoolChanged(string Actor, string Pool, int Left, int Most) 
 }
 public sealed record Triggered(string Actor, string Name) : BattleEvent, IOfActor;
 public sealed record BodyFell(string Actor, int Bodies) : BattleEvent, IOfActor;
+/// <summary>Somebody who had fallen is on their feet again.</summary>
+public sealed record StoodUp(string Actor, Hex At, int Hp) : BattleEvent, IOfActor;
 public sealed record ActorFell(string Actor) : BattleEvent, IOfActor;
 public sealed record Ended(string Result) : BattleEvent;
 
