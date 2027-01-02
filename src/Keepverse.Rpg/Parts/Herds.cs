@@ -42,6 +42,14 @@ public sealed class Herds : IWorldPart
         int? Cost(int h) => w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Kind != Kinds.Thing) ? null : Ground(h).Cost;
         var home = p[Home] - 1;
         var near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost : Cost(h));
+        // Whose sleeping place is gone, burnt or cut, looks for the nearest other one and stays there.
+        if (!Enumerable.Range(0, grid.Count).Any(h => near.Reaches(h) && near.CostOf(h) <= wild.Range && Ground(h).Id == wild.SleepsIn)
+            && Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Ground(h).Id == wild.SleepsIn).OrderBy(near.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault() is { } other)
+        {
+            door.Through(Hand.Sim, Id, new World.Change.Count(p.Id, Home, other + 1));
+            home = other;
+            near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost : Cost(h));
+        }
         var around = Enumerable.Range(0, grid.Count).Where(h => near.Reaches(h) && Ground(h).Id != wild.DrinksAt).ToArray();
         var thirsty = (w.Day + 1 + p[Thirst]) % wild.DrinksEvery == 0;
         // To the nearest water, always the same; otherwise to one of the places where they can lie down.

@@ -47,8 +47,9 @@ public interface IGamePart
     /// it along here.</summary>
     RunState Heard(RunState run, StackChange change) => run;
 
-    /// <summary>Time went by in camp, as much as a fight takes, and everyone rested.</summary>
-    RunState Rested(RunState run) => run;
+    /// <summary>Time went by without a fight, as much as one takes, or a day on the land.</summary>
+    /// <param name="camped">Everyone stayed in camp. Otherwise whoever marches was on the way.</param>
+    RunState Passed(RunState run, bool camped) => run;
 
     /// <summary>Somebody with a name has joined the player's people.</summary>
     RunState Joined(RunState run, string who) => run;
@@ -81,17 +82,40 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
     public const string Came = "came";
 }
 
-/// <summary>What a part may use of the game it is in.</summary>
-/// <param name="Begin">Starts any fight for the player.</param>
-/// <param name="Welcome">Takes bodies in beside the hero, whoever sends them, or says why there is no room.</param>
-/// <param name="Joined">Lets every part know of somebody with a name who is new among the player's people.</param>
-/// <param name="Objects">Why somebody with a name will not march, whoever knows of it; null when nobody does.</param>
-/// <param name="Keeps">Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</param>
-/// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, string, int, RunStep> Welcome, Func<RunState, string, string?> Objects, Func<RunState, string, RunState> Joined, Func<RunState, string, string?> Keeps)
+/// <summary>What a part may use of the game it is in. Whatever it asks here it asks of every part, and learns from none who answered.</summary>
+public sealed class GameTable
 {
+    readonly Func<RunState, Fight, RunStep> _begin;
+    readonly Func<IReadOnlyList<IGamePart>> _parts;
+
+    /// <param name="parts">Everybody at the table, once they have all sat down.</param>
+    public GameTable(RpgRules rules, Func<RunState, Fight, RunStep> begin, Func<IReadOnlyList<IGamePart>> parts) => (Rules, _begin, _parts) = (rules, begin, parts);
+
+    public RpgRules Rules { get; }
+
     /// <summary>Pages say who somebody is in one way.</summary>
     internal CampPages Pages { get; init; } = null!;
+
+    /// <summary>Starts any fight for the player.</summary>
+    public RunStep Begin(RunState run, Fight fight) => _begin(run, fight);
+
+    /// <summary>Lets every part hear of a change to a stack; gives back the run they made of it.</summary>
+    public RunState Tell(RunState run, StackChange change) => _parts().Aggregate(run, (now, part) => part.Heard(now, change));
+
+    /// <summary>Lets every part know of somebody with a name who is new among the player's people.</summary>
+    public RunState Joined(RunState run, string who) => _parts().Aggregate(run, (now, part) => part.Joined(now, who));
+
+    /// <summary>Lets every part know that time went by without a fight.</summary>
+    public RunState Passed(RunState run, bool camped) => _parts().Aggregate(run, (now, part) => part.Passed(now, camped));
+
+    /// <summary>Why somebody with a name will not march, whoever knows of it; null when nobody does.</summary>
+    public string? Objects(RunState run, string who) => _parts().Select(p => p.Objects(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>Why somebody with a name cannot be given away, whoever knows of it; null when nobody does.</summary>
+    public string? Keeps(RunState run, string who) => _parts().Select(p => p.Keeps(run, who)).FirstOrDefault(why => why is not null);
+
+    /// <summary>Takes bodies in beside the hero, whoever sends them, or says why there is no room.</summary>
+    public RunStep Welcome(RunState run, string species, int bodies) => _parts().Select(p => p.Welcome(run, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(run.WithStack(species, bodies));
 }
 
 /// <summary>Reads what a command was given.</summary>

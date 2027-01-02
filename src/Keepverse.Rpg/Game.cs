@@ -33,12 +33,8 @@ public sealed class Game
         Rules = new RpgRules(content);
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
-        var table = new GameTable(Rules, run.Begin, (at, change) => _parts!.Aggregate(at, (now, part) => part.Heard(now, change)),
-            (at, species, bodies) => _parts!.Select(p => p.Welcome(at, species, bodies)).FirstOrDefault(step => step is not null) ?? RunStep.To(at.WithStack(species, bodies)),
-            (at, who) => _parts!.Select(p => p.Objects(at, who)).FirstOrDefault(why => why is not null),
-            (at, who) => _parts!.Aggregate(at, (now, part) => part.Joined(now, who)),
-            (at, who) => _parts!.Select(p => p.Keeps(at, who)).FirstOrDefault(why => why is not null)) { Pages = _pages };
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages, at => _parts!.Aggregate(at, (now, part) => part.Rested(now))), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
+        var table = new GameTable(Rules, run.Begin, () => _parts!) { Pages = _pages };
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages, table), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);

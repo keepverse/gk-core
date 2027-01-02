@@ -11,7 +11,7 @@ public class PactTests
 {
     static readonly (LegionPart Legion, AltarPart Altar, PactPart Pacts, PatronPart Patron) Parts = (new(), new(), new(), new());
     static readonly RpgContent C = RpgContent.Load(Path.Combine(AppContext.BaseDirectory, "Fixture"), Parts.Legion, Parts.Altar, Parts.Pacts, Parts.Patron);
-    static readonly Game G = new(C, () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new DeedsPart(t), t => new PactPart(Parts.Pacts, t), t => new PatronPart(Parts.Patron, t));
+    static readonly Game G = new(C, () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new RenownPart(t), t => new PactPart(Parts.Pacts, t), t => new PatronPart(Parts.Patron, t));
 
     static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
     static RunState Do(RunState run, string command, object give)
@@ -22,7 +22,7 @@ public class PactTests
     }
     static string No(RunState run, string command, object give) => G.Send(run, command, Give(give)).Refusal!;
     static PactsView View(RunState run) => (PactsView)G.Read(run, "pacts").Value!;
-    static IReadOnlyList<DeedsView> Told(RunState run) => (IReadOnlyList<DeedsView>)G.Read(run, "deeds").Value!;
+    static IReadOnlyList<RenownView> Told(RunState run) => (IReadOnlyList<RenownView>)G.Read(run, "renown").Value!;
 
     static RunState Called(int count)
     {
