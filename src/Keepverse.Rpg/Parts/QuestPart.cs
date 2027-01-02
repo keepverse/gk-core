@@ -38,7 +38,8 @@ public sealed record Quests(IReadOnlyList<Quest> Taken, IReadOnlyList<string> Do
 /// <param name="State">"offered", "open", "ready", or "over" when it cannot be done any more.</param>
 public sealed record QuestView(string Id, string Name, string Text, string Asks, string Of, string Place, Hex At, int Have, int Need, int Left, string State, PayView Pay);
 public sealed record PayView(string Kind, string Name, string Text, int Count, bool Joins);
-public sealed record QuestsView(HeroBrief Hero, int Day, IReadOnlyList<QuestView> Quests, string? Nothing);
+/// <param name="Here">Somebody of ours is at the tents, where a word can be given and kept.</param>
+public sealed record QuestsView(HeroBrief Hero, int Day, IReadOnlyList<QuestView> Quests, string? Nothing, bool Here);
 
 /// <summary>What people in the camp ask for. They ask only for what the land can give now, and what came of it is read from the
 /// chronicle, so this part changes no other and no other knows of it.</summary>
@@ -194,7 +195,7 @@ public sealed class QuestPart : IGamePart
 
     QuestsView View(RunState run)
     {
-        if (Land(run) is not { } w) return new(_table.Pages.Brief(run), 0, Array.Empty<QuestView>(), "Nobody asks for anything yet. Go out and see the land first.");
+        if (Land(run) is not { } w) return new(_table.Pages.Brief(run), 0, Array.Empty<QuestView>(), "Nobody asks for anything yet. Go out and see the land first.", AtCamp(run));
         QuestView Show(Quest q, string? state)
         {
             var (record, have) = (_quests[q.Record], Have(run, q, w.Day));
@@ -205,6 +206,6 @@ public sealed class QuestPart : IGamePart
                 state ?? (have is null ? "over" : have >= q.Need ? "ready" : "open"), pay);
         }
         var all = Of(run).Taken.Select(q => Show(q, null)).Concat(Offered(run, w).Select(q => Show(q, "offered"))).ToArray();
-        return new(_table.Pages.Brief(run), w.Day, all, w.Day < Of(run).Shunned ? $"You broke your word. Nobody asks you for anything for {Of(run).Shunned - w.Day} days." : all.Length == 0 ? "Nobody asks for anything this week." : null);
+        return new(_table.Pages.Brief(run), w.Day, all, w.Day < Of(run).Shunned ? $"You broke your word. Nobody asks you for anything for {Of(run).Shunned - w.Day} days." : all.Length == 0 ? "Nobody asks for anything this week." : null, AtCamp(run));
     }
 }

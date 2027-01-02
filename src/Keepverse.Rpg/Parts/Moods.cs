@@ -97,7 +97,7 @@ public sealed class Moods : IWorldPart
         var times = p[RanOn] > 0 && w.Day - p[RanOn] <= 2 ? p[Ran] + 1 : 1;
         if (times > 2) return false;
         var flies = Herds.Flies(_rules, p);
-        var ways = Ways.From(grid, p.At, wild.Roams / times, h => flies ? 1 : w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Land.GroundAt(_world, w, h).Cost);
+        var ways = Ways.From(grid, p.At, wild.Roams / times, h => flies ? 1 : w.Pieces.Any(o => o.At == h && o.Id != p.Id && o.Stands) ? null : Herds.Felt(_world, w, h));
         var now = grid.Distance(p.At, from.At);
         var to = Enumerable.Range(0, grid.Count).Where(h => ways.Reaches(h) && grid.Distance(h, from.At) >= now + 2 && Land.GroundAt(_world, w, h).Cost is not null && w.Pieces.All(o => o.At != h || !o.Stands)).OrderByDescending(h => grid.Distance(h, from.At)).ThenBy(ways.CostOf).ThenBy(h => h).Cast<int?>().FirstOrDefault();
         if (to is not { } there) return false;

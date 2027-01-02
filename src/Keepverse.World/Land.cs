@@ -113,6 +113,7 @@ public sealed class Land
         door.Dusk();
         if (laws) foreach (var p in _parts) p.Night(door, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{door.World.Page.Land}/{p.Id}/{door.World.Day}")));
         door.Dawn();
+        foreach (var s in door.World.Memory.Pieces.Where(s => s.Hearsay && s.Piece.Kind != Kinds.Omen && door.World.Day - s.Day > Content.Tuning.Told).ToArray()) door.Forget(s.Piece.Id);
         foreach (var p in _parts) p.Morning(door, because);
         Look(door);
         foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Sim, because, ("bodies", s.Piece[Marching.Bodies]));

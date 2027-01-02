@@ -8,7 +8,7 @@ static class SmallLand
     public static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
     {
         ["tuning"] = """
-            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "away": 3, "nearer": 1, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
+            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "signDays": 4, "harmGap": 8, "away": 3, "nearer": 1, "told": 30, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass", "gate": "ground.coal",
               "words": { "dry": { "least": 4, "most": 8 }, "wet": { "least": 2, "most": 4 }, "eager": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0, "asks": 10 }, "open": { "joins": 0, "leaves": 100, "flees": 0, "attacks": 0, "asks": 10 }, "wary": { "joins": 0, "leaves": 0, "flees": 100, "attacks": 0, "asks": 10 }, "hostile": { "joins": 0, "leaves": 0, "flees": 0, "attacks": 100, "asks": 10 },
                 "strength": { "near": 15, "far": 40 }, "notice": { "base": 2, "bodies": 8, "most": 6, "creeps": 2 }, "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "gates": { "some": 30 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
             """,

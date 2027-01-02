@@ -341,7 +341,7 @@ def quests(v):
     if v["nothing"]: print(v["nothing"])
     for n, q in enumerate(v["quests"], 1):
         what = {"fell": f"fell {q['need']} {q['of']}", "bring": f"bring {q['need']} {q['of']}", "ward": f"keep off the {q['of']}"}[q["asks"]]
-        print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {q['left']} days left. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." + (f" `promise {n}`" if q["state"] == "offered" else f" `deliver {n}`" if q["state"] == "ready" else f" It cannot be done any more: `deliver {n}` crosses it off, and that breaks your word" if q["state"] == "over" else ""))
+        print(f"  {n} {q['name']}, {q['state']}: {what}, last heard of around {q['place']} at {spot(q['at'])}; {q['have']} of {q['need']}, {'you would have %d days' % q['left'] if q['state'] == 'offered' else '%d days left' % q['left']}. {q['text']} They give {q['pay']['count']} {q['pay']['name']}{' who come along' if q['pay']['joins'] else ''}." +  (f" `promise {n}`" + ("" if v["here"] else " in the camp") if q["state"] == "offered" else f" `deliver {n}`" if q["state"] == "ready" else f" It cannot be done any more: `deliver {n}` crosses it off, and that breaks your word" if q["state"] == "over" else ""))
 
 
 def fighting(p):

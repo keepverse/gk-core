@@ -54,7 +54,7 @@ public sealed class Herds : IWorldPart
         // Who flies crosses everything alike, and comes down only where one can stand.
         var flies = Flies(_rules, p);
         bool Stand(int h) => Ground(h).Cost is not null && w.Pieces.All(o => o.At != h || o.Id == p.Id || !o.Stands);
-        int? Cost(int h) => flies ? 1 : Stand(h) ? Ground(h).Cost : null;
+        int? Cost(int h) => flies ? 1 : Stand(h) ? Felt(_world, w, h) : null;
         var home = p[Home] - 1;
         var near = Ways.From(grid, home, 400, h => h == p.At ? Ground(h).Cost ?? 1 : Cost(h));
         // Whose sleeping place is gone, burnt or cut, looks for the nearest other one and stays there.
@@ -95,6 +95,9 @@ public sealed class Herds : IWorldPart
         door.Tell("roamed", there, p.Id, null, Hand.Sim, Id);
         if (!flies) Hold(door, _world, p.Id, Id);
     }
+
+    /// <summary>What a hex costs a creature that looks at it: nobody sees a pit from above.</summary>
+    internal static int? Felt(WorldContent c, World.World w, int hex) => Land.GroundAt(c, w, hex) is { Holds: false } ground ? ground.Cost : c.Plain.Cost;
 
     internal static bool Flies(RpgRules rules, Piece p) => rules.Stats(Build.Stack(rules.Content, p.What, Math.Max(1, p[Level]), 1, Side.Enemy)).Is("Flying");
 
@@ -167,7 +170,9 @@ public sealed class Herds : IWorldPart
     void About(Door door, Piece p, RandomStream draw)
     {
         var (w, grid) = (door.World, door.World.Page.Grid);
-        var about = Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, p.At) is 1 or 2 && Land.GroundAt(_world, w, h).Cost is not null).DefaultIfEmpty(p.At).ToArray();
+        var sight = Sight.Of(_world, w);
+        // Nobody is told to be where everybody can see that there is nobody.
+        var about = Enumerable.Range(0, grid.Count).Where(h => grid.Distance(h, p.At) is 1 or 2 && !sight.Contains(h) && Land.GroundAt(_world, w, h).Cost is not null).DefaultIfEmpty(p.At).ToArray();
         door.Hear(new(p with { At = draw.Pick(about) }, w.Day));
     }
 

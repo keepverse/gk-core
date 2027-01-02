@@ -27,6 +27,8 @@ public sealed class WorldTuning
     public int Away { get; }
     /// <summary>So many hexes closer an ambush begins.</summary>
     public int Nearer { get; }
+    /// <summary>So many days after it was told, nobody believes a thing any more that nobody has gone to see.</summary>
+    public int Told { get; }
     /// <summary>So many days at least lie between one harm and the next.</summary>
     public int HarmGap { get; }
     /// <summary>The grounds a land is forged of beside the plain one.</summary>
@@ -41,7 +43,7 @@ public sealed class WorldTuning
     {
         (Effort, Fight, Sight, CreepSight, CreepCost) = (n.Int("effort"), n.Int("fight"), n.Int("sight"), n.Int("creepSight"), n.Int("creepCost"));
         (Crouch, Detour) = (n.Int("crouch"), n.Int("detour"));
-        (FallBack, Landmarks, SignDays, HarmGap, Away, Nearer) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"), n.Int("nearer"));
+        (FallBack, Landmarks, SignDays, HarmGap, Away, Nearer, Told) = (n.Int("fallBack"), n.Int("landmarks"), n.Int("signDays"), n.Int("harmGap"), n.Int("away"), n.Int("nearer"), n.Int("told"));
         (Ridge, Stream, Thicket, Gate) = (n.Text("ridge"), n.Text("stream"), n.Text("thicket"), n.Text("gate"));
         _words = n.Map("words", (all, kind) => (IReadOnlyDictionary<string, int>)Read(all.Child(kind))).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         n.End();
