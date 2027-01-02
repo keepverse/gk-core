@@ -68,10 +68,10 @@ internal sealed class Burdens
 
     // ---- coming and going
 
-    /// <summary>The one place where things come to the band.</summary>
-    internal static RunState Take(RunState run, Pack goods, IEnumerable<Item> items) => run with { Goods = run.Goods.Plus(goods), Bag = items.ToArray() is { Length: > 0 } more ? run.Bag.Concat(more).ToArray() : run.Bag };
+    /// <summary>Things come to the band.</summary>
+    internal static RunState Take(RunState run, Pack goods, IEnumerable<Item> items) => (goods.Count == 0 ? run : run.Carrying(goods)) with { Bag = run.Bag.Concat(items).ToArray() };
 
-    /// <summary>The one place where they go, and what went.</summary>
+    /// <summary>They go, and this is what went.</summary>
     internal static (RunState Run, IReadOnlyList<Heap> Went) Give(RunState run, Pack all)
     {
         if (all.Count == 0) return (run, Array.Empty<Heap>());

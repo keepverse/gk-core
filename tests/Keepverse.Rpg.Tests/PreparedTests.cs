@@ -37,7 +37,7 @@ public class PreparedTests
         var s = new Scene().At(0, 0).Ground("rock", (0, -1)).Foe("boar", 3, 0).Foe("post", 0, 1).End();
         Assert.Contains(At(0, 0), Marked(s));
         s.Move(0, 2).Use("shove", 0, 1).End();
-        Assert.Equal(new[] { ("foe-1", 20) }, s.Events.OfType<Hit>().Where(h => h.Actor == "foe-2").Select(h => (h.By, h.Amount)));
+        Assert.Equal(new[] { ("foe-1", 20) }, s.Events.OfType<Hit>().Where(h => h.Actor == "foe-2").Select(h => (h.By!, h.Amount)));
     }
 
     [Fact]

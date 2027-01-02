@@ -1,0 +1,256 @@
+using System.Text.Json;
+using Keepverse.World;
+
+namespace Keepverse.Rpg;
+
+/// <summary>The land outside the camp. It joins the world, which knows no hero and no fight, to both: a legion walks with the
+/// hero's numbers, whoever it meets is fought on the ground they stand on, and what is found goes into the bags.</summary>
+public sealed class LandPart : IGamePart
+{
+    public const string Name = "map";
+
+    /// <summary>The one legion there is until the player can split it.</summary>
+    const string Ours = "legion-1";
+
+    static readonly FactKind Took = new("took", new[] { "count" }, new[] { "good", "thing" }), Saw = new("saw", new[] { "bodies" }, new[] { "what" }), Went = new("went", Array.Empty<string>(), new[] { "land", "way" });
+
+    /// <summary>What a save keeps of it.</summary>
+    /// <param name="Spent">The day the legion last came home, and what effort it had left: the same day it has no more.</param>
+    /// <param name="Parts">What the last fight out there gave, until something else is done.</param>
+    public sealed record Kept(World.World World, DayLeft? Spent = null, IReadOnlyDictionary<string, int>? Parts = null);
+    public sealed record DayLeft(int Day, int Effort);
+
+    readonly RpgRules _rules;
+    readonly RpgContent _content;
+    readonly WorldContent _world;
+    readonly Land _land;
+    readonly Herds _herds;
+    readonly CampPages _pages;
+    readonly Func<RunState, Fight, RunStep> _begin;
+
+    LandPart(GameTable table, WorldContent world)
+    {
+        (_rules, _content, _world, _pages, _begin) = (table.Rules, table.Rules.Content, world, table.Pages, table.Begin);
+        (_herds, _land) = (new Herds(_content, world), new Land(world, new Herds(_content, world)));
+        foreach (var g in world.Grounds) _ = _content.Grounds[g.Id];
+        foreach (var good in world.Things.All.SelectMany(t => t.States.Values).SelectMany(s => s.Uses).SelectMany(u => u.Gives.Keys)) _ = _content.Goods[good];
+        foreach (var l in world.Lands.All)
+        {
+            foreach (var s in l.Wild) if (_content.Species[s.What].Wild is null) throw new ContentException($"lands.json, {l.Id}: '{s.What}' is not wild");
+            foreach (var z in l.Zones.Skip(1)) _ = Rule(_content, z);
+        }
+    }
+
+    /// <summary>For a host to hand to the game.</summary>
+    public static Func<GameTable, IGamePart> With(WorldContent world) => table => new LandPart(table, world);
+
+    /// <summary>The land's words of strength are those of the contract board.</summary>
+    internal static OfferRule Rule(RpgContent c, string strength) => c.Tuning.Offers.FirstOrDefault(o => o.Id == strength) ?? throw new ContentException($"lands.json: tuning.json has no strength '{strength}'");
+
+    public string Id => Name;
+
+    public IEnumerable<Page> Pages => new Page[] { new(Name, run => Of(run) is { } w && run.Out == Name ? new(View(run, w)) : new(null, "Nobody of yours is out there.")) };
+
+    public IEnumerable<Command> Commands => new[]
+    {
+        new("land.enter", Enter), new("land.leave", Leave),
+        Ordered("land.go", (who, give) => new Order("", "go", who, At(give, "to"))) with { Foresees = ForeseeWay },
+        Ordered("land.creep", (who, give) => new Order("", Given.As<On>(give).Creeps ? "creep" : "rise", who)),
+        Ordered("land.halt", (who, _) => new Order("", "halt", who)),
+        Ordered("land.use", (who, give) => new Order("", "use", who, -1, $"{Given.Text(give, "thing")}/{Given.Text(give, "with")}")),
+        Ordered("land.end", (_, _) => new Order("", Land.EndOfDay)),
+        new Command("land.meet", Meet) { Foresees = (run, give) => Of(run) is { } w && _land.Foresee(w, Meeting(w, give)).Refusal is { } why ? new(null, why) : new(new NowAt("battle")) },
+    };
+
+    sealed record On(bool Creeps);
+
+    static World.World? Of(RunState run) => run.Kept.Of<Kept>(Name)?.World;
+    static RunState With(RunState run, World.World w, DayLeft? spent = null, IReadOnlyDictionary<string, int>? parts = null) => run with { Kept = run.Kept.With(Name, new Kept(w, spent, parts)) };
+
+    public RunState Opened(RunState run)
+    {
+        if (run.Kept.Of<Kept>(Name) is not { World: var w } kept) return run;
+        _ = _world.Lands[w.Page.Land];
+        foreach (var p in w.Pieces.Where(p => p.Kind == Kinds.Thing)) _ = _world.Things[p.What];
+        return With(run, w, kept.Spent, kept.Parts);
+    }
+
+    // ---- going out and coming home
+
+    RunStep Enter(RunState run, JsonElement give)
+    {
+        if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
+        var (kept, level, day) = (run.Kept.Of<Kept>(Name), run.Level(_content), _world.Tuning.Effort);
+        var w = kept?.World ?? new World.Forge(_world, (what, strength, draw) => _herds.Census(what, strength, level, draw)).Make(_world.Lands.All[0].Id, run.Seed).World;
+        // Home and out again on one day is still one day.
+        var effort = kept?.Spent is { } spent && spent.Day == w.Day ? spent.Effort : day;
+        w = _land.Enter(w, new(Ours, Kinds.Legion, run.Species, 0, new Dictionary<string, int> { [Marching.Effort] = effort, [Marching.Day] = day, [Marching.Bodies] = Bodies(run), [Herds.Level] = level }), "enter");
+        return RunStep.To(Gone(With(run, w) with { Out = Name, News = null }, w, "out"));
+    }
+
+    RunStep Leave(RunState run, JsonElement give)
+    {
+        if (run.Place != Name || Of(run) is not { } w || w.Find(Ours) is not { } us) return RunStep.No(run, "Nobody of yours is out there.");
+        if (us.At != w.Page.Camp) return RunStep.No(run, "The camp is not here. Walk back to it first.");
+        w = _land.Leave(w, Ours, "leave");
+        return RunStep.To(Gone(With(run, w, new(w.Day, us[Marching.Effort])) with { Out = null }, w, "home"));
+    }
+
+    RunState Gone(RunState run, World.World w, string way) => Tell(run, w, Went, FormattableString.Invariant($"went/{way}/{w.Day}/{ChroniclePart.Of(run).Facts.Count}"), w.Page.Camp, new[] { "hero" }, new(), new() { ["land"] = w.Page.Land, ["way"] = way }, way);
+
+    static IEnumerable<Stack> With(RunState run) => run.Stacks.Where(s => s.Legion is null);
+    static int Bodies(RunState run) => 1 + With(run).Sum(s => s.Bodies);
+
+    // ---- orders
+
+    Command Ordered(string id, Func<string, JsonElement, Order> read) => new(id, (run, give) =>
+    {
+        if (run.Place != Name || Of(run) is not { } w) return RunStep.No(run, "Nobody of yours is out there.");
+        var step = _land.Send(w, Keyed(w, give, read(Who(give), give)));
+        return step.Refusal is { } why ? RunStep.No(run, why) : RunStep.To(Heard(With(run, step.World) with { News = null }, step)) with { Told = step.Told };
+    })
+    {
+        // What creatures do is told only where somebody of ours can see it.
+        Gives = step => Of(step.Run)! is var w && _land.Believed(w) is var b ? new MapReport(step.Told.OfType<Happening>().Where(h => h.What != "roamed" || b.InSight(h.At)).Select(h => Told(w, h)).ToArray(), View(step.Run, w)) : null,
+    };
+
+    static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("legion", out var v) && v.GetString() is { } who ? who : Ours;
+
+    /// <summary>Whoever sends an order may name it, so that it is carried out once however often it arrives.</summary>
+    static Order Keyed(World.World w, JsonElement give, Order order) => order with
+    {
+        Key = give.ValueKind == JsonValueKind.Object && give.TryGetProperty("key", out var v) && v.GetString() is { Length: > 0 } key ? key : FormattableString.Invariant($"{w.Day}/{w.Orders.Count(o => o.Day == w.Day)}"),
+    };
+
+    int At(JsonElement give, string field) => World.Page.GridOf(_world.Lands.All[0].Wide, _world.Lands.All[0].High).IndexOf(give.GetProperty(field).Deserialize<Hex>(Game.Json));
+
+    GameAnswer? ForeseeWay(RunState run, JsonElement give)
+    {
+        if (run.Place != Name || Of(run) is not { } w) return new(null, "Nobody of yours is out there.");
+        var who = Who(give);
+        var seen = _land.ForeseeWhole(w, new("foreseen", "go", who, At(give, "to")));
+        if (seen.Refusal is { } why) return new(null, why);
+        var steps = seen.Told.Where(t => t.What == "moved" && t.Who == who).ToArray();
+        Hex Place(int h) => w.Page.Grid.Hexes[h];
+        var nights = steps.GroupBy(t => t.Day).OrderBy(g => g.Key).Select(g => Place(g.Last().At)).SkipLast(1).ToList();
+        if (steps.Length > 0 && steps[0].Day > w.Day) nights.Insert(0, Place(w.Find(who)!.At));
+        return new(new WayPreview(steps.Select(t => Place(t.At)).ToArray(), nights, steps.Sum(t => t.Numbers["effort"]), seen.World.Find(who)![Marching.Effort]));
+    }
+
+    /// <summary>What the land tells goes into the bags and into the chronicle.</summary>
+    RunState Heard(RunState run, WorldStep step)
+    {
+        foreach (var h in step.Told)
+            switch (h.What)
+            {
+                case "used":
+                    run = run.Carrying(h.Numbers);
+                    foreach (var (good, n) in h.Numbers)
+                        run = Tell(run, step.World, Took, $"{h.Because}/{h.Whom}/{good}", h.At, new[] { h.Who, h.Whom! }, new() { ["count"] = n }, new() { ["good"] = good, ["thing"] = step.World.Find(h.Whom!)!.What }, h.Because);
+                    break;
+                case "sighted" when step.World.Memory.Pieces.FirstOrDefault(s => s.Piece.Id == h.Whom)?.Piece is { Kind: Kinds.Wild } wild:
+                    run = Tell(run, step.World, Saw, $"{h.Because}/{h.Day}/{h.Whom}", h.At, new[] { h.Who, h.Whom! }, new() { ["bodies"] = wild[Marching.Bodies] }, new() { ["what"] = wild.What }, h.Because);
+                    break;
+            }
+        return run;
+    }
+
+    static RunState Tell(RunState run, World.World w, FactKind kind, string key, int at, IReadOnlyList<string> who, Dictionary<string, int> numbers, Dictionary<string, string> words, string because) =>
+        run with { Kept = run.Kept.With(ChroniclePart.Name, ChroniclePart.Of(run).Write(kind, key, w.Day, w.Page.ZoneAt(at).Name, who, numbers, words, new[] { Chronicle.Everyone }, because)) };
+
+    // ---- a fight, and what is left of it
+
+    static Order Meeting(World.World w, JsonElement give) => Keyed(w, give, new("", "meet", Who(give), -1, Given.Text(give, "whom")));
+
+    RunStep Meet(RunState run, JsonElement give)
+    {
+        if (run.Place != Name || Of(run) is not { } w) return RunStep.No(run, "Nobody of yours is out there.");
+        var order = Meeting(w, give);
+        var step = _land.Send(w, order);
+        if (step.Refusal is { } why) return RunStep.No(run, why);
+        var (us, wild) = (step.World.Find(order.Who)!, step.World.Find(order.With)!);
+        var draw = RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"meet/{wild.Id}/{w.Day}"));
+        // Whoever creeps up finds them resting; whoever walks up is met.
+        var opening = _content.Openings.All.FirstOrDefault(o => o.Hold is not null == us[Marching.Creeps] > 0) ?? _content.Openings.All[0];
+        var herd = new Herd(wild.Id, wild.What, "", wild[Herds.Level], wild[Marching.Bodies], 0, wild[Herds.Full]);
+        var place = w.Page.ZoneAt(wild.At).Name;
+        var fight = WildMaker.Make(_content, draw, herd, wild[Herds.Stacks], opening, foes => LandField.Around(_content, _world, step.World, wild.At, us.At, opening, foes)) with
+        { From = Name, Title = FormattableString.Invariant($"{_content.Species[wild.What].Name} at {place}"), Day = w.Day, Where = place };
+        return _begin(With(run, step.World) with { News = null }, fight);
+    }
+
+    public RunStep Settle(RunState run)
+    {
+        var (w, story) = (Of(run)!, FightStory.Of(_rules, run));
+        int Left(Side side) => story.Remains.Where(r => r.Side == side).Sum(r => r.Bodies);
+        var (after, parts) = WildMaker.Paid(_content, run, story);
+        w = _land.Fought(w, FormattableString.Invariant($"fight/{w.Day}/{story.Fight.About}"), Ours, story.Fight.About!, Left(Side.Warband), Left(Side.Enemy), story.Won);
+        return RunStep.To(With(after, w, null, parts)) with { Goes = Name };
+    }
+
+    // ---- the page
+
+    ToldView Told(World.World w, Happening h) => new(h.What, h.Day, w.Page.Grid.Hexes[h.At], h.Who, h.Whom, h.Numbers);
+
+    MapView View(RunState run, World.World w)
+    {
+        var (b, c, grid) = (_land.Believed(w), _content, w.Page.Grid);
+        var land = _world.Lands[w.Page.Land];
+        Hex Place(int h) => grid.Hexes[h];
+        var hexes = Enumerable.Range(0, grid.Count).ToArray();
+        return new(_pages.Brief(run), land.Name, land.Text, w.Day, w.Page.Wide, _world.Grounds.ToDictionary(g => g.Sign, g => g.Id),
+            hexes.Chunk(w.Page.Wide).Select(row => new string(row.Select(h => b.GroundAt(h)?.Sign ?? ' ').ToArray())).ToArray(),
+            hexes.Select(h => b.InSight(h) ? 0 : b.SeenOn(h) == 0 ? -1 : Math.Max(1, w.Day - b.SeenOn(h))).ToArray(), Place(b.Camp),
+            b.Names.Select(n => new PlaceName(n.Zone.Name, Place(n.Zone.Centre), n.Seen)).ToArray(),
+            b.Legions.Select(l => new LegionView(l.Id, run.Name, run.Species, Place(l.At), new(l[Marching.Effort], l[Marching.Day]), l[Marching.Creeps] > 0, l[Marching.Goal] is > 0 and var goal ? Place(goal - 1) : null, l.At == b.Camp,
+                With(run).Select(s => new MarchingStack(s.Species, c.Species[s.Species].Name, s.Bodies)).ToArray())).ToArray(),
+            b.Pieces.Select(s => Piece(run, s, w.Day, Place(s.Piece.At))).ToArray(),
+            new Dictionary<string, int> { ["fight"] = _world.Tuning.Fight, ["creep"] = _world.Tuning.CreepCost, ["crouch"] = _world.Tuning.Crouch },
+            _world.Grounds.ToDictionary(g => g.Id, g => c.WordOf(g.Id)!),
+            run.Goods.Select(g => Good(g.Key, g.Value)).ToArray(),
+            run.News is { } news && run.Kept.Of<Kept>(Name)?.Parts is { } parts ? new FightNews(news.Won, news.Xp, news.Levelled, parts.Select(g => Good(g.Key, g.Value)).ToArray()) : null);
+    }
+
+    GoodView Good(string id, int n) => new(id, _content.Goods[id].Name, _content.Goods[id].Text, n, Array.Empty<string>());
+
+    LandPiece Piece(RunState run, Sighting s, int day, Hex at)
+    {
+        var (p, ago) = (s.Piece, day - s.Day);
+        if (p.Kind == Kinds.Wild)
+        {
+            var species = _content.Species[p.What];
+            return new(p.Id, p.Kind, p.What, species.Name, species.Text, at, ago, s.Hearsay, p[Marching.Bodies], p[Herds.Level], null, Array.Empty<UseView>());
+        }
+        var (thing, state) = (_world.Things[p.What], _world.Things[p.What].States[p.State!]);
+        return new(p.Id, p.Kind, p.What, thing.Name, $"{thing.Text} {state.Text}", at, ago, s.Hearsay, 0, 0, state.Name, state.Uses.Select(u => new UseView(u.With, u.Effort, u.Gives.Select(g => Good(g.Key, g.Value)).ToArray(), u.Sees)).ToArray());
+    }
+}
+
+/// <summary>The field of a fight is the land it is fought on: the hexes around those who were met, turned so that the player
+/// comes from where they came.</summary>
+internal static class LandField
+{
+    public static IReadOnlyList<GroundAt> Around(RpgContent c, WorldContent world, World.World w, int centre, int from, OpeningEntry opening, IReadOnlyList<Foe> foes)
+    {
+        var (page, starts, field) = (w.Page.Grid, c.Tuning.Starts, Grid.Hexagon(c.Tuning.Board.Radius));
+        var turns = (page.Hexes[centre].DirectionTo(page.Hexes[from]) - default(Hex).DirectionTo(starts.Hero) + 6) % 6;
+        var free = opening.Melee.Concat(opening.Ranged).Append(starts.Hero).Concat(starts.Stacks).ToHashSet();
+        var board = new Dictionary<int, string>();
+        for (var i = 0; i < field.Count; i++)
+        {
+            var there = page.IndexOf(page.Hexes[centre] + Turned(field.Hexes[i], turns));
+            var ground = there < 0 ? c.PlainGround : c.Grounds[Land.GroundAt(world, w, there).Id];
+            if (!ground.Plain && !(free.Contains(field.Hexes[i]) && ground.BlocksMove)) board[i] = ground.Id;
+        }
+        // A ridge may lie right between the two: whoever met found a way through it.
+        while (!BoardMaker.Connected(c, board, foes))
+            board.Remove(board.Where(g => c.Grounds[g.Value].BlocksMove).Select(g => g.Key).OrderBy(i => field.Hexes[i].DistanceTo(default)).ThenBy(i => i).First());
+        return board.OrderBy(g => g.Key).Select(g => new GroundAt(field.Hexes[g.Key], g.Value)).ToArray();
+    }
+
+    static Hex Turned(Hex h, int times)
+    {
+        for (var i = 0; i < times; i++) h = new(-h.R, h.Q + h.R);
+        return h;
+    }
+}

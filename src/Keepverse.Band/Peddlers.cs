@@ -128,6 +128,7 @@ internal sealed class Peddlers
     {
         if (run.Battle is not null) return "Finish the battle first.";
         if (!Here(state) || state.Peddler is not { Gear: { } gear, People: { } people } p) return state.Peddler is { } next ? FormattableString.Invariant($"Nobody is here to barter with. {next.Name} comes after {T.Every - state.Fights} more {(T.Every - state.Fights == 1 ? "fight" : "fights")}.") : "Nobody is here to barter with.";
+        if (run.Out is not null) return $"{p.Name} waits in the camp. Go back there first.";
         foreach (var (good, n) in d.Goods)
             if (run.Goods.GetValueOrDefault(good) is var have && n > have) return C.Goods.Find(good) is { } g ? FormattableString.Invariant($"You carry {have} {g.Name}, not {n}.") : "There is no such good.";
         if (d.Items.Distinct().Count() < d.Items.Count || d.Items.Any(id => run.Bag.All(i => i.Id != id))) return "That is not among your spare gear.";

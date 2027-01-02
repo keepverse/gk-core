@@ -22,12 +22,13 @@ sealed class Camp
 
     /// <param name="change">Changes the pack's records before they are read.</param>
     /// <param name="last">The band's part hears of everything after the legion's, or before it.</param>
-    public Camp(Action<string, JsonNode>? change = null, bool last = true)
+    /// <param name="land">A land to walk out into.</param>
+    public Camp(Action<string, JsonNode>? change = null, bool last = true, Func<GameTable, IGamePart>? land = null)
     {
         var legion = new LegionPart();
         var content = RpgContent.Parse(Files(change), legion, Part);
         Func<GameTable, IGamePart> legions = t => new LegionGamePart(legion, t), band = t => new BandGamePart(Part, Table = t);
-        Game = new(content, () => 1, last ? new[] { legions, band } : new[] { band, legions });
+        Game = new(content, () => 1, (last ? new[] { legions, band } : new[] { band, legions }).Concat(land is null ? Array.Empty<Func<GameTable, IGamePart>>() : new[] { land }).ToArray());
     }
 
     static Dictionary<string, string> Files(Action<string, JsonNode>? change) => RpgContent.Files.Append("legion").Append("band").ToDictionary(f => f, f =>

@@ -66,9 +66,17 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-/// <param name="Look">An item as a page shows it to this hero.</param>
-/// <param name="Wearing">What wearing it would change.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell, Func<RunState, Item, ItemView> Look, Func<RunState, Item, IReadOnlyList<ChangeView>> Wearing);
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell)
+{
+    /// <summary>Pages say who somebody is in one way.</summary>
+    internal CampPages Pages { get; init; } = null!;
+
+    /// <summary>An item as a page shows it to this hero.</summary>
+    public ItemView Look(RunState run, Item item) => Pages.Item(item, run.Scores);
+
+    /// <summary>What wearing it would change.</summary>
+    public IReadOnlyList<ChangeView> Wearing(RunState run, Item item) => Pages.Wearing(run, Pages.Sheet(run), item);
+}
 
 /// <summary>Reads what a command was given.</summary>
 public static class Given

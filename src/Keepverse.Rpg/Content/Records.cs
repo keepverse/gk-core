@@ -42,7 +42,11 @@ public sealed record FoeRule(int From, bool Champion, bool Support);
 /// <summary>It lives on its own out there.</summary>
 /// <param name="Habit">What the compendium says of its days.</param>
 /// <param name="Least">It is never met in fewer bodies, unless the others are dead.</param>
-public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds);
+/// <param name="SleepsIn">The ground they lie down in.</param>
+/// <param name="DrinksAt">The ground they go to beside it, every <paramref name="DrinksEvery"/> days.</param>
+/// <param name="Range">How far from home they sleep, in effort.</param>
+/// <param name="Roams">What they walk in one night, in effort.</param>
+public sealed record WildRule(string Habit, int Least, IReadOnlyList<string> Grounds, string SleepsIn, string DrinksAt, int DrinksEvery, int Range, int Roams);
 
 /// <summary>A kind of actor. Anyone of it may lead a warband or stand in a stack; what a body brings is the same.</summary>
 /// <param name="One">The name of a single one.</param>

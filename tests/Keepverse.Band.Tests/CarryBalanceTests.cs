@@ -98,7 +98,8 @@ public sealed class CarryBalanceTests
     static Season Play(string path, ulong seed)
     {
         var (legion, band) = (new LegionPart(), new BandPart());
-        var game = new Game(RpgContent.Load(Pack.Folder, legion, band), () => seed, t => new LegionGamePart(legion, t), t => new BandGamePart(band, t));
+        GameTable table = null!;
+        var game = new Game(RpgContent.Load(Pack.Folder, legion, band), () => seed, t => new LegionGamePart(legion, t), t => new BandGamePart(band, table = t));
         var (c, preset) = (game.Rules.Content, game.Rules.Content.Presets.All.Single(p => p.Name == path));
         var run = Send(null, "hero.create", new { name = path, species = preset.Species, weapon = preset.Weapon, stack = preset.Stack, attributes = preset.Scores });
         var (days, entered, won, laid) = (new List<Day>(), new List<string>(), 0, 0);
@@ -118,7 +119,7 @@ public sealed class CarryBalanceTests
                 run = Send(run, "drop.take", new { item = best.Item.Id });
                 if (Gain(best.Changes) > 0 && run.Bag.Any(i => i.Id == best.Item.Id)) run = Send(run, "gear.wear", new { item = best.Item.Id });
             }
-            if (((LegionView)Read("legion")).After?.Yielded is { } come) run = game.Send(run, "legion.accept", Camp.Give(new { bodies = come.Bodies })).Run!;
+            if (((Legion.LegionView)Read("legion")).After?.Yielded is { } come) run = game.Send(run, "legion.accept", Camp.Give(new { bodies = come.Bodies })).Run!;
         }
         return new(path, days, entered, won, laid);
 
@@ -136,7 +137,7 @@ public sealed class CarryBalanceTests
         Day Market()
         {
             var m = (MarketView)Read("market");
-            var (peddlers, p) = (new Peddlers(band, new(game.Rules, null!, null!, null!, null!)), BandState.Of(run)!.Peddler!);
+            var (peddlers, p) = (new Peddlers(band, table), BandState.Of(run)!.Peddler!);
             var state = BandState.Of(run)!;
             var (brought, spare) = (run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value)) / 1000m, run.Bag.Sum(i => peddlers.Worth(i)) / 1000m);
             var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);

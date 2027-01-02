@@ -10,7 +10,8 @@ public sealed record OutfitView(
     [property: System.Text.Json.Serialization.JsonPropertyName("Charm")] PieceView? Charm);
 
 /// <param name="Save">The id the host keeps this hero under.</param>
-public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save);
+/// <param name="Place">The page one is on when nothing else is open: the camp, or the land.</param>
+public sealed record HeroBrief(string Name, string Species, int Level, int Xp, int XpToNext, int Points, int Nodes, OutfitView Worn, string? Save, string Place);
 public sealed record ItemView(string Id, string Base, string Name, string Slot, string Rarity, int Level, IReadOnlyList<GiftView> Gifts, string? Fabled);
 public sealed record AttributeView(string Id, string Name, int Score, string Gives);
 public sealed record NamedKind(string Kind, string Name, string Text, IReadOnlyList<OwnSkill> Skills);
