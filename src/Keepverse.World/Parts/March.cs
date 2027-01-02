@@ -92,6 +92,8 @@ internal sealed class March : IWorldPart
     {
         var fresh = door.See(Sight.Of(_content, door.World));
         foreach (var p in fresh) door.Tell("sighted", p.At, id, p.Id, Hand.Player, because);
+        // Nobody where somebody was: worth a word, for it may be why one came.
+        foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Player, because, ("bodies", s.Piece[Marching.Bodies]));
         return fresh.FirstOrDefault();
     }
 

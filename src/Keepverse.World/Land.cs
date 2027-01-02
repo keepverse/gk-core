@@ -104,10 +104,8 @@ public sealed class Land
         if (laws) foreach (var p in _parts) p.Night(door, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{door.World.Page.Land}/{p.Id}/{door.World.Day}")));
         door.Dawn();
         foreach (var p in _parts) p.Morning(door, because);
-        var known = door.World.Memory.Pieces;
         Look(door);
-        foreach (var s in known.Where(s => s.Day == door.World.Day - 1 && !s.Hearsay && door.World.Memory.Pieces.All(n => n.Piece.Id != s.Piece.Id)))
-            door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Sim, because);
+        foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Sim, because, ("bodies", s.Piece[Marching.Bodies]));
     }
 
     /// <summary>What a fight left. Whoever lost falls back: a legion towards the camp, a wild one away from who beat it.</summary>

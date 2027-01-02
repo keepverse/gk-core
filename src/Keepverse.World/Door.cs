@@ -24,6 +24,10 @@ public sealed class Door
     public Door(WorldContent content, World world) => (_content, World) = (content, world);
 
     public World World { get; private set; }
+
+    /// <summary>Who was believed to be somewhere until the last look, which found nobody there.</summary>
+    public IReadOnlyList<Sighting> Missed { get; private set; } = Array.Empty<Sighting>();
+
     public IReadOnlyList<Happening> Told => _told;
 
     public void Through(Hand hand, string because, params Change[] changes)
@@ -81,7 +85,7 @@ public sealed class Door
     };
 
     /// <summary>Somebody looks: what they see is known from now on, and where something was and is not, it is forgotten.</summary>
-    /// <returns>Pieces nobody had seen there before.</returns>
+    /// <returns>Pieces nobody had seen there before. Whoever was known to stand there and does not is in <see cref="Missed"/>.</returns>
     public IReadOnlyList<Piece> See(IReadOnlySet<int> hexes)
     {
         var m = World.Memory;
@@ -89,6 +93,7 @@ public sealed class Door
         foreach (var h in hexes) days[h] = World.Day;
         var there = World.Pieces.Where(p => p.Kind != Kinds.Legion && hexes.Contains(p.At)).ToArray();
         var known = m.Pieces.ToDictionary(s => s.Piece.Id, StringComparer.Ordinal);
+        Missed = m.Pieces.Where(s => s.Piece.Kind == Kinds.Wild && hexes.Contains(s.Piece.At) && there.All(p => p.Id != s.Piece.Id)).ToArray();
         var fresh = there.Where(p => !known.TryGetValue(p.Id, out var s) || s.Hearsay || s.Piece.At != p.At).ToArray();
         World = World with
         {
