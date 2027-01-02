@@ -81,12 +81,13 @@ public class PartTests
         var run = SomeRun(game);
         var (hero, stack) = (run.HeroBuild(rules), run.March(rules, run.Leaders(rules)).Single());
         Assert.Equal((RunState.HeroId, run.Stacks[0].Id), (hero.Id, stack.Id));
-        Assert.Equal((6, 300), (rules.Stats(hero).Actor.Number("heat"), rules.Stats(stack).Actor.Number("heat")));
-        Assert.Equal(0, rules.StatsWithout(stack, "warmth").Actor.Number("heat"));
+        // Two for each point of red, and everybody has points.
+        Assert.Equal((6, 300 + 2 * stack.Scores["red"]), (rules.Stats(hero).Actor.Number("heat"), rules.Stats(stack).Actor.Number("heat")));
+        Assert.Equal(2 * stack.Scores["red"], rules.StatsWithout(stack, "warmth").Actor.Number("heat"));
         Assert.Throws<ActorRuleException>(() => rules.StatsWithout(stack, "nobody"));
         run = game.Send(run, "warmth.fight", Nothing).Run!;
         run = game.Load(game.Save(run));
-        Assert.Equal(300, run.Live!.Fighters[1].Stats.Actor.Number("heat"));
+        Assert.Equal(300 + 2 * stack.Scores["red"], run.Live!.Fighters[1].Stats.Actor.Number("heat"));
     }
 
     [Fact]

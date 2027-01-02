@@ -180,16 +180,16 @@ public sealed class LoopTests
     {
         var p = new Player();
         Assert.Equal("There is no hero yet.", p.Refused("contract.take", new { contract = "x" }));
-        Assert.Contains("points", p.Refused("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(1, 1, 1, 1, 1))));
-        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        Assert.Contains("points", p.Refused("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores())));
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
         Assert.Contains("no point", p.Refused("attribute.raise", new { attribute = "might" }));
-        Assert.Contains("no node", p.Refused("tree.open", new { node = "node.heavy-hands" }));
+        Assert.Contains("Boar Tusk", p.Refused("tree.open", new { node = "node.heavy-hands" }));
         Assert.Contains("next to it", p.Refused("tree.open", new { node = "node.ram-the-wall" }));
         Assert.Contains("cannot be read", p.Refused("gear.wear", new { }));
         p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
         Assert.Contains("battle first", p.Refused("gear.remove", new { slot = "Armour" }));
         Assert.Contains("off the field", p.Refused("battle.act", new { @do = "move", to = new { q = 9, r = 9 } }));
-        Assert.Contains("Needs Wits 4", p.Refused("battle.act", new { @do = "skill", skill = "skill.rime-lance", at = new { q = 0, r = 0 } }));
+        Assert.Contains("Needs Precision 4", p.Refused("battle.act", new { @do = "skill", skill = "skill.rime-lance", at = new { q = 0, r = 0 } }));
         Assert.Equal("camp", p.Send("battle.leave", null).GetProperty("place").GetString());
         Assert.Equal(2, p.Run.Contract);
         var news = p.Read("camp").GetProperty("news");
@@ -201,7 +201,7 @@ public sealed class LoopTests
     public void A_fabled_item_speaks_in_one_sentence_and_skills_list_their_needs()
     {
         var p = new Player();
-        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
         p.Run = p.Run! with { Bag = new[] { new Item("f", "base.drum", Rarity.Fabled, 1, new[] { "affix.stout" }, "unique.the-empty-banner") } };
         var hero = p.Read("hero");
         var item = hero.GetProperty("bag")[0];
@@ -210,46 +210,92 @@ public sealed class LoopTests
         Assert.Equal(Pack.Content.Fabled["unique.the-empty-banner"].Text, item.GetProperty("gifts")[0].GetProperty("text").GetString());
 
         string Needs(JsonElement skills) => skills.EnumerateArray().Single(s => s.GetProperty("id").GetString() == "skill.cinder-sweep").GetProperty("missing").GetRawText();
-        const string Sweep = """[{"score":"might","minimum":3,"met":true},{"score":"wits","minimum":3,"met":false}]""";
+        const string Sweep = """[{"score":"might","minimum":3,"met":true},{"score":"ferocity","minimum":3,"met":false}]""";
         Assert.Equal(Sweep, Needs(hero.GetProperty("skills")));
         var node = p.Read("tree").GetProperty("nodes").EnumerateArray().Single(n => n.GetProperty("id").GetString() == "node.tempered");
-        Assert.Equal("""[{"score":"might","minimum":3,"met":true},{"score":"wits","minimum":3,"met":false}]""", node.GetProperty("missing").GetRawText());
+        Assert.Equal("""[{"score":"might","minimum":3,"met":true},{"score":"ferocity","minimum":3,"met":false}]""", node.GetProperty("missing").GetRawText());
         p.Send("contract.take", new { contract = p.Run.Offers[0].Id });
         while (p.Run!.Live!.Current!.Id != 0) p.Send("battle.act", new { @do = "end" });
         Assert.Equal(Sweep, Needs(p.Read("battle").GetProperty("choices").GetProperty("skills")));
     }
 
     [Fact]
-    public void Attribute_points_come_back_free_at_camp()
+    public void Points_come_back_at_camp_and_what_was_paid_for_is_never_paid_for_again()
     {
         var p = new Player();
-        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
-        // Level 4: six points and three nodes, one of them without a need.
-        p.Run = p.Run!.With(RunState.HeroId, x => x with { Xp = 525, Worn = new[] { Pack.Item("base.hook-axe", 1, "affix.heavy-handed"), p.Run.Hero.Worn[1] } });
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
+        var price = Pack.Content.Tuning.PointXp;
+        p.Run = p.Run!.With(RunState.HeroId, x => x with { Xp = 10 * price, Worn = new[] { Pack.Item("base.hook-axe", 1, "affix.heavy-handed"), p.Run.Hero.Worn[1] } }) with { Goods = Pack.Plenty };
         foreach (var node in new[] { "node.heavy-hands", "node.follow-through", "node.thick-blood" }) p.Send("tree.open", new { node });
+        var left = p.Run.Goods;
+        Assert.Equal(99 - 2 - 4, left["good.boar-tusk"]);
         Assert.Equal(JsonValueKind.Null, p.Preview("attribute.reset", null).ValueKind);
 
         var hero = p.Send("attribute.reset", null);
         Assert.All(p.Run!.Hero.Scores.Values, v => Assert.Equal(1, v));
-        Assert.Equal(5 + 6, hero.GetProperty("hero").GetProperty("points").GetInt32());
+        Assert.Equal(Pack.Content.Tuning.CreationPoints + 10, hero.GetProperty("hero").GetProperty("points").GetInt32());
         Assert.Equal(new[] { "node.heavy-hands", "node.thick-blood" }, p.Run.Hero.Nodes);
-        Assert.Equal(1, hero.GetProperty("hero").GetProperty("nodes").GetInt32());
         Assert.Contains(hero.GetProperty("locked").EnumerateArray(), g => g.GetProperty("from").GetString() == "affix.heavy-handed");
 
-        for (var i = 0; i < 11; i++) p.Send("attribute.raise", new { attribute = "wits" });
-        Assert.Equal(12, p.Run.Hero.Scores["wits"]);
+        for (var i = 0; i < 11; i++) p.Send("attribute.raise", new { attribute = "might" });
+        Assert.Equal(12, p.Run.Hero.Scores["might"]);
+        p.Send("tree.open", new { node = "node.follow-through" });
+        Assert.Equal(left, p.Run.Goods);
         Reload(p);
         p.Send("contract.take", new { contract = p.Run.Offers[0].Id });
         Assert.Contains("battle first", p.Refused("attribute.reset", null));
     }
 
     [Fact]
+    public void A_build_is_put_on_by_name_at_the_price_of_doing_it_by_hand()
+    {
+        var p = new Player();
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
+        p.Run = p.Run! with { Goods = Pack.Plenty };
+        p.Send("tree.open", new { node = "node.heavy-hands" });
+        p.Send("build.keep", new { name = "ram" });
+        var (kept, goods) = (p.Run!.Hero, p.Run.Goods);
+        Assert.True(p.Read("builds")[0].GetProperty("worn").GetBoolean());
+        Assert.Contains("No build", p.Refused("build.wear", new { name = "rum" }));
+
+        // Somebody else for a while, without the axe.
+        p.Send("attribute.reset", null);
+        p.Send("attribute.raise", new { attribute = "ferocity", by = Pack.Content.Tuning.CreationPoints });
+        p.Send("gear.remove", new { slot = "Weapon" });
+        var price = Run.PriceOfAgain(Pack.Content, p.Run.Hero);
+        Assert.Equal(price, p.Read("builds")[0].GetProperty("price").GetInt32());
+        Assert.True(price > 0);
+        Assert.Contains("soul", p.Refused("build.wear", new { name = "ram" }));
+        p.Run = Purse.Gains(p.Run, price);
+        p.Send("build.wear", new { name = "ram" });
+        Assert.Equal(kept.Scores, p.Run.Hero.Scores);
+        Assert.Equal(kept.Nodes, p.Run.Hero.Nodes);
+        Assert.Equal(kept.Worn.Select(i => i.Id).Order(), p.Run.Hero.Worn.Select(i => i.Id).Order());
+        Assert.Equal(goods, p.Run.Goods);
+        Assert.Equal(0, Purse.Of(p.Run));
+        Reload(p);
+    }
+
+    /// <summary>Before version 7 levels gave points, and for other attributes. What somebody had learned stays theirs.</summary>
+    [Fact]
+    public void A_save_from_before_the_twelve_keeps_what_was_learned_and_spends_it_anew()
+    {
+        var old = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Saves", "v5-battle.json")))!;
+        (old["people"]![0]!["xp"], old["people"]![0]!["nodes"]) = (900, new System.Text.Json.Nodes.JsonArray("node.heavy-hands"));
+        var run = Save.Read(Pack.Rules, old.ToJsonString());
+        Assert.Equal((900, Pack.Content.Tuning.PointsAt(900)), (run.Hero.Xp, run.Hero.PointsLeft(Pack.Content)));
+        Assert.Empty(run.Hero.Nodes);
+        Assert.Equal(new[] { "node.heavy-hands" }, run.Hero.Paid);
+        Assert.Equal(Save.Write(run), Save.Write(Save.Read(Pack.Rules, Save.Write(run))));
+    }
+
+    [Fact]
     public void A_node_out_of_reach_still_shows_what_it_would_do()
     {
         var p = new Player();
-        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
         var tree = p.Read("tree");
-        Assert.Equal(9, tree.GetProperty("most").GetInt32());
+        Assert.Equal(Pack.Content.Nodes.All.Count, tree.GetProperty("most").GetInt32());
         foreach (var node in Pack.Content.Nodes.All)
         {
             var changes = p.Preview("tree.open", new { node = node.Id });
@@ -264,7 +310,7 @@ public sealed class LoopTests
     public void A_battle_the_rules_no_longer_give_starts_again()
     {
         var p = new Player();
-        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Scores(4, 1, 1, 3, 1)));
+        p.Send("hero.create", new HeroDraft("W", "species.korrin", "base.hook-axe", Pack.Ram));
         p.Send("contract.take", new { contract = p.Run!.Offers[0].Id });
         var start = p.Game.Save(p.Run!);
         p.Send("battle.act", new { @do = "end" });

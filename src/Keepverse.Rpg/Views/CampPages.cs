@@ -45,7 +45,7 @@ internal sealed class CampPages
             if (news.Levelled) notes.Add(say.Say("camp.level", run.Hero.Level(_content)));
         }
         if (run.Hero.PointsLeft(_content) is var points and > 0) notes.Add(say.Say("camp.points", points));
-        if (run.Hero.NodesLeft(_content) is var nodes and > 0) notes.Add(say.Say("camp.nodes", nodes));
+        if (run.Hero.NodesLeft(_content, run) is var nodes and > 0) notes.Add(say.Say("camp.nodes", nodes));
         if (run.Won + 1 == _content.Tuning.Contract.FabledWin) notes.Add(say.Say("camp.fabled"));
         if (run.Offers.Count > 0) notes.Add(say.Say("camp.board"));
         return notes;
@@ -67,7 +67,7 @@ internal sealed class CampPages
             (x.Elite ? Captain(f.Elite(_content, x, run.HeroBuild(_rules))) : Array.Empty<Fact>()).Concat(_content.Parts.SelectMany(p => p.Tells(_content, x.Kept ?? Kept.Nothing))).ToArray());
         var grounds = f.Ground.Select(g => g.Ground).Distinct().OrderBy(g => g, StringComparer.Ordinal).ToArray();
         return new(o.Id, o.Kind, f.Level, f.Title, f.Foes.Select((x, n) => Foe(x, n, null)).Concat(f.Late is { } l ? new[] { Foe(l.Foe, f.Foes.Count, l.Round) } : Array.Empty<FoeView>()).Where(x => x.Bodies > 0).ToArray(), grounds,
-            f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Hero.Scores), o.Xp,
+            f.Twists.Select(t => _content.Twists[t]).Select(t => new TwistView(t.Id, t.Name, t.Text)).ToArray(), Item(o.Promised, run.Hero.Scores), Learning.Of(_content, f),
             grounds.ToDictionary(g => g, g => _content.WordOf(g)!), Wearing(run, now, o.Promised), OpeningOf(_content.Openings[f.Opening]));
     }
 
@@ -104,8 +104,8 @@ internal sealed class CampPages
     {
         var p = run.Find(who)!;
         var nodes = _content.Nodes.All.Select(n => new NodeView(n.Id, n.Name, n.Text, n.X, n.Y,
-            p.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, p.Nodes, n) && Rpg.Tree.Earned(p.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, p.Scores)));
-        return new(p.NodesLeft(_content), RunState.MostNodes(_content), nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
+            p.Nodes.Contains(n.Id) ? "owned" : Rpg.Tree.Linked(_content, p.Nodes, n) && Rpg.Tree.Earned(p.Scores, n) ? "open" : "closed", NeedText.Of(_content, n.Need), n.Arm, GiftText.Needs(_content, n.Need, p.Scores)) { Asks = Stock.Needs(_content, run, p.PriceOf(n)) });
+        return new(p.NodesLeft(_content, run), _content.Nodes.All.Count, nodes.Prepend(new NodeView(NodeEntry.Centre, _content.Words.Say("tree.centre"), "", 0, 0, "owned", "", null, Array.Empty<NeedView>())).ToArray(),
             _content.Nodes.All.SelectMany(n => n.Links.Select(l => (IReadOnlyList<string>)new[] { l, n.Id })).ToArray());
     }
 
@@ -113,7 +113,7 @@ internal sealed class CampPages
     {
         var p = run.Find(who)!;
         var level = p.Level(_content);
-        return new(p.Name, p.Species, level, Levels.Within(_content, p.Xp), Levels.ToNext(_content, level), p.PointsLeft(_content), p.NodesLeft(_content),
+        return new(p.Name, p.Species, level, Levels.Within(_content, p.Xp), Levels.ToNext(_content, level), p.PointsLeft(_content), p.NodesLeft(_content, run),
             Outfit(_content, p.Worn), run.Save, run.Out ?? "camp");
     }
 
@@ -141,7 +141,7 @@ internal sealed class CampPages
     }
 
     AttributeView Attribute(AttributeEntry a, int score) => new(a.Id, a.Name, score,
-        _content.Words.Say("attribute.each", string.Join(", ", a.PerPoint.Select(p => GiftText.NumberText(_content, p.Channel, p.Op, p.Amount, p.For)))));
+        _content.Words.Say("attribute.each", string.Join(", ", a.PerPoint.Select(p => GiftText.NumberText(_content, p.Channel, p.Op, p.Amount, p.For))))) { Posture = a.Posture };
 
     /// <summary>The tags it really has for this hero; a closed skill shows its own.</summary>
     public static IReadOnlyList<string> SkillTags(Stats stats, SkillEntry s) =>

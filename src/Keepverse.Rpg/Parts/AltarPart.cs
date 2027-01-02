@@ -114,7 +114,7 @@ public sealed class AltarPart : IActorPart, IGamePart
     PersonView Person(RunState run, Person p)
     {
         var origin = p.Origin;
-        return new(p.Id, p.Species, p.Name, p.Level(C), p.Legion is null, origin?.Rarity.ToString(), origin?.Shining == true, origin?.Locked == true, origin?.From, p.Traits.Select(t => C.WordOf(t)!).ToArray(), p.PointsLeft(C), p.NodesLeft(C), p.Worn.Count > 0 ? CampPages.Outfit(C, p.Worn) : null);
+        return new(p.Id, p.Species, p.Name, p.Level(C), p.Legion is null, origin?.Rarity.ToString(), origin?.Shining == true, origin?.Locked == true, origin?.From, p.Traits.Select(t => C.WordOf(t)!).ToArray(), p.PointsLeft(C), p.NodesLeft(C, run), p.Worn.Count > 0 ? CampPages.Outfit(C, p.Worn) : null);
     }
 
     int Souls(SpeciesEntry s) => (int)Math.Ceiling(s.Cost * T.SoulsPerCost);
@@ -177,7 +177,7 @@ public sealed class AltarPart : IActorPart, IGamePart
         for (var tries = 0; taken.Contains(name); tries++) name = tries < 100 ? Another() : FormattableString.Invariant($"{name} {run.Named + 1}");
         var someone = new Person(FormattableString.Invariant($"person-{run.Named + 1}"), name, s.Id)
         {
-            Scores = Build.ScoresOf(C, s.Id, 1), Legion = Rpg.Person.Resting, Traits = draw.Pick(s.Traits, Math.Min(s.Traits.Count, T.Traits.GetValueOrDefault(rung, 1))),
+            Scores = Build.ScoresOf(C, s.Id, 0), Legion = Rpg.Person.Resting, Traits = draw.Pick(s.Traits, Math.Min(s.Traits.Count, T.Traits.GetValueOrDefault(rung, 1))),
             Origin = new(rung, draw.Below(T.Shining) == 0, from),
         };
         return _table!.Joined(run with { Named = run.Named + 1, People = run.People.Append(someone).ToArray() }, someone.Id);

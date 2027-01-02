@@ -17,7 +17,7 @@ static class Small
 
     /// <summary>A stack that has learned one more skill.</summary>
     public static Build Learned(string species, string skill, int bodies = 1) =>
-        Foe(species, bodies) with { Learns = new[] { skill }, Scores = new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 } };
+        Foe(species, bodies) with { Learns = new[] { skill }, Unique = true, Scores = new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 } };
 
     /// <summary>The stack that marches with this hero.</summary>
     public static Build Troop(Build hero) => Build.Stack(Rules.Content, "foe.post", 1, 3, Side.Warband, hero);

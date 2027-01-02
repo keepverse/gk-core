@@ -58,7 +58,7 @@ public sealed record Fight(string From, string Title, int Level, int Radius, IRe
     internal static Build Elite(RpgContent content, Foe f, int among, bool mirrors, Build hero)
     {
         var level = among + content.Tuning.EliteLevels;
-        var scores = mirrors ? hero.Scores : Build.ScoresOf(content, f.Species, level, f.Leans);
+        var scores = mirrors ? hero.Scores : Build.ScoresOf(content, f.Species, Levels.At(content, level), f.Leans);
         return Build.Of(content, f.Title ?? content.Species[f.Species].One, f.Species, level, scores,
             mirrors ? hero.Nodes : Tree.Grown(content, scores, content.Tuning.NodesPerLevel * (level - 1)), f.Wears is { } item ? new[] { item } : Array.Empty<Item>()) with
         { Side = Side.Enemy, Traits = f.Trait is { } trait ? new[] { trait } : Array.Empty<string>() };

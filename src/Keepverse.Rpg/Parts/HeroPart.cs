@@ -27,6 +27,9 @@ internal sealed class HeroPart : IGamePart
     /// <summary>Whom a command is for: the hero, when it does not say.</summary>
     static string Who(JsonElement give) => give.ValueKind == JsonValueKind.Object && give.TryGetProperty("who", out var who) && who.ValueKind == JsonValueKind.String ? who.GetString()! : RunState.HeroId;
 
+    /// <summary>How many at once: one, when it does not say.</summary>
+    static int Many(JsonElement give) => give.TryGetProperty("by", out var by) && by.TryGetInt32(out var n) ? n : 1;
+
     sealed record Carried(IReadOnlyList<string> Skills);
 
     public IEnumerable<Command> Commands => new[]
@@ -36,7 +39,10 @@ internal sealed class HeroPart : IGamePart
         Grows("gear.wear", (run, give) => _run.Wear(run, Given.Text(give, "item"), Who(give))),
         Grows("gear.remove", (run, give) => Enum.TryParse<GearSlot>(Given.Text(give, "slot"), out var slot) ? _run.Remove(run, slot, Who(give)) : RunStep.No(run, "There is no such slot.")),
         Grows("skills.carry", (run, give) => _run.Carry(run, Given.As<Carried>(give).Skills ?? Array.Empty<string>(), Who(give))),
-        Grows("attribute.raise", (run, give) => _run.Raise(run, Given.Text(give, "attribute"), Who(give))),
+        new Command("school.teach", (run, give) => _run.Teach(run, Who(give))),
+        new Command("school.end", (run, _) => _run.Teach(run, null)),
+        Grows("attribute.raise", (run, give) => _run.Raise(run, Given.Text(give, "attribute"), Who(give), Many(give))),
+        Grows("attribute.spend", (run, give) => _run.Spend(run, Given.Text(give, "way"), Who(give))),
         Grows("attribute.reset", (run, give) => _run.ResetAttributes(run, Who(give))) with { Shows = null },
         Climbs("tree.open", (run, give) => _run.OpenNode(run, Given.Text(give, "node"), Who(give))) with { Foresees = NodeAlone },
         Climbs("tree.reset", (run, give) => _run.ResetNodes(run, Who(give))),

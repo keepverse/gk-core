@@ -16,7 +16,7 @@ public sealed class BalanceTests
     public BalanceTests(ITestOutputHelper output) => _out = output;
 
     static readonly string[] Presets = { "Ram", "Kiln", "Captain" };
-    static readonly string[] Singles = { "Might", "Finesse", "Wits", "Vigour", "Command" };
+    static readonly string[] Singles = { "Might", "Agility", "Ferocity", "Vigor", "Retribution" };
 
     /// <param name="Left">Percent of the hero's health left at the end.</param>
     sealed record Result(string Path, int Level, string Offer, bool Won, int Rounds, decimal HeroShare, decimal Left, string Opening, string Captain);
@@ -109,8 +109,7 @@ public sealed class BalanceTests
                 run = game.Send(run with { Kept = run.Kept.With("map", new LandPart.Kept(door.World)) }, "land.meet", JsonSerializer.SerializeToElement(new { whom = "wild-99" })).Run!;
                 while (run.Live!.Outcome == Outcome.None) run = new Run(Pack.Rules).Act(run, Greedy.Choose(run.Live)).Run;
                 run = game.Send(run, "battle.leave", default).Run!;
-                var contract = Pack.Content.Tuning.Contract is var t ? t.Xp + t.XpPerLevel * level : 0;
-                Assert.InRange(run.Hero.Xp - before, 1, contract * 3);
+                Assert.InRange(run.Hero.Xp - before, 1, Pack.Content.Tuning.PointXp * 20);
             }
     }
 }

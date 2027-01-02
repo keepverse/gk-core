@@ -4,6 +4,7 @@ namespace Keepverse.Actor;
 public sealed class ResolvedActor
 {
     readonly ActorRules _rules;
+    readonly ILookup<string, Contribution> _numbers;
 
     internal ResolvedActor(ActorRules rules, long count, IReadOnlyList<Contribution> applied,
         IReadOnlyList<Contribution> locked, IReadOnlyDictionary<string, string> nothing)
@@ -11,6 +12,7 @@ public sealed class ResolvedActor
         _rules = rules;
         Count = count;
         Applied = applied;
+        _numbers = applied.Where(c => c.Gives is Gift.Number).ToLookup(c => ((Gift.Number)c.Gives).Channel, StringComparer.Ordinal);
         Locked = locked;
         Nothing = nothing;
         Tags = TagSet.From(applied.Select(c => c.Gives).OfType<Gift.Tag>().Select(t => t.Value));
@@ -43,7 +45,7 @@ public sealed class ResolvedActor
 
     /// <summary>Exactly the gifts behind a number, for the sheet and the preview.</summary>
     public IEnumerable<Contribution> Explain(string channel, TagSet tags) =>
-        Applied.Where(c => c.Gives is Gift.Number n && n.Channel == channel && n.For.Covers(tags));
+        _numbers[channel].Where(c => ((Gift.Number)c.Gives).For.Covers(tags));
 
     public IEnumerable<(Gift.Trigger Trigger, string Source)> Triggers(string when, TagSet tags) =>
         Applied.Where(c => c.Gives is Gift.Trigger t && t.When == when && t.For.Covers(tags)).Select(c => ((Gift.Trigger)c.Gives, c.Source));

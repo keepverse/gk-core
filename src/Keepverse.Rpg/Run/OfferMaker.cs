@@ -7,7 +7,7 @@ namespace Keepverse.Rpg;
 internal static class OfferMaker
 {
     /// <summary>A contract before anyone has a place on its field.</summary>
-    sealed record Draft(OfferRule Rule, int Level, string Title, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists, int Xp);
+    sealed record Draft(OfferRule Rule, int Level, string Title, IReadOnlyList<Foe> Foes, LateFoe? Late, IReadOnlyList<string> Twists);
 
     public static IReadOnlyList<Offer> Draw(RpgRules rules, RunState run, DropMaker prizes)
     {
@@ -63,8 +63,7 @@ internal static class OfferMaker
             late = new LateFoe(bell.Round, new Foe(species.Id, (int)(bell.Budget / species.Cost), false, null, default));
         }
         var title = draw.Pick(c.Words.TitleFirst) + " " + draw.Pick(c.Words.TitleSecond);
-        var xp = (t.Xp + t.XpPerLevel * level) * (100 + t.XpPerTwist * twists.Count) / 100;
-        return new Draft(rule, level, title, foes, late, twists, xp);
+        return new Draft(rule, level, title, foes, late, twists);
     }
 
     /// <summary>What each contract promises. The more a contract dares, the better its prize: each rolls how rare one is, and
@@ -148,7 +147,7 @@ internal static class OfferMaker
         Foe At(Foe f) => f with { At = (c.Species[f.Species].Melee ? melee : ranged).Dequeue(), Wears = ReferenceEquals(f, d.Foes.FirstOrDefault(x => x.Elite)) ? promised : null };
         var foes = d.Foes.Select(At).ToArray();
         var fight = new Fight(Offer.Maker, d.Title, d.Level, c.Tuning.Board.Radius, foes, d.Late is { } l ? l with { Foe = At(l.Foe) } : null, d.Twists, BoardMaker.Draw(c, run, d.Rule.Id, foes, opening), opening.Id);
-        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, promised, d.Xp);
+        return new Offer($"c{run.Contract}-{d.Rule.Id}", d.Rule.Name, fight, promised);
     }
 
     /// <summary>Every opening must have a place for each of them, whether it strikes near or far.</summary>
@@ -157,11 +156,7 @@ internal static class OfferMaker
     /// <summary>The species that fill the ranks of a contract of this level.</summary>
     static SpeciesEntry[] Ranks(RpgContent c, int level) => c.Species.All.Where(x => x.Foe is { Champion: false } f && f.From <= level).ToArray();
 
-    static int LevelOf(RpgContent c, RunState run, OfferRule rule)
-    {
-        var level = Math.Max(1, run.Hero.Level(c) + rule.Levels);
-        return rule.Climbs && run.Hero.Level(c) >= c.Tuning.LevelCap ? Math.Max(level, run.Best + 1) : level;
-    }
+    static int LevelOf(RpgContent c, RunState run, OfferRule rule) => Math.Max(1, run.Hero.Level(c) + rule.Levels);
 
     static IReadOnlyList<string> Twists(RpgContent c, OfferRule rule, int level, bool elite, RandomStream draw)
     {
