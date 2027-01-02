@@ -10,7 +10,7 @@ public sealed class PackingTests
     static readonly int[] Levels = { 50, 80, 100 };
     const int Slot = Bulk.Slot;
 
-    static Ware Ware(string id, int worth = 1) => new(id, 1, 1, worth, TagSet.Any);
+    static Ware Ware(string id, int worth = 1) => new(id, 1, 1, Amount.Of(worth), TagSet.Any);
     static Pack Of(params (string Id, int N)[] all) => Packs.Of(all);
     static readonly Dictionary<string, Pack> Nothing = new();
 

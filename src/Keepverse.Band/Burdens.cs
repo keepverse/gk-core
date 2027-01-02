@@ -32,10 +32,10 @@ internal sealed class Burdens
         return leaders.Concat(run.March(rules, leaders).Select(Bare)).ToArray();
     }
 
-    public static Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, g.Worth, g.Tags);
+    public static Ware WareOf(GoodEntry g) => new(g.Id, g.Weight, g.PerSlot, Amount.Of(g.Worth), g.Tags);
     /// <summary>What was won or bought last counts with all it is worth, or it would be left for a lump of ore before anybody has looked at
     /// it. Older gear counts as what a peddler gives for it.</summary>
-    public Ware WareOf(Item i, BandState state) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.Keep(i, state) / (decimal)Peddlers.Whole, spare.Tags) : null!;
+    public Ware WareOf(Item i, BandState state) => T.Spare[C.Bases[i.Base].Slot] is var spare ? new(i.Id, spare.Weight, spare.PerSlot, _peddlers.Keep(i, state), spare.Tags) : null!;
 
     /// <summary>A back's numbers, read from the actor without its burden. Its bodies are the hub's too: whoever is sent home carries
     /// nothing.</summary>

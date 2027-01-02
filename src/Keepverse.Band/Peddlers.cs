@@ -9,7 +9,7 @@ namespace Keepverse.Band;
 /// <param name="Bodies">People taken along, by species.</param>
 public sealed record Deal(Pack Goods, IReadOnlyList<string> Items, IReadOnlyList<string> Buys, Pack Bodies);
 
-/// <summary>Who comes to barter, what they want, and what a thing is worth to them. Every worth is in thousandths.</summary>
+/// <summary>Who comes to barter, what they want, and what a thing is worth to them.</summary>
 internal sealed class Peddlers
 {
     readonly BandPart _part;
@@ -20,7 +20,6 @@ internal sealed class Peddlers
 
     PeddlerTuning T => _part.Tuning.Peddler;
     RpgContent C => _rules.Content;
-    public const int Whole = 1000;
 
     /// <summary>Somebody stands in camp with a cart.</summary>
     public bool Here(BandState state) => state.Fights >= T.Every;
@@ -54,42 +53,74 @@ internal sealed class Peddlers
 
     // ---- worth
 
-    public int WorthOf(Item i) => _part.Tuning is var t ? t.GearWorth[i.Rarity] * (100 + t.GearPerLevel * (i.Level - 1)) / 100 : 0;
-    public static int WorthOf(BandTuning t, SpeciesEntry s) => (int)(s.Cost * t.BodyWorth);
+    public Amount WorthOf(Item i) => _part.Tuning is var t ? Amount.Of(t.GearWorth[i.Rarity] * (100 + t.GearPerLevel * (i.Level - 1)) / 100) : default;
+    public static Amount WorthOf(BandTuning t, SpeciesEntry s) => Amount.Of((int)(s.Cost * t.BodyWorth));
 
-    public int Want(Peddler p, string good) => p.Craves.Contains(good) ? T.Craved : p.Enough.Contains(good) ? T.Enough : 100;
+    int Want(Peddler p, string good) => p.Craves.Contains(good) ? T.Craved : p.Enough.Contains(good) ? T.Enough : 100;
+    const string Craved = "craved", Enough = "enough", Tiring = "tiring";
 
     /// <summary>What they give for the next unit of a good when they have had so many.</summary>
-    public long Next(Peddler p, string good, int had)
+    public Amount Next(Peddler p, string good, int had)
     {
-        long share = Whole;
-        for (var step = had / p.Step; step > 0 && share > T.Least * Whole / 100; step--) share = Math.Max(T.Least * Whole / 100, share * T.Tires / 100);
-        return C.Goods[good].Worth * (long)Want(p, good) * share / 100;
+        const int whole = 1000;
+        long share = whole;
+        for (var step = had / p.Step; step > 0 && share > T.Least * whole / 100; step--) share = Math.Max(T.Least * whole / 100, share * T.Tires / 100);
+        return Amount.Of(C.Goods[good].Worth).PerMille(share).Percent(Want(p, good));
     }
 
     /// <param name="after">So many others of it that they take first.</param>
-    public long Worth(Peddler p, string good, int n, int after = 0) => Enumerable.Range(p.Given.GetValueOrDefault(good) + after, n).Sum(had => Next(p, good, had));
+    public Amount Worth(Peddler p, string good, int n, int after = 0) => Enumerable.Range(p.Given.GetValueOrDefault(good) + after, n).Sum(had => Next(p, good, had));
     /// <summary>What they give for a spare piece, which is only a part of what it is worth.</summary>
-    public long Worth(Item i) => (long)WorthOf(i) * Whole * T.Takes / 100;
+    public Amount Worth(Item i) => WorthOf(i).Percent(T.Takes);
     /// <summary>What it is worth to keep it.</summary>
-    public long Keep(Item i, BandState state) => state.Fresh?.Contains(i.Id) == true ? (long)WorthOf(i) * Whole : Worth(i);
+    public Amount Keep(Item i, BandState state) => state.Fresh?.Contains(i.Id) == true ? WorthOf(i) : Worth(i);
     /// <summary>The same of a good: what it fetches elsewhere, and more when whoever comes next craves it.</summary>
-    long Keep(string good, Peddler next) => C.Goods[good].Worth * (long)Math.Max(100, Want(next, good)) * Whole / 100;
-    public long Asks(Item i) => Asks(WorthOf(i));
+    Amount Keep(string good, Peddler next) => Amount.Of(C.Goods[good].Worth).Percent(Math.Max(100, Want(next, good)));
+    public Amount Asks(Item i) => WorthOf(i).Percent(T.Asks);
     /// <summary>For one body. Whoever is new knows nothing yet, so the hero's level makes none of them dearer.</summary>
-    public long Asks(string species) => Asks(WorthOf(_part.Tuning, C.Species[species]));
-    long Asks(int worth) => (long)worth * Whole * T.Asks / 100;
+    public Amount Asks(string species) => WorthOf(_part.Tuning, C.Species[species]).Percent(T.Asks);
 
-    public long Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value)) + d.Items.Sum(id => Worth(run.Bag.First(i => i.Id == id)));
-    public long Asks(Peddler p, Deal d) => d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => b.Value * Asks(b.Key));
+    public Amount Gives(RunState run, Peddler p, Deal d) => d.Goods.Sum(g => Worth(p, g.Key, g.Value)) + d.Items.Sum(id => Worth(run.Bag.First(i => i.Id == id)));
+    public Amount Asks(Peddler p, Deal d) => d.Buys.Sum(id => Asks(p.Gear!.First(i => i.Id == id))) + d.Bodies.Sum(b => Asks(b.Key) * b.Value);
+
+    /// <summary>Why they give as much as they do for so many of a good: of "craved", "enough" and "tiring".</summary>
+    /// <param name="after">So many others of it that they take first.</param>
+    public IReadOnlyList<string> Why(Peddler p, string good, int n, int after = 0)
+    {
+        var why = new List<string>();
+        if (Want(p, good) != 100) why.Add(Want(p, good) > 100 ? Craved : Enough);
+        if (Next(p, good, p.Given.GetValueOrDefault(good) + after + n - 1) < Next(p, good, 0)) why.Add(Tiring);
+        return why;
+    }
+
+    /// <summary>What they would take for it, in kind: a few ways to pay for it out of what is carried. Each begins with another good, those
+    /// they crave first, and goes as far as that one goes before it asks for the next; spare gear comes last. Empty when all of it would not do.</summary>
+    public IReadOnlyList<Pack> Ways(RunState run, BandState state, Amount asks)
+    {
+        var p = state.Peddler!;
+        var goods = run.Goods.Select(g => (Id: g.Key, N: g.Value, All: Worth(p, g.Key, g.Value))).OrderByDescending(g => Want(p, g.Id)).ThenByDescending(g => g.All).ThenBy(g => g.Id, StringComparer.Ordinal).ToArray();
+        var gear = run.Bag.DistinctBy(i => i.Id).OrderBy(i => state.Fresh?.Contains(i.Id) == true).ThenByDescending(Worth).Select(i => (i.Id, Worth: Worth(i))).ToArray();
+        Pack? Way(int first)
+        {
+            var (way, left) = (new List<(string, int)>(), asks);
+            foreach (var g in goods.Skip(first).Take(1).Concat(goods.Where((_, n) => n != first)))
+                for (var n = 0; n < g.N && left > default(Amount); n++) { way.Add((g.Id, 1)); left -= Next(p, g.Id, p.Given.GetValueOrDefault(g.Id) + n); }
+            foreach (var i in gear) if (left > default(Amount)) { way.Add((i.Id, 1)); left -= i.Worth; }
+            return left > default(Amount) ? null : Packs.Of(way);
+        }
+        // Whoever can pay with one good alone is told that before anything that is made up of several.
+        var ways = Enumerable.Range(0, Math.Max(1, goods.Length)).Select(Way).OfType<Pack>().ToArray();
+        return ways.Where((w, n) => !ways.Take(n).Any(w.Same)).OrderBy(w => w.Count > 1).Take(MostWays).ToArray();
+    }
+    const int MostWays = 3;
 
     /// <summary>One unit of a good, or one piece of gear, that may go onto the scale or come off it.</summary>
     /// <param name="Worth">What they give for it here, and <paramref name="Keep"/> what it is worth to keep it.</param>
     /// <param name="Waste">They have enough of what the next one craves: it goes only when nothing else will do.</param>
-    sealed record Bit(string Id, long Worth, long Keep, bool Waste, bool Gear)
+    sealed record Bit(string Id, Amount Worth, Amount Keep, bool Waste, bool Gear)
     {
         /// <summary>How much is lost by giving it, for what it weighs here.</summary>
-        public decimal Loss => (decimal)Keep / Math.Max(1, Worth);
+        public decimal Loss => Keep.Against(Worth);
     }
 
     /// <summary>What to add from what is carried for the scale to stand level, so that the least is lost by it; or the most that can be taken
@@ -103,10 +134,10 @@ internal sealed class Peddlers
         Bit Piece(Item i) => new(i.Id, Worth(i), Keep(i, state), false, true);
         void Put(Bit b, int way) { if (!b.Gear) on[b.Id] = on.GetValueOrDefault(b.Id) + way; else if (way > 0) items.Add(b.Id); else items.Remove(b.Id); }
 
-        if (missing <= 0)
+        if (missing <= default(Amount))
         {
             var back = new List<Bit>();
-            while (on.Where(g => g.Value > 0).Select(g => Unit(g.Key, g.Value - 1)).Concat(run.Bag.Where(i => items.Contains(i.Id)).Select(Piece)).Where(b => b.Worth <= -missing)
+            while (on.Where(g => g.Value > 0).Select(g => Unit(g.Key, g.Value - 1)).Concat(run.Bag.Where(i => items.Contains(i.Id)).Select(Piece)).Where(b => missing + b.Worth <= default(Amount))
                 .OrderByDescending(b => b.Waste).ThenByDescending(b => b.Loss).ThenByDescending(b => b.Worth).ThenBy(b => b.Id, StringComparer.Ordinal).FirstOrDefault() is { } idle)
             {
                 back.Add(idle);
@@ -137,7 +168,7 @@ internal sealed class Peddlers
     }
 
     /// <summary>The last piece may have made an earlier one needless. Of one good only the last unit can go, for that one is worth least.</summary>
-    static IReadOnlyList<Bit> Needed(IEnumerable<Bit> added, long over)
+    static IReadOnlyList<Bit> Needed(IEnumerable<Bit> added, Amount over)
     {
         var all = added.ToList();
         while (all.GroupBy(b => b.Id).Select(g => g.Last()).Where(b => b.Worth <= over).MaxBy(b => b.Keep) is { } idle)
@@ -169,12 +200,9 @@ internal sealed class Peddlers
     {
         var state = BandState.Of(run) ?? BandState.New;
         if (Refuse(run, state, d) is { } why) return Burdens.No(run, why);
-        var (p, asks, gives) = (state.Peddler!, Asks(state.Peddler!, d), Gives(run, state.Peddler!, d));
-        return gives < asks ? Burdens.No(run, FormattableString.Invariant($"{p.Name} asks for {Told(asks, up: true)}, and what you give is worth {Told(gives)}.")) : Bartered(run, state, d);
+        var p = state.Peddler!;
+        return Gives(run, p, d) < Asks(p, d) ? Burdens.No(run, $"{p.Name} wants more for it than that.") : Bartered(run, state, d);
     }
-
-    /// <summary>In whole numbers and tenths, never told too well for the player.</summary>
-    public static decimal Told(long worth, bool up = false) => (up ? Math.Ceiling(worth / 100m) : Math.Floor(worth / 100m)) / 10;
 
     /// <summary>The run after it, without asking whether the scale is level. What is given too much is gone, and people need a place.</summary>
     public RunStep Bartered(RunState run, BandState state, Deal d)

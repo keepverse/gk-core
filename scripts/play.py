@@ -9,15 +9,15 @@ Every command and what came of it is added to the log (see --log), one JSON obje
 
   saves | open ID                                           go on with a save
   new NAME SPECIES WEAPON|none [STACK] SCORE=N...           begin; STACK is who marches along; `new` alone tells what there is
-  camp | board | hero | tree | legion                       read a page; "board" tells too what each contract would fetch and
-                                                            how full it would make the backs
+  camp | board | hero | tree | legion                       read a page; "board" tells too which contract brings most at the
+                                                            next peddler, and how full it would make the backs
   places N N...                                             order of your stacks; the first are led first. N from "legion"
   split N BODIES | join N INTO | send N BODIES new|home|L   bodies into a stack of their own, one stack into another, to a legion
   accept BODIES                                             take in those who laid down their arms; "try" before any of these looks first
   burden | goods                                            who carries what and what it costs them; every good, and whose back suits it
   move N|all GOOD FROM TO | move bag N FROM TO              by hand; FROM and TO are H, a number from "burden", or ground
   pack                                                      forgets what was moved by hand and packs from the start
-  market                                                    who comes to barter, what they want, what they have, what yours is worth
+  market                                                    who comes to barter, what they want, what they have and would take for it
   barter N GOOD... bag N... for N... N KIND... [even]       goods and spare gear for pieces of the cart and people; "even" adds
                                                             or takes back the least that makes it level; "try" looks first here too
   altar | people                                            what the souls of the fallen call; everyone with a name
@@ -507,7 +507,21 @@ def level(l):
     return l["name"] + (f" ({', '.join(l['takes'])})" if l["takes"] else "")
 
 
-WHY = {"craved": "craved", "enough": "they have enough", "tiring": "less for each step"}
+def why(g):
+    """How a peddler takes a good: what they crave stands out."""
+    said = {"craved": "CRAVED", "enough": "they have enough", "tiring": "they tire of it"}
+    return f" ({', '.join(said[w] for w in g['why'])})" if g["why"] else ""
+
+
+def bar(share):
+    """How much of the best there is, as a picture. Nobody knows an amount."""
+    return "[" + "#" * max(1 if share else 0, round(share / 10)) + "." * (10 - max(1 if share else 0, round(share / 10))) + "]"
+
+
+def ways(all):
+    """What they would take for something, in kind."""
+    each = [" and ".join((f"all {t['n']} {t['name']}" if t["n"] > 1 else f"your one {t['name']}") if t["all"] else f"{t['n']} {t['name']}" if t["id"].startswith("good.") else f"your {t['name']}" for t in way) for way in all]
+    return "they would take " + ", or ".join(each) if each else "all you carry would not do"
 
 
 def who(b, short=True):
@@ -527,7 +541,7 @@ def backs(v):
 
 def haul(h, now):
     """What there is to win on their backs, and what it would make of the band."""
-    print("   they carry " + (", ".join(f"{g['n']} {g['name']} for {g['worth']:g}{' (%s)' % ', '.join(WHY[w] for w in g['why']) if g['why'] else ''}" for g in h["goods"]) or "nothing") + (f"; in all {h['worth']:g}" if len(h["goods"]) > 1 else ""))
+    print("   they carry " + (", ".join(f"{g['n']} {g['name']}{why(g)}" for g in h["goods"]) or "nothing") + f". It brings {bar(h['share'])}{' the most of the three' if h['share'] == 100 else ''}")
     print(f"   the backs: {now['share']}% -> {h['band']['share']}% {h['band']['level']['name']}. " + "; ".join(f"{who(b)} {b['share']}% {level(b['level'])}" for b in h["line"]) + (f". Would stay behind: {things(h['left'])}" if h["left"] else ""))
 
 
@@ -539,7 +553,7 @@ def brought(last):
 
 
 def wants(p):
-    return f"{p['name']} gives {p['craved']}% for {', '.join(g['name'] for g in p['craves'])} and {p['had']}% for {', '.join(g['name'] for g in p['enough'])}; after every {p['step']} of a good a tenth less for the next"
+    return f"{p['name']} craves {', '.join(g['name'] for g in p['craves'])}; has enough of {', '.join(g['name'] for g in p['enough'])}; tires a little after every {p['step']} of a good"
 
 
 def coming(v):
@@ -563,23 +577,27 @@ def burden(v):
 def wares(v):
     for g in v["goods"] + v["gear"]:
         best = [f"{h['each']:g} {h['name']}" for h in g["best"]]
-        print(f"  {g['n']} {g['name']} ({', '.join(g['tags']) or 'plain'}): weighs {g['weight']}, {g['perSlot']} to a slot, {'they give' if g['item'] else 'worth'} {g['worth']:g}. One body holds: {', '.join(dict.fromkeys(best))}")
+        print(f"  {g['name']}, {g['n']} on your backs ({', '.join(g['tags']) or 'plain'}): weighs {g['weight']}, {g['perSlot']} to a slot. One body holds: {', '.join(dict.fromkeys(best))}")
 
 
 def market(v):
     coming(v)
-    for n, g in enumerate(v["gear"], 1): print(f"  cart {n}: asks {g['asks']:g} for {item(g['item'])}\n     worn: {changes(g['changes'])}")
-    for h in v["people"]: print(f"  {h['bodies']} {h['name']} would march along, {h['asks']:g} each. {h['text']}")
-    for y in v["yours"]: print(f"  yours: {y['have']} {y['name']}, {y['next']:g} for the next{'' if y['why'] == 'plain' else ' (%s)' % {'craved': 'craved', 'enough': 'they have enough'}[y['why']]}, less after {y['until']}")
-    for n, s in enumerate(v["spare"], 1): print(f"  yours: bag {n} {s['item']['name']}, they give {s['worth']:g}")
+    for n, g in enumerate(v["gear"], 1): print(f"  cart {n}: {item(g['item'])}\n     for it {ways(g['ways'])}\n     worn: {changes(g['changes'])}")
+    for h in v["people"]: print(f"  {h['bodies']} {h['name']} would march along. {h['text']}\n     for one {ways(h['ways'])}")
+    for y in v["yours"]: print(f"  yours: {bar(y['share'])} {y['have']} {y['name']}{why(y)}, less after {y['until']}")
+    for n, s in enumerate(v["spare"], 1): print(f"  yours: {bar(s['share'])} bag {n} {s['item']['name']}")
+
+
+STAND = {"far": "far too little", "nearly": "nearly level", "level": "level: they would agree", "over": "they would agree, and you give TOO MUCH: nothing comes back for it"}
 
 
 def scale(v):
     """A barter before it is made."""
     s = v["scale"]
     for side, text in (("give", "give"), ("take", "take")):
-        for l in s[side]: print(f"  {text} {l['n']} {l['name']}: {l['worth']:g}{' (%s)' % ', '.join(WHY[w] for w in l['why']) if l['why'] else ''}")
-    print(f"  they ask {s['asks']:g}, you give {s['gives']:g}: {'level' if s['level'] else 'not enough'}{'. That is %g TOO MUCH, and nothing comes back for it' % s['over'] if s['over'] else ''}")
+        for l in s[side]: print(f"  {text} {l['n']} {l['name']}{why(l)}")
+    left = round((s["tips"] + 100) / 10)
+    print(f"  the scale: yours {'-' * (20 - left)}^{'-' * left} theirs, {STAND[s['stand']]}")
     if e := s["even"]: print("  even: " + "; ".join(x for x in (f"add {things(e['add'])}" if e["add"] else "", f"take back {things(e['back'])}" if e["back"] else "") if x))
     elif not s["level"]: print("  even: all you carry would not do")
     if s["ground"]: print(f"  then on the ground: {things(s['ground'])}")

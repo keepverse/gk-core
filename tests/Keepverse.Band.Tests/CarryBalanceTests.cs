@@ -95,6 +95,9 @@ public sealed class CarryBalanceTests
         Assert.True(down.Average(r => r.Kept) < on.Values.Average(r => r.Kept) || down.Count(r => r.Won) > on.Values.Count(r => r.Won));
     }
 
+    /// <summary>Only whoever balances the game may read it.</summary>
+    static decimal Number(Amount worth) => worth.Against(Amount.Of(1));
+
     static string Size(int each) => each == 0 ? "one stack" : $"three of {each}";
 
     static Wager Play(string path, int at, int seed, int each, string way)
@@ -121,7 +124,7 @@ public sealed class CarryBalanceTests
         decimal Of(Fighter f) => s.Piles.FirstOrDefault(p => p.Owner == f.Id) is not { } pile ? (f.Side == Side.Warband ? WorthOf(f.Build.Known.Of<Burden>("band")!.Pack) : 0) : won ? WorthOf(Burdens.Unspoiled(c, f.Build.Known.Of<Burden>("band")!.Pack, pile.Times)) : 0;
         var ours = s.Fighters.Where(f => f.Side == Side.Warband).ToArray();
         var stacks = ours.Where(f => f.Build.Id != RunState.HeroId).ToArray();
-        var fell = stacks.Sum(f => (f.StartBodies - (f.Fell ? 0 : f.Bodies)) * Peddlers.WorthOf(t, c.Species[f.Build.Species]));
+        var fell = stacks.Sum(f => Number(Peddlers.WorthOf(t, c.Species[f.Build.Species])) * (f.StartBodies - (f.Fell ? 0 : f.Bodies)));
         var kept = ours.Sum(Of);
         return new(way, at, path, seed, won, 100m * stacks.Sum(f => f.StartBodies - (f.Fell ? 0 : f.Bodies)) / stacks.Sum(f => f.StartBodies), 100 * kept / backs.Values.Sum(b => WorthOf(b.Pack)), kept + s.Fighters.Where(f => f.Side == Side.Enemy).Sum(Of) - fell, s.Piles.Sum(p => p.Times));
     }
@@ -273,8 +276,8 @@ public sealed class CarryBalanceTests
             var m = (MarketView)Read("market");
             var (peddlers, p) = (new Peddlers(band, table), BandState.Of(run)!.Peddler!);
             var state = BandState.Of(run)!;
-            var (brought, spare) = (run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value)) / 1000m, run.Bag.Sum(i => peddlers.Worth(i)) / 1000m);
-            var fresh = run.Bag.Where(i => !known.Contains(i.Id)).Sum(i => peddlers.Worth(i)) / 1000m;
+            var (brought, spare) = (Number(run.Goods.Sum(g => peddlers.Worth(p, g.Key, g.Value))), Number(run.Bag.Sum(i => peddlers.Worth(i))));
+            var fresh = Number(run.Bag.Where(i => !known.Contains(i.Id)).Sum(i => peddlers.Worth(i)));
             var (share, level, marching, gear, kinds, bodies) = ((int)state.Backs.Values.Average(b => b.Share), run.Hero.Level(c), run.Stacks.Sum(s => s.Bodies), 0, 0, 0);
             foreach (var g in m.Gear.Where(g => Gain(g.Changes) > 0).OrderByDescending(g => Gain(g.Changes)))
                 if (Buy(new[] { g.Item.Id }, new()))

@@ -206,8 +206,9 @@ public sealed class BurdenTests
             Assert.Equal(Burdens.Carried(offer.Fight), haul.Goods.ToDictionary(g => g.Id, g => g.N));
             // On top of what they carry: the same peddler gives as much more for both together as for the old alone.
             var (peddlers, p) = (new Peddlers(Camp.Part, Camp.Table), BandState.Of(new Burdens(Camp.Part, Camp.Rules, new(Camp.Part, Camp.Table)).Bringing(run, Camp.State(run), Packs.Empty))!.Peddler!);
-            long All(IReadOnlyDictionary<string, int> goods) => goods.Sum(g => peddlers.Worth(p, g.Key, g.Value));
-            Assert.Equal(Peddlers.Told(All(Packs.Of(run.Goods.Select(g => (g.Key, g.Value))).Plus(Burdens.Carried(offer.Fight))) - All(run.Goods)), haul.Worth);
+            Amount All(IReadOnlyDictionary<string, int> goods) => goods.Sum(g => peddlers.Worth(p, g.Key, g.Value));
+            var brings = run.Offers.Select(o => All(Packs.Of(run.Goods.Select(g => (g.Key, g.Value))).Plus(Burdens.Carried(o.Fight))) - All(run.Goods)).ToArray();
+            Assert.Equal(brings.Select(b => b.Share(brings.Max())), board.Contracts.Select(c => c.Share));
 
             var taken = Camp.Send(run, "contract.take", new { contract = offer.Id });
             Assert.Equal((board.Peddler.Name, board.Peddler.Fights), (Camp.Burden(taken).Peddler.Name, Camp.Burden(taken).Peddler.Fights));
