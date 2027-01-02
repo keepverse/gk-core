@@ -136,7 +136,8 @@ public sealed class CarryBalanceTests
     }
 
     /// <summary>The three notices of a board differ by what is carried and by risk, and not by many times in worth: a thousand boards,
-    /// with the ceiling on what a contract carries and without it. KEEPVERSE_CEILING tries another.</summary>
+    /// with the ceiling on what a contract carries and without it. KEEPVERSE_CEILING tries another, KEEPVERSE_FILLS a least for how full
+    /// their backs are. And what all of it would make of the backs of the band that reads the board, when they are empty.</summary>
     [Fact]
     public void No_notice_of_a_board_is_worth_many_times_another()
     {
@@ -145,19 +146,25 @@ public sealed class CarryBalanceTests
         {
             var (band, root) = (new BandPart(), System.Text.Json.Nodes.JsonNode.Parse(json)!);
             root["foes"]!["worthPerPoint"] = ceiling;
+            if (Setting("KEEPVERSE_FILLS", 0) is > 0 and var least) root["foes"]!["fills"]![0] = least;
             band.Read("band", new Node(System.Text.Json.JsonDocument.Parse(root.ToJsonString()).RootElement, "band.json"), Pack.Content);
             return new(band, Pack.Rules, new Peddlers(band, new(Pack.Rules, null!, null!, null!)));
         }
         var ways = new[] { ("without", With(1_000_000)), ("with", With(Setting("KEEPVERSE_CEILING", Pack.Band.Tuning.Foes.WorthPerPoint))) };
-        var boards = new ConcurrentBag<(string How, decimal Safe, decimal Even, decimal Bold)>();
-        Parallel.ForEach(from seed in Enumerable.Range(1, 28) from path in Presets from at in new[] { 3, 5, 8, 10 } from each in new[] { 0, 4, 20 } select (seed, path, at, each), x =>
+        var boards = new ConcurrentBag<(string How, int At, int Each, decimal Safe, decimal Even, decimal Bold, int[] Fills)>();
+        Parallel.ForEach(from seed in Enumerable.Range(1, 19) from path in Presets from at in new[] { 1, 2, 3, 5, 8, 10 } from each in new[] { 0, 4, 20 } select (seed, path, at, each), x =>
         {
             var run = Warband(x.path, x.at, x.seed, x.each) with { Bag = Array.Empty<Item>() };
             foreach (var (how, burdens) in ways)
             {
                 var offers = burdens.Tidied(run).Offers;
                 decimal Of(string kind) => Burdens.Carried(offers.Single(o => o.Kind == kind).Fight).Sum(g => (decimal)g.Value * Pack.Content.Goods[g.Key].Worth);
-                boards.Add((how, Of("Safe"), Of("Even"), Of("Bold")));
+                int Fills(Offer o)
+                {
+                    var after = burdens.Bringing(run, BandState.New, Burdens.Carried(o.Fight));
+                    return Back.Share(Burdens.Marching(Pack.Rules, after).Select(b => (burdens.BackOf(b.Id!, b, Pack.Content.Goods.All.Select(Burdens.WareOf)), BandState.Of(after)!.Backs[b.Id!].Pack)).ToArray());
+                }
+                boards.Add((how, x.at, x.each, Of("Safe"), Of("Even"), Of("Bold"), offers.Select(Fills).ToArray()));
             }
         });
         decimal[] Spread(string how) => boards.Where(b => b.How == how).Select(b => new[] { b.Safe, b.Even, b.Bold }).Select(w => w.Max() / Math.Max(1, w.Min())).OrderBy(x => x).ToArray();
@@ -165,6 +172,8 @@ public sealed class CarryBalanceTests
         {
             var (all, spread) = (boards.Where(b => b.How == how).ToArray(), Spread(how));
             Say($"{how} a ceiling, {all.Length} boards: safe {all.Average(b => b.Safe):0}, even {all.Average(b => b.Even):0}, bold {all.Average(b => b.Bold):0}; the most against the least: {spread[spread.Length / 2]:0.0} times at the middle, {spread[spread.Length * 9 / 10]:0.0} at nine in ten, {spread[^1]:0.0} at the most; five times or more on {100m * spread.Count(x => x >= 5) / spread.Length:0.0}%");
+            foreach (var g in all.GroupBy(b => (b.Each, Young: b.At < 5)).OrderBy(g => g.Key))
+                Say($"    a band of {Size(g.Key.Each)}, {(g.Key.Young ? "level 1 to 3" : "level 5 to 10")}: {string.Join(", ", new[] { "Safe", "Even", "Bold" }.Select((kind, i) => FormattableString.Invariant($"{kind} fills {g.Average(b => b.Fills[i]):0}%")))} of its backs");
         }
         Assert.True(Spread("with")[boards.Count / 2 * 9 / 10] < 4);
     }
@@ -186,7 +195,7 @@ public sealed class CarryBalanceTests
     sealed record Season(string Path, IReadOnlyList<Day> Days, IReadOnlyList<Entry> Entered, int Won);
 
     /// <summary>Thirty contracts in a row by someone who takes the even one, or after a defeat the safe one, lets the game pack, leaves nothing
-    /// behind, calls bodies for all their souls, and on a market day buys what makes them better and then people, goods first.</summary>
+    /// behind, calls bodies for their souls until as many march as set out (or KEEPVERSE_BODIES), and on a market day buys what makes them better and then people, goods first.</summary>
     [Fact]
     public void A_market_day_buys_one_good_thing()
     {
@@ -206,6 +215,9 @@ public sealed class CarryBalanceTests
         foreach (var young in new[] { true, false })
             foreach (var g in seasons.SelectMany(s => s.Entered).Where(e => e.Level <= 5 == young).GroupBy(e => e.Nth).OrderBy(g => g.Key).Select(g => (g.Key, All: g.ToArray())))
                 Say($"level {(young ? "1 to 5" : "6 to 10")}, fight {g.Key} after a market day, {g.All.Length} of them: all backs together {g.All.Average(e => e.Share):0}% full; somebody Laden in {Of(g.All, e => e.Worst == "Laden"):0}%, Heavy in {Of(g.All, e => e.Worst == "Heavy"):0}%, something left behind in {Of(g.All, e => e.Left > 0):0}%; Heavy or left behind in {Of(g.All, Felt):0}%");
+        var third = seasons.SelectMany(s => s.Entered).Where(e => e.Nth == 3).ToArray();
+        Say($"of all third fights, {Of(third, Felt):0}% were entered with somebody Heavy or with something left behind");
+        Assert.True(Of(third, Felt) >= 40, "weight is not felt");
         Assert.InRange(days.Average(d => (decimal)d.Things), 0.7m, 2m);
         // Carrying and selling goods is what pays.
         Assert.True(days.Average(d => d.Brought) >= 1.5m * days.Average(d => d.Spare), "spare gear brings too much");
@@ -219,6 +231,7 @@ public sealed class CarryBalanceTests
         var (c, preset) = (game.Rules.Content, game.Rules.Content.Presets.All.Single(p => p.Name == path));
         var run = Send(null, "hero.create", new { name = path, species = preset.Species, weapon = preset.Weapon, stack = preset.Stack, attributes = preset.Scores });
         var (days, entered, won, known) = (new List<Day>(), new List<Entry>(), 0, new HashSet<string>());
+        var most = Setting("KEEPVERSE_BODIES", run.Stacks.Sum(s => s.Bodies));
         for (var contract = 0; contract < 30; contract++)
         {
             Grow();
@@ -237,9 +250,10 @@ public sealed class CarryBalanceTests
                 if (Gain(best.Changes) > 0 && run.Bag.Any(i => i.Id == best.Item.Id)) run = Send(run, "gear.wear", new { item = best.Item.Id });
             }
             if (((Legion.LegionView)Read("legion")).After?.Yielded is { } come) run = game.Send(run, "legion.accept", Camp.Give(new { bodies = come.Bodies })).Run!;
-            // The souls of the fallen fill the gaps, or a band of one or two is all that is ever measured.
+            // Souls fill the gaps, or a band of one or two is all that is ever measured.
             var souls = (AltarView)Read("altar");
-            if (souls.Bodies.OrderByDescending(b => b.Have).ThenBy(b => b.Price).FirstOrDefault(b => b.Price <= souls.Souls) is { } kind) run = game.Send(run, "altar.bodies", Camp.Give(new { species = kind.Kind, bodies = souls.Souls / kind.Price })).Run!;
+            if (most - run.Stacks.Sum(s => s.Bodies) is > 0 and var gaps && souls.Bodies.OrderByDescending(b => b.Have).ThenBy(b => b.Price).FirstOrDefault(b => b.Price <= souls.Souls) is { } kind)
+                run = game.Send(run, "altar.bodies", Camp.Give(new { species = kind.Kind, bodies = Math.Min(gaps, souls.Souls / kind.Price) })).Run!;
         }
         return new(path, days, entered, won);
 

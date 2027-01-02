@@ -89,7 +89,7 @@ public sealed record HaulView(string Contract, IReadOnlyList<LineView> Goods, de
 /// <summary>What there is to win on the board, for whoever draws the contracts to lay beside them.</summary>
 /// <param name="Peddler">Who is there next once a contract is taken: whoever is here now goes when the fight begins.</param>
 /// <param name="Band">As it is now.</param>
-public sealed record HaulsView(PeddlerView Peddler, WholeView Band, IReadOnlyList<HaulView> Contracts);
+public sealed record HaulsView(PeddlerView Peddler, WholeView Band, IReadOnlyList<LevelView> Levels, IReadOnlyList<HaulView> Contracts);
 
 /// <summary>Every page of the band, read from a run.</summary>
 internal sealed class BandPages
@@ -123,7 +123,7 @@ internal sealed class BandPages
             line.OrderByDescending(x => x.Back.Each(w.Id)).Select(x => new HolderView(x.Back.Id, x.Build.Name, Math.Round(x.Back.Each(w.Id) / 1000m, 1))).ToArray(), item);
 
         return new(Line(run, state, line, names), goods.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(), gear.Select(g => Ware(g.Ware, g.Text, g.Item)).ToArray(),
-            Lying(run, state), T.Levels.All.Select(l => Level(l, null)).ToArray(), state.Last is { } last ? Brought(run, last) : null, Peddler(state), After(run, state));
+            Lying(run, state), Levels(), state.Last is { } last ? Brought(run, last) : null, Peddler(state), After(run, state));
     }
 
     (Build Build, Back Back)[] Backs(RunState run, IReadOnlyList<Ware> wares) => Burdens.Marching(_table.Rules, run).Select(b => (b, _burdens.BackOf(b.Id!, b, wares))).ToArray();
@@ -140,12 +140,8 @@ internal sealed class BandPages
             burden.Pack.Select(p => new CarriedView(p.Key, gear.GetValueOrDefault(p.Key) ?? C.Goods[p.Key].Called(p.Value), p.Value, hand?.GetValueOrDefault(p.Key) ?? 0, gear.ContainsKey(p.Key))).ToArray());
     }).ToArray();
 
-    WholeView Whole(BandState state, IReadOnlyList<(Build Build, Back Back)> line)
-    {
-        static Bulk Sum(IEnumerable<Bulk> all) => all.Aggregate(new Bulk(), (sum, b) => sum.Plus(b, 1));
-        var share = line.Count == 0 ? 0 : (line[0].Back with { Has = Sum(line.Select(x => x.Back.Has)) }).Share(Sum(line.Select(x => x.Back.Used(state.Backs.GetValueOrDefault(x.Back.Id)?.Pack ?? Packs.Empty))));
-        return new(share, Level(T.At(share), null));
-    }
+    WholeView Whole(BandState state, IEnumerable<(Build Build, Back Back)> line) =>
+        Back.Share(line.Select(x => (x.Back, state.Backs.GetValueOrDefault(x.Back.Id)?.Pack ?? Packs.Empty)).ToArray()) is var share ? new(share, Level(T.At(share), null)) : null!;
 
     /// <summary>For every contract on the board, what its people carry, what that would fetch, and the band with all of it on.</summary>
     public HaulsView Hauls(RunState given)
@@ -164,7 +160,7 @@ internal sealed class BandPages
             return new(o.Id, goods.Select(g => Good(p, g.Key, g.Value, Had(g.Key))).ToArray(), Peddlers.Told(goods.Sum(g => _peddlers.Worth(p, g.Key, g.Value, Had(g.Key)))), Line(after, then, line, names), Whole(then, line),
                 then.Ground.Select(h => new ThingView(h.Id, NameOf(run, h.Id, h.N), h.N)).ToArray());
         }
-        return new(Peddler(away), Whole(state, Laden(run, state)), run.Offers.Select(Haul).ToArray());
+        return new(Peddler(away), Whole(state, Laden(run, state)), Levels(), run.Offers.Select(Haul).ToArray());
     }
 
     /// <summary>So many of a good and what they give for it.</summary>
@@ -175,6 +171,8 @@ internal sealed class BandPages
         if (_peddlers.Next(p, id, had + after + n - 1) < _peddlers.Next(p, id, 0)) why.Add("tiring");
         return new(id, C.Goods[id].Called(n), n, Peddlers.Told(_peddlers.Worth(p, id, n, after)), why);
     }
+
+    IReadOnlyList<LevelView> Levels() => T.Levels.All.Select(l => Level(l, null)).ToArray();
 
     /// <param name="bare">Whom it would weigh on; none for what the level does to anyone.</param>
     LevelView Level(BurdenLevel level, Stats? bare) => new(level.Id, level.Name, level.UpTo, level.Gifts.Select(g => Says(g, bare)).OfType<string>().ToArray());

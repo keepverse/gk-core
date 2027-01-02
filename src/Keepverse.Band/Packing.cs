@@ -35,6 +35,13 @@ public sealed record Back(string Id, int Bodies, Bulk Has, IReadOnlyDictionary<s
     /// <summary>How much of it one of its bodies holds, in thousandths.</summary>
     public long Each(string ware) => Bodies > 0 && Takes[ware] is var one ? Math.Min(Has.Weight * 1000 / (one.Weight * Bodies), Has.Room * 1000 / (one.Room * Bodies)) : 0;
 
+    /// <summary>Percent that all of these are full, as if they were one.</summary>
+    public static int Share(IReadOnlyCollection<(Back Back, Pack Pack)> line)
+    {
+        static Bulk Sum(IEnumerable<Bulk> all) => all.Aggregate(new Bulk(), (sum, b) => sum.Plus(b, 1));
+        return line.Count == 0 ? 0 : (line.First().Back with { Has = Sum(line.Select(x => x.Back.Has)) }).Share(Sum(line.Select(x => x.Back.Used(x.Pack))));
+    }
+
     public Bulk Used(Pack pack) => pack.Aggregate(new Bulk(), (sum, x) => sum.Plus(Takes[x.Key], x.Value));
 }
 
