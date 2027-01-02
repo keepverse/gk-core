@@ -29,6 +29,8 @@ public static class Words
             new("block", Listed: true), new("blockBreak", Listed: true),       // stopping part of a blow, and not letting it
             new("reflect", Listed: true), new("reflectResist", Listed: true), // making a blow cost its striker, and not paying
             new("guards", Listed: true),              // how much oftener others step in for it in a fight
+            new("shield", Listed: true),              // % more of whatever Ward it is given
+            new("toughness", Listed: true), new("sunder", Listed: true), // wearing a Ward down slower, and faster
             new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
             new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
             new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill

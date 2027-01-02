@@ -56,7 +56,7 @@ internal sealed class EntryReader
         : n.Texts("endsAt").Select(m => Known.Moments.Contains(m) ? m : throw n.Wrong($"'{m}' is not a moment: {string.Join(", ", Known.Moments)}")).ToArray();
 
     public StatusEntry Status(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), OneTag(n), n.Flag("bad"), n.Number("rounds", 0), n.Int("max"), n.Word<Stacking>("stacking"),
-        n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), EndsAt(n), n.Flag("untilTurn"), n.Flag("redirects"), Gifts(n)) { Stance = Stance(n) };
+        n.Number("startTick", 0), n.Number("hexTick", 0), n.Number("hitMore", 0), n.Number("hitMoreMax", 0), n.Int("freezeAt", 0), n.Flag("absorbs"), EndsAt(n), n.Flag("untilTurn"), n.Flag("redirects"), Gifts(n)) { Stance = Stance(n), Layer = n.Int("layer", 0) };
 
     static StanceRule? Stance(Node n)
     {

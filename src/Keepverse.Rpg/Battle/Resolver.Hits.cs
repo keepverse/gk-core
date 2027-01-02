@@ -118,8 +118,9 @@ internal sealed partial class Resolver
 
         var had = target.Statuses;
         var ward = target.Ward;
-        var absorbed = Math.Min(ward, amount);
-        if (absorbed > 0) Absorb(target, absorbed);
+        var wear = WearOf(target, by, tags);
+        var absorbed = ward == 0 ? 0 : Math.Min(amount, Math.Max(1, (int)(ward / wear)));
+        if (absorbed > 0) Absorb(target, Math.Min(ward, Math.Max(1, Rounding.HalfUp(absorbed * wear))));
         var bodies = target.Bodies;
         var lost = Math.Min(target.Hp, amount - absorbed);
         target.Hp -= lost;
@@ -143,6 +144,9 @@ internal sealed partial class Resolver
         }
         return lost + absorbed;
     }
+
+    /// <summary>What a Ward loses for each point it stops. It is never for nothing, and never ruinous.</summary>
+    static decimal WearOf(Fighter target, Fighter? by, TagSet tags) => Math.Clamp((1 + Math.Max(0, by?.Stats.Share("sunder", tags) ?? 0) / 50) / (1 + Math.Max(0, target.Stats.Share("toughness", tags)) / 50), 0.1m, 3);
 
     /// <summary>Nothing it did or held lasts longer than it does.</summary>
     void Falls(Fighter f, string source)

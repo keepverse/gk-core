@@ -53,6 +53,8 @@ public sealed record SkillEntry(string Id, string Name, string Text, Slot Slot, 
 public sealed record StatusEntry(string Id, string Name, string Text, TagSet Tag, bool Bad, decimal Rounds, int Max, Stacking Stacking,
     decimal StartTick, decimal HexTick, decimal HitMore, decimal HitMoreMax, int FreezeAt, bool Absorbs, IReadOnlyList<string> EndsAt, bool UntilTurn, bool Redirects, IReadOnlyList<GiftSpec> Gifts) : Entry(Id, Name, Text)
 {
+    /// <summary>Of what absorbs: the outermost is worn first. What is born with somebody lies under what a skill gives.</summary>
+    public int Layer { get; init; }
     /// <summary>It is held until its bearer lets go, and meanwhile they do nothing else.</summary>
     public StanceRule? Stance { get; init; }
 }

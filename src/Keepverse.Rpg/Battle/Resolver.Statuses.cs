@@ -45,11 +45,21 @@ internal sealed partial class Resolver
         if (Thaws(f) is { } until) Freeze(f, until);
     }
 
+    /// <summary>So many of different kinds lie over one another.</summary>
+    const int MostWards = 3;
+
     /// <summary>Ward is a status, but everyone receives it the same way: a whole number, and the troops' part.</summary>
     void GiveWard(Fighter f, StatusEntry e, int amount, int by, string source, bool spill = true)
     {
         if (amount <= 0) return;
-        Gain(f, e, 1, amount, by, source);
+        var larger = Rounding.HalfUp(amount * (1 + f.Stats.Share("shield") / 100));
+        var others = f.Statuses.Where(s => s.Id != e.Id && C.Statuses[s.Id].Absorbs).ToArray();
+        if (others.Length >= MostWards && others.MinBy(s => s.Amount) is { } weakest)
+        {
+            if (weakest.Amount >= larger) return;
+            f.SetStatuses(f.Statuses.Where(s => s != weakest).ToArray(), S.Now);
+        }
+        Gain(f, e, 1, larger, by, source);
         if (spill) Spill(f, amount, (t, n) => GiveWard(t, e, n, by, source, spill: false));
     }
 
@@ -65,7 +75,7 @@ internal sealed partial class Resolver
     void Absorb(Fighter f, int amount)
     {
         var left = new List<Status>();
-        foreach (var s in f.Statuses)
+        foreach (var s in f.Statuses.OrderByDescending(s => C.Statuses[s.Id].Layer))
         {
             if (!C.Statuses[s.Id].Absorbs) { left.Add(s); continue; }
             var used = Math.Min((int)s.Amount, amount);
