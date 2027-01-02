@@ -36,9 +36,9 @@ switch (args.FirstOrDefault())
         return 0;
     case "campaign":
         var turns = new Campaign(arena).Play(int.Parse(Setting("games", "8")), int.Parse(Setting("fights", "50")), Setting("offer", "Even"), args.Contains("--auto"), cores);
-        Console.WriteLine($"{"fights",-8}{"won",5}{"level",7}{"bodies",8}{"people",8}{"stars",7}{"down",6}{"dead",6}{"by people",11}{"souls held",12}{"gained",8}  spent on");
+        Console.WriteLine($"{"fights",-8}{"won",5}{"took it",9}{"level",7}{"bodies",8}{"people",8}{"stars",7}{"down",6}{"dead",6}{"by people",11}{"souls held",12}{"gained",8}  spent on");
         foreach (var g in turns.GroupBy(t => (t.Fight - 1) / 5).OrderBy(g => g.Key))
-            Console.WriteLine($"{$"{g.Key * 5 + 1}-{g.Key * 5 + 5}",-8}{100.0 * g.Count(t => t.Won) / g.Count(),4:0}%{g.Average(t => t.Level),7:0.0}{g.Average(t => t.Bodies),8:0}{g.Average(t => t.People),8:0.0}{g.Average(t => t.Stars),7:0.0}{g.Average(t => t.Down),6:0.0}{g.Average(t => t.Dead),6:0.0}"
+            Console.WriteLine($"{$"{g.Key * 5 + 1}-{g.Key * 5 + 5}",-8}{100.0 * g.Count(t => t.Won) / g.Count(),4:0}%{100.0 * g.Count(t => t.Kind == Setting("offer", "Even")) / g.Count(),8:0}%{g.Average(t => t.Level),7:0.0}{g.Average(t => t.Bodies),8:0}{g.Average(t => t.People),8:0.0}{g.Average(t => t.Stars),7:0.0}{g.Average(t => t.Down),6:0.0}{g.Average(t => t.Dead),6:0.0}"
                 + $"{100.0 * g.Sum(t => t.ByPeople) / Math.Max(1, g.Sum(t => t.Felled)),10:0}%{g.Average(t => t.Souls),12:0}{g.Average(t => t.Gained),8:0}  {string.Join(", ", g.SelectMany(t => t.Spent).GroupBy(x => x.Key).OrderByDescending(x => x.Sum(y => y.Value)).Select(x => $"{x.Key} {x.Sum(y => y.Value) / g.Count()}"))}");
         return 0;
     default:
