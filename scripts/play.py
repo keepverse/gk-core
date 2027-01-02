@@ -480,6 +480,7 @@ def page(p, name):
     elif name == "hero":
         print(brief(v["hero"]))
         print("scores: " + ", ".join(f"{a['name']} {a['score']} ({a['gives']})" for a in v["attributes"]))
+        if v["pools"]: print(f"  left: {pools(v)}")
         for n in v["numbers"]: print(f"  {n['name']} {n['value']}  <- {'; '.join(g['from'].split('.')[-1] + ' ' + g['text'] for g in n['gifts'])}")
         for s in v["skills"]: print(f"  skill {s['name']} ({s['slot']}){'' if s['open'] else ' NEEDS ' + s['needs']}{'' if s['carried'] or not s['open'] else ' STAYS HOME'}: {s['text']}")
         print(f"  places for {v['skillPlaces']} learned skills, {sum(s['carried'] and s['places'] for s in v['skills'])} taken; beginning anew costs {v['againPrice']} souls")
@@ -635,12 +636,17 @@ def coming(v):
         if p: print(("here now: " if p["fights"] == 0 else f"after {p['fights']} more fight{'' if p['fights'] == 1 else 's'}: ") + wants(p))
 
 
+def pools(x):
+    """What somebody has left of whatever they spend, and what it does to them to have little."""
+    return ", ".join(f"{p['name']} {p['left']}/{p['most']}" + (f" {p['status']['name'].upper()} ({', '.join(p['takes'])})" if p["status"] else "") for p in x["pools"])
+
+
 def burden(v):
     """The line of march."""
     brought(v["last"])
     for n, b in enumerate(v["line"]):
         pack = ", ".join(f"{c['n']} {c['name']}{' (%s by hand)' % ('all' if c['byHand'] == c['n'] else c['byHand']) if c['byHand'] else ''}" for c in b["pack"])
-        print(f"  {'H' if b['id'] == 'hero' else n}. {who(b, short=False)}: {b['share']}% {level(b['level'])}; load {b['load']['used']:g}/{b['load']['has']:g}, slots {b['slots']['used']:g}/{b['slots']['has']:g}: {pack or 'nothing'}"
+        print(f"  {'H' if b['id'] == 'hero' else n}. {who(b, short=False)}: {b['share']}% {level(b['level'])}; {pools(b)}; load {b['load']['used']:g}/{b['load']['has']:g}, slots {b['slots']['used']:g}/{b['slots']['has']:g}: {pack or 'nothing'}"
               + (f". Past {b['level']['upTo']}%: {level(b['next'])}" if b["next"] else ""))
     for l in v["ground"]: print(f"  on the ground: {l['n']} {l['name']} ({'spoils' if l['from'] == 'spoils' else 'yours'}, {'put down' if l['byHand'] else 'no room'})")
     if v["ground"]: print("  what lies on the ground is gone when the next fight begins")

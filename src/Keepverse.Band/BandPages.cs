@@ -16,7 +16,8 @@ public sealed record CarriedView(string Id, string Name, int N, int ByHand, bool
 /// <param name="Lent">So many more go into a fight, because something worn lends them, and they carry as well; less than nothing for those it sends home.</param>
 /// <param name="Share">Percent full: of its load or its slots, whichever is more.</param>
 /// <param name="Next">The level it comes to after this one; none at the last.</param>
-public sealed record BackView(string Id, string Kind, string Name, bool Named, int Bodies, int Lent, int Share, LevelView Level, LevelView? Next, RoomView Load, RoomView Slots, IReadOnlyList<CarriedView> Pack);
+/// <param name="Pools">What one of its bodies has left of what it spends.</param>
+public sealed record BackView(string Id, string Kind, string Name, bool Named, int Bodies, int Lent, int Share, LevelView Level, LevelView? Next, RoomView Load, RoomView Slots, IReadOnlyList<CarriedView> Pack, IReadOnlyList<PoolView> Pools);
 
 /// <param name="Each">How many of it one of its bodies holds when full.</param>
 public sealed record HolderView(string Back, string Name, decimal Each);
@@ -144,7 +145,7 @@ internal sealed class BandPages
         var next = T.Levels.All.FirstOrDefault(l => l.UpTo > at.UpTo);
         return new BackView(back.Id, b.Species, b.Unique || bodies != 1 ? b.Name : C.Species[b.Species].One, b.Unique, bodies, back.Bodies - bodies, burden.Share, Level(at, bare), next is null ? null : Level(next, bare),
             new(used.Weight / (decimal)Bulk.Hundredths, back.Has.Weight / (decimal)Bulk.Hundredths), new(Math.Round(used.Room / (decimal)Bulk.Slot, 2), Math.Round(back.Has.Room / (decimal)Bulk.Slot, 2)),
-            burden.Pack.Select(p => new CarriedView(p.Key, gear.GetValueOrDefault(p.Key) ?? C.Goods[p.Key].Called(p.Value), p.Value, hand?.GetValueOrDefault(p.Key) ?? 0, gear.ContainsKey(p.Key))).ToArray());
+            burden.Pack.Select(p => new CarriedView(p.Key, gear.GetValueOrDefault(p.Key) ?? C.Goods[p.Key].Called(p.Value), p.Value, hand?.GetValueOrDefault(p.Key) ?? 0, gear.ContainsKey(p.Key))).ToArray(), PoolPart.View(C, b.Known));
     }).ToArray();
 
     WholeView Whole(BandState state, IEnumerable<(Build Build, Back Back)> line) =>

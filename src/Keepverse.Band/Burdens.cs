@@ -23,11 +23,11 @@ internal sealed class Burdens
 
     // ---- who marches, and what they hold
 
-    /// <summary>Those who march, as they are before any system adds what it knows of them: the hero, the commanders, then the stacks
-    /// in their order.</summary>
+    /// <summary>Those who march, as they are before their packs weigh on them: the hero, the commanders, then the stacks in their
+    /// order.</summary>
     public static IReadOnlyList<Build> Marching(RpgRules rules, RunState run)
     {
-        static Build Bare(Build b) => b with { Known = Kept.Nothing };
+        static Build Bare(Build b) => b with { Known = b.Known.Without(BandPart.Name) };
         var leaders = run.Leaders(rules).Select(Bare).ToArray();
         return leaders.Concat(run.March(rules, leaders).Select(Bare)).ToArray();
     }
