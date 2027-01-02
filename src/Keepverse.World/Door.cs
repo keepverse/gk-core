@@ -1,0 +1,115 @@
+namespace Keepverse.World;
+
+/// <summary>Who changes the land. Each may change only what is its own.</summary>
+public enum Hand { Player, Sim, Gm, Story }
+
+/// <summary>One change. These few are all there are: laws, orders and rules say what they want in them.</summary>
+public abstract record Change
+{
+    public sealed record Ground(int At, string To) : Change;
+    public sealed record Put(Piece Piece) : Change;
+    public sealed record Take(string Id) : Change;
+    public sealed record Move(string Id, int To) : Change;
+    public sealed record Count(string Id, string Number, int To) : Change;
+    public sealed record Turn(string Id, string State) : Change;
+}
+
+/// <summary>The one way into the land. Nothing changes a <see cref="World"/> but what comes through here, and each change
+/// has a hand and a cause.</summary>
+public sealed class Door
+{
+    readonly WorldContent _content;
+    readonly List<Happening> _told = new();
+
+    public Door(WorldContent content, World world) => (_content, World) = (content, world);
+
+    public World World { get; private set; }
+    public IReadOnlyList<Happening> Told => _told;
+
+    public void Through(Hand hand, string because, params Change[] changes)
+    {
+        foreach (var c in changes) World = Carry(hand, because, c);
+    }
+
+    /// <summary>Says that something happened that is more than the change itself.</summary>
+    public void Tell(string what, int at, string who, string? whom, Hand by, string because, params (string Name, int Value)[] numbers) =>
+        _told.Add(new(what, World.Day, at, who, whom, by, because, numbers.ToDictionary(n => n.Name, n => n.Value, StringComparer.Ordinal)));
+
+    World Carry(Hand hand, string because, Change change)
+    {
+        Exception Wrong(string why) => new InvalidOperationException($"{hand}, {because}: {change}: {why}");
+        Piece Known(string id) => World.Find(id) ?? throw Wrong("there is no such piece");
+        int Open(int hex) => hex < 0 || hex >= World.Page.Grid.Count ? throw Wrong("that is off the page") : Land.GroundAt(_content, World, hex).Cost is null ? throw Wrong("nobody can stand there") : hex;
+        World Change(Piece with) => World with { Pieces = World.Pieces.Select(p => p.Id == with.Id ? with : p).ToArray() };
+
+        var of = change switch { Change.Put p => p.Piece.Kind, Change.Take t => Known(t.Id).Kind, Change.Move m => Known(m.Id).Kind, Change.Count c => Known(c.Id).Kind, Change.Turn t => Known(t.Id).Kind, _ => "ground" };
+        if (!May(hand, of)) throw Wrong($"{of} is not for this hand");
+        switch (change)
+        {
+            case Change.Ground g:
+                var was = Land.GroundAt(_content, World, g.At);
+                if (_content[g.To].Cost is null && World.Pieces.Any(p => p.At == g.At)) throw Wrong("somebody stands there");
+                var memory = World.Memory;
+                // Who does not look does not know: they still believe what they saw.
+                if (memory.Days[g.At] > 0 && !memory.Grounds.ContainsKey(g.At)) memory = memory with { Grounds = With(memory.Grounds, g.At, was.Id) };
+                return World with { Grounds = With(World.Grounds, g.At, _content[g.To].Id), Memory = memory };
+            case Change.Put p:
+                if (World.Find(p.Piece.Id) is not null) throw Wrong("there is one already");
+                Open(p.Piece.At);
+                return World with { Pieces = World.Pieces.Append(p.Piece).ToArray() };
+            case Change.Take t:
+                return World with { Pieces = World.Pieces.Where(x => x.Id != t.Id).ToArray() };
+            case Change.Move m:
+                return Change(Known(m.Id) with { At = Open(m.To) });
+            case Change.Count c:
+                return Change(Known(c.Id).With(c.Number, c.To));
+            case Change.Turn t:
+                var thing = Known(t.Id);
+                if (!_content.Things[thing.What].States.ContainsKey(t.State)) throw Wrong("it is never like that");
+                return Change(thing with { State = t.State, Since = World.Day });
+            default:
+                throw Wrong("nobody carries that out");
+        }
+    }
+
+    /// <summary>Only the player moves and spends what is theirs; time and the game master do the rest.</summary>
+    static bool May(Hand hand, string kind) => hand switch
+    {
+        Hand.Player => true,
+        Hand.Sim or Hand.Gm => kind != Kinds.Legion,
+        _ => false,
+    };
+
+    /// <summary>Somebody looks: what they see is known from now on, and where something was and is not, it is forgotten.</summary>
+    /// <returns>Pieces nobody had seen there before.</returns>
+    public IReadOnlyList<Piece> See(IReadOnlySet<int> hexes)
+    {
+        var m = World.Memory;
+        var days = m.Days.ToArray();
+        foreach (var h in hexes) days[h] = World.Day;
+        var there = World.Pieces.Where(p => p.Kind != Kinds.Legion && hexes.Contains(p.At)).ToArray();
+        var known = m.Pieces.ToDictionary(s => s.Piece.Id, StringComparer.Ordinal);
+        var fresh = there.Where(p => !known.TryGetValue(p.Id, out var s) || s.Hearsay || s.Piece.At != p.At).ToArray();
+        World = World with
+        {
+            Memory = new(days, m.Grounds.Where(g => !hexes.Contains(g.Key)).ToDictionary(g => g.Key, g => g.Value),
+                m.Pieces.Where(s => !hexes.Contains(s.Piece.At) && there.All(p => p.Id != s.Piece.Id)).Concat(there.Select(p => new Sighting(p, World.Day))).OrderBy(s => s.Piece.Id, StringComparer.Ordinal).ToArray(),
+                m.Names.Union(hexes.Select(World.Page.PartAt)).OrderBy(n => n).ToArray()),
+        };
+        return fresh;
+    }
+
+    /// <summary>Somebody tells of a piece. It is believed until somebody looks; what has been seen since is not unlearned.</summary>
+    public void Hear(Sighting told) => World = World with
+    {
+        Memory = World.Memory with { Pieces = World.Memory.Pieces.Where(s => s.Piece.Id != told.Piece.Id).Append(told with { Hearsay = true }).OrderBy(s => s.Piece.Id, StringComparer.Ordinal).ToArray() },
+    };
+
+    internal void Remember(Done order) => World = World with { Orders = World.Orders.Where(o => o.Day >= World.Day - 1).Append(order).ToArray() };
+
+    /// <summary>A night passes.</summary>
+    internal void Dawn() => World = World with { Day = World.Day + 1 };
+
+    static IReadOnlyDictionary<int, string> With(IReadOnlyDictionary<int, string> all, int hex, string ground) =>
+        new SortedDictionary<int, string>(all.ToDictionary(x => x.Key, x => x.Value)) { [hex] = ground };
+}

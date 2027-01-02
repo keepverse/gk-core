@@ -73,13 +73,10 @@ public sealed class Node
     public IReadOnlyList<Hex> Hexes(string name) => List(name).Select(e => AsHex(e, name)).ToArray();
 
     /// <summary>An object whose keys are data: scores, ground changes.</summary>
-    public IReadOnlyList<(string Key, T Value)> Map<T>(string name, Func<Node, string, T> read)
-    {
-        if (!Has(name)) return Array.Empty<(string, T)>();
-        var child = Child(name);
-        var all = child._unread.OrderBy(k => k, StringComparer.Ordinal).ToArray();
-        return all.Select(k => (k, read(child, k))).ToArray();
-    }
+    public IReadOnlyList<(string Key, T Value)> Map<T>(string name, Func<Node, string, T> read) => Has(name) ? Child(name).All(read) : Array.Empty<(string, T)>();
+
+    /// <summary>Everything in it, when it is itself such an object.</summary>
+    public IReadOnlyList<(string Key, T Value)> All<T>(Func<Node, string, T> read) => _unread.OrderBy(k => k, StringComparer.Ordinal).ToArray().Select(k => (k, read(this, k))).ToArray();
 
     public void End()
     {

@@ -62,7 +62,11 @@ public sealed record StackChange(string Kind, string Stack, string? To, int Bodi
 /// <summary>What a part may use of the game it is in.</summary>
 /// <param name="Begin">Starts any fight for the player.</param>
 /// <param name="Tell">Lets every part hear of a change to a stack; gives back the run they made of it.</param>
-public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell);
+public sealed record GameTable(RpgRules Rules, Func<RunState, Fight, RunStep> Begin, Func<RunState, StackChange, RunState> Tell)
+{
+    /// <summary>Pages say who somebody is in one way.</summary>
+    internal CampPages Pages { get; init; } = null!;
+}
 
 /// <summary>Reads what a command was given.</summary>
 public static class Given

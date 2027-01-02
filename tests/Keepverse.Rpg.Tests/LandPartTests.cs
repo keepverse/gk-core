@@ -1,0 +1,132 @@
+using System.Text.Json;
+using Keepverse.World;
+using Xunit;
+
+namespace Keepverse.Rpg.Tests;
+
+/// <summary>The land joined to the hero, the bags and the fight.</summary>
+public class LandPartTests
+{
+    static readonly WorldContent World = WorldContent.Parse(new Dictionary<string, string>
+    {
+        ["tuning"] = """
+            { "effort": 12, "fight": 4, "sight": 4, "creepSight": 6, "creepCost": 2, "crouch": 1, "detour": 6, "fallBack": 3, "landmarks": 1, "ridge": "ground.rock", "stream": "ground.lake", "thicket": "ground.grass",
+              "words": { "spare": { "some": 35 }, "ridges": { "mixed": 60 }, "brush": { "some": 12 }, "water": { "some": 4 }, "stone": { "some": 3 } } }
+            """,
+        ["grounds"] = """
+            [ { "id": "ground.bare", "cost": 2, "sign": "." }, { "id": "ground.grass", "cost": 3, "hides": true, "sign": "g" }, { "id": "ground.lake", "cost": 6, "sign": "~" }, { "id": "ground.rock", "hides": true, "sign": "#" } ]
+            """,
+        ["things"] = """
+            [ { "id": "thing.heap", "name": "heap", "text": "-", "only": "-", "start": "full", "states": {
+                "full": { "name": "full", "text": "-", "on": [{ "with": "hand", "to": "bare", "effort": 1, "gives": { "good.tusk": 2 } }] }, "bare": { "name": "bare", "text": "-" } } } ]
+            """,
+        ["lands"] = """
+            [ { "id": "land.small", "name": "small", "text": "-", "only": "-", "wide": 32, "high": 20, "zones": ["camp", "only", "only", "only"], "spare": "some", "ridges": "mixed", "brush": "some", "water": "some", "stone": "some",
+                "wild": [{ "what": "foe.boar", "zone": 1 }], "things": [{ "what": "thing.heap", "zone": 1 }, { "what": "thing.heap", "zone": 2 }], "names": ["A", "B", "C", "D"] } ]
+            """,
+    });
+
+    static readonly Game G = new(Small.Rules.Content, () => 1, LandPart.With(World));
+    static JsonElement Give(object o) => JsonSerializer.SerializeToElement(o, Game.Json);
+    static RunState Do(RunState run, string command, object? give = null) { var r = G.Send(run, command, Give(give ?? new { })); Assert.Null(r.Refusal); return r.Run!; }
+    static string? No(RunState run, string command, object? give = null) => G.Send(run, command, Give(give ?? new { })).Refusal;
+    static MapView Map(RunState run) => (MapView)G.Read(run, "map").Value!;
+    static RunState Start(ulong seed = 5) => new()
+    {
+        Seed = seed, Name = "H", Species = "kin.plain", Scores = new Dictionary<string, int> { ["red"] = 9, ["blue"] = 1 }, Worn = new[] { Small.Item("club") }, Stacks = new[] { new Stack("troops", "foe.post", 3) },
+    };
+
+    /// <summary>Walks by what the page says until the legion stands beside one of these, as a player does.</summary>
+    static (RunState Run, LandPiece Piece) Find(RunState run, string kind)
+    {
+        var draw = new RandomStream(3);
+        for (var n = 0; n < 200; n++)
+        {
+            var (map, us) = (Map(run), Map(run).Legions[0]);
+            var piece = map.Pieces.FirstOrDefault(p => p.Kind == kind && !p.Hearsay);
+            if (piece is not null && us.At.DistanceTo(piece.At) <= 1) return (run, piece);
+            var goals = piece is not null ? new[] { piece.At } : Enumerable.Range(0, 640).Where(h => map.Ages[h] < 0).Select(h => new Hex(h % 32 - h / 32 / 2, h / 32)).ToArray();
+            if (us.Goal is null || piece is not null)
+                for (var t = 0; t < 20 && G.Send(run, "land.go", Give(new { to = draw.Pick(goals) })) is var r; t++)
+                    if (r.Refusal is null) { run = r.Run!; break; }
+            if (Map(run).Legions[0] is { Goal: not null } or { Effort.Now: < 6 }) run = Do(run, "land.end");
+        }
+        throw new InvalidOperationException($"no {kind} was found");
+    }
+
+    [Fact]
+    public void Out_of_camp_everything_waits_until_the_legion_is_back()
+    {
+        Assert.Equal("Nobody of yours is out there.", G.Read(Start(), "map").Refusal);
+        var run = Do(Start(), "land.enter");
+        Assert.Equal(("map", 1, true), (run.Place, Map(run).Day, Map(run).Legions[0].AtCamp));
+        // A band can change what it wears wherever it is, but the board hangs in the camp.
+        Assert.Null(No(run, "attribute.reset"));
+        Assert.Equal("The board hangs in the camp. Go back there first.", No(run, "contract.take", new { contract = "x" }));
+        run = Do(Do(run, "land.creep", new { creeps = true }), "land.end");
+        Assert.Equal((2, true, 12), (Map(run).Day, Map(run).Legions[0].Creeps, Map(run).Legions[0].Effort.Now));
+        Assert.Equal("camp", Do(run, "land.leave").Place);
+        // The land goes on from where it was, and a day that was spent is not given twice.
+        var tired = Do(Do(Do(run, "land.creep", new { creeps = false }), "land.creep", new { creeps = true }), "land.leave");
+        Assert.Equal(11, Map(Do(tired, "land.enter")).Legions[0].Effort.Now);
+        Assert.Equal(2, Map(Do(Do(run, "land.leave"), "land.enter")).Day);
+    }
+
+    [Fact]
+    public void A_save_whose_land_cannot_be_read_is_a_broken_save_and_no_crash()
+    {
+        var save = G.Save(Do(Start(), "land.enter"));
+        Assert.Equal(1, Map(G.Load(save)).Day);
+        Assert.StartsWith("save: what 'map' keeps cannot be read", Assert.Throws<ContentException>(() => G.Load(save.Replace("\"pieces\":[", "\"pieces\":[7,"))).Message);
+    }
+
+    [Fact]
+    public void A_thing_gathered_is_in_the_bags_once_and_in_the_chronicle()
+    {
+        var (run, heap) = Find(Do(Start(), "land.enter"), "thing");
+        Assert.Equal(2, Assert.Single(Assert.Single(heap.Uses).Gives).Have);
+        var order = new { thing = heap.Id, with = "hand", key = "once" };
+        run = Do(Do(run, "land.use", order), "land.use", order);
+        Assert.Equal(2, run.Goods["good.tusk"]);
+        var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Read(kinds: new[] { "took" }));
+        Assert.Equal((2, "good.tusk", "once"), (fact.Numbers["count"], fact.Words["good"], fact.Because));
+        Assert.Contains(fact.Place, new[] { "A", "B", "C", "D" });
+    }
+
+    [Fact]
+    public void A_wild_legion_is_fought_on_its_ground_and_what_is_left_of_it_stays_on_the_land()
+    {
+        var (run, boars) = Find(Do(Start(), "land.enter"), "wild");
+        run = Do(run, "land.meet", new { whom = boars.Id });
+        var fight = run.Battle!.Fight;
+        Assert.Equal(("battle", "map", boars.Id, boars.Bodies), (run.Place, fight.From, fight.About, fight.Foes.Sum(f => f.Bodies)));
+        // The field is the land around them, as many hexes and more of each ground as were not in somebody's way.
+        Assert.NotEmpty(fight.Ground);
+        var mid = run;
+        while (run.Live!.Outcome == Outcome.None && run.Live.Fighters.Where(f => f.Side == Side.Enemy).All(f => f.Bodies == f.StartBodies)) run = Do(run, "battle.act", Greedy.Choose(run.Live));
+        var fell = boars.Bodies - run.Live!.Fighters.Where(f => f.Side == Side.Enemy).Sum(f => f.Bodies);
+        run = G.Load(G.Save(Do(run, "battle.leave")));
+        var (after, there) = (Map(run), Map(run).Pieces.Single(p => p.Kind == "wild"));
+        Assert.Equal(("map", boars.Bodies - fell, 0), (run.Place, there.Bodies, after.Legions[0].Effort.Now));
+        var fact = Assert.Single(run.Kept.Of<Chronicle>("chronicle")!.Read(kinds: new[] { "fight" }));
+        Assert.Equal((fight.Day, fight.Where, "lost"), (fact.Day, fact.Place, fact.Words["result"]));
+        Assert.Equal(mid.Battle!.Fight.Title, fact.Words["title"]);
+    }
+
+    [Fact]
+    public void A_way_is_shown_with_its_nights_and_a_refusal_says_why()
+    {
+        var run = Do(Start(), "land.enter");
+        var (map, far) = (Map(run), new Hex(0, 0));
+        foreach (var h in Enumerable.Range(0, 640).Where(h => map.Ages[h] < 0))
+            if (G.Preview(run, "land.go", Give(new { to = far = new Hex(h % 32 - h / 32 / 2, h / 32) })).Value is WayPreview { Nights.Count: > 1 } way)
+            {
+                Assert.Equal(far, way.Path[^1]);
+                Assert.All(way.Nights, n => Assert.Contains(n, way.Path));
+                Assert.True(way.Effort > 12);
+                break;
+            }
+        Assert.Equal("They are there already.", G.Preview(run, "land.go", Give(new { to = map.Camp })).Refusal);
+        Assert.Equal("Nobody knows of them.", G.Preview(run, "land.meet", Give(new { whom = "wild-9" })).Refusal);
+    }
+}

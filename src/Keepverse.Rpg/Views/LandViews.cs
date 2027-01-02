@@ -1,0 +1,39 @@
+namespace Keepverse.Rpg;
+
+/// <summary>The land as the player knows it, and nothing behind that.</summary>
+/// <param name="Wide">Hexes in a row; row by row they make the lists below.</param>
+/// <param name="Legend">Which ground each letter of <paramref name="Rows"/> stands for. A space is a hex nobody has seen.</param>
+/// <param name="Ages">How many days ago each hex was last seen: 0 for in sight, -1 for never.</param>
+public sealed record MapView(HeroBrief Hero, string Name, string Text, int Day, int Wide, IReadOnlyDictionary<char, string> Legend, IReadOnlyList<string> Rows, IReadOnlyList<int> Ages, Hex Camp,
+    IReadOnlyList<PlaceName> Names, IReadOnlyList<LegionView> Legions, IReadOnlyList<LandPiece> Pieces, IReadOnlyDictionary<string, int> Costs, IReadOnlyDictionary<string, Word> Words, IReadOnlyList<GoodView> Goods, FightNews? News);
+
+/// <summary>How the last fight out there went, until something else is done.</summary>
+public sealed record FightNews(bool Won, int Xp, bool Levelled, IReadOnlyList<GoodView> Parts);
+
+/// <param name="Seen">Somebody has been where the name is written; otherwise it is only told of.</param>
+public sealed record PlaceName(string Name, Hex At, bool Seen);
+
+/// <param name="Effort">What is left of today's, and what it has every morning.</param>
+/// <param name="Goal">Where it is on its way to.</param>
+public sealed record LegionView(string Id, string Name, string Species, Hex At, EffortLeft Effort, bool Creeps, Hex? Goal, bool AtCamp, IReadOnlyList<MarchingStack> Stacks);
+public sealed record EffortLeft(int Now, int Max);
+public sealed record MarchingStack(string Kind, string Name, int Bodies);
+
+/// <param name="Kind">"wild" or "thing".</param>
+/// <param name="What">Its record: a species, or a thing.</param>
+/// <param name="Ago">Days since it was seen like this.</param>
+/// <param name="Hearsay">Nobody has seen it; somebody told.</param>
+/// <param name="State">How a thing is now.</param>
+public sealed record LandPiece(string Id, string Kind, string What, string Name, string Text, Hex At, int Ago, bool Hearsay, int Bodies, int Level, string? State, IReadOnlyList<UseView> Uses);
+/// <param name="Sees">How far one sees from it, or 0.</param>
+public sealed record UseView(string With, int Effort, IReadOnlyList<GoodView> Gives, int Sees);
+
+/// <summary>What happened after an order, in order. <paramref name="At"/> is where.</summary>
+public sealed record ToldView(string What, int Day, Hex At, string Who, string? Whom, IReadOnlyDictionary<string, int> Numbers);
+public sealed record MapReport(IReadOnlyList<ToldView> Told, MapView Map);
+
+/// <summary>A way, as far as anyone knows it.</summary>
+/// <param name="Nights">Where the legion would be at the end of each day before it arrives.</param>
+/// <param name="Effort">What is spent in all.</param>
+/// <param name="Left">The effort it has when it is there and can be ordered again.</param>
+public sealed record WayPreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Nights, int Effort, int Left);

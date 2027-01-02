@@ -60,7 +60,7 @@ internal sealed class CompendiumPart : IGamePart
 
     RunStep Meet(RunState run, JsonElement give)
     {
-        if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
+        if (run.Place != "camp") return RunStep.No(run, run.Out is null ? "Finish what you are at first." : "You are out on the land already. Walk up to them there.");
         var (id, book) = (Given.Text(give, "herd"), Of(run));
         if (book.Wild.Herds.FirstOrDefault(h => h.Id == id) is not { } herd) return RunStep.No(run, "They are not there any more.");
         return _begin(run with { Kept = run.Kept.With(Name, book with { Parts = null }), News = null }, WildMaker.Meet(_content, run, herd));
@@ -71,20 +71,11 @@ internal sealed class CompendiumPart : IGamePart
     public RunStep Settle(RunState run)
     {
         var (book, story) = (Of(run), FightStory.Of(_rules, run));
-        var start = run.Battle!.Fight.Foes.Sum(f => f.Bodies);
         var herd = book.Wild.Herds.First(h => h.Id == story.Fight.About);
         var left = story.Remains.Where(r => r.Side == Side.Enemy).Sum(r => r.Bodies);
         var herds = book.Wild.Herds.Where(h => h != herd || left > 0).Select(h => h == herd ? h with { Bodies = left, Met = h.Met + 1 } : h).ToArray();
-        var parts = WildMaker.PartsOf(_content, story.Fallen);
-        var t = _content.Tuning.Contract;
-        var worth = (start - left) * _content.Species[herd.Species].Cost / WildMaker.Plain(_content, herd.Level);
-        var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * herd.Level) * worth);
-        var after = run with
-        {
-            Battle = null, Live = null, Xp = run.Xp + xp, Kept = run.Kept.With(Name, new Book(book.Wild with { Herds = herds }, parts)),
-            Goods = new SortedDictionary<string, int>(run.Goods.Concat(parts).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Value)), StringComparer.Ordinal),
-        };
-        return RunStep.To(after with { News = new News(story.Won, xp, after.Level(_content) > run.Level(_content)) }) with { Goes = Name };
+        var (after, parts) = WildMaker.Paid(_content, run, story);
+        return RunStep.To(after with { Kept = after.Kept.With(Name, new Book(book.Wild with { Herds = herds }, parts)) }) with { Goes = Name };
     }
 
     public RunState Ended(RunState before, FightStory story, RunState after) => after.Kept.Of<Book>(Name) is { } book
@@ -92,7 +83,7 @@ internal sealed class CompendiumPart : IGamePart
 
     RunStep Make(RunState run, JsonElement give)
     {
-        if (run.Place != "camp") return RunStep.No(run, "Finish what you are at first.");
+        if (run.Battle is not null || run.Spoils is not null) return RunStep.No(run, "Finish what you are at first.");
         if (_content.Recipes.Find(Given.Text(give, "recipe")) is not { } recipe) return RunStep.No(run, "Nobody knows how to make that.");
         if (!Next(run, recipe)) return RunStep.No(run, Came(run, recipe) ? "You have one already, or something better made of it." : $"It is made of a {Before(recipe)!.Name}. Make that first.");
         var old = Owned(run, recipe) ?? (recipe.After is { } first ? Owned(run, _content.Recipes[first]) : null);
