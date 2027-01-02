@@ -20,7 +20,7 @@ public sealed class BattleState
     {
         var c = new BattleState(Rules, Radius, Twists, Opening)
         {
-            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting,
+            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
@@ -65,6 +65,11 @@ public sealed class BattleState
     public Outcome Outcome { get; internal set; }
     public IReadOnlyList<Arrival> Arrivals { get; internal set; } = Array.Empty<Arrival>();
     public IReadOnlyList<Mark> Marks { get; internal set; } = Array.Empty<Mark>();
+
+    /// <summary>Packs on the ground, in the order they came there.</summary>
+    public IReadOnlyList<Pile> Piles { get; internal set; } = Array.Empty<Pile>();
+    /// <summary>It belongs to the other side, and there is something left of it.</summary>
+    internal bool Wants(Fighter f, Pile p) => All[p.Owner].Side != f.Side;
 
     internal bool Moved;
     internal int Mains;

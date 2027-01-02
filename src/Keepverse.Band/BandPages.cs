@@ -31,7 +31,7 @@ public sealed record ThingView(string Id, string Name, int N);
 public sealed record LyingView(string Id, string Name, int N, string From, bool ByHand, bool Gear);
 /// <param name="Taken">From the backs of the beaten.</param>
 /// <param name="Parts">From their bodies.</param>
-/// <param name="Lost">With those who fell.</param>
+/// <param name="Lost">On the field: spoiled, or left there.</param>
 /// <param name="Gone">With those who left.</param>
 public sealed record BroughtView(bool Won, IReadOnlyList<ThingView> Taken, IReadOnlyList<ThingView> Parts, IReadOnlyList<ThingView> Lost, IReadOnlyList<ThingView> Gone);
 

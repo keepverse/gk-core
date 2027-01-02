@@ -197,18 +197,28 @@ internal sealed class Burdens
 
     // ---- a fight is over
 
-    /// <summary>What the enemy carried is the winner's. Who fell in a lost fight has lost what was on its back; the living bring
-    /// theirs home. It reads the packs as the fight began with them, so it does not matter who else has heard of it already.</summary>
+    /// <summary>What is left of a pack when somebody has been at it: a part of every good, and all of the gear.</summary>
+    public static Pack Unspoiled(RpgContent c, Pack pack, int times) => times == 0 ? pack : Packs.Of(pack.Select(x => (x.Key, c.Goods.Has(x.Key) ? c.Tuning.Piles.Left(x.Value, times) : x.Value)));
+
+    /// <summary>Whoever won takes what lies on the field, of both sides, as far as it was not spoiled. Whoever lost leaves all of it
+    /// there. What is on a living back goes home with it. It does not matter who else has heard of the fight already: whoever has
+    /// left since has taken along their pack, and it is not among the backs any more.</summary>
     public RunState Ended(RunState before, FightStory story, RunState after)
     {
-        var (was, state) = (BandState.Of(before)?.Backs ?? BandState.New.Backs, BandState.Of(after) ?? BandState.New);
+        var state = BandState.Of(after) ?? BandState.New;
         var last = state.Last ?? Brought.Nothing;
         var parts = after.Goods.Plus(Packs.Of(last.Gone.Where(h => h.Item is null).Select(h => (h.Id, h.N)))).Minus(before.Goods);
-        var foes = story.Fight.Late is { } late ? story.Fight.Foes.Append(late.Foe) : story.Fight.Foes;
-        var taken = !story.Won ? Packs.Empty : foes.Select(f => f.Kept?.Of<Burden>(BandPart.Name)?.Pack).OfType<Pack>().Aggregate(Packs.Empty, Packs.Plus);
-        var fallen = story.Won ? Array.Empty<string>() : before.Live!.Fighters.Where(f => f.Side == Side.Warband && f.Fell).Select(f => f.Build.Id).OfType<string>().ToArray();
-        (after, var lost) = Give(after, fallen.Select(id => was.GetValueOrDefault(id)?.Pack).OfType<Pack>().Aggregate(Packs.Empty, Packs.Plus));
-        return (state with { Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + 1 }).In(Take(after, taken, Array.Empty<Item>()));
+        Pack Left(Lain p) => story.Won && p.Known.Of<Burden>(BandPart.Name) is { } burden ? Unspoiled(C, burden.Pack, p.Times) : Packs.Empty;
+        var (backs, missing) = (new Dictionary<string, Burden>(state.Backs, StringComparer.Ordinal), Packs.Empty);
+        foreach (var p in story.Piles)
+            if (p.Who is { } who && backs.TryGetValue(who, out var burden))
+            {
+                missing = missing.Plus(burden.Pack.Minus(Left(p)));
+                backs[who] = burden with { Pack = Left(p) };
+            }
+        var taken = story.Piles.Where(p => p.Side == Side.Enemy).Select(Left).Aggregate(Packs.Empty, Packs.Plus);
+        (after, var lost) = Give(after, missing);
+        return (state with { Backs = backs, Last = last with { Won = story.Won, Taken = taken, Parts = parts, Lost = lost }, Fights = state.Fights + 1 }).In(Take(after, taken, Array.Empty<Item>()));
     }
 
     /// <summary>Whoever goes for good takes along what it bears. What the player put on a back goes with the bodies.</summary>
@@ -227,7 +237,7 @@ internal sealed class Burdens
             case StackChange.Left when state.Backs.GetValueOrDefault(change.Stack) is { } burden:
                 (run, var gone) = Give(run, burden.Pack.Part(change.Bodies, change.Of));
                 var last = state.Last ?? Brought.Nothing;
-                return (state with { Last = last with { Gone = last.Gone.Concat(gone).ToArray() } }).In(run);
+                return (state with { Backs = state.Backs.Where(b => b.Key != change.Stack || change.Bodies < change.Of).ToDictionary(b => b.Key, b => b.Value), Last = last with { Gone = last.Gone.Concat(gone).ToArray() } }).In(run);
             default: return run;
         }
     }

@@ -33,8 +33,16 @@ public sealed class BandPart : IActorPart
     {
         if (known.Of<Burden>(Name) is not { } burden) yield break;
         if (Tuning.Levels[burden.Level] is { Gifts.Count: > 0 } level) yield return new(level.Name, level.Text, level.Id);
-        foreach (var (id, n) in burden.Pack)
+        foreach (var fact in Lies(content, known, 0)) yield return fact;
+    }
+
+    public IEnumerable<Fact> Lies(RpgContent content, Kept known, int times)
+    {
+        if (known.Of<Burden>(Name) is not { } burden) yield break;
+        var left = Burdens.Unspoiled(content, burden.Pack, times);
+        foreach (var (id, n) in left)
             if (content.Goods.Find(id) is { } good) yield return new(good.Name, FormattableString.Invariant($"{n}"), good.Id);
+        if (left.Keys.Count(id => !content.Goods.Has(id)) is > 0 and var gear) yield return new("Spare gear", FormattableString.Invariant($"{gear}"), "gear");
     }
 
     public IContributor<Subject> Contributor(RpgContent content, Func<Subject, ResolvedActor> resolve) => new Giver(this);
@@ -44,7 +52,7 @@ public sealed class BandPart : IActorPart
         readonly BandPart _part;
         public Giver(BandPart part) => _part = part;
         public string Id => Name;
-        public Contributed From(Subject s) => s.Build.Known.Of<Burden>(Name) is { } burden
-            ? Contributed.Of(_part.Tuning.Levels[burden.Level].Gifts, "what it carries costs it nothing") : Contributed.Nothing("it carries nothing");
+        public Contributed From(Subject s) => s.Build.Known.Of<Burden>(Name) is not { } burden ? Contributed.Nothing("it carries nothing") : s.Down ? Contributed.Nothing("its pack lies on the ground")
+            : Contributed.Of((burden.Share > 0 ? new[] { new Contribution(burden.Level, new Gift.Number("pack", Op.Flat, burden.Share, TagSet.Any), Need.None) } : Array.Empty<Contribution>()).Concat(_part.Tuning.Levels[burden.Level].Gifts), "it carries nothing");
     }
 }

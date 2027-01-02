@@ -30,6 +30,17 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 /// <param name="Leaderless">The status of those whose manager has fallen.</param>
 public sealed record ControlTuning(int Least, int Late, int Wild, string Leaderless);
 
+/// <summary>Packs on the ground.</summary>
+/// <param name="Spoils">Percent of what is left that an enemy spoils by ending its turn there.</param>
+/// <param name="Near">What it is worth to a mind to be one hex away, as a part of being there; further off it is that much less.</param>
+public sealed record PileTuning(int Spoils, decimal Near)
+{
+    /// <summary>Percent that is left when somebody has been at it so many times.</summary>
+    public decimal Left(int times) => Enumerable.Repeat(100 - Spoils, times).Aggregate(100m, (left, keeps) => left * keeps / 100);
+    /// <summary>The same of whole units: what is not whole any more is gone.</summary>
+    public int Left(int units, int times) => Enumerable.Repeat(100 - Spoils, times).Aggregate(units, (left, keeps) => left * keeps / 100);
+}
+
 /// <summary>Where the warband stands at first.</summary>
 public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Commanders, IReadOnlyList<Hex> Stacks)
 {
@@ -101,6 +112,7 @@ public sealed class Tuning
     public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
     public DropTuning Drop { get; private set; } = null!;
     public ControlTuning Control { get; private set; } = null!;
+    public PileTuning Piles { get; private set; } = null!;
     public StartTuning Starts { get; private set; } = null!;
     public BoardTuning Board { get; private set; } = null!;
 
@@ -154,6 +166,8 @@ public sealed class Tuning
         var mind = n.Child("mind");
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();
+        var piles = n.Child("piles");
+        Piles = End(piles, new PileTuning(piles.Int("spoils"), piles.Number("near")));
         var control = n.Child("control");
         Control = End(control, new ControlTuning(control.Int("least"), control.Int("late"), control.Int("wild"), control.Text("leaderless")));
         var s = n.Child("starts");

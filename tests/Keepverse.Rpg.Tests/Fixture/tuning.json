@@ -18,6 +18,7 @@
   },
   "offers": [{ "id": "only", "name": "Even", "wild": { "stacks": 2, "worth": 100 }, "share": 0, "levels": 0, "budget": 0, "twists": [], "eliteSure": false, "least": "plain" }],
   "drop": { "fabled": 0, "fabledPerLevel": 0, "wrought": 0, "wroughtPerLevel": 0, "sameWeapon": 50, "affixes": { "plain": 1, "wrought": 1, "fabled": 0 }, "tiers": 2, "levelsPerTier": 1 },
+  "piles": { "spoils": 50, "near": 0.25 },
   "control": { "least": 25, "late": 75, "wild": 50, "leaderless": "status.lost" },
   "starts": { "hero": [-3, 2], "commanders": [[-4, 2], [-4, 3]], "stacks": [[-3, 1], [-3, 3], [-3, 0], [-3, 4], [-3, -1], [-4, 1], [-4, 4], [-4, 0]] },
   "board": { "radius": 4, "stone": "ground.rock", "stones": [1, 1], "stoneWithin": 2, "grounds": ["ground.grass", "ground.lake"], "first": [1, 1], "second": [1, 1], "secondWithin": 1, "tries": 5 }

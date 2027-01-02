@@ -37,6 +37,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   go Q,R | back | use SKILL WHERE | hold | end              fight; WHERE is Q,R or a letter from the field,
                                                             or nothing for whoever acts;
                                                             back takes a move back that came to nothing
+  down | down all | down H T 2...                           puts a pack down: for a turn; or before the first order, as many as you like
   flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   raise SCORE | reset | node NODE | forget                  points and nodes
@@ -103,8 +104,10 @@ def tags(view):
 
 def letter(id):
     """Of an actor, and the same one all fight long, whoever has gone."""
-    foe = id.split("-")[-1]
-    return {"hero": "H", "troops": "T"}.get(id) or ("ABCDEFGIJKLMNOPQRS"[int(foe) - 1] if foe.isdigit() and int(foe) < 19 else id)
+    kind, _, n = id.partition("-")
+    n = int(n) if n.isdigit() else 1
+    row = {"hero": "H", "troops": "TUVWXYZ0", "commander": "1234", "foe": "ABCDEFGIJKLMNOPQRS"}.get(kind, "")
+    return row[n - 1] if n <= len(row) else id
 
 
 def place(view, text):
@@ -131,14 +134,16 @@ def field(view):
     name, tile = tags(view), {(t["at"]["q"], t["at"]["r"]): t["ground"].split(".")[-1] for t in view["tiles"]}
     here = {(a["at"]["q"], a["at"]["r"]): name[a["id"]] for a in view["actors"] if a["hp"]["now"] > 0}
     marked = {(h["q"], h["r"]) for m in view["marks"] for h in m["hexes"]}
+    packs = {(x["at"]["q"], x["at"]["r"]) for x in view["piles"]}
     size = view["radius"]
     print(f"{view['title']}, round {view['round']} of {view['lastRound']}{' (who still stands then has beaten you)' if view['lastRound'] - view['round'] < 3 else ''}. {view['opening']['name']}: {view['opening']['text']}")
     for twist in view["twists"]:
         print(f"{twist['name']}: {twist['text']}")
     for r in range(-size, size + 1):
         row = [(q, r) for q in range(-size, size + 1) if (q, r) in tile]
-        print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '} " for q, r in row))
-    print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else ""))
+        print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '}{'%' if (q, r) in packs else ' '}" for q, r in row))
+    print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else "") + ("; % a pack" if packs else ""))
+    piles(view)
     for m in view["marks"]:
         print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again{', as they stand: ' + ', '.join('%s %d%s' % (letter(h['actor']), h['amount'], ' FALLS' if h['falls'] else '') for h in m['harms']) if m['harms'] else ', nobody stands there'}")
     for a in view["actors"]:
@@ -152,10 +157,14 @@ def field(view):
     if view["result"]:
         print(f"*** {view['result']} ***  (leave)")
     elif choices := view["choices"]:
-        print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}{'; or back' if choices['canTakeBack'] else ''}")
+        print(f"you are {name[choices['actor']]}. go: {' '.join(at(h) for h in choices['move']) or 'nowhere'}{'; or back' if choices['canTakeBack'] else ''}{'; or down, for the whole turn' if choices['canPutDown'] else ''}")
         for s in choices["skills"]:
             if s["open"]:
                 print(f"  {s['id'].split('.')[-1]} ({s['slot']}): " + (f"at {' '.join(at(h) for h in s['targets']) or 'nothing in reach'}" if s["ready"] else s["blocked"]))
+
+
+def piles(view):
+    for x in view["piles"]: print(f"% at {at(x['at'])}: the pack of {letter(x['owner'])}, {x['left']}% left: " + (", ".join(f"{f['value']} {f['name']}" for f in x["holds"]) or "nothing of use"))
 
 
 def good(fact):
@@ -181,7 +190,8 @@ def plan(view, i):
     # Said once when it is only what the blow itself says.
     told = [(i["target"], i["amount"])] if i["skill"] else []
     hurt = ", ".join(f"{letter(h['actor'])} {h['amount']}{' FALLS' if h['falls'] else ''}" for h in i["harms"] if h["falls"] or (h["actor"], h["amount"]) not in told)
-    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
+    spoils = "".join(f"; spoils the pack of {letter(x['owner'])} ({x['left']}% left)" for x in i["spoils"])
+    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{spoils}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
 
 
 def walks(view, intent):
@@ -218,6 +228,9 @@ def told(view, events):
         elif kind == "Status": line.append(f"{who(e['actor'])} {'no longer ' if e['gone'] else ''}{word(view, e['status']['id'])}")
         elif kind == "Triggered": line.append(f"[{e['name']}]")
         elif kind == "ActorFell": line.append(f"{who(e['actor'])} FALLS")
+        elif kind == "PutDown": line.append(f"{who(e['actor'])} puts its pack down at {at(e['at'])}")
+        elif kind == "LeftBehind": line.append(f"its pack lies at {at(e['at'])}")
+        elif kind == "Spoiled": line.append(f"{who(e['actor'])} SPOILS the pack of {who(e['owner'])}: {e['left']}% left")
         elif kind == "Ended": line.append(e["result"].upper())
     if line: print("  " + "; ".join(line))
 
@@ -250,6 +263,7 @@ def order(view, words):
     """A battle command from words."""
     if not view["choices"]: raise Refused("nobody of yours can act now")
     if words[0] == "flee": return {"do": "leave"}
+    if words[0] == "down": return {"do": "down"}
     if words[0] == "go": return {"do": "move", "to": place(view, words[1])}
     if words[0] == "use":
         open_ = [s for s in view["choices"]["skills"] if s["open"]]
@@ -622,10 +636,17 @@ def act(p, words):
         for s in v["choices"]["skills"] if v["choices"] else []:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
-    elif do in ("go", "back", "use", "hold", "end", "flee"):
+    elif do == "down" and rest or do == "try" and rest[0] == "down" and rest[1:]:
+        v, chosen = p.read("battle"), (rest if do == "down" else rest[1:])
+        bears = [a["id"] for a in v["actors"] if a["side"] == "warband" and (a["carries"] or a["down"])]
+        who = bears if chosen == ["all"] else [] if chosen == ["nobody"] else [next((i for i, t in tags(v).items() if t == w.upper()), w) for w in chosen]
+        if do == "try": field(p.preview("battle.down", who=who)); return
+        r = p.send("battle.down", who=who); told(r["view"], r["events"]); field(r["view"])
+        return {"down": who}
+    elif do in ("go", "back", "use", "hold", "end", "flee", "down"):
         r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
         told(v, r["events"])
-        if do in ("hold", "end", "flee") or v["result"]: field(v)
+        if do in ("hold", "end", "flee", "down") or v["result"]: field(v)
         return {"round": v["round"], "result": v["result"], "hp": {a["id"]: a["hp"]["now"] for a in v["actors"]}, "events": r["events"]}
     elif do == "leave":
         if p.read("battle")["result"] is None and rest != ["now"]: raise Refused("the fight still runs: `leave now` walks off with what has been won, `flee` takes one of yours over the rim")

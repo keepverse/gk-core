@@ -38,7 +38,7 @@ internal sealed class EntryReader
     public SpeciesEntry Species(Node n)
     {
         var m = n.Child("mind");
-        var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"));
+        var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"), m.Number("packs", 0));
         m.End();
         var b = n.Child("blow");
         var blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags", Known));

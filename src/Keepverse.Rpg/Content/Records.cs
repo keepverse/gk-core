@@ -32,7 +32,8 @@ public sealed record GroundEntry(string Id, string Name, string Text, bool Plain
 
 /// <summary>How a species weighs what it could do, when nobody orders it.</summary>
 /// <param name="Lone">For hurting a stack of one body.</param>
-public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lone, decimal Status, decimal Heal, decimal Friends, int Keep);
+/// <param name="Packs">For ending its turn on a full pack of the other side.</param>
+public sealed record Mind(string About, decimal Damage, decimal Kill, decimal Lone, decimal Status, decimal Heal, decimal Friends, int Keep, decimal Packs);
 
 /// <summary>The blow a body is born with. A weapon in hand takes its place.</summary>
 public sealed record Blow(decimal Power, int Range, IReadOnlyList<string> Tags);

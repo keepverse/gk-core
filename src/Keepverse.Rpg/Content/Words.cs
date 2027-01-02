@@ -24,6 +24,7 @@ public static class Words
             new("flees"),     // % of its starting health below which it runs for the rim
             new("crowd", 1),  // how many bodies can get at each of its own
             new("sweep", 1),  // how many bodies of a stack one of its own strikes at once
+            new("pack"),      // how full its back is, in percent: what it can put down in a fight
             new("control"),   // % of the player's will it carries out: how hard it strikes, and how often it does as it likes
         },
         tags: new[] { "Strike", "Melee", "Ranged", "Iron", "Fire", "Frost", "Storm", "Element", "Area", "Travel", "Guard", "Order", "Impact", "Tick", "Main", "Quick", "Water" },
