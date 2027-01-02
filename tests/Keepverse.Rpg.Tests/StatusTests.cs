@@ -89,4 +89,12 @@ public sealed class StatusTests
         var s = new Scene(Small.Hero("quick")).Foe("post", 4, 0).Ground("coal", (-1, 0)).Move(-1, 0).Use("ward", -1, 0).Use("mend", -1, 0);
         Assert.Equal((0, 20), (s.Stacks(s.Hero, "burn"), s.Hero.Ward));
     }
+
+    [Fact]
+    public void Nobody_of_the_other_side_heals_the_healthy()
+    {
+        var s = new Scene().At(-4, 0).Foe(Small.Learned("walker", "skill.mend"), 4, 0).End();
+        Assert.DoesNotContain(s.Events, e => e is Acted { Skill: "skill.mend" });
+        Assert.Contains(s.Events, e => e is Moved { Actor: "foe-1" });
+    }
 }
