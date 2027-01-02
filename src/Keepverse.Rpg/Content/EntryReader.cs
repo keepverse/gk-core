@@ -38,7 +38,7 @@ internal sealed class EntryReader
     public SpeciesEntry Species(Node n)
     {
         var m = n.Child("mind");
-        var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"));
+        var mind = new Mind(m.Text("about"), m.Number("damage"), m.Number("kill"), m.Number("lone"), m.Number("status"), m.Number("heal"), m.Number("friends"), m.Int("keep"), m.Number("packs", 0));
         m.End();
         var b = n.Child("blow");
         var blow = new Blow(b.Number("power"), b.Int("range"), GiftSpec.Tags(b, "tags", Known));
@@ -56,7 +56,7 @@ internal sealed class EntryReader
         if (n.Has("wild"))
         {
             var w = n.Child("wild");
-            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Int("drinksEvery"), w.Int("range"), w.Int("roams"));
+            wild = new WildRule(w.Text("habit"), w.Int("least"), w.Texts("grounds"), w.Text("mood"), w.Text("sleepsIn"), w.Text("drinksAt"), w.Texts("rounds").Select(r => Enum.TryParse<Haunt>(r, ignoreCase: true, out var h) ? h : throw w.Wrong($"'{r}' is no part of a day")).ToArray() is { Length: > 0 } rounds ? rounds : throw w.Wrong("its days have no rounds"), w.Int("range"), w.Int("roams"));
             w.End();
         }
         return new(n.Text("id"), n.Text("name"), n.TextOrNull("one") ?? n.Text("name"), n.Text("text"), n.Number("hp"), n.Number("armour"), n.Int("move"), n.Int("speed"), blow, share,
@@ -67,7 +67,10 @@ internal sealed class EntryReader
 
     public BaseEntry Base(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Word<GearSlot>("slot"), n.Flag("made"), Gifts(n));
 
-    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"));
+    public GoodEntry Good(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.TextOrNull("from"), n.Texts("asks"), n.Texts("spoils"), AtLeastOne(n, "weight"), AtLeastOne(n, "perSlot"), AtLeastOne(n, "worth"),
+        n.Has("tags") ? GiftSpec.Scope(n, "tags", Known) : throw n.Wrong("field 'tags' is missing"));
+
+    static int AtLeastOne(Node n, string field) => n.Int(field) is var v and >= 1 ? v : throw n.Wrong($"field '{field}' must be at least 1");
 
     public static RecipeEntry Recipe(Node n) => new(n.Text("id"), n.Text("name"), n.Text("text"), n.Text("makes"), n.Map("needs", (c, k) => c.Int(k)).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal), n.TextOrNull("after"));
 

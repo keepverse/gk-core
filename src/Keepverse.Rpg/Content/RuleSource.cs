@@ -23,5 +23,7 @@ internal static class RuleSource
     public const string Patron = "patron";
     public const string Star = "star";
 
-    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, Crowd, PartingBlow, Move, Turn, Round, Rounds, Battle, Leaving, Thwarted, Astray, Leaderless, Unled, Unrest, Wounded, Pact, Patron, Star };
+    public const string Packs = "packs";
+
+    public static readonly IReadOnlyList<string> All = new[] { Pincer, Momentum, Crowd, PartingBlow, Move, Turn, Round, Rounds, Battle, Leaving, Thwarted, Astray, Leaderless, Unled, Unrest, Wounded, Pact, Patron, Star, Packs };
 }

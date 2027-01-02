@@ -1,15 +1,14 @@
 namespace Keepverse.Roster;
 
-/// <summary>Stars and recipes, from the old fusion as it was, without its shards and essences: here the price is people and souls.</summary>
+/// <summary>Stars and recipes, from the old fusion as it was. A star and a recipe cost the people who go into them; what its shards
+/// and essences paid for asks for things out of the world.</summary>
 /// <param name="Stars">How many stars a rung can reach.</param>
 /// <param name="AtFive">Percent of strength five stars give. What others give follows from how many people they took.</param>
-/// <param name="StarPrice">Souls for a star, whoever gets it.</param>
-/// <param name="Rise">Souls for rising to a rung, once in a life and only with every star.</param>
-/// <param name="Recipe">Souls for making somebody of a rung out of two.</param>
-/// <param name="Pick">Souls for keeping one trait for sure, by the rung of whoever brings it.</param>
+/// <param name="Rise">Goods for rising from a rung, once in a life and only with every star.</param>
+/// <param name="Pick">Goods for keeping a trait for sure: each trait asks for its own.</param>
 /// <param name="Traits">How many traits somebody of a rung has.</param>
-public sealed record FusionRules(IReadOnlyDictionary<Rung, int> Stars, int AtFive, int StarPrice, IReadOnlyDictionary<Rung, int> Rise, IReadOnlyDictionary<Rung, int> Recipe, IReadOnlyDictionary<Rung, int> Pick,
-    IReadOnlyDictionary<Rung, int> Traits);
+public sealed record FusionRules(IReadOnlyDictionary<Rung, int> Stars, int AtFive, IReadOnlyDictionary<Rung, IReadOnlyDictionary<string, int>> Rise,
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, int>> Pick, IReadOnlyDictionary<Rung, int> Traits);
 
 public static class Fusing
 {

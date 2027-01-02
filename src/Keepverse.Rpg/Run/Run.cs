@@ -35,8 +35,7 @@ public sealed class Run
     {
         var t = _content.Tuning;
         if (string.IsNullOrWhiteSpace(name) || name.Trim().Length > 24) return "A name has 1 to 24 letters.";
-        if (_content.Species.Find(species) is not { } kind) return "There is no such species.";
-        if (!_content.Begins(kind)) return $"Nobody begins as a {kind.One}.";
+        if (!_content.Species.Has(species)) return "There is no such species.";
         if (weapon is not null && _content.Bases.Find(weapon) is not { Slot: GearSlot.Weapon }) return "That is not a weapon.";
         if (!t.StartStacks.Contains(stack)) return "Nobody of that kind would march with a stranger.";
         if (_content.Attributes.All.Any(a => !scores.ContainsKey(a.Id)) || scores.Count != _content.Attributes.All.Count) return $"A hero has exactly these attributes: {string.Join(", ", _content.Attributes.All.Select(a => a.Name))}.";
@@ -84,6 +83,19 @@ public sealed class Run
     {
         var start = Battle.Start(_rules, run.Meet(_rules, fight));
         return new RunStep(run with { Battle = new BattleLog(fight, Array.Empty<BattleCommand>()), Live = start.State }, start.Events);
+    }
+
+    /// <summary>Before anything is ordered, as many as like may put their packs down. The fight begins anew with those on the ground.</summary>
+    /// <param name="who">All of them, by their names on the field.</param>
+    public RunStep Unload(RunState run, IReadOnlyList<string> who)
+    {
+        if (run.Battle is not { } log) return RunStep.No(run, "There is no battle.");
+        if (log.Commands.Count > 0) return RunStep.No(run, "The fight is on. From here it takes a turn to put a pack down.");
+        var loaded = Battle.Start(_rules, run.Meet(_rules, log.Fight)).State.Fighters.Where(f => f.Side == Side.Warband && f.Carries).Select(f => f.Name).ToArray();
+        if (who.Except(loaded).FirstOrDefault() is { } empty) return RunStep.No(run, $"'{empty}' bears nothing.");
+        var down = loaded.Where(who.Contains).ToArray();
+        var start = Battle.Start(_rules, run.Meet(_rules, log.Fight, down));
+        return new RunStep(run with { Battle = log with { Down = down.Length > 0 ? down : null }, Live = start.State }, start.Events);
     }
 
     public RunStep Act(RunState run, BattleCommand command)

@@ -9,22 +9,25 @@ public sealed record Mark(int Owner, string Skill, IReadOnlyList<int> Hexes, int
 /// <summary>A battle at one moment. Callers treat it as a value: every command gives a new one.</summary>
 public sealed class BattleState
 {
-    internal BattleState(RpgRules rules, int radius, IReadOnlyList<string> twists, OpeningEntry? opening = null)
-    {
-        (Rules, Radius, Field, Twists, Opening) = (rules, radius, Grid.Hexagon(radius), twists, opening);
-        (Grounds, GroundLeft) = (new GroundEntry[Field.Count], new int[Field.Count]);
+    internal BattleState(RpgRules rules, int radius, IReadOnlyList<string> twists, OpeningEntry? opening = null) : this(rules, radius, Grid.Hexagon(radius), twists, opening) =>
         Array.Fill(Grounds, rules.Content.PlainGround);
+
+    BattleState(RpgRules rules, int radius, Grid field, IReadOnlyList<string> twists, OpeningEntry? opening)
+    {
+        (Rules, Radius, Field, Twists, Opening) = (rules, radius, field, twists, opening);
+        (Grounds, GroundLeft) = (new GroundEntry[Field.Count], new int[Field.Count]);
     }
 
     internal BattleState Copy()
     {
-        var c = new BattleState(Rules, Radius, Twists, Opening)
+        var c = new BattleState(Rules, Radius, Field, Twists, Opening)
         {
-            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting,
+            Round = Round, Turn = Turn, Outcome = Outcome, Arrivals = Arrivals, Marks = Marks, Moved = Moved, Mains = Mains, Quicks = Quicks, Travelled = Travelled, Followed = Followed, Waiting = Waiting, Piles = Piles,
         };
         Array.Copy(Grounds, c.Grounds, Grounds.Length);
         Array.Copy(GroundLeft, c.GroundLeft, GroundLeft.Length);
-        c.All.AddRange(All.Select(f => f.Copy()));
+        c.All.EnsureCapacity(All.Count + Arrivals.Count);
+        foreach (var f in All) c.All.Add(f.Copy());
         c.Strip.AddRange(Strip);
         c.Used.AddRange(Used);
         return c;
@@ -65,6 +68,11 @@ public sealed class BattleState
     public Outcome Outcome { get; internal set; }
     public IReadOnlyList<Arrival> Arrivals { get; internal set; } = Array.Empty<Arrival>();
     public IReadOnlyList<Mark> Marks { get; internal set; } = Array.Empty<Mark>();
+
+    /// <summary>Packs on the ground, in the order they came there.</summary>
+    public IReadOnlyList<Pile> Piles { get; internal set; } = Array.Empty<Pile>();
+    /// <summary>It was the other side's.</summary>
+    internal bool Wants(Fighter f, Pile p) => All[p.Owner].Side != f.Side;
 
     internal bool Moved;
     internal int Mains;

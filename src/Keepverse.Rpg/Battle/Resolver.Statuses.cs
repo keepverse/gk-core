@@ -10,7 +10,8 @@ internal sealed partial class Resolver
 
     void Gain(Fighter f, StatusEntry e, int stacks, decimal amount, int by, string source)
     {
-        if (!f.Alive || f.Statuses.Any(s => s.Id == e.Id && s.Immune)) return;
+        // Whoever is losing a turn already loses that one, and not a later one instead.
+        if (!f.Alive || f.Statuses.Any(s => s.Id == e.Id && (s.Immune || e.FreezeAt > 0 && s.Stacks >= e.FreezeAt))) return;
         var most = f.Stats.MostStacks(e);
         var gained = new Status(e.Id, 1, amount, e.Turns, e.Rounds > 0 ? S.Round + e.Rounds : 0, f == S.Current, by);
         var all = f.Statuses.ToList();

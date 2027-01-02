@@ -50,10 +50,10 @@ public class FusionTests
         run = Do(Do(run, "person.lock", new { who = "ben" }), "legion.station", new { who = "eve", marches = false });
 
         int Hp(RunState r) => G.Rules.Stats(r.BuildOf(G.Rules, r.Find("ann")!)).MaxHp;
-        var (hp, souls, bag) = (Hp(run), Purse.Of(run), run.Bag.Count);
+        var (hp, bag) = (Hp(run), run.Bag.Count);
         run = Do(run, "fusion.star", new { who = "ann", given = new[] { "ben", "cid" } });
         var ann = View(run).People.Single(p => p.Who == "ann");
-        Assert.Equal((1, 3, souls - 50, bag + 2, 4), (ann.Stars, ann.Takes, Purse.Of(run), run.Bag.Count, run.People.Count));
+        Assert.Equal((1, 3, bag + 2, 4), (ann.Stars, ann.Takes, run.Bag.Count, run.People.Count));
         Assert.Equal(new[] { "Ben", "Cid" }, ann.Given);
         Assert.Equal((int)Math.Round(hp * (1 + ann.Strength / 100), MidpointRounding.AwayFromZero), Hp(run));
     }
@@ -64,9 +64,10 @@ public class FusionTests
         var run = Camp(Enumerable.Range(0, 6).Select(n => Someone("p" + n, "foe.boar", Rung.Cultivated)).ToArray());
         Assert.Contains("all 2 stars", No(run, "fusion.rise", new { who = "p0" }));
         run = Do(Do(run, "fusion.star", new { who = "p0", given = new[] { "p1", "p2" } }), "fusion.star", new { who = "p0", given = new[] { "p3", "p4", "p5" } });
-        Assert.Equal(320, View(run).People.Single().Rises);
-        run = Do(run, "fusion.rise", new { who = "p0" });
-        Assert.Equal((Rung.Fused, 0), (run.Find("p0")!.Origin!.Rarity, View(run).People.Single().Stars));
+        Assert.Equal(("good.hide", 4, 0), View(run).People.Single().Rises!.Select(n => (n.Good, n.Needs, n.Have)).Single());
+        Assert.Equal("Needs 4 more hide.", No(run, "fusion.rise", new { who = "p0" }));
+        run = Do(run.Carrying(new Dictionary<string, int> { ["good.hide"] = 5 }), "fusion.rise", new { who = "p0" });
+        Assert.Equal((Rung.Fused, 0, 1), (run.Find("p0")!.Origin!.Rarity, View(run).People.Single().Stars, run.Goods["good.hide"]));
         Assert.Null(View(run).People.Single().Rises);
     }
 
@@ -79,13 +80,15 @@ public class FusionTests
         Assert.Contains("Nothing comes of", No(run, "fusion.make", new { first = "ann", second = "cid" }));
         var give = new { first = "dot", second = "ann", keep = new[] { "trait.still" } };
         var offer = (FusionOffer)G.Preview(run, "fusion.make", Give(give)).Value!;
-        Assert.Equal((null, 450 + 150, true), (offer.Kind, offer.Price, offer.Picks.Single(p => p.Trait == "trait.still").Picked));
-        var souls = Purse.Of(run);
-        run = Do(run, "fusion.make", give);
+        Assert.Equal((null, ("good.tusk", 2), true), (offer.Kind, offer.Needs.Select(n => (n.Good, n.Needs)).Single(), offer.Picks.Single(p => p.Trait == "trait.still").Picked));
+        // Two people are enough; only what should be sure asks for more.
+        Assert.Contains("2 more tusk", No(run, "fusion.make", give));
+        Assert.Null(G.Send(run, "fusion.make", Give(new { first = "dot", second = "ann" })).Refusal);
+        run = Do(run.Carrying(new Dictionary<string, int> { ["good.tusk"] = 2 }), "fusion.make", give);
         var made = run.People[^1];
         Assert.Equal(("foe.bird", "Dot", 1, Rung.Heirloom, "Dot and Ann"), (made.Species, made.Name, made.Level(C), made.Origin!.Rarity, made.Origin.From));
         Assert.Contains("trait.still", made.Traits);
-        Assert.Equal((souls - offer.Price, 3), (Purse.Of(run), run.People.Count));
+        Assert.Equal((0, 3), (run.Goods.Count, run.People.Count));
         Assert.Equal(("foe.bird", 0), (View(run).Book.Single().Makes, View(run).Book.Single().Ready.Count));
         Assert.Equal(2, run.Bag.Count(i => i.Id.StartsWith("club-")));
     }

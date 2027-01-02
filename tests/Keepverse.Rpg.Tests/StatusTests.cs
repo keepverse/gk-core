@@ -5,6 +5,22 @@ namespace Keepverse.Rpg.Tests;
 public sealed class StatusTests
 {
     [Fact]
+    public void Who_is_thrown_into_a_hole_loses_the_very_next_turn_and_then_climbs_out()
+    {
+        var s = new Scene().At(0, 0).Foe("boar", 1, 0).Use("shove", 1, 0);
+        // Wherever a boar ends that is thrown so, there is the hole.
+        var there = s[1].Hex;
+        s = new Scene().At(0, 0).Ground("hole", (there.Q, there.R)).Foe("boar", 1, 0).Use("shove", 1, 0);
+        Assert.Equal((there, 1), (s[1].Hex, s.Stacks(s[1], "stuck")));
+        var before = s.Hero.Hp;
+        s.End();
+        Assert.Equal((there, before, 0), (s[1].Hex, s.Hero.Hp, s.State.Marks.Count));
+        // It still stands in the hole, and is not caught a second time.
+        s.End();
+        Assert.True(s[1].Hex != there || s.Hero.Hp < before || s.State.Marks.Count > 0);
+    }
+
+    [Fact]
     public void Burning_ticks_at_two_starts_of_the_bearers_turn_through_armour()
     {
         var s = new Scene().Foe("tank", 2, 0).Use("fire", 2, 0);
@@ -75,9 +91,9 @@ public sealed class StatusTests
     [Fact]
     public void Healing_mends_the_wounded_body_and_never_raises_the_dead()
     {
-        // Three bodies of 100 take 105 and are two, one of them hurt by 5. Of 30 more health it takes the 5.
-        var s = new Scene().At(-4, 0).Troops(-2, 0).Foe("post", -1, 0, bodies: 20).End().End();
-        Assert.Equal((195, 2), (s.Troop.Hp, s.Troop.Bodies));
+        // Three bodies of 100 take 110 and are two, one of them hurt by 10. Of 30 more health it takes the 10.
+        var s = new Scene().At(-4, 0).Troops(-2, 0).Foe("post", -1, 0, bodies: 11).End().End();
+        Assert.Equal((190, 2), (s.Troop.Hp, s.Troop.Bodies));
         s.Use("mend", -2, 0);
         Assert.Equal((200, 2), (s.Troop.Hp, s.Troop.Bodies));
         Assert.Equal(100, new Scene().Foe("post", 4, 0).Use("mend", 0, 0).Hero.Hp);

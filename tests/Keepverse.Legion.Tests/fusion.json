@@ -12,42 +12,39 @@
     "almanac": 2
   },
   "atFive": 15,
-  "starPrice": 50,
   "rise": {
-    "chaff": 150,
-    "sprout": 185,
-    "grafted": 220,
-    "cultivated": 320,
-    "fused": 450,
-    "chimeric": 620,
-    "heirloom": 820,
-    "firstseed": 1000,
-    "sunwoven": 1000,
-    "almanac": 1000
-  },
-  "recipe": {
-    "chaff": 150,
-    "sprout": 150,
-    "grafted": 150,
-    "cultivated": 150,
-    "fused": 220,
-    "chimeric": 320,
-    "heirloom": 450,
-    "firstseed": 620,
-    "sunwoven": 820,
-    "almanac": 1000
+    "chaff": {
+      "good.hide": 1
+    },
+    "sprout": {
+      "good.hide": 2
+    },
+    "grafted": {
+      "good.hide": 3
+    },
+    "cultivated": {
+      "good.hide": 4
+    },
+    "fused": {
+      "good.hide": 5
+    },
+    "chimeric": {
+      "good.hide": 6
+    },
+    "heirloom": {
+      "good.hide": 7
+    },
+    "firstseed": {
+      "good.hide": 8
+    },
+    "sunwoven": {
+      "good.hide": 9
+    }
   },
   "pick": {
-    "chaff": 150,
-    "sprout": 150,
-    "grafted": 150,
-    "cultivated": 150,
-    "fused": 220,
-    "chimeric": 320,
-    "heirloom": 450,
-    "firstseed": 620,
-    "sunwoven": 820,
-    "almanac": 1000
+    "trait.still": {
+      "good.tusk": 2
+    }
   },
   "traits": {
     "chaff": 1,

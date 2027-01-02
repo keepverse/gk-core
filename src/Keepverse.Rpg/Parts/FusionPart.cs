@@ -20,17 +20,18 @@ public sealed record FusionState(IReadOnlyList<string> Made);
 
 /// <param name="Takes">How many people of their rung the next star takes; none with every star.</param>
 /// <param name="Strength">Percent more, now and with the next star.</param>
-/// <param name="Rises">Souls for rising a rung, when they can.</param>
-public sealed record ForgedView(string Who, string Name, string Rung, int Stars, int MostStars, int? Takes, decimal Strength, decimal? Next, int? Rises, IReadOnlyList<string> Given);
+/// <param name="Rises">What rising a rung asks for, when they can.</param>
+public sealed record ForgedView(string Who, string Name, string Rung, int Stars, int MostStars, int? Takes, decimal Strength, decimal? Next, IReadOnlyList<RecipeNeed>? Rises, IReadOnlyList<string> Given);
 /// <param name="Makes">None until the player has made one: the book keeps its secret, and shows who it takes once both are known.</param>
-public sealed record RecipeBookView(string? Makes, string? Name, string Rung, IReadOnlyList<KindView?> Of, int Price, IReadOnlyList<string> Ready);
-public sealed record FusionView(int Souls, int StarPrice, IReadOnlyList<ForgedView> People, IReadOnlyList<RecipeBookView> Book);
+public sealed record RecipeBookView(string? Makes, string? Name, string Rung, IReadOnlyList<KindView?> Of, IReadOnlyList<string> Ready);
+public sealed record FusionView(IReadOnlyList<ForgedView> People, IReadOnlyList<RecipeBookView> Book);
 /// <summary>What two people would become.</summary>
 /// <param name="Name">None while nobody has made one.</param>
 /// <param name="Traits">How many it will have. Those who are picked are sure, the others come from the same list by chance.</param>
-/// <param name="Picks">Every trait either of them or their kinds could pass on, and the souls for being sure of it.</param>
-public sealed record FusionOffer(string? Kind, string? Name, string Rung, int Price, int Traits, IReadOnlyList<PickView> Picks);
-public sealed record PickView(string Trait, Word Word, int Price, bool Picked);
+/// <param name="Needs">For everything that is picked, together.</param>
+/// <param name="Picks">Every trait either of them or their kinds could pass on, and what being sure of it asks for.</param>
+public sealed record FusionOffer(string? Kind, string? Name, string Rung, IReadOnlyList<RecipeNeed> Needs, int Traits, IReadOnlyList<PickView> Picks);
+public sealed record PickView(string Trait, Word Word, IReadOnlyList<RecipeNeed> Needs, bool Picked);
 
 /// <summary>People into people: a star for one out of others, or one of a rarer kind out of two. Nothing is hidden but what nobody
 /// has made yet, and whoever is held fast, marches or stands behind the hero is never taken.</summary>
@@ -60,13 +61,16 @@ public sealed class FusionPart : IActorPart, IGamePart
     {
         IReadOnlyDictionary<Rung, int> ByRung(string field) => n.Map(field, (c, k) => (Rung: RungOf(c, k), N: c.Int(k))).ToDictionary(x => x.Value.Rung, x => x.Value.N);
         static Rung RungOf(Node n, string id) => Enum.TryParse<Rung>(id, ignoreCase: true, out var r) ? r : throw n.Wrong($"'{id}' is no rung");
-        _rules = new(ByRung("stars"), n.Int("atFive"), n.Int("starPrice"), ByRung("rise"), ByRung("recipe"), ByRung("pick"), ByRung("traits"));
+        static IReadOnlyDictionary<string, int> GoodsOf(Node n, string id, RpgContent content) => n.Map(id, (c, k) => c.Int(k)).ToDictionary(x => content.Goods[x.Key].Id, x => x.Value);
+        _rules = new(ByRung("stars"), n.Int("atFive"), n.Map("rise", (c, k) => (Rung: RungOf(c, k), Price: GoodsOf(c, k, content))).ToDictionary(x => x.Value.Rung, x => x.Value.Price),
+            n.Map("pick", (c, k) => GoodsOf(c, k, content)).ToDictionary(x => content.Traits[x.Key].Id, x => x.Value), ByRung("traits"));
         _called = n.Map("rungs", (c, k) => (Rung: RungOf(c, k), Name: c.Text(k))).ToDictionary(x => x.Value.Rung, x => x.Value.Name);
         _recipes = n.Children("recipes").Select(r =>
         {
             var (makes, of) = (content.Species[r.Text("makes")], r.Texts("of").Select(id => content.Species[id]).ToArray());
             if (of.Length != 2) throw r.Wrong("two make one");
             if (of.Any(s => s.Rarity >= makes.Rarity)) throw r.Wrong($"{makes.Id} is no rarer than what it is made of");
+            if (of.Append(makes).SelectMany(s => s.Traits).FirstOrDefault(t => !_rules.Pick.ContainsKey(t)) is { } free) throw r.Wrong($"{free} has no price to be sure of it");
             r.End();
             return new FusionRecipe(makes.Id, of[0].Id, of[1].Id);
         }).ToArray();
@@ -106,19 +110,18 @@ public sealed class FusionPart : IActorPart, IGamePart
 
     public IEnumerable<Page> Pages => new[] { new Page(Name, run => new(View(run))) };
 
-    FusionView View(RunState run) => new(Purse.Of(run), R.StarPrice,
-        run.People.Where(p => p.Id != RunState.HeroId).Select(p =>
+    FusionView View(RunState run) => new(run.People.Where(p => p.Id != RunState.HeroId).Select(p =>
         {
             var (f, rung) = (Of(p), RungOf(p));
             var full = f.Stars >= R.Stars[rung];
             return new ForgedView(p.Id, p.Name, Called(rung), f.Stars, R.Stars[rung], full ? null : Fusing.Takes(f.Stars), Fusing.Strength(R, f.Stars), full ? null : Fusing.Strength(R, f.Stars + 1),
-                full && !f.Risen && rung != Rung.Almanac ? R.Rise[rung] : null, f.Given);
+                full && !f.Risen && rung != Rung.Almanac ? Stock.Needs(C, run, R.Rise[rung]) : null, f.Given);
         }).ToArray(),
         Recipes.OrderBy(r => C.Species[r.Makes].Rarity).Select(r =>
         {
             var (makes, made, of) = (C.Species[r.Makes], Of(run).Made.Contains(r.Makes), new[] { r.First, r.Second });
             var shows = made || of.All(s => Known(run, s));
-            return new RecipeBookView(made ? makes.Id : null, made ? makes.One : null, Called(makes.Rarity), of.Select(s => shows ? new KindView(s, C.Species[s].One, C.Species[s].Text) : null).ToArray(), R.Recipe[makes.Rarity],
+            return new RecipeBookView(made ? makes.Id : null, made ? makes.One : null, Called(makes.Rarity), of.Select(s => shows ? new KindView(s, C.Species[s].One, C.Species[s].Text) : null).ToArray(),
                 shows ? run.People.Where(p => of.Contains(p.Species) && Kept(run, p) is null).Select(p => p.Id).ToArray() : Array.Empty<string>());
         }).ToArray());
 
@@ -151,8 +154,7 @@ public sealed class FusionPart : IActorPart, IGamePart
         if (gifts.Length != Fusing.Takes(f.Stars)) return No(run, $"The next star takes {Fusing.Takes(f.Stars)} people.");
         if (gifts.FirstOrDefault(g => RungOf(g) != rung) is { } other) return No(run, $"{other.Name} is not of the same rung.");
         if (gifts.Select(g => Kept(run, g)).FirstOrDefault(why => why is not null) is { } kept) return No(run, kept);
-        if (Purse.Short(run, R.StarPrice) is { } poor) return No(run, poor);
-        run = Gone(Purse.Pays(run, R.StarPrice), gifts);
+        run = Gone(run, gifts);
         return RunStep.To(Now(run, who, f with { Stars = f.Stars + 1, Given = f.Given.Concat(gifts.Select(g => g.Name)).ToArray() }));
     }
 
@@ -164,11 +166,11 @@ public sealed class FusionPart : IActorPart, IGamePart
         if (f.Risen) return No(run, $"{p.Name} has risen once already.");
         if (f.Stars < R.Stars[rung]) return No(run, $"{p.Name} needs all {R.Stars[rung]} stars first.");
         if (rung == Rung.Almanac) return No(run, "There is nothing above.");
-        if (Purse.Short(run, R.Rise[rung]) is { } poor) return No(run, poor);
+        if (Stock.Short(C, run, R.Rise[rung]) is { } poor) return No(run, poor);
         var (next, draw) = (Fusing.Above(rung), RandomStream.Of(run.Seed, "rise/" + who));
         var traits = p.Traits.ToList();
         foreach (var t in draw.Pick(C.Species[p.Species].Traits.Except(traits).ToArray(), Math.Max(0, Math.Min(C.Species[p.Species].Traits.Except(traits).Count(), R.Traits[next] - traits.Count)))) traits.Add(t);
-        run = Purse.Pays(run, R.Rise[rung]).With(who, x => x with { Origin = origin with { Rarity = next }, Traits = traits });
+        run = Stock.Pays(run, R.Rise[rung]).With(who, x => x with { Origin = origin with { Rarity = next }, Traits = traits });
         return RunStep.To(Now(run, who, f with { Stars = 0, Risen = true }));
     }
 
@@ -183,8 +185,9 @@ public sealed class FusionPart : IActorPart, IGamePart
     }
 
     /// <summary>What can be passed on: what the two have themselves, and what their kinds could have had.</summary>
-    IReadOnlyList<(string Trait, int Price)> Pool(Person[] two, string makes) => two.SelectMany(p => p.Traits.Concat(C.Species[p.Species].Traits).Select(t => (Trait: t, Price: R.Pick[RungOf(p)]))).Concat(C.Species[makes].Traits.Select(t => (Trait: t, Price: R.Pick[C.Species[makes].Rarity])))
-        .GroupBy(x => x.Trait).Select(g => (g.Key, g.Min(x => x.Price))).OrderBy(x => x.Key, StringComparer.Ordinal).ToArray();
+    IReadOnlyList<string> Pool(Person[] two, string makes) => two.SelectMany(p => p.Traits.Concat(C.Species[p.Species].Traits)).Concat(C.Species[makes].Traits).Distinct().OrderBy(t => t, StringComparer.Ordinal).ToArray();
+
+    IReadOnlyDictionary<string, int> Price(IEnumerable<string> keep) => keep.SelectMany(t => R.Pick[t]).GroupBy(g => g.Key).ToDictionary(g => g.Key, g => g.Sum(x => x.Value));
 
     GameAnswer Offer(RunState run, Make m)
     {
@@ -192,8 +195,8 @@ public sealed class FusionPart : IActorPart, IGamePart
         if (recipe is null) return new(null, why);
         var (makes, pool, keep) = (C.Species[recipe.Makes], Pool(two, recipe.Makes), m.Keep ?? Array.Empty<string>());
         var made = Of(run).Made.Contains(recipe.Makes);
-        return new(new FusionOffer(made ? makes.Id : null, made ? makes.One : null, Called(makes.Rarity), R.Recipe[makes.Rarity] + pool.Where(x => keep.Contains(x.Trait)).Sum(x => x.Price), R.Traits[makes.Rarity],
-            pool.Select(x => new PickView(x.Trait, C.WordOf(x.Trait)!, x.Price, keep.Contains(x.Trait))).ToArray()));
+        return new(new FusionOffer(made ? makes.Id : null, made ? makes.One : null, Called(makes.Rarity), Stock.Needs(C, run, Price(pool.Where(keep.Contains))), R.Traits[makes.Rarity],
+            pool.Select(t => new PickView(t, C.WordOf(t)!, Stock.Needs(C, run, R.Pick[t]), keep.Contains(t))).ToArray()));
     }
 
     RunStep Makes(RunState run, Make m)
@@ -202,19 +205,18 @@ public sealed class FusionPart : IActorPart, IGamePart
         if (recipe is null) return No(run, why!);
         var (makes, pool, keep) = (C.Species[recipe.Makes], Pool(two, recipe.Makes), (m.Keep ?? Array.Empty<string>()).Distinct().ToArray());
         var places = R.Traits[makes.Rarity];
-        if (keep.FirstOrDefault(t => pool.All(x => x.Trait != t)) is { } strange) return No(run, $"Neither of them could pass on {C.NameOf(strange)}.");
+        if (keep.FirstOrDefault(t => !pool.Contains(t)) is { } strange) return No(run, $"Neither of them could pass on {C.NameOf(strange)}.");
         if (keep.Length > places) return No(run, $"{makes.One} has places for {places} traits.");
-        var price = R.Recipe[makes.Rarity] + pool.Where(x => keep.Contains(x.Trait)).Sum(x => x.Price);
-        if (Purse.Short(run, price) is { } poor) return No(run, poor);
+        if (Stock.Short(C, run, Price(keep)) is { } poor) return No(run, poor);
         var (who, draw) = (FormattableString.Invariant($"person-{run.Named + 1}"), RandomStream.Of(run.Seed, FormattableString.Invariant($"fusion/{run.Named}")));
-        var others = pool.Select(x => x.Trait).Except(keep).ToArray();
+        var others = pool.Except(keep).ToArray();
         // They go by the name of the one who was given first, until the player finds them another.
         var someone = new Person(who, two[0].Name, makes.Id)
         {
             Scores = Build.ScoresOf(C, makes.Id, 1), Legion = Person.Resting, Traits = keep.Concat(draw.Pick(others, Math.Min(others.Length, places - keep.Length))).ToArray(),
             Origin = new(makes.Rarity, two.Any(p => p.Origin?.Shining == true), $"{two[0].Name} and {two[1].Name}"),
         };
-        run = Gone(Purse.Pays(run, price), two);
+        run = Gone(Stock.Pays(run, Price(keep)), two);
         run = run with { Named = run.Named + 1, People = run.People.Append(someone).ToArray(), Kept = run.Kept.With(Name, new FusionState(Of(run).Made.Union(new[] { makes.Id }).ToArray())) };
         return RunStep.To(_table!.Joined(Now(run, who, Forged.None with { Given = two.Select(p => p.Name).ToArray() }), who));
     }

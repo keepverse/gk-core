@@ -53,7 +53,8 @@ internal sealed partial class Resolver
             case Shape.Order:
                 foreach (var follower in Aim.Followers(S, f).ToArray())
                 {
-                    if (!target!.Alive || Aim.Answer(S, f, follower, target) is not { } way) continue;
+                    // An answer to the one before may have felled the next.
+                    if (!follower.Alive || !target!.Alive || Aim.Answer(S, f, follower, target) is not { } way) continue;
                     foreach (var hex in way)
                     {
                         if (!follower.Alive) break;

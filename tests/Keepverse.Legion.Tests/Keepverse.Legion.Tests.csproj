@@ -13,15 +13,16 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Keepverse.Legion\Keepverse.Legion.csproj" />
+    <ProjectReference Include="..\..\src\Keepverse.Band\Keepverse.Band.csproj" />
     <Using Include="Keepverse.Kernel" />
-    <Compile Include="..\Keepverse.Rpg.Tests\Greedy.cs" />
+    <Using Include="Keepverse.Balance" />
+    <Compile Include="..\..\tools\Balance\Greedy.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\Paths.cs" />
     <Compile Include="..\Keepverse.Rpg.Tests\Pack.cs" />
   </ItemGroup>
   <!-- A pack of two attributes, so that nothing here can lean on today's five. -->
   <ItemGroup>
     <Content Include="..\Keepverse.Rpg.Tests\Fixture\*.json" Link="Fixture\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\Keepverse.Rpg.Tests\Saves\*.json" Link="Saves\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="legion.json" Link="Fixture\legion.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="altar.json" Link="Fixture\altar.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="fusion.json" Link="Fixture\fusion.json" CopyToOutputDirectory="PreserveNewest" />

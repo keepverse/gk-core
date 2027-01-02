@@ -29,9 +29,9 @@ public sealed class ContentTests
     }
 
     [Theory]
-    [InlineData(1, 18.6, 32, 2, 17, 2, 68, 10, 7, 14, 20)]
-    [InlineData(5, 43.6, 51, 3.2, 40, 2, 123, 16, 8, 25, 37)]
-    [InlineData(10, 78.8, 75, 4.7, 74, 2, 249, 24, 11, 50, 75)]
+    [InlineData(1, 29.8, 52, 2, 28, 2, 109, 10, 11, 22, 33)]
+    [InlineData(5, 69.8, 83, 3.2, 67, 2, 197, 16, 13, 39, 59)]
+    [InlineData(10, 126.1, 122, 4.7, 121, 2, 398, 24, 17, 80, 119)]
     public void The_worked_numbers_hold(int level, double strike, int bodyHp, double armour, int total, int toKill, int heroHp, int bodyHit, int toDie, int ward, int thread)
     {
         var s = Duel(Worked(level), level);
@@ -51,9 +51,9 @@ public sealed class ContentTests
     }
 
     [Theory]
-    [InlineData(1, 4, 6)]
-    [InlineData(5, 9, 17)]
-    [InlineData(10, 12, 33)]
+    [InlineData(1, 4, 10)]
+    [InlineData(5, 9, 27)]
+    [InlineData(10, 12, 52)]
     public void The_worked_burns_hold(int level, int wits, int tick)
     {
         var affixes = level == 1 ? Array.Empty<string>() : new[] { "affix.smouldering" };
@@ -99,7 +99,7 @@ public sealed class ContentTests
             void Use(string id) { if (wanted.Contains(id)) used.TryAdd(id, label); }
 
             // What fire and thorns leave comes only with the land a fight is on.
-            var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = random.Next(2) == 0 ? "ground.ash" : "ground.bramble" } : g).ToArray();
+            var ground = offer.Fight.Ground.Select(g => g.Ground == "ground.brush" && random.Next(2) == 0 ? g with { Ground = new[] { "ground.ash", "ground.bramble", "ground.pit" }[random.Next(3)] } : g).ToArray();
             var step = Battle.Start(Pack.Rules, run.Meet(Pack.Rules, offer.Fight with { Ground = ground }));
             foreach (var g in ground) Use(g.Ground);
             Use("ground.open");
@@ -206,7 +206,7 @@ public sealed class ContentTests
         var run = new RunState
         {
             Seed = seed, Stacks = new[] { new Stack("stack-1", c.Species.All[random.Next(c.Species.All.Count)].Id, 3) }, Best = random.Next(3, 11), Won = 5, People = new[] { new Person(RunState.HeroId, "R", c.Species.All[random.Next(c.Species.All.Count)].Id) { Scores = scores, Worn = gear, Xp = 3600 } }, };
-        for (var tries = 0; tries < 200 && run.Hero.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(20)].Id).Run;
+        for (var tries = 0; tries < 200 && run.Hero.NodesLeft(c) > 0; tries++) run = rules.OpenNode(run, c.Nodes.All[random.Next(c.Nodes.All.Count)].Id).Run;
         return rules.TakeDrop(run with { Spoils = new Spoils(new[] { gear[0] with { Id = "spare" } }) }, "spare").Run;
     }
 }

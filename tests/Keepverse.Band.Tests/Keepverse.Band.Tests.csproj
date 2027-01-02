@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" PrivateAssets="all" />
+  </ItemGroup>
+  <!-- The band knows no legion; the tests put both into one game, as the server does. -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Keepverse.Band\Keepverse.Band.csproj" />
+    <ProjectReference Include="..\..\src\Keepverse.Legion\Keepverse.Legion.csproj" />
+    <Using Include="Keepverse.Kernel" />
+    <Using Include="Keepverse.Balance" />
+    <Compile Include="..\..\tools\Balance\Greedy.cs" />
+    <Compile Include="..\Keepverse.Rpg.Tests\Paths.cs" />
+    <Compile Include="..\Keepverse.Rpg.Tests\Pack.cs" />
+    <Compile Include="..\Keepverse.Rpg.Tests\SmallLand.cs" />
+  </ItemGroup>
+  <!-- The tiny pack of the game's own tests, with goods and carriers of its own. -->
+  <ItemGroup>
+    <Content Include="..\Keepverse.Rpg.Tests\Fixture\*.json" Exclude="..\Keepverse.Rpg.Tests\Fixture\goods.json" Link="Fixture\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Keepverse.Legion.Tests\legion.json" Link="Fixture\legion.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="band.json;goods.json" Link="Fixture\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

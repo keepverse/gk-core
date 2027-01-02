@@ -13,7 +13,7 @@ internal sealed partial class Resolver
     void Walk(Fighter f, IReadOnlyList<int> path, string source)
     {
         var near = S.Living.Where(o => Hostile(o, f) && S.Adjacent(o, f)).ToArray();
-        var flies = f.Stats.Is("Flying");
+        var flies = f.Flies;
         for (var i = 0; i < path.Count && f.Alive; i++)
         {
             if (!f.Stats.Is("Evasive")) PartingBlows(f, S.Field.Hexes[path[i]]);
@@ -28,8 +28,11 @@ internal sealed partial class Resolver
 
     void PartingBlows(Fighter leaver, Hex next)
     {
-        foreach (var o in S.Living.Where(o => Hostile(o, leaver) && S.Adjacent(o, leaver) && o.Hex.DistanceTo(next) > 1).ToArray())
+        // Whoever a blow calls in comes after those who stood here.
+        for (var (i, here) = (0, S.All.Count); i < here; i++)
         {
+            var o = S.All[i];
+            if (!o.Alive || !Hostile(o, leaver) || !S.Adjacent(o, leaver) || o.Hex.DistanceTo(next) <= 1) continue;
             if (!leaver.Alive || !CanStrike(o, leaver, anyRange: false, answers: true) || !FirstUse(o, RuleSource.PartingBlow, Limit.Round)) continue;
             FreeStrike(o, leaver, T.PartingBlow, RuleSource.PartingBlow, noPush: true);
         }

@@ -11,7 +11,7 @@ namespace Keepverse.Legion.Tests;
 public class PeopleOfThePackTests
 {
     static readonly (LegionPart Legion, AltarPart Altar, WoundPart Wounds) Parts = (new(), new(), new());
-    static readonly Game G = new(RpgContent.Load(Pack.Folder, Parts.Legion, Parts.Altar, Parts.Wounds), () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new WoundPart(Parts.Wounds, t));
+    static readonly Game G = new(RpgContent.Load(Pack.Folder, Parts.Legion, Parts.Altar, Parts.Wounds, new Keepverse.Band.BandPart()), () => 1, t => new LegionGamePart(Parts.Legion, t), t => new AltarPart(Parts.Altar, t), t => new WoundPart(Parts.Wounds, t));
     static RpgContent C => G.Rules.Content;
 
     public static TheoryData<string> Species => new(Pack.Content.Species.All.Select(s => s.Id).ToArray());
@@ -77,6 +77,8 @@ public class PeopleOfThePackTests
         var run = Camp(new RunState { Seed = 11, Lost = new[] { lost }, People = new[] { new Person(RunState.HeroId, "H", hero.Species) { Xp = XpOf(5), Scores = hero.Scores, Nodes = hero.Nodes, Worn = hero.Gear } } }.WithStack("species.spearman", 9));
         var bold = run.Offers.Single(o => o.Kind == "Bold");
         Assert.Equal(("plate-of-ada", "Ada"), (bold.Promised.Id, bold.Fight.Captain!.Wears!.Once));
+        var mourned = run with { Dead = new[] { new Person("ada", "Ada", "species.korrin") { Scores = hero.Scores, Worn = new[] { lost } } }, Kept = run.Kept.With(WoundPart.Name, new Graves(new[] { new Grave("ada", 1, "a field", null) }, Array.Empty<string>())) };
+        Assert.Equal((LeftView.Captain, bold.Fight.Captain.Title, bold.Id), ((WoundsView)G.Read(mourned, "wounds").Value!).Graves.Single().Left.Select(l => (l.Where, l.By, l.Offer!)).Single());
         // Beaten, they give it back; otherwise they go on wearing it.
         run = Do(Do(run, "contract.take", new { contract = bold.Id }), "battle.leave", new { });
         Assert.Equal("plate-of-ada", run.Offers.Single(o => o.Kind == "Bold").Promised.Id);
@@ -87,7 +89,7 @@ public class PeopleOfThePackTests
     public void A_sealed_captain_may_serve_as_often_as_it_was_told()
     {
         var loaded = new CapturePart();
-        var rules = new RpgRules(RpgContent.Load(Pack.Folder, loaded));
+        var rules = new RpgRules(RpgContent.Load(Pack.Folder, loaded, new Keepverse.Band.BandPart()));
         var part = new CapturePart(loaded, new GameTable(rules, (r, _) => new RunStep(r, Array.Empty<BattleEvent>()), () => Array.Empty<IGamePart>()));
         var hero = GrownHero.Of("Ram", 6);
         var run = Camp(new RunState { People = new[] { new Person(RunState.HeroId, "H", hero.Species) { Xp = XpOf(6), Scores = hero.Scores, Nodes = hero.Nodes, Worn = hero.Gear } } }.WithStack("species.spearman", 9));

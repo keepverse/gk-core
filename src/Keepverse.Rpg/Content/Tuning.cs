@@ -9,7 +9,8 @@ public sealed record WildStrength(int Stacks, int Worth);
 /// warband of that size.</param>
 /// <param name="Budget">Body points beyond those of its level, once captains appear.</param>
 /// <param name="BudgetPerLevel">And as many for each level above the first.</param>
-public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors);
+/// <param name="EliteFrom">The level captains appear at: that of every contract, unless this strength waits longer.</param>
+public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Share, int Levels, decimal Budget, decimal BudgetPerLevel, IReadOnlyList<int> Twists, bool EliteSure, Rarity Least, bool Climbs, bool Mirrors, int EliteFrom);
 
 public sealed record CountFrom(int From, int Count);
 
@@ -29,6 +30,17 @@ public sealed record DropTuning(int Fabled, int FabledPerLevel, int Wrought, int
 /// <param name="Wild">Below this it strikes the nearest body, a friend's too, when it goes its own way.</param>
 /// <param name="Leaderless">The status of those whose manager has fallen.</param>
 public sealed record ControlTuning(int Least, int Late, int Wild, string Leaderless);
+
+/// <summary>Packs on the ground.</summary>
+/// <param name="Spoils">Percent of what is left that an enemy spoils by ending its turn there.</param>
+/// <param name="Near">What it is worth to a mind to be one hex away, as a part of being there; further off it is that much less.</param>
+public sealed record PileTuning(int Spoils, decimal Near)
+{
+    /// <summary>Percent that is left when somebody has been at it so many times.</summary>
+    public decimal Left(int times) => Enumerable.Repeat(100 - Spoils, times).Aggregate(100m, (left, keeps) => left * keeps / 100);
+    /// <summary>The same of whole units: what is not whole any more is gone.</summary>
+    public int Left(int units, int times) => Enumerable.Repeat(100 - Spoils, times).Aggregate(units, (left, keeps) => left * keeps / 100);
+}
 
 /// <summary>Where the warband stands at first.</summary>
 public sealed record StartTuning(Hex Hero, IReadOnlyList<Hex> Commanders, IReadOnlyList<Hex> Stacks)
@@ -67,6 +79,12 @@ public sealed class Tuning
     /// <summary>Percent of its points an elite spends on something its kind may not care for.</summary>
     public int Leaning { get; private set; }
     public IReadOnlyList<string> EliteNames { get; private set; } = null!;
+    /// <summary>On so many days a kind of creature has to be seen before anybody can say how it lives.</summary>
+    public int Watch { get; private set; }
+    /// <summary>So many levels behind what it would be if it came today, a wild legion moves on.</summary>
+    public int Outgrown { get; private set; }
+    /// <summary>What people call a creature that is not like its kind.</summary>
+    public IReadOnlyList<string> WildNames { get; private set; } = null!;
     public decimal LeastShare { get; private set; }
     public decimal PartingBlow { get; private set; }
     public int MomentumHexes { get; private set; }
@@ -101,6 +119,7 @@ public sealed class Tuning
     public IReadOnlyList<OfferRule> Offers { get; private set; } = null!;
     public DropTuning Drop { get; private set; } = null!;
     public ControlTuning Control { get; private set; } = null!;
+    public PileTuning Piles { get; private set; } = null!;
     public StartTuning Starts { get; private set; } = null!;
     public BoardTuning Board { get; private set; } = null!;
 
@@ -137,6 +156,9 @@ public sealed class Tuning
         var elite = n.Child("elite");
         (EliteCost, EliteLevels, EliteNames, Leaning) = (elite.Number("cost"), elite.Int("levels"), elite.Texts("names"), elite.Int("leaning"));
         elite.End();
+        var wild = n.Child("wild");
+        (WildNames, Watch, Outgrown) = (wild.Texts("names"), wild.Int("watch"), wild.Int("outgrown"));
+        wild.End();
     }
 
     void ReadBattle(Node n)
@@ -154,6 +176,8 @@ public sealed class Tuning
         var mind = n.Child("mind");
         (MindOwnLoss, MindDistance, MindAlone, MindPrepared, MindOutlook) = (mind.Number("ownLoss"), mind.Number("distance"), mind.Number("alone"), mind.Number("prepared"), mind.Number("outlook"));
         mind.End();
+        var piles = n.Child("piles");
+        Piles = End(piles, new PileTuning(piles.Int("spoils"), piles.Number("near")));
         var control = n.Child("control");
         Control = End(control, new ControlTuning(control.Int("least"), control.Int("late"), control.Int("wild"), control.Text("leaderless")));
         var s = n.Child("starts");
@@ -173,7 +197,7 @@ public sealed class Tuning
             c.Children("actors").Select(a => End(a, new CountFrom(a.Int("from"), a.Int("count")))).ToArray(), c.Int("eliteFrom"), c.Int("eliteChance"), c.Int("eliteEvery"),
             c.Int("championFrom"), c.Int("championChance"), c.Int("mirrorFrom"), c.Number("mirrorCost"), c.Int("drops"), c.Int("dropsHeroFell"), c.Int("fabledWin")));
         Offers = n.Children("offers").Select(o => End(o, new OfferRule(o.Text("id"), o.Text("name"), End(o.Child("wild"), w => new WildStrength(w.Int("stacks"), w.Int("worth"))), o.Int("share"), o.Int("levels"), o.Number("budget"), o.Number("budgetPerLevel", 0), o.Has("twists") ? Ints(o, "twists") : Array.Empty<int>(),
-            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors")))).ToArray();
+            o.Flag("eliteSure"), o.Word<Rarity>("least"), o.Flag("climbs"), o.Flag("mirrors"), o.Has("eliteFrom") ? o.Int("eliteFrom") : Contract.EliteFrom))).ToArray();
         var d = n.Child("drop");
         Drop = End(d, new DropTuning(d.Int("fabled"), d.Int("fabledPerLevel"), d.Int("wrought"), d.Int("wroughtPerLevel"), d.Int("sameWeapon"),
             d.Map("affixes", (x, k) => x.Int(k)).ToDictionary(x => Enum.Parse<Rarity>(x.Key, ignoreCase: true), x => x.Value), d.Int("tiers"), d.Int("levelsPerTier")));

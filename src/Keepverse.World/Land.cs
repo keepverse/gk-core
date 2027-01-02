@@ -20,6 +20,9 @@ public interface IWorldPart
     /// <summary>Somebody leaves the camp: what people there have heard lately.</summary>
     void Camp(Door door, RandomStream draw) { }
 
+    /// <summary>Something happened just now. Parts answer in the order they were joined.</summary>
+    void Answer(Door door, Happening told) { }
+
     /// <summary>The day is over for the player: what was begun goes on.</summary>
     void Evening(Door door, string because) { }
 
@@ -41,7 +44,7 @@ public sealed class Land
     public Land(WorldContent content, params IWorldPart[] more)
     {
         Content = content;
-        _parts = new IWorldPart[] { new March(content), new Things(content), new Deeds(content), new Meeting(content) }.Concat(more).ToArray();
+        _parts = new IWorldPart[] { new March(content), new Things(content), new Deeds(content), new Warden(content), new Fortunes(content), new Meeting(content), new Signs(content) }.Concat(more).ToArray();
         if (_parts.GroupBy(p => p.Id, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new ArgumentException($"the part '{twice.Key}' is brought twice");
         var orders = new Dictionary<string, Func<Door, Piece, Order, string?>>(StringComparer.Ordinal);
         foreach (var (name, order) in _parts.SelectMany(p => p.Orders))
@@ -57,7 +60,12 @@ public sealed class Land
     public World Enter(World w, Piece legion, string because)
     {
         var door = new Door(Content, w);
-        foreach (var p in _parts) p.Camp(door, RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{w.Page.Land}/{p.Id}/camp/{w.Day}")));
+        // People tell what they know once a day, however often somebody goes in and out.
+        if (w.Notes.GetValueOrDefault("told") != w.Day)
+        {
+            foreach (var p in _parts) p.Camp(door, RandomStream.Of(w.Page.Seed, FormattableString.Invariant($"{w.Page.Land}/{p.Id}/camp/{w.Day}")));
+            door.Through(Hand.Sim, because, new Change.Note("told", w.Day));
+        }
         door.Through(Hand.Player, because, new Change.Put(legion with { At = w.Page.Camp }));
         Look(door);
         return door.World;
@@ -71,12 +79,14 @@ public sealed class Land
         return door.World;
     }
 
-    public WorldStep Send(World w, Order order)
+    public WorldStep Send(World w, Order order) => Carry(w, order, _parts);
+
+    WorldStep Carry(World w, Order order, IReadOnlyList<IWorldPart>? listening)
     {
         var text = FormattableString.Invariant($"{order.What}/{order.Who}/{order.To}/{order.With}");
         if (w.Orders.FirstOrDefault(o => o.Key == order.Key) is { } known)
             return known.Order == text ? new(w, Array.Empty<Happening>()) : No(w, "That order has been given already, and it was another one.");
-        var door = new Door(Content, w);
+        var door = new Door(Content, w, listening);
         if (order.What == EndOfDay) Pass(door, order.Key);
         else
         {
@@ -91,7 +101,7 @@ public sealed class Land
     /// <summary>So many days go by with nobody giving an order. Ten at once are ten times one.</summary>
     public WorldStep Days(World w, int days, string because = "time")
     {
-        var door = new Door(Content, w);
+        var door = new Door(Content, w, _parts);
         for (var i = 0; i < days; i++) Pass(door, because);
         return new(door.World, door.Told);
     }
@@ -103,6 +113,7 @@ public sealed class Land
         door.Dusk();
         if (laws) foreach (var p in _parts) p.Night(door, RandomStream.Of(door.World.Page.Seed, FormattableString.Invariant($"{door.World.Page.Land}/{p.Id}/{door.World.Day}")));
         door.Dawn();
+        foreach (var s in door.World.Memory.Pieces.Where(s => s.Hearsay && s.Piece.Kind != Kinds.Omen && door.World.Day - s.Day > Content.Tuning.Told).ToArray()) door.Forget(s.Piece.Id);
         foreach (var p in _parts) p.Morning(door, because);
         Look(door);
         foreach (var s in door.Missed) door.Tell("gone", s.Piece.At, s.Piece.Id, null, Hand.Sim, because, ("bodies", s.Piece[Marching.Bodies]));
@@ -111,8 +122,9 @@ public sealed class Land
     /// <summary>What a fight left. Whoever lost falls back: a legion towards the camp, a wild one away from who beat it.</summary>
     public World Fought(World w, string because, string legion, string wild, int ours, int theirs, bool won)
     {
-        var door = new Door(Content, w);
+        var door = new Door(Content, w, _parts);
         door.Through(Hand.Player, because, new Change.Count(legion, Marching.Bodies, ours), theirs > 0 ? new Change.Count(wild, Marching.Bodies, theirs) : new Change.Take(wild));
+        if (theirs > 0) door.Tell("fought", door.World.Find(wild)!.At, wild, legion, Hand.Player, because);
         // Whoever fought knows how many are left, also when they have to run now.
         Look(door);
         Meeting.FallBack(door, Content, because, won ? theirs > 0 ? wild : null : legion, legion);
@@ -126,7 +138,7 @@ public sealed class Land
 
     /// <summary>What an order would lead to as far as anyone can know. It is the order itself, carried out on a copy of what is
     /// believed, so it can tell nothing that was not seen.</summary>
-    public WorldStep Foresee(World w, Order order) => Send(Believed(w).Imagined(), order);
+    public WorldStep Foresee(World w, Order order) => Carry(Believed(w).Imagined(), order, null);
 
     /// <summary>The same with the days that follow, until nobody is on the way any more.</summary>
     public WorldStep ForeseeWhole(World w, Order order, int most = 30)

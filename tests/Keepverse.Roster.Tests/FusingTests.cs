@@ -6,7 +6,7 @@ namespace Keepverse.Roster.Tests;
 public class FusingTests
 {
     static readonly Dictionary<Rung, int> Nothing = new();
-    static readonly FusionRules R = new(Nothing, 15, 50, Nothing, Nothing, Nothing, Nothing);
+    static readonly FusionRules R = new(Nothing, 15, new Dictionary<Rung, IReadOnlyDictionary<string, int>>(), new Dictionary<string, IReadOnlyDictionary<string, int>>(), Nothing);
 
     /// <summary>Each star takes one person more than the last, and every one given is worth the same.</summary>
     [Fact]

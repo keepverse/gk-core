@@ -34,6 +34,8 @@ internal static class Minds
         if (s.Waiting || s.Mains <= 0) return null;
         var blows = options.Where(o => o.Skill is not null && s.All[o.Target].Side != f.Side).ToArray();
         if (blows.Length > 0) return Best(blows);
+        // One that is at a pack has found what it wants.
+        if (s.Content.Species[f.Build.Species].Mind.Packs > 0 && s.Piles.Any(p => p.At == f.At && s.Wants(f, p))) return null;
         var ways = options.Where(o => o.Hex != f.At).Select(o => (Option: o, Near: NearOnceThere(s, f, o.Hex))).Where(x => x.Near is not null).ToArray();
         var nearer = ways.Where(x => x.Near < Nearest(s, f)).ToArray();
         return ways.Length == 0 ? null : Best((nearer.Length > 0 ? nearer : ways).Select(x => x.Option));
@@ -202,7 +204,7 @@ internal static class Minds
     /// gift.</summary>
     static IEnumerable<int> Unreached(BattleState s, Fighter f, Paths paths)
     {
-        var foes = s.Living.Where(o => o.Side != f.Side && o.Stats.Strike is not null).Select(o => (Steps: Paths.Steps(s, o.At, o.Stats.Is("Flying")), Far: o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range)).ToArray();
+        var foes = s.Living.Where(o => o.Side != f.Side && o.Stats.Strike is not null).Select(o => (Steps: Paths.Steps(s, o.At, o.Flies), Far: o.Stats.Move + o.Stats.Ability(o.Stats.Strike!).Range)).ToArray();
         return paths.Reachable.Where(h => foes.All(o => o.Steps[h] < 0 || o.Steps[h] > o.Far)).Prepend(f.At);
     }
 
@@ -242,11 +244,17 @@ internal static class Minds
         }
         if (!me.Alive) return score;
         score -= t.MindOwnLoss * InTheWay(after, me);
+        if (mind.Packs != 0) score += mind.Packs * Lure(after, me);
         if (mind.Friends != 0) score += mind.Friends * after.Beside(me).Count(o => o.Side == me.Side);
         var near = Nearest(after, me);
         if (alone && !felled && near <= Contact) score -= t.MindAlone;
         return score - t.MindDistance * Math.Abs(near - mind.Keep);
     }
+
+    /// <summary>How good a place this is for one who is after packs, from nothing to 1: most of it where a full one lies, a little
+    /// nearby, and less of both with every time somebody has been at it.</summary>
+    static decimal Lure(BattleState s, Fighter me) => s.Piles.Where(p => s.Wants(me, p)).GroupBy(p => p.At)
+        .Select(g => Math.Min(1, g.Sum(p => p.Full * s.Content.Tuning.Piles.Left(p.Times)) / 10000) * (me.At == g.Key ? 1 : s.Content.Tuning.Piles.Near / me.Hex.DistanceTo(s.Field.Hexes[g.Key]))).DefaultIfEmpty(0).Max();
 
     /// <summary>This close, it has begun the fight.</summary>
     const int Contact = 2;
@@ -269,7 +277,7 @@ internal static class Minds
 
     static int Nearest(BattleState s, Fighter me)
     {
-        var steps = Paths.Steps(s, me.At, me.Stats.Is("Flying"));
+        var steps = Paths.Steps(s, me.At, me.Flies);
         var near = s.Living.Where(o => o.Side != me.Side).Select(o => steps[o.At]).Where(d => d > 0).DefaultIfEmpty(0).Min();
         return near;
     }

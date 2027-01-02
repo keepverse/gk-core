@@ -1,1 +1,29 @@
-{"tiers": [{"id": "light", "name": "light", "text": "-", "health": 10, "rests": 1}, {"id": "grave", "name": "grave", "text": "-", "health": 30, "rests": 2}, {"id": "mortal", "name": "mortal", "text": "-", "health": 50, "rests": 3}], "below": 35, "fell": 2, "worsens": 3, "tend": 50}
+{
+  "tiers": [
+    {
+      "id": "light",
+      "name": "light",
+      "text": "-",
+      "health": 10,
+      "rests": 3
+    },
+    {
+      "id": "grave",
+      "name": "grave",
+      "text": "-",
+      "health": 30,
+      "rests": 6
+    },
+    {
+      "id": "mortal",
+      "name": "mortal",
+      "text": "-",
+      "health": 50,
+      "rests": 9
+    }
+  ],
+  "below": 35,
+  "fell": 2,
+  "worsens": 9,
+  "tend": 50
+}

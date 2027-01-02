@@ -38,6 +38,7 @@ internal sealed partial class Resolver
             Beat();
             AgeStatuses(f);
             f.Cooldowns = f.Cooldowns.Select(c => c.Fresh ? c with { Fresh = false } : f.Stats.Is("Stilled") ? c : c with { Left = c.Left - 1 }).Where(c => c.Left > 0).ToArray();
+            if (f.Alive) Spoil(f);
         }
         S.Turn++;
     }

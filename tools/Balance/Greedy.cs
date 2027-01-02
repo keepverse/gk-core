@@ -1,18 +1,24 @@
-namespace Keepverse.Rpg.Tests;
+using Keepverse.Rpg;
+
+namespace Keepverse.Balance;
 
 /// <summary>A player who takes whatever looks best right now. It sees the board and its own options, and never
 /// looks at what the enemy will answer, so a thinking player should do better.</summary>
 static class Greedy
 {
-    public static BattleCommand Choose(BattleState s)
+    public static BattleCommand Choose(BattleState s) => Choose(s, null);
+
+    /// <param name="fits">Where it will not go, whatever might come of it, this is false.</param>
+    public static BattleCommand Choose(BattleState s, Func<BattleState, bool>? fits)
     {
         var (best, bestValue) = (BattleCommand.End, Value(s));
         foreach (var c in Sensible(s, leaps: true))
         {
             var next = Battle.Apply(s, c).State;
+            if (fits?.Invoke(next) == false) continue;
             var value = Value(next) + 0.01m;
             if (c.Do == "move" && next.Outcome == Outcome.None && next.Current?.Id == s.Current!.Id)
-                foreach (var then in Sensible(next, leaps: false)) value = Math.Max(value, Value(Battle.Apply(next, then).State));
+                foreach (var then in Sensible(next, leaps: false)) if (Battle.Apply(next, then).State is var last && fits?.Invoke(last) != false) value = Math.Max(value, Value(last));
             if (value > bestValue) (best, bestValue) = (c, value);
         }
         return best;

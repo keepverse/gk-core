@@ -34,11 +34,13 @@ public sealed class Game
         var run = new Run(Rules);
         _pages = new CampPages(Rules, run);
         var table = new GameTable(Rules, run.Begin, () => _parts!) { Pages = _pages };
-        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages, table), new BattlePart(run, Settle), new CompendiumPart(Rules, run, _pages), new ChroniclePart() }.Concat(more.Select(make => make(table))).ToArray();
+        _parts = new IGamePart[] { new HeroPart(content, run, _pages, newSeed), new ContractPart(run, _pages, table), new BattlePart(run, Settle), new CompendiumPart(Rules, _pages), new ChroniclePart(Named) }.Concat(more.Select(make => make(table))).ToArray();
         _ = Once("part", _parts, p => p.Id, _ => "");
         _readable = Once("page", _parts.SelectMany(p => p.Pages.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
         _commands = Once("command", _parts.SelectMany(p => p.Commands.Select(x => (p, x))), x => x.x.Id, x => x.p.Id).ToDictionary(x => x.Key, x => x.Value.x);
     }
+
+    string? Named(string id) => _parts.Select(p => p.Named(id)).FirstOrDefault(n => n is not null);
 
     /// <summary>A name has one owner; two parts that bring the same one are a mistake of whoever joined them.</summary>
     static Dictionary<string, T> Once<T>(string what, IEnumerable<T> all, Func<T, string> id, Func<T, string> owner)
@@ -63,7 +65,12 @@ public sealed class Game
 
     public string Save(RunState run) => Rpg.Save.Write(run);
 
-    public RunState Load(string save) => _parts.Aggregate(Rpg.Save.Read(Rules, save), (run, part) => part.Opened(run));
+    public RunState Load(string save) => Tidied(_parts.Aggregate(Rpg.Save.Read(Rules, save), (run, part) => part.Opened(run)));
+
+    RunState Tidied(RunState run) => _parts.Aggregate(run, (at, part) => part.Tidied(at));
+
+    /// <summary>The command itself, and the run put right after it.</summary>
+    RunStep Done(Command c, RunState run, JsonElement give) => c.Do(run, give) is var step && step.Refusal is null ? step with { Run = Tidied(step.Run) } : step;
 
     /// <summary>The title page lists every save, so the host that keeps them names them.</summary>
     public TitleView Title(IEnumerable<(string Id, RunState Run)> saves, int lost = 0) => _pages.Title(saves, lost);
@@ -84,15 +91,15 @@ public sealed class Game
     /// matter most to another.</param>
     public GameAnswer Preview(RunState? run, string command, JsonElement give, string? page = null) => Given(run, command, (c, now) =>
     {
-        if (page is not null) return c.Do(now, give) is { Refusal: null } then ? Read(then.Run, page) : new(null, c.Do(now, give).Refusal);
+        if (page is not null) return Done(c, now, give) is var then && then.Refusal is null ? Read(then.Run, page) : new(null, then.Refusal);
         if (c.Foresees?.Invoke(now, give) is { } seen) return seen;
-        var step = c.Do(now, give);
+        var step = Done(c, now, give);
         return step.Refusal is not null ? new(null, step.Refusal) : new(c.Shows?.Invoke(now, step, give));
     }, why => new(null, why));
 
     public GameReply Send(RunState? run, string command, JsonElement give) => Given<GameReply>(run, command, (c, now) =>
     {
-        var step = c.Do(now, give);
+        var step = Done(c, now, give);
         return step.Refusal is not null ? new(run, null, step.Refusal) : new(step.Run, c.Returns(step, give));
     }, why => new(run, null, why));
 

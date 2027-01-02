@@ -27,7 +27,9 @@ public sealed record StackView(string Id, string Kind, string Name, string Text,
     decimal? Astray, bool Wild, bool Late, int Leaves, IReadOnlyList<Fact> Facts);
 /// <param name="Level">Of those who come.</param>
 public sealed record CountView(string Kind, string Name, int Bodies, int Level);
-public sealed record AfterView(IReadOnlyList<CountView> Fell, IReadOnlyList<string> Down, IReadOnlyList<CountView> Left, CountView? Yielded);
+/// <summary>Somebody with a name who fell.</summary>
+public sealed record DownView(string Id, string Name);
+public sealed record AfterView(IReadOnlyList<CountView> Fell, IReadOnlyList<DownView> Down, IReadOnlyList<CountView> Left, CountView? Yielded);
 public sealed record OtherView(string Id, string Name, IReadOnlyList<StackView> Stacks);
 
 /// <param name="Free">Bodies that ask nothing, and how many of them are taken.</param>
@@ -57,7 +59,7 @@ internal sealed class LegionPages
         return new(run.Stacks.Where(s => s.Legion is null).Select(s => Stack(s, mine[s.Id], standing.Left[RunState.HeroId], _rules.Stats(builds[s.Id]))).ToArray(), t.Stacks, new(mine.Values.Sum(s => s.Covered), t.Free), t.FreeBelow,
             run.People.OrderBy(p => p.Legion is not null).Select(p => Leader(run, p, standing)).ToArray(), C.Tuning.Starts.Commanders.Count,
             state.Others.Select(l => (l, Shares: _part.Led(_rules, run, l.Id).Stacks)).Select(x => new OtherView(x.l.Id, x.l.Name, run.Stacks.Where(s => s.Legion == x.l.Id).Select(s => Stack(s, x.Shares[s.Id], new Dictionary<string, decimal>(), null)).ToArray())).ToArray(),
-            t.SplitOff, state.After is { } after ? new(after.Fell.Select(Counted).ToArray(), after.Down.Select(id => run.Find(id)?.Name).OfType<string>().ToArray(), after.Left.Select(Counted).ToArray(), after.Yielded is { } y ? Counted(y) : null) : null);
+            t.SplitOff, state.After is { } after ? new(after.Fell.Select(Counted).ToArray(), after.Down.Select(id => (run.Find(id) ?? run.Dead.FirstOrDefault(d => d.Id == id)) is { } p ? new DownView(id, p.Name) : null).OfType<DownView>().ToArray(), after.Left.Select(Counted).ToArray(), after.Yielded is { } y ? Counted(y) : null) : null);
     }
 
     LeaderView Leader(RunState run, Person p, Standing standing)
