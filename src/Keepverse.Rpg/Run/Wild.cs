@@ -42,6 +42,10 @@ internal static class WildMaker
         return (level, Math.Max(species.Wild!.Least, (int)(OfferMaker.Budget(c, rule, level) * rule.Wild.Worth * (100 + draw.Between((-15, 15))) / 10000 / species.Cost)));
     }
 
+    /// <summary>What an ordinary wild legion of this level is worth. All of it pays what a contract does, and a part of it a part:
+    /// few pay little, whatever their strength is called.</summary>
+    public static decimal Plain(RpgContent c, int level) => c.Tuning.Offers.OrderBy(o => Math.Abs(o.Levels)).First() is var rule ? OfferMaker.Budget(c, rule, level) * rule.Wild.Worth / 100 : 1;
+
     /// <summary>Time has passed elsewhere, as much as one fight takes: those who lost some have young.</summary>
     public static Wild Bred(Wild wild, string? except) => wild with { Herds = wild.Herds.Select(h => h.Id == except || h.Bodies >= h.Full ? h : h with { Bodies = Math.Min(h.Full, h.Bodies + Math.Max(1, h.Full / 5)) }).ToArray() };
 
@@ -67,12 +71,11 @@ internal static class WildMaker
         return new("", "", herd.Level, c.Tuning.Board.Radius, foes, null, Array.Empty<string>(), board, opening.Id, herd.Id);
     }
 
-    /// <summary>What a fight with wild creatures brings the run: parts, and experience by the worth of those who fell against a plain
-    /// contract of their level. Few pay little, whatever their strength is called.</summary>
+    /// <summary>What a fight with wild creatures brings the run: parts, and experience by the worth of those who fell.</summary>
     public static (RunState Run, IReadOnlyDictionary<string, int> Parts) Paid(RpgContent c, RunState run, FightStory story)
     {
         var (parts, t, level) = (PartsOf(c, story.Fallen), c.Tuning.Contract, story.Fight.Level);
-        var worth = story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) / (t.Budget + t.BudgetPerLevel * (level - 1));
+        var worth = story.Fallen.Where(f => f.Side == Side.Enemy).Sum(f => c.Species[f.Species].Cost) / Plain(c, level);
         var xp = Rounding.HalfUp((t.Xp + t.XpPerLevel * level) * worth);
         var after = run.Carrying(parts) with { Battle = null, Live = null, Xp = run.Xp + xp };
         return (after with { News = new News(story.Won, xp, after.Level(c) > run.Level(c)) }, parts);

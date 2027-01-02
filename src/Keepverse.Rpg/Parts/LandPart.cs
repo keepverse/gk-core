@@ -134,7 +134,7 @@ public sealed class LandPart : IGamePart
         Hex Place(int h) => w.Page.Grid.Hexes[h];
         var nights = steps.GroupBy(t => t.Day).OrderBy(g => g.Key).Select(g => Place(g.Last().At)).SkipLast(1).ToList();
         if (steps.Length > 0 && steps[0].Day > w.Day) nights.Insert(0, Place(w.Find(who)!.At));
-        return new(new WayPreview(steps.Select(t => Place(t.At)).ToArray(), nights, steps.Sum(t => t.Numbers["effort"])));
+        return new(new WayPreview(steps.Select(t => Place(t.At)).ToArray(), nights, steps.Sum(t => t.Numbers["effort"]), seen.World.Find(who)![Marching.Effort]));
     }
 
     /// <summary>What the land tells goes into the bags and into the chronicle.</summary>

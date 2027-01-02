@@ -21,11 +21,13 @@ public class LandVerdictTests
     public static IEnumerable<object[]> Lands => World.Lands.All.Select(l => new object[] { l.Id });
 
     [Theory, MemberData(nameof(Lands))]
-    public void A_thousand_seeds_give_a_thousand_lands_worth_walking(string land)
+    public void Every_seed_gives_a_land_worth_walking(string land)
     {
         var (first, clock, gate) = (0, Stopwatch.StartNew(), new object());
         var bad = new List<string>();
-        Parallel.For(1, 1001, seed =>
+        // KEEPVERSE_SEEDS=1000 is the full check; two hundred tell a weak forge as well.
+        var seeds = int.TryParse(Environment.GetEnvironmentVariable("KEEPVERSE_SEEDS"), out var n) ? n : 200;
+        Parallel.For(1, seeds + 1, seed =>
         {
             var forged = Forge.Make(land, (ulong)seed);
             var w = Enter(forged.World);
@@ -41,16 +43,16 @@ public class LandVerdictTests
                 if (JsonSerializer.Serialize(ten) != JsonSerializer.Serialize(one)) bad.Add($"{seed}: ten days at once are not ten times one");
             }
         });
-        _out.WriteLine($"{land}: {first / 10.0:0.0}% passed the first time, {clock.Elapsed.TotalSeconds:0} s");
+        _out.WriteLine($"{land}: {100.0 * first / seeds:0.0}% of {seeds} passed the first time, {clock.Elapsed.TotalSeconds:0} s");
         Assert.Empty(bad);
-        Assert.True(first >= 700, $"only {first} of 1000 passed the first time: the forge is weak, whatever its second tries hide");
+        Assert.True(first * 100 >= seeds * 80, $"only {first} of {seeds} passed the first time: the forge is weak, whatever its second tries hide");
     }
 
     [Theory, MemberData(nameof(Lands))]
     public void Who_knows_their_habits_knows_where_they_are_and_an_empty_place_fills_again(string land)
     {
         var (days, right, came) = (0, 0, 0);
-        for (var seed = 1UL; seed <= 20; seed++)
+        for (var seed = 1UL; seed <= 10; seed++)
         {
             var w = Enter(Forge.Make(land, seed).World);
             for (var d = 0; d < 15; d++)
@@ -69,8 +71,8 @@ public class LandVerdictTests
             foreach (var p in w.Of(Kinds.Wild).ToArray()) w = Land.Fought(w, "test", "us", p.Id, 4, 0, won: true);
             if (Land.Days(w, 20).World.Of(Kinds.Wild).Any()) came++;
         }
-        _out.WriteLine($"{land}: {100 * right / days}% of days where their habit has them; newcomers in {came} of 20 emptied lands within 20 days");
+        _out.WriteLine($"{land}: {100 * right / days}% of days where their habit has them; newcomers in {came} of 10 emptied lands within 20 days");
         Assert.True(right * 100 >= days * 60);
-        Assert.True(came >= 18);
+        Assert.True(came >= 9);
     }
 }

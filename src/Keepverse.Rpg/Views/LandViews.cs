@@ -35,4 +35,5 @@ public sealed record MapReport(IReadOnlyList<ToldView> Told, MapView Map);
 /// <summary>A way, as far as anyone knows it.</summary>
 /// <param name="Nights">Where the legion would be at the end of each day before it arrives.</param>
 /// <param name="Effort">What is spent in all.</param>
-public sealed record WayPreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Nights, int Effort);
+/// <param name="Left">The effort it has when it is there and can be ordered again.</param>
+public sealed record WayPreview(IReadOnlyList<Hex> Path, IReadOnlyList<Hex> Nights, int Effort, int Left);

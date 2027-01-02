@@ -123,13 +123,15 @@ public sealed class Forge
         foreach (var (kind, stand, n) in land.Wild.Select((s, i) => (Kinds.Wild, s, i)).Concat(land.Things.Select((s, i) => (Kinds.Thing, s, i))))
         {
             draw = Draw(FormattableString.Invariant($"{kind}/{n}"));
-            // The part that deep with the least in it, a dead end before others; or the deepest there is.
-            var there = Enumerable.Range(0, zones.Length).Where(z => zones[z].Depth == stand.Zone).DefaultIfEmpty(Array.IndexOf(depth, depth.Max())).ToArray();
-            var zone = there.OrderBy(z => pieces.Count(p => part[p.At] == z)).ThenBy(z => links.Count(l => l.Item1 == z || l.Item2 == z)).ThenBy(z => z).First();
+            // A part that deep, or the nearest to it. Things go first where there is none yet, so that every name leads to something.
+            var of = pieces.Where(p => p.Kind == kind).ToArray();
+            var zone = Enumerable.Range(0, zones.Length).Where(z => zones[z].Depth == 0 == (stand.Zone == 0))
+                .OrderBy(z => of.Count(p => part[p.At] == z)).ThenBy(z => Math.Abs(zones[z].Depth - stand.Zone)).ThenBy(z => links.Count(l => l.Item1 == z || l.Item2 == z)).ThenBy(z => z).First();
             var spots = Enumerable.Range(0, grid.Count).Where(h => part[h] == zone && walk[h] > 4 && _content[ground[h]].Cost is not null && ground[h] != water && pieces.All(p => grid.Distance(p.At, h) >= 3)).ToArray();
             if (spots.Length == 0) continue;
-            // Creatures keep away from where one comes in; things lie where one has to look for them.
-            var at = stand.Near ? draw.Pick(spots.OrderBy(far.CostOf).ThenBy(h => h).Take(8).ToArray()) : draw.Pick(spots, 6).OrderByDescending(far.CostOf).First();
+            // Creatures keep away from where one comes in; things are what a place is known for.
+            var at = stand.Near ? draw.Pick(spots.OrderBy(far.CostOf).ThenBy(h => h).Take(8).ToArray()) : kind == Kinds.Thing ? draw.Pick(spots.OrderBy(h => grid.Distance(h, middles[zone])).ThenBy(h => h).Take(5).ToArray())
+                : draw.Pick(spots, 6).OrderByDescending(far.CostOf).First();
             pieces.Add(kind == Kinds.Wild ? new(FormattableString.Invariant($"wild-{n + 1}"), kind, stand.What, at, _census(stand.What, zones[zone].Strength, draw))
                 : new(FormattableString.Invariant($"thing-{n + 1}"), kind, stand.What, at, new Dictionary<string, int>(), _content.Things[stand.What].Start, 1));
         }

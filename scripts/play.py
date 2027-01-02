@@ -17,6 +17,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   creatures | meet safe|even|bold | make NAME               wild creatures: their book, a fight with them, what their parts make
   out | map | home                                          leave camp for the land; what is known of it; come back in, at the camp
   walk C,R | try walk C,R | creep | rise | halt | night     the legion on the land; C,R is column and row; night ends the day
+                                                            creeping sees further and costs double a step, and whoever is attacked from there is found resting
   attack NAME | gather NAME | climb NAME                    wild creatures or a thing beside the legion, by the letter on the map
   look | plans                                              the field; what the enemy means to do
   what WORD                                                 explains a word of the field: a ground, a status, a skill, pincer
@@ -116,7 +117,7 @@ def field(view):
     here = {(a["at"]["q"], a["at"]["r"]): name[a["id"]] for a in view["actors"] if a["hp"]["now"] > 0}
     marked = {(h["q"], h["r"]) for m in view["marks"] for h in m["hexes"]}
     size = view["radius"]
-    print(f"{view['title']}, round {view['round']} of {view['lastRound']}. {view['opening']['name']}: {view['opening']['text']}")
+    print(f"{view['title']}, round {view['round']} of {view['lastRound']}{' (who still stands then has beaten you)' if view['lastRound'] - view['round'] < 3 else ''}. {view['opening']['name']}: {view['opening']['text']}")
     for twist in view["twists"]:
         print(f"{twist['name']}: {twist['text']}")
     for r in range(-size, size + 1):
@@ -124,7 +125,7 @@ def field(view):
         print(" " * (4 * abs(r)) + "".join(f"{f'{q},{r}':>5}{here.get((q, r), GROUND.get(tile[q, r], '?'))}{'!' if (q, r) in marked else ' '} " for q, r in row))
     print("ground: " + ", ".join(f"{GROUND.get(g, '?')} {word(view, 'ground.' + g)}" for g in sorted(set(tile.values())) if g != "open") + ("; ! marked" if marked else ""))
     for m in view["marks"]:
-        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again{', as they stand: ' + ', '.join('%s %d' % (letter(h['actor']), h['amount']) for h in m['harms']) if m['harms'] else ', nobody stands there'}")
+        print(f"! {name.get(m['actor'], '?')}: {word(view, m['skill'])} {'runs down' if m['from'] else 'lands on'} {' '.join(at(h) for h in m['hexes'])} when it acts again{', as they stand: ' + ', '.join('%s %d%s' % (letter(h['actor']), h['amount'], ' FALLS' if h['falls'] else '') for h in m['harms']) if m['harms'] else ', nobody stands there'}")
     for a in view["actors"]:
         if a["hp"]["now"] > 0:
             facts = ", ".join(f"{f['name']} {f['value']}" for f in a["facts"])
@@ -154,7 +155,10 @@ def plan(view, i):
     q = i["quick"]
     also = f"{word(view, q['skill'])}{' ' + name.get(q['target'], '?') if q['target'] else ' ' + at(q['hexes'][-1]) if q['hexes'] else ''}" if q else ""
     parts = [also if q and q["first"] else "", ("run to " if any(m["actor"] == i["actor"] and m["from"] for m in view["marks"]) else "walk to ") + at(i["path"][-1]) if i["path"] else "", does, also if q and not q["first"] else ""]
-    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'' if i['sure'] else ' (may change)'}"
+    # Said once when it is only what the blow itself says.
+    told = [(i["target"], i["amount"])] if i["skill"] else []
+    hurt = ", ".join(f"{letter(h['actor'])} {h['amount']}{' FALLS' if h['falls'] else ''}" for h in i["harms"] if h["falls"] or (h["actor"], h["amount"]) not in told)
+    return f"{letter(i['actor'])}: {', '.join(p for p in parts if p)}{'; in all it hurts ' + hurt if hurt else ''}{'' if i['sure'] else ' (may change)'}"
 
 
 def walks(view, intent):
@@ -265,12 +269,12 @@ def land(v):
 
 
 def happened(v, told):
-    names = {p["id"]: f"{k} {p['name']}" for k, p in lettered(v).items()}
+    names = {p["id"]: f"{k} {p['name']}" for k, p in lettered(v).items()} | {g["id"]: g["name"] for g in v["goods"]}
     walked = [t for t in told if t["what"] == "moved"]
     if walked: print(f"  walked {' '.join(spot(t['at']) for t in walked)} for {sum(t['numbers']['effort'] for t in walked)} effort")
     for t in told:
         if t["what"] == "sighted": print(f"  SEEN: {names.get(t['whom'], t['whom'])} at {spot(t['at'])}")
-        elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {g}' for g, n in t['numbers'].items())}" if t["numbers"] else "  looked around from the top")
+        elif t["what"] == "used": print(f"  gathered {', '.join(f'{n} {names.get(g, g)}' for g, n in t['numbers'].items())}" if t["numbers"] else "  looked around from the top")
         elif t["what"] == "barred": print("  the way is barred")
         elif t["what"] == "longer": print(f"  They stopped: that way is barred, and the way round costs {t['numbers']['effort']} effort. Order it again to take it.")
         elif t["what"] == "roamed": print(f"  {names.get(t['who'], t['who'])} moved to {spot(t['at'])}")
@@ -420,7 +424,7 @@ def act(p, words):
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
     elif do == "try" and rest[0] == "walk":
-        way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today"))
+        way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today") + f"; {way['left']} effort at hand there")
     elif do == "try":
         v = p.read("battle"); said = order(v, rest); seen = p.preview("battle.act", **said); print(f"  {' '.join(rest)}: {outcome(v, seen)}")
         was = [plan(v, i | {"sure": True}) for i in v["intents"]]
