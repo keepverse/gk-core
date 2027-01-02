@@ -8,6 +8,12 @@ public static class Words
     /// <summary>A tag gift with a scope becomes a number on this channel: "Strike gains Fire".</summary>
     public const string GainsPrefix = "gains:";
 
+    /// <summary>So many percent of a blow's element, or of the one the gift is for, are this one instead.</summary>
+    public const string ConvertsPrefix = "converts:";
+
+    /// <summary>A number the player is told of in the words of its record, for alone it says nothing.</summary>
+    internal static bool IsTold(string channel) => channel.StartsWith(GainsPrefix, StringComparison.Ordinal) || channel.StartsWith(ConvertsPrefix, StringComparison.Ordinal);
+
     public static readonly Vocabulary Core = new(
         new ChannelWord[]
         {
@@ -33,6 +39,7 @@ public static class Words
             new("toughness", Listed: true), new("sunder", Listed: true), // wearing a Ward down slower, and faster
             new("taunt", Listed: true),               // % more that hurting it is worth to whoever chooses for themselves
             new("resistance", Listed: true), new("breach", Listed: true), // suffering less of an element, and getting through that; scoped by it
+            new("steadfast", Listed: true), new("recovery", Listed: true), // how weakly what ails it takes hold, and how soon that passes; scoped by the tag of the status
             new("crit", Listed: true), new("critResist", Listed: true),           // striking home, and not letting it
             new("critDamage", Listed: true), new("critDamageResist", Listed: true), // how much worse that is, in percent of the blow
             new("thrift", Listed: true),              // % more that can be done with what a pool holds, scoped by the pool and the skill

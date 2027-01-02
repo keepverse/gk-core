@@ -109,6 +109,7 @@ internal static class ContentCheck
     {
         foreach (var s in c.Skills.All)
             foreach (var pool in s.Costs.Keys) Need(c.Pools, pool, $"skills.json, {s.Id}");
+        if (c.Tuning.Affliction is { } bears) Need(c.Pools, bears.Pool, "tuning.json, affliction");
         foreach (var s in c.Statuses.All.Where(s => s.Stance is not null)) Need(c.Pools, s.Stance!.Pool, $"statuses.json, {s.Id}");
     }
 

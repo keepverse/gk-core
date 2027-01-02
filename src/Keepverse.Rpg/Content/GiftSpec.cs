@@ -67,6 +67,12 @@ public sealed class GiftSpec
             if (!(scope.Equals(TagSet.Any) ? words.ActorTags : words.Tags).Contains(tag)) throw n.Wrong($"unknown tag '{tag}'");
             spec = new GiftSpec(_ => scope.Equals(TagSet.Any) ? new Gift.Tag(tag) : new Gift.Number(Words.GainsPrefix + tag, Op.Flat, 1, scope), amounts, null, need, null);
         }
+        else if (n.TextOrNull("converts") is { } into)
+        {
+            if (!words.Tags.Contains(into)) throw n.Wrong($"unknown tag '{into}'");
+            if (amounts.Any(a => a is <= 0 or > 100)) throw n.Wrong("field 'amount' is a part in percent");
+            spec = new GiftSpec(a => new Gift.Number(Words.ConvertsPrefix + into, Op.Flat, a, scope), amounts, null, need, null);
+        }
         else if (n.TextOrNull("action") is { } action)
             spec = new GiftSpec(_ => new Gift.Action(action), amounts, null, need, null) { Teaches = action };
         else

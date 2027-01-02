@@ -41,7 +41,7 @@ public sealed class Vocabulary
     /// <summary>Its channels, the same for the troops of whoever carries the gift, and one for every tag a gift can add.</summary>
     public IEnumerable<ChannelWord> All => Channels
         .Concat(Channels.Select(c => new ChannelWord(Words.TroopPrefix + c.Id, double.NegativeInfinity)))
-        .Concat(Tags.Select(t => new ChannelWord(Words.GainsPrefix + t)));
+        .Concat(Tags.Select(t => new ChannelWord(Words.GainsPrefix + t))).Concat(Tags.Select(t => new ChannelWord(Words.ConvertsPrefix + t)));
 
     public bool HasChannel(string id) => _channels.Contains(id);
 

@@ -34,7 +34,8 @@ public sealed class Harming
     public decimal Over(Func<BlowPart, decimal> of)
     {
         decimal all = 0;
-        foreach (var p in Field.Content.PartsOf(Tags)) all += p.Weight * of(p);
+        // What a status gnaws with is what it is, whoever caused it.
+        foreach (var p in By is { } by && Comes != Way.Tick ? by.Stats.PartsOf(Tags) : Field.Content.PartsOf(Tags)) all += p.Weight * of(p);
         return all;
     }
 

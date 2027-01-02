@@ -19,7 +19,7 @@ public static class GiftText
     {
         var (op, tags) = gift.Gives switch
         {
-            Gift.Number n when n.Channel.StartsWith(Words.GainsPrefix, StringComparison.Ordinal) => ("tag", n.For.Tags),
+            Gift.Number n when Words.IsTold(n.Channel) => ("tag", n.For.Tags),
             Gift.Number n => (n.Op.ToString().ToLowerInvariant(), n.For.Tags),
             Gift.Trigger t => ("trigger", t.For.Tags),
             Gift.Action => ("action", Array.Empty<string>()),
@@ -29,7 +29,7 @@ public static class GiftText
     }
 
     /// <summary>A number says itself, and a skill somebody else teaches is told as that skill; anything else is what its record says it does.</summary>
-    static string TextOf(RpgContent c, Contribution gift) => gift.Gives is Gift.Action a && a.ActionId != gift.Source && c.Skills.Find(a.ActionId) is { } taught ? $"{taught.Name}: {taught.Text}" : gift.Gives is Gift.Number n && !n.Channel.StartsWith(Words.GainsPrefix, StringComparison.Ordinal)
+    static string TextOf(RpgContent c, Contribution gift) => gift.Gives is Gift.Action a && a.ActionId != gift.Source && c.Skills.Find(a.ActionId) is { } taught ? $"{taught.Name}: {taught.Text}" : gift.Gives is Gift.Number n && !Words.IsTold(n.Channel)
         ? NumberText(c, n.Channel, n.Op, n.Amount, n.For) : c.TextOf(gift.Source) is { Length: > 0 } text ? text : c.NameOf(gift.Source);
 
     public static string NumberText(RpgContent c, string channel, Op op, double amount, TagSet scope)

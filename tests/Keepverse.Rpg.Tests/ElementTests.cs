@@ -46,4 +46,38 @@ public sealed class ElementTests
 
     [Fact]
     public void A_body_is_made_of_two_at_most() => Assert.Contains("two different elements", Assert.Throws<ContentException>(() => Shot("Fire", "\"Fire\", \"Fire\"")).Message);
+
+    const string More = "{\"number\": \"damage\", \"op\": \"more\", \"amount\": 50, \"for\": [\"Melee\"]}";
+
+    [Fact]
+    public void One_element_turns_into_another_and_is_met_as_that()
+    {
+        int Against(string body, int part)
+        {
+            var rules = Small.With(Array.Empty<IActorPart>(), ("elements", "\"name\": \"Fire\", \"text\": \"-\"", "\"name\": \"Fire\", \"text\": \"-\", \"strong\": [\"Storm\"]"), ("elements", "\"name\": \"Frost\", \"text\": \"-\"", "\"name\": \"Frost\", \"text\": \"-\", \"strong\": [\"Fire\"]"),
+                ("blow", LastStep, Steps + LastStep), ("species", Post, Post + $", \"elements\": [\"{body}\"]"), ("species", Still, "\"skills\": [\"skill.hit\"], \"gifts\": [{\"number\": \"power\", \"op\": \"flat\", \"amount\": 90}]"), ("tree", More, $"{{\"converts\": \"Frost\", \"amount\": {part}, \"for\": [\"Fire\"]}}"));
+            var hero = Build.Of(rules.Content, "Hero", "kin.plain", 1, new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 }, new[] { "node.more" }, new[] { Small.Item("club") });
+            var s = Battle.Start(rules, new BattleSetup(4, new Placed[] { new("hero", hero, default) }, new Placed[] { new("foe-1", Build.Stack(rules.Content, "foe.post", 1, 9, Side.Enemy), new(2, 0)) }, new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
+            return Battle.Apply(s, BattleCommand.Use("skill.fire", new(2, 0))).Events.OfType<Hit>().First().Amount;
+        }
+        // Against a body of storm the fire that is left has the better of it; the frost has not.
+        Assert.Equal((120, 112, 100), (Against("Storm", 1) > 119 ? 120 : 0, Against("Storm", 40), Against("Storm", 100)));
+    }
+
+    [Fact]
+    public void What_ails_somebody_takes_hold_the_weaker_until_their_spirit_is_gone()
+    {
+        decimal[] Burns(int toll, int steadfast)
+        {
+            var rules = Small.With(Array.Empty<IActorPart>(), ("tuning", "\"clock\": {", $"\"affliction\": {{ \"pool\": \"nerve\", \"toll\": {toll} }}, \"clock\": {{"), ("species", Still, $"\"skills\": [\"skill.hit\"], \"gifts\": [{{\"number\": \"steadfast\", \"op\": \"flat\", \"amount\": {steadfast}, \"for\": [\"Fire\"]}}]"));
+            var hero = Build.Of(rules.Content, "Hero", "kin.plain", 1, new Dictionary<string, int> { ["red"] = 1, ["blue"] = 1 }, new[] { "node.mains" }, new[] { Small.Item("club") });
+            var s = Battle.Start(rules, new BattleSetup(4, new Placed[] { new("hero", hero, default) }, new Placed[] { new("foe-1", Build.Stack(rules.Content, "foe.post", 1, 1, Side.Enemy), new(2, 0)) }, new Dictionary<Hex, string>(), Array.Empty<string>(), Array.Empty<Arrival>())).State;
+            for (var n = 0; n < 2; n++) s = Battle.Apply(s, BattleCommand.Use("skill.fire", new(2, 0))).State;
+            return s.Fighters[1].Statuses.Select(x => x.Amount).ToArray();
+        }
+        Assert.Equal(new[] { 5m, 5m }, Burns(10, 0));
+        Assert.Equal(new[] { 2.5m, 2.5m }, Burns(10, 50));
+        // The first takes all the nerve there is, and the second finds none.
+        Assert.Equal(new[] { 2.5m, 5m }, Burns(100, 50));
+    }
 }

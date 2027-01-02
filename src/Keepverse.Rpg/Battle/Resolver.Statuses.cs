@@ -8,6 +8,19 @@ internal sealed partial class Resolver
     static decimal StrengthOf(StatusEntry e, Fighter by, Fighter on, decimal factor) =>
         e.HitMore > 0 ? Math.Min(e.HitMoreMax, e.HitMore * factor) : (e.StartTick + e.HexTick) * by.Stats.Power * factor * by.Blows(on);
 
+    /// <summary>What ails somebody takes hold the weaker and passes the sooner, the better they bear it, and bearing it wears them: with nothing
+    /// left to bear it with, all of it lands.</summary>
+    (decimal Amount, int Lasts) Withstand(Fighter f, StatusEntry e, decimal amount, int lasts)
+    {
+        decimal Less(string channel) => 1 + Math.Max(0, f.Stats.Share(channel, e.Tag)) / 50;
+        if (T.Affliction is { } rule && f.Fills.By.TryGetValue(rule.Pool, out var left))
+        {
+            if (left.Left <= 0) return (amount, lasts);
+            Change(f, C.Pools[rule.Pool], -rule.Toll, e.Id);
+        }
+        return (amount / Less("steadfast"), Math.Max(1, (int)(lasts / Less("recovery"))));
+    }
+
     int Lasts(StatusEntry e) => (int)(e.Rounds * T.Clock.Round);
 
     void Gain(Fighter f, StatusEntry e, int stacks, decimal amount, int by, string source)
@@ -15,7 +28,9 @@ internal sealed partial class Resolver
         // Who is held fast already is not held any longer by more of it.
         if (!f.Alive || f.Statuses.Any(s => s.Id == e.Id && (s.Immune || e.FreezeAt > 0 && s.Stacks >= e.FreezeAt))) return;
         var (most, hid) = (f.Stats.MostStacks(e), f.Hidden);
-        var gained = new Status(e.Id, 1, amount, e.Rounds > 0 ? S.Now + Lasts(e) : 0, by);
+        var lasts = Lasts(e);
+        if (e.Bad && (by < 0 || S.All[by].Side != f.Side)) (amount, lasts) = Withstand(f, e, amount, lasts);
+        var gained = new Status(e.Id, 1, amount, e.Rounds > 0 ? S.Now + lasts : 0, by);
         var all = f.Statuses.ToList();
         var mine = all.Where(s => s.Id == e.Id).ToArray();
         switch (e.Stacking)

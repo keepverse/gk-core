@@ -110,6 +110,25 @@ public sealed class Stats
         };
     }
 
+    readonly ConcurrentDictionary<TagSet, IReadOnlyList<BlowPart>> _parts = new();
+
+    /// <summary>What its blows with these tags are made of, after all that turns one element into another.</summary>
+    public IReadOnlyList<BlowPart> PartsOf(TagSet tags) => _parts.GetOrAdd(tags, t =>
+    {
+        var into = Actor.Applied.Select(c => c.Gives).OfType<Gift.Number>().Where(n => n.Channel.StartsWith(Words.ConvertsPrefix, StringComparison.Ordinal)).Select(n => n.Channel[Words.ConvertsPrefix.Length..]).Distinct().ToArray();
+        var was = _content.PartsOf(t);
+        if (into.Length == 0) return was;
+        return was.SelectMany(p =>
+        {
+            if (p.Root is null) return new[] { p };
+            var turns = into.Where(e => !p.Tags.Has(e)).Select(e => (To: e, Part: Math.Max(0, Exact(Words.ConvertsPrefix + e, p.Tags)) / Whole100)).Where(x => x.Part > 0).ToArray();
+            // No more of it can turn than there is.
+            var all = Math.Max(1, turns.Sum(x => x.Part));
+            var steel = p.Tags.Tags.Where(x => !_content.IsElement(x)).ToArray();
+            return turns.SelectMany(x => _content.PartsOf(TagSet.From(steel.Append(x.To))).Select(n => n with { Weight = n.Weight * p.Weight * x.Part / all })).Append(p with { Weight = p.Weight * (1 - turns.Sum(x => x.Part) / all) }).Where(x => x.Weight > 0);
+        }).ToArray();
+    });
+
     /// <summary>A number of this actor for something with these tags.</summary>
     public decimal Share(string channel, TagSet tags) => _scoped.GetOrAdd((channel, tags), x => Exact(x.Channel, x.Tags));
 
