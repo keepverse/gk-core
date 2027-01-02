@@ -37,7 +37,7 @@ Every command and what came of it is added to the log (see --log), one JSON obje
   go Q,R | back | use SKILL WHERE | hold | end              fight; WHERE is Q,R or a letter from the field,
                                                             or nothing for whoever acts;
                                                             back takes a move back that came to nothing
-  down | down all | down H T 2...                           puts a pack down: for a turn; or before the first order, as many as you like
+  down | down all | down H T...                             puts a pack down: for a turn; or, before the first order, exactly these
   flee | leave | leave now                                  one of yours goes over the rim, alive; walk off when it is over, or before
   pick N [wear] | wear N | remove SLOT                      the spoils and the bag, counted from 1
   raise SCORE | reset | node NODE | forget                  points and nodes
@@ -168,7 +168,7 @@ def piles(view):
 
 
 def good(fact):
-    return (fact["kind"] or "").startswith("good.")
+    return (fact["kind"] or "").startswith("good.") or fact["kind"] == "gear"
 
 
 def bears(facts):
@@ -448,7 +448,7 @@ def backs(v):
 def brought(last):
     """What the last fight did to what is carried."""
     if not last: return
-    parts = [(last["taken"], "off their backs"), (last["parts"], "off their bodies"), (last["lost"], "lost with your fallen"), (last["gone"], "gone with those who left")]
+    parts = [(last["taken"], "off their backs"), (last["parts"], "off their bodies"), (last["lost"], "lost on the field"), (last["gone"], "gone with those who left")]
     print("the fight: " + ("; ".join(f"{things(t)} {text}" for t, text in parts if t) or "brought nothing to carry"))
 
 
@@ -623,6 +623,13 @@ def act(p, words):
         field(v)
     elif do == "look": field(p.read("battle"))
     elif do == "plans": plans(p.read("battle"))
+    elif do == "down" and rest or do == "try" and rest[0] == "down" and rest[1:]:
+        v, chosen = p.read("battle"), (rest if do == "down" else rest[1:])
+        bears = [a["id"] for a in v["actors"] if a["side"] == "warband" and (a["carries"] or a["down"])]
+        who = bears if chosen == ["all"] else [] if chosen == ["nobody"] else [next((i for i, t in tags(v).items() if t == w.upper()), w) for w in chosen]
+        if do == "try": field(p.preview("battle.down", who=who)); return
+        r = p.send("battle.down", who=who); told(r["view"], r["events"]); field(r["view"])
+        return {"down": who}
     elif do == "try" and rest[0] == "walk":
         way = p.preview("land.go", to=hexed(rest[1])); print(f"  {' '.join(spot(h) for h in way['path'])}: {way['effort']} effort" + (f", nights at {' '.join(spot(h) for h in way['nights'])}" if way["nights"] else ", today") + f"; {way['left']} effort at hand there")
     elif do == "try":
@@ -636,13 +643,6 @@ def act(p, words):
         for s in v["choices"]["skills"] if v["choices"] else []:
             for t in s["targets"] if s["ready"] else []:
                 print(f"  {s['id'].split('.')[-1]} {at(t)}: {outcome(v, p.preview('battle.act', do='skill', skill=s['id'], at=t))}")
-    elif do == "down" and rest or do == "try" and rest[0] == "down" and rest[1:]:
-        v, chosen = p.read("battle"), (rest if do == "down" else rest[1:])
-        bears = [a["id"] for a in v["actors"] if a["side"] == "warband" and (a["carries"] or a["down"])]
-        who = bears if chosen == ["all"] else [] if chosen == ["nobody"] else [next((i for i, t in tags(v).items() if t == w.upper()), w) for w in chosen]
-        if do == "try": field(p.preview("battle.down", who=who)); return
-        r = p.send("battle.down", who=who); told(r["view"], r["events"]); field(r["view"])
-        return {"down": who}
     elif do in ("go", "back", "use", "hold", "end", "flee", "down"):
         r = p.send("battle.act", **order(p.read("battle"), words)); v = r["view"]
         told(v, r["events"])
