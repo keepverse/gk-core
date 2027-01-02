@@ -14,7 +14,7 @@ public sealed record OfferRule(string Id, string Name, WildStrength Wild, int Sh
 public sealed record CountFrom(int From, int Count);
 
 /// <param name="StackWorth">Body points of one stack before another kind joins them.</param>
-/// <param name="DearestShare">Percent of a contract's body points one body may cost.</param>
+/// <param name="DearestShare">Percent of a contract's body points one body may cost that is dearer than a whole stack.</param>
 /// <param name="EliteEvery">One more elite for so many commanders who march.</param>
 /// <param name="MirrorCost">Body points an elite with the hero's own nodes is worth on top.</param>
 public sealed record ContractTuning(int Xp, int XpPerLevel, int XpPerTwist, int LossShare, decimal Budget, decimal BudgetPerLevel, decimal StackWorth, int DearestShare,
