@@ -39,7 +39,8 @@ sealed record Draft(string Name, string Species, string Stack, int Level, IReadO
     {
         var (c, run) = (rules.Content, new Run(rules));
         T Pick<T>(IReadOnlyList<T> from) => from[dice.Next(from.Count)];
-        var species = Pick(c.Species.All.Where(c.Begins).ToArray());
+        // A tale may begin as anybody, but one worth more than a whole warband would drown what is measured.
+        var species = Pick(c.Species.All.Where(s => s.Cost < c.Tuning.StartWorth).ToArray());
         var stack = Pick(c.Tuning.StartStacks);
         var loves = c.Attributes.All.Select(a => a.Id).OrderBy(_ => dice.Next()).Take(1 + dice.Next(3)).ToArray();
         var scores = c.Attributes.All.ToDictionary(a => a.Id, _ => 1);
